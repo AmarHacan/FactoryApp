@@ -18,6 +18,8 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Testing and acceptance criteria](docs/12-testing-and-acceptance-criteria.md)
 - [Development roadmap](docs/13-development-roadmap.md)
 - [Open business decisions](docs/14-open-business-decisions.md)
+- [Database schema specification](docs/16-database-schema-specification.md)
+- [Supabase security review](docs/17-supabase-security-review.md)
 - [Deployment and environments](docs/15-deployment-and-environments.md)
 
 ## Approved technology direction
@@ -28,7 +30,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - GitHub
 
 ## Current status
-Documentation and development guardrails have been added. Application implementation has not yet been started. Review the open business decisions and validate the proposed data model with factory stakeholders before implementing production-critical workflows.
+Project documentation, development guardrails, a proposed database schema specification and a read-only Supabase security review are available. The schema is not approved for migration. The existing Supabase project has not been modified. Resolve the listed business decisions and approve the security remediation plan before applying migrations.
 
 ## Security
 Copy .env.example to your local environment configuration and fill in development project values. Never commit real credentials. Never include Supabase service-role keys or database passwords in the mobile app.
