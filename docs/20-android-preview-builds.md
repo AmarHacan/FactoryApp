@@ -8,7 +8,7 @@ Workflow: `.github/workflows/android-preview.yml`.
 
 ## What the build proves
 
-A successful run proves that the checked-out source passed the configured lint, TypeScript and Node test commands, that Expo generated the Android native project, and that Gradle assembled a debug APK.
+A successful run proves that the checked-out source passed the configured lint, TypeScript and Node test commands, that Expo generated the Android native project, and that Gradle assembled a debug APK. The workflow currently uses `npm install` because the committed lockfile is out of sync with `package.json` (the initial `npm ci` attempt identified missing `react-dom`, `expo-linking` and `scheduler` lock entries). A dedicated lockfile refresh is still required; until then, dependency resolution is not fully reproducible between builds.
 
 It does **not** prove that the app has been installed on a physical device, that Supabase authentication works, or that factory workflows are implemented. Those require separate runtime and acceptance tests.
 
