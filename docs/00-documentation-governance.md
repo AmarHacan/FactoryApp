@@ -31,23 +31,23 @@ A lower-level source cannot silently override a higher-level one. If the convers
 | `00-documentation-governance.md` | Rules, authority and change process | Governance changes |
 | `01-project-overview.md` | Product scope, users and constraints | Scope/vision changes |
 | `02-product-requirements-document.md` | Product goals, outcomes, boundaries and success measures (PRD) | Product-level change |
-| `03-functional-requirements-specification.md` | Detailed functional behavior and requirement IDs (FRD) | Feature/workflow change |
-| `04-system-architecture.md` | Runtime architecture and technology choices | Architecture change |
-| `05-database-schema-specification.md` | Data model and relationships | Data model change |
-| `06-inventory-and-stock-ledger.md` | Stock rules and posting contracts | Inventory behavior change |
-| `07-production-workflows.md` | Production stages and transitions | Production workflow change |
-| `08-batch-genealogy.md` | Traceability rules | Genealogy change |
-| `09-quality-and-wastage.md` | QC, scrap and loss behavior | QC/wastage change |
-| `10-sales-and-dispatch.md` | Order, approval and dispatch behavior | Sales/dispatch change |
-| `11-roles-and-permissions.md` | Authorization matrix | Role/permission change |
-| `12-security-review.md` | Threats, RLS, grants, secrets and security tests | Security change |
-| `13-testing-and-acceptance.md` | Verification and release gates | Test/acceptance change |
-| `14-development-roadmap.md` | Milestones and dependencies | Delivery plan change |
-| `15-open-decisions.md` | Unresolved business/technical questions | Decision resolved/new question |
-| `16-decision-log.md` | Immutable decision history and rationale | Every approved decision |
+| `03-functional-requirements-specification.md` | Detailed functional behavior and stable requirement IDs (FRD) | Feature/workflow change |
+| `03-system-architecture.md` | Runtime architecture and technology choices (legacy numbering retained) | Architecture change |
+| `04-database-design.md` and `16-database-schema-specification.md` | High-level domain inventory and detailed proposed schema | Data model change |
+| `05-inventory-and-stock-ledger.md` | Stock rules and posting contracts | Inventory behavior change |
+| `06-production-workflows.md` | Production stages and transitions | Production workflow change |
+| `07-batch-genealogy.md` | Traceability rules | Genealogy change |
+| `08-quality-and-wastage.md` | QC, scrap and loss behavior | QC/wastage change |
+| `09-sales-and-dispatch.md` | Order, approval and dispatch behavior | Sales/dispatch change |
+| `10-roles-and-permissions.md` | Authorization matrix | Role/permission change |
+| `11-security-and-data-integrity.md` and `17-supabase-security-review.md` | Security requirements and current project assessment | Security change |
+| `12-testing-and-acceptance-criteria.md` | Verification and release gates | Test/acceptance change |
+| `13-development-roadmap.md` | Milestones and dependencies | Delivery plan change |
+| `14-open-business-decisions.md` | Unresolved business/technical questions | Decision resolved/new question |
+| `16-decision-log.md` | Decision history and rationale | Every approved decision |
 | `17-feature-status-and-traceability.md` | Feature status, requirement-to-code-to-test links | Every implementation change |
 | `18-release-notes.md` | User-visible changes by release | Each release |
-| Supporting technical specs | Detailed implementation contracts | Relevant implementation change |
+| `15-deployment-and-environments.md` | Environment and deployment procedure | Deployment change |
 
 Legacy documents may be retained for history, but the index and README must point to the canonical current document. Do not maintain two competing documents for the same subject. If a canonical document replaces a legacy one, mark the legacy file as superseded and link to the replacement.
 
