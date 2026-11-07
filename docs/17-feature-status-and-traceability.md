@@ -11,7 +11,7 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
-| Authentication foundation | FR-AUTH-001–005 | In progress (foundation only) | Initial Expo app reportedly contains sign-in/session foundation; inspect committed source and test before marking implemented. |
+| Authentication foundation | FR-AUTH-001–002; NFR-SEC-003 | In progress (foundation only) | `app/(auth)/sign-in.tsx`, `src/features/auth/auth-provider.tsx`, `src/lib/supabase.ts`, and `app/_layout.tsx` provide password sign-in, session restoration, sign-out and route protection. Static checks passed on 2026-11-07 (`npm run typecheck`, `npm run lint`, `npm test`; zero tests discovered). Commit `af65c53`. Android/Supabase integration verification remains required. FR-AUTH-003–005 are not implemented. |
 | User/site/role administration | FR-AUTH-003–005, NFR-SEC-004 | Proposed | Requires approved identity model and provisioning workflow. |
 | Master data | FR-MD-001–005 | Proposed | No committed implementation evidence reviewed in this register. |
 | Receiving | FR-REC-001–005 | Proposed | Blocked by schema and receipt workflow approval. |
@@ -44,7 +44,8 @@ For each feature, add/update a row with:
 | Date | Change | Commit / evidence |
 |---|---|---|
 | 2026-11-07 | Established initial PRD/FRD and traceability baseline. | Documentation commit(s); see Git history. |
+| 2026-11-07 | Rebasing confirmed the Expo authentication foundation as committed implementation evidence; no database migration or Supabase project change was made. | `af65c53`; static check output recorded above. |
 
 ## Important limitation
 
-The Codex-generated local application foundation was described in project discussion, but its 21-file local working tree was not confirmed as pushed to GitHub at the time of this register. Therefore this register does not treat uncommitted local code as repository implementation. Reconcile local and remote Git state before the next coding milestone.
+The authentication foundation is committed, but it is not Verified: it has not been exercised against a configured Supabase development project or on an Android device. No database-backed profiles, site memberships, roles, RLS policies or authorization controls exist yet.
