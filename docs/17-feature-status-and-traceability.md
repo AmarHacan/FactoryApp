@@ -14,12 +14,12 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Authentication foundation | FR-AUTH-001–002; NFR-SEC-003 | Implemented (not verified) | Password sign-in, session restoration, sign-out and route protection: app/(auth)/sign-in.tsx, src/features/auth/auth-provider.tsx, src/lib/supabase.ts, src/lib/secure-storage.ts, app/_layout.tsx, app/(app)/settings.tsx and app/index.tsx. Supabase session persistence uses Expo SecureStore. Auth initialization race and sign-in submission cleanup addressed. Android/Supabase runtime verification remains outstanding. |
 | User/site/role administration | FR-AUTH-003–005, NFR-SEC-004 | Proposed | Requires approved identity model and provisioning workflow. |
 | Master data | FR-MD-001–005 | Proposed | No committed implementation evidence reviewed in this register. |
-| Receiving | FR-REC-001–005 | Proposed | Blocked by schema and receipt workflow approval. |
+| Receiving | FR-REC-001–008 | Approved (requirements baseline only) | Coil receiving fields and optional references are specified in FRD and docs/19. No receiving UI, schema or posting implementation exists. |
 | Inventory ledger | FR-INV-001–009 | Proposed | Critical database posting design and concurrency tests required. |
-| Production | FR-PROD-001–008 | Proposed | Blocked by process-route and mass-balance decisions. |
-| Batch genealogy | FR-GEN-001–006 | Proposed | Data model and split/combine rules require approval. |
+| Production workflow baseline | FR-PROD-001–016 | Approved (requirements baseline only) | Six-stage route, stage fields and open decisions documented in docs/19 and docs/06. No production UI, schema, RPC or posting implementation exists. |
+| Batch genealogy | FR-GEN-001–008 | Approved (requirements baseline only) | Parent/root lineage and one-to-many split requirements documented in docs/07 and docs/19. No genealogy implementation exists. |
 | QC | FR-QC-001–004 | Proposed | QC dispositions and partial acceptance need confirmation. |
-| Wastage/scrap | FR-WST-001–004 | Proposed | Scrap disposition and loss policy need confirmation. |
+| Wastage/scrap | FR-WST-001–005 | Needs clarification | Small-slitting remainder is recorded as a dimensional value; stock/scrap disposition and weight calculation are not approved. |
 | Sales | FR-SAL-001–002 | Proposed | Approval matrix and order lifecycle need confirmation. |
 | Dispatch | FR-DSP-001–005 | Proposed | Weight verification and variance rules need confirmation. |
 | Reporting/audit | FR-RPT-001–004, FR-AUD-001–002 | Proposed | Depends on posted data model and authorization. |

@@ -1,21 +1,39 @@
 # 7. Batch Genealogy and Traceability
 
 ## Objective
-Maintain end-to-end traceability from received coils/material through every production transformation to finished goods and dispatch.
+
+Maintain end-to-end traceability from each received coil through big slitting, washing, cold rolling, small slitting and pipe making to finished goods and dispatch.
 
 ## Relationship model
-Represent parent-to-child batch relationships. Each transformation records its process run and the quantities/weights attributed to each input and output.
+
+- Each received coil has a stable unique identity and is the root material record.
+- Each transformation output has a new unique identity.
+- Each child material records its direct parent and original root coil.
+- Big slitting supports one parent to one-or-many child coils.
+- Small slitting supports one input to multiple uniquely identified strips.
+- Pipe-making output links to its input strip(s); exact pipe-level or batch-level serialisation remains open.
+- Every relationship is tied to the production run that created it, with input/output quantities and weights.
+- Combining multiple parents into one child is permitted only if factory rules explicitly allow it.
 
 ## Required capabilities
-- Trace a finished batch backwards to all source coils/receipts.
-- Trace a source coil forwards to all derived batches and dispatches.
-- Support splitting of a parent batch into multiple children.
-- Support combining multiple parents into one child only if factory rules permit it.
+
+- Trace a finished pipe or pipe batch backwards to the received source coil and receipt.
+- Trace a source coil forwards to every derived sub-coil, strip, pipe output and dispatch.
+- Show process stages and the production runs that transformed the material.
+- Preserve input and output dimensions/weights as historical measurements; do not overwrite parent measurements.
 - Preserve genealogy after transfers, QC holds, rework and corrections.
-- Record user and timestamps for every relationship-producing transaction.
+- Record responsible user and timestamps for every relationship-producing transaction.
 
 ## Integrity
-Genealogy links should be created in the same transaction as the production posting that creates the output. Prevent cycles and orphaned production outputs. Do not infer parentage from matching descriptions or timestamps.
+
+Genealogy links must be created in the same transaction as the production posting that creates the output. Prevent cycles, orphaned outputs and double consumption. Do not infer parentage from matching descriptions, serial text or timestamps. Reversals must preserve original genealogy history and record compensating movements rather than deleting lineage.
 
 ## Acceptance tests
-A finished-goods batch can be traced to its inputs; a source coil can be traced to all descendants; split and approved combine cases reconcile weights; reversals do not erase historical genealogy.
+
+- A child coil traces to its parent and root received coil.
+- One parent can produce multiple uniquely identified children in one approved split run.
+- Each slit strip traces through its parent material and process run.
+- A finished pipe traces back to the source strip and root coil.
+- A source coil forward-traces to all descendants.
+- Split outputs and input consumption reconcile under the approved mass-balance rules.
+- Reversal does not erase historical genealogy.

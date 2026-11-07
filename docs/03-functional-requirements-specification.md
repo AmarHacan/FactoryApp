@@ -1,8 +1,8 @@
 # FactoryApp Functional Requirements Specification (FRD)
 
-**Version:** 0.1 — baseline draft  
-**Status:** Proposed baseline; detailed business rules require review  
-**Requirement statuses:** Proposed unless explicitly marked otherwise in the decision log.
+**Version:** 0.2 — coil-to-pipe workflow baseline added  
+**Status:** Existing baseline requirements remain subject to review; coil-to-pipe workflow and field requirements in this revision are approved as the product-owner baseline. Unresolved operating rules remain open.  
+**Requirement statuses:** See decision log and feature traceability; approval of requirements does not mean implementation exists.
 
 ## 1. Requirement conventions
 
@@ -48,6 +48,9 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 | FR-REC-003 | A posted receipt shall create stock ledger movements atomically. | P0 | DB/E2E |
 | FR-REC-004 | Receipt posting shall be idempotent and safe to retry. | P0 | DB |
 | FR-REC-005 | Receipt and source-batch history shall be auditable. | P0 | DB/API |
+| FR-REC-006 | A received coil shall have a unique coil/material identifier, required thickness, width, weight and entry date. | P0 | DB/UI |
+| FR-REC-007 | Source, bilty/delivery number and coil certification reference shall be optional receiving fields. | P1 | UI/API |
+| FR-REC-008 | Receiving shall preserve original coil measurements and associate the coil with its receipt/source record. | P0 | DB/E2E |
 
 ## 5. Inventory and stock ledger
 
@@ -75,6 +78,14 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 | FR-PROD-006 | Production posting shall create genealogy links in the same transaction. | P0 | DB |
 | FR-PROD-007 | Production records shall identify responsible users and timestamps. | P1 | DB/API |
 | FR-PROD-008 | Process loss/variance shall be recorded using approved stage-specific rules. | P0 | DB/UI |
+| FR-PROD-009 | The baseline coil-to-pipe route shall support receiving, big slitting, acid pickling/washing, cold rolling, small slitting and pipe making as distinct recorded stages. | P0 | DB/API/UI/E2E |
+| FR-PROD-010 | Big slitting shall support one input coil producing one or more uniquely identified child coils, with parent and root genealogy. | P0 | DB/API/UI |
+| FR-PROD-011 | Washing records shall include a completion flag/status, post-wash weight and washing time. | P1 | DB/UI |
+| FR-PROD-012 | Cold rolling records shall preserve input thickness, required target thickness, actual achieved thickness and rolling time. | P0 | DB/UI |
+| FR-PROD-013 | Small slitting shall record input width, target/actual strip width, output strip identities and remaining width. | P0 | DB/UI |
+| FR-PROD-014 | Pipe-making runs shall identify their input strip material and link produced pipe output to the strip genealogy. | P0 | DB/API/E2E |
+| FR-PROD-015 | Each process run shall preserve its input and output dimensions/weights as separate historical measurements. | P0 | DB |
+| FR-PROD-016 | Production records shall capture process start/end time or the stage-specific duration required by the approved workflow. | P1 | DB/UI |
 
 ## 7. Batch genealogy
 
@@ -84,8 +95,10 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 | FR-GEN-002 | The system shall support parent-to-child batch relationships for splitting. | P0 | DB |
 | FR-GEN-003 | Multiple parent inputs may be linked to a child only under approved combine rules. | P0 | DB |
 | FR-GEN-004 | Users shall trace finished batches backwards to source receipts/coils. | P1 | API/UI |
-| FR-GEN-005 | Users shall trace source coils forward to derived batches and dispatches. | P1 | API/UI |
+| FR-GEN-005 | Users shall trace source coils forward to all derived batches and dispatches. | P1 | API/UI |
 | FR-GEN-006 | Genealogy shall remain auditable after reversals and rework. | P0 | DB |
+| FR-GEN-007 | Every material output from a production transformation shall retain its direct parent reference and original root-coil reference. | P0 | DB/E2E |
+| FR-GEN-008 | A split transformation shall support one parent with a variable number of uniquely identified child outputs. | P0 | DB/API/UI |
 
 ## 8. Quality control
 
@@ -100,10 +113,11 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 
 | ID | Requirement | Priority | Verification |
 |---|---|---:|---|
-| FR-WST-001 | Authorized users shall record wastage against its process and source batch. | P1 | API/UI |
+| FR-WST-001 | Authorized users shall record wastage against its process and source batch. | P1 | DB/UI |
 | FR-WST-002 | Wastage records shall capture KG, reason/category and responsible user. | P1 | DB/UI |
 | FR-WST-003 | Recoverable scrap shall be handled as stock only if approved as such. | P0 | DB |
 | FR-WST-004 | Process loss, scrap and unexplained variance shall remain distinguishable. | P0 | DB |
+| FR-WST-005 | Small-slitting dimensional remainder shall be recorded separately from output strip width; its stock/scrap disposition shall follow an approved rule. | P0 | DB/UI |
 
 ## 10. Sales and dispatch
 
@@ -145,4 +159,4 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 
 ## 13. Traceability and change notes
 
-This FRD is a baseline derived from the supplied guide and approved architecture direction. It intentionally does not specify unsupported calculations, tolerances, approval thresholds, exact screen layouts or unconfirmed process routes. Such details must be added as new requirement detail or decision-log entries before implementation.
+The six-stage coil-to-pipe workflow and its specified field requirements are detailed in `docs/19-coil-to-pipe-production-workflow.md`. Examples in that document are illustrative, not fixed serial formats, default dimensions or tolerances. The exact mass-balance formulas, output weight allocation, QC dispositions, scrap treatment, rework and process-route exceptions remain open decisions and must not be hard-coded before approval.
