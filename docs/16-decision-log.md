@@ -20,10 +20,11 @@ This log records decisions that constrain product behavior or architecture. Do n
 | DEC-006 | Online-first; offline-first sync is not in initial scope. | Confirmed | Outage behavior still needs operational policy. |
 | DEC-007 | Modular monolith; no microservices initially. | Confirmed | Architecture boundary. |
 | DEC-008 | GitHub repository is source of truth; user may pull latest committed changes. | Confirmed | Documentation and code must be committed and reviewable. |
-| DEC-009 | Existing Supabase project is approved as FactoryApp development database. | Confirmed | Project ref `ttawlhviacvivdwhcuzb`. |
+| DEC-009 | Existing Supabase project is approved as FactoryApp development database. | Confirmed | Project ref ttawlhviacvivdwhcuzb. |
 | DEC-010 | Database design and security review may proceed, but migrations must not be applied yet. | Confirmed | No schema/security changes until explicit further approval. |
 | DEC-011 | ChatGPT is the sole development agent using connected GitHub/Supabase; Codex is not a required dependency. | Confirmed | All changes must be committed and reported; local review/testing may still be needed. |
-| DEC-012 | Maintain complete product documentation (PRD, FRD, feature/functionality, architecture, decisions, etc.) so implementation remains directed and verifiable. | Confirmed | This governance system and traceability are mandatory. |
+| DEC-012 | Maintain complete product documentation so implementation remains directed and verifiable. | Confirmed | Documentation governance and traceability are mandatory. |
+| DEC-013 | Store Supabase authentication session credentials using Expo SecureStore on supported native platforms. | Confirmed | Product owner approved implementation; OS-backed local credential storage does not replace RLS or server-side authorization. |
 
 ## Proposed decisions — awaiting approval
 
@@ -37,4 +38,4 @@ This log records decisions that constrain product behavior or architecture. Do n
 
 ## Open decisions
 
-See `15-open-decisions.md`. When an item is resolved, add a confirmed decision here and update the affected PRD/FRD/domain docs and feature traceability.
+See 14-open-business-decisions.md. When an item is resolved, add a confirmed decision here and update affected docs.
