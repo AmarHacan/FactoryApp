@@ -65,9 +65,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # GitHub's ubuntu-latest runner image already includes the Android SDK.
+      # Avoid android-actions/setup-android here: its default setup attempts to
+      # install the retired SDK package named "tools".
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
