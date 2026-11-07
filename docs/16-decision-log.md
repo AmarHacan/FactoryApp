@@ -1,0 +1,40 @@
+# FactoryApp Decision Log
+
+This log records decisions that constrain product behavior or architecture. Do not rewrite history; append a new decision or superseding entry when a decision changes.
+
+## Decision status
+- **Confirmed:** explicitly agreed by product owner.
+- **Proposed:** recommendation awaiting approval.
+- **Superseded:** replaced by a later decision.
+- **Rejected:** explicitly declined.
+
+## Confirmed decisions
+
+| ID | Decision | Status | Basis / impact |
+|---|---|---|---|
+| DEC-001 | Product is a mobile application; no web/Windows app in initial scope. | Confirmed | Product owner direction; constrains UI/platform scope. |
+| DEC-002 | Android APK is first target; iOS later from same codebase. | Confirmed | Product owner direction; preserve cross-platform Expo architecture. |
+| DEC-003 | Expo + React Native + TypeScript + Expo Router. | Confirmed | Approved stack. |
+| DEC-004 | Supabase PostgreSQL/Auth/RLS is backend. | Confirmed | Approved stack. |
+| DEC-005 | One central cloud database shared by multiple users. | Confirmed | Requires database-side concurrency and authorization. |
+| DEC-006 | Online-first; offline-first sync is not in initial scope. | Confirmed | Outage behavior still needs operational policy. |
+| DEC-007 | Modular monolith; no microservices initially. | Confirmed | Architecture boundary. |
+| DEC-008 | GitHub repository is source of truth; user may pull latest committed changes. | Confirmed | Documentation and code must be committed and reviewable. |
+| DEC-009 | Existing Supabase project is approved as FactoryApp development database. | Confirmed | Project ref `ttawlhviacvivdwhcuzb`. |
+| DEC-010 | Database design and security review may proceed, but migrations must not be applied yet. | Confirmed | No schema/security changes until explicit further approval. |
+| DEC-011 | ChatGPT is the sole development agent using connected GitHub/Supabase; Codex is not a required dependency. | Confirmed | All changes must be committed and reported; local review/testing may still be needed. |
+| DEC-012 | Maintain complete product documentation (PRD, FRD, feature/functionality, architecture, decisions, etc.) so implementation remains directed and verifiable. | Confirmed | This governance system and traceability are mandatory. |
+
+## Proposed decisions — awaiting approval
+
+| ID | Proposal | Status | Reason |
+|---|---|---|---|
+| PROP-001 | Model multiple sites from the start, while initially operating one active site. | Proposed | Avoids future schema redesign; actual number of sites is not confirmed. |
+| PROP-002 | Prohibit mixed-grade/coil batches unless an authorized workflow is approved. | Proposed | Protects genealogy and grade integrity. |
+| PROP-003 | Track recoverable scrap as separate inventory; disposal as non-stock loss. | Proposed | Separates recoverable material from process loss. |
+| PROP-004 | Support QC hold/release/reject; partial acceptance only through controlled batch splitting. | Proposed | Preserves quantity traceability. |
+| PROP-005 | Operators record production; authorized managers approve/post critical transactions. | Proposed | Supports separation of duties, subject to factory approval. |
+
+## Open decisions
+
+See `15-open-decisions.md`. When an item is resolved, add a confirmed decision here and update the affected PRD/FRD/domain docs and feature traceability.
