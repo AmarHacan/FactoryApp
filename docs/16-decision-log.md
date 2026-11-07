@@ -25,6 +25,7 @@ This log records decisions that constrain product behavior or architecture. Do n
 | DEC-011 | ChatGPT is the sole development agent using connected GitHub/Supabase; Codex is not a required dependency. | Confirmed | All changes must be committed and reported; local review/testing may still be needed. |
 | DEC-012 | Maintain complete product documentation so implementation remains directed and verifiable. | Confirmed | Documentation governance and traceability are mandatory. |
 | DEC-013 | Store Supabase authentication session credentials using Expo SecureStore on supported native platforms. | Confirmed | Product owner approved implementation; OS-backed local credential storage does not replace RLS or server-side authorization. |
+| DEC-014 | The baseline coil-to-pipe route is receiving → big slitting → acid pickling/washing → cold rolling → small slitting → pipe making, with the field requirements recorded in docs/19. | Confirmed | Product-owner workflow description, 2026-11-07. Specific mass-balance, QC, remnant, serialisation and exception rules remain open; this decision does not authorize database migrations. |
 
 ## Proposed decisions — awaiting approval
 
