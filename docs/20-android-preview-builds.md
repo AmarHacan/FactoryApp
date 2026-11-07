@@ -6,7 +6,7 @@ Every pull request targeting `main`, every push to `main`, and a manually dispat
 
 Workflow: `.github/workflows/android-preview.yml`.
 
-The workflow uses Node.js 22.14.0 and Java 17 for the Android build. React Native dependencies are pinned to the Expo SDK 54 compatibility line (React 19.1.0, React Native 0.81.5, and react-native-screens ~4.16.0).
+The workflow uses Node.js 22.14.0 and Java 17 for the Android build. Native dependencies are pinned to Expo SDK 54's bundled compatibility manifest (React 19.1.0, React Native 0.81.5, react-native-screens ~4.16.0, and react-native-safe-area-context ~5.6.0). CI validates these versions with `npx expo install --check`.
 
 ## What the build proves
 
