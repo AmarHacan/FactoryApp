@@ -35,10 +35,12 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Supabase security review](docs/17-supabase-security-review.md)
 - [Deployment and environments](docs/15-deployment-and-environments.md)
 - [Initial application foundation](docs/19-initial-application-foundation.md)
+- [Coil-to-pipe production workflow](docs/19-coil-to-pipe-production-workflow.md)
+- [Android preview build guide](docs/20-android-preview-builds.md)
 
 ## Current status
 
-Product governance, PRD, FRD, requirement IDs, traceability, decision history, domain specifications, a proposed database schema and a read-only Supabase security review are maintained in this repository. The Expo application foundation is implemented but not verified on an Android device or against a configured Supabase project. No database schema, migration, RLS policy, or Supabase project setting has been changed.
+Product governance, PRD, FRD, requirement IDs, traceability, decision history, domain specifications, a proposed database schema and a read-only Supabase security review are maintained in this repository. The Expo application foundation is implemented but not yet runtime-verified on an Android device or against the development Supabase project. No database schema, migration, RLS policy, or Supabase project setting has been changed.
 
 ## Setup
 
@@ -46,7 +48,7 @@ Product governance, PRD, FRD, requirement IDs, traceability, decision history, d
 2. Install dependencies:
 
    ```sh
-   npm install
+   npm ci
    ```
 
 3. Copy `.env.example` to `.env`, then set development-project values for `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Do not use a service-role key.
@@ -64,7 +66,11 @@ Product governance, PRD, FRD, requirement IDs, traceability, decision history, d
 3. Run `npm start`, then scan the QR code in Expo Go. Use `npx expo start --tunnel` when local network discovery is unavailable.
 4. Use `npm run android` to open an emulator or attached Android device.
 
-EAS Build configuration and release processes remain future work; see [deployment and environments](docs/15-deployment-and-environments.md).
+## Automated Android preview APK
+
+GitHub Actions runs lint, type checks, tests, and an Android debug APK build for pull requests to `main` and pushes to `main`. Download the APK from the successful workflow run's Artifacts section. See [Android preview builds](docs/20-android-preview-builds.md) for setup and limitations.
+
+For working Supabase authentication in the APK, configure the two repository Actions secrets documented there. Without them, the workflow uses placeholders and produces a UI/build smoke APK only.
 
 ## Quality commands
 
