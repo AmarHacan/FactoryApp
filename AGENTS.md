@@ -3,11 +3,18 @@
 ## Mission
 Build an Android-first mobile ERP for a steel/pipe manufacturing operation. iOS is a later target using the same codebase. The product is mobile-only: do not create a Windows desktop or web application unless explicitly requested.
 
-## Source of truth
-- Read `docs/02-functional-requirements.md` and all relevant documents in `docs/` before implementing a feature.
-- Preserve confirmed factory requirements. Do not silently invent, reconcile, or change business rules.
-- Record unanswered operational questions in `docs/14-open-business-decisions.md`.
-- If a requirement is ambiguous, explain the ambiguity and ask before implementing irreversible business behavior.
+## Mandatory source of truth and documentation
+- GitHub `main` is the shared source of truth. The product owner reviews committed code/docs with `git pull`.
+- Read `docs/00-documentation-governance.md`, `docs/01-project-overview.md`, the PRD, FRD and all relevant domain documents before implementation.
+- PRD: `docs/02-product-requirements-document.md`.
+- FRD: `docs/03-functional-requirements-specification.md`. Use stable requirement IDs.
+- Decision history: `docs/16-decision-log.md`.
+- Feature status and requirement traceability: `docs/17-feature-status-and-traceability.md`.
+- Open business questions: `docs/14-open-business-decisions.md`.
+- Follow the canonical documentation index and precedence rules in `docs/00-documentation-governance.md`.
+- Do not silently invent, reconcile, infer or change business rules. Mark information as confirmed, proposed, assumed for technical design, or unknown.
+- When the source material is silent or ambiguous, record an open decision and ask the product owner before implementing irreversible or business-critical behavior.
+- Every implementation must trace to approved requirement IDs or an explicitly approved technical task. Unapproved scope is not to be added.
 
 ## Approved architecture
 - Expo + React Native + TypeScript + Expo Router.
@@ -31,20 +38,33 @@ Build an Android-first mobile ERP for a steel/pipe manufacturing operation. iOS 
 - Never ship Supabase service-role or secret keys in the mobile application.
 - Realtime is a notification mechanism, not a consistency or transaction mechanism.
 
-## Engineering workflow
-1. Inspect the existing repository and report its state before changing files.
-2. Propose a small, reviewable implementation plan for each milestone.
-3. Implement only the approved milestone.
-4. Add/modify SQL migrations for every schema change; do not rely on manual dashboard-only schema edits.
-5. Add tests for business rules, authorization and failure cases.
-6. Run TypeScript checks, lint, tests and relevant migration checks. Report commands and actual results; never claim checks passed if not run.
-7. Keep secrets out of source control. Maintain `.env.example` with placeholders only.
-8. Avoid unnecessary dependencies and architectural complexity.
-9. Do not add fake/demo business records to production seed data.
-10. Summarize files changed, decisions, tests, risks and next step at completion.
+## Required engineering workflow
+1. Inspect the current GitHub repository state before changes; do not assume local, uncommitted or previously described files exist remotely.
+2. Identify affected FRD requirement IDs, decision-log entries and current feature status.
+3. State a small implementation plan and call out unknowns/assumptions before work.
+4. Implement only the approved scope.
+5. Add/modify SQL migrations for every schema change; do not rely on manual dashboard-only schema edits.
+6. Add tests for business rules, authorization, concurrency and failure cases appropriate to the feature.
+7. Run TypeScript checks, lint, tests and relevant migration checks when the environment permits. Report exact commands and actual results; never claim checks passed if not run.
+8. Keep secrets out of source control. Maintain `.env.example` with placeholders only.
+9. Avoid unnecessary dependencies and architectural complexity.
+10. Before committing, update PRD/FRD/domain docs, feature traceability and decision log when affected. Update release notes only for a named release.
+11. Review the diff for secrets, undocumented behavior, fabricated requirements and scope creep.
+12. Commit focused changes to GitHub and report commit SHA, changed paths, tests and remaining work.
+
+## Evidence and honesty
+- Never claim a screen, endpoint, migration, policy, test, build or deployment exists without inspecting the repository or executing the relevant check.
+- Never claim tests passed unless their output was observed.
+- Do not treat mock data, TODOs, screenshots, design proposals or local uncommitted changes as implemented/verified functionality.
+- If code and documentation disagree, report the discrepancy and resolve it through an explicit change; do not silently redefine the requirement.
+- A feature is not Verified until acceptance tests pass and evidence is recorded.
+- A commit is not a release. A rendered screen is not a completed feature.
 
 ## Scope exclusions unless approved
 No .NET backend, microservices, Windows/web application, offline-first sync, machine/scale integration, AI forecasting or advanced accounting/purchasing/maintenance modules in the initial scope.
 
+## Supabase approval boundary
+The existing Supabase project is approved for development. Database design and security review are authorized, but applying migrations, changing grants/policies/functions, creating tables/buckets or altering project settings requires explicit product-owner approval.
+
 ## Definition of done
-A feature is not done merely because its screen renders. It must have validated data rules, authorization, error handling, tests, and documented behavior appropriate to its risk.
+A feature is complete only when approved requirements, UI behavior, data contracts, authorization, error handling, tests and documentation agree. Report limitations and unverified items explicitly.
