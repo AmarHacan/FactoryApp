@@ -6,6 +6,8 @@ Every pull request targeting `main`, every push to `main`, and a manually dispat
 
 Workflow: `.github/workflows/android-preview.yml`.
 
+The workflow uses Node.js 22.14.0 and Java 17 for the Android build.
+
 ## What the build proves
 
 A successful run proves that the checked-out source passed the configured lint, TypeScript and Node test commands, that Expo generated the Android native project, and that Gradle assembled a debug APK. The workflow currently uses `npm install` because the committed lockfile is out of sync with `package.json` (the initial `npm ci` attempt identified missing `react-dom`, `expo-linking` and `scheduler` lock entries). A dedicated lockfile refresh is still required; until then, dependency resolution is not fully reproducible between builds.
