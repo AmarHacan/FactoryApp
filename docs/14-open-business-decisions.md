@@ -23,3 +23,8 @@ The supplied guide leaves the following matters for factory confirmation. They m
 - Data retention and export requirements.
 
 Record each decision with owner, date, approved answer and affected requirements/schema/workflows.
+
+## Foundation implementation questions
+
+- **Authentication provisioning:** Decide whether user accounts are provisioned only by administrators, by invitation, or through another controlled process. The initial client exposes sign-in only and does not enable self-registration.
+- **Supabase Auth policy:** Confirm approved sign-in methods, password policy, MFA requirements, session duration and account-recovery process before release.

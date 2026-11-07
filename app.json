@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "FactoryApp",
+    "slug": "factory-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "factoryapp",
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "android": {
+      "package": "com.factoryapp.mobile"
+    }
+  }
+}

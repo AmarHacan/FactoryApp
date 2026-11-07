@@ -7,6 +7,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 **Start here:** [Documentation governance and source-of-truth rules](docs/00-documentation-governance.md)
 
 ### Product definition
+
 - [Product Requirements Document (PRD)](docs/02-product-requirements-document.md)
 - [Functional Requirements Specification (FRD)](docs/03-functional-requirements-specification.md)
 - [Feature status and requirement traceability](docs/17-feature-status-and-traceability.md)
@@ -15,6 +16,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Release notes](docs/18-release-notes.md)
 
 ### Architecture and domain specifications
+
 - [Agent instructions](AGENTS.md)
 - [Project overview](docs/01-project-overview.md)
 - [Functional requirements](docs/02-functional-requirements.md)
@@ -29,22 +31,49 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Security and data integrity](docs/11-security-and-data-integrity.md)
 - [Testing and acceptance criteria](docs/12-testing-and-acceptance-criteria.md)
 - [Development roadmap](docs/13-development-roadmap.md)
-- [Open business decisions](docs/14-open-business-decisions.md)
-- [Database design overview](docs/04-database-design.md)
 - [Detailed database schema specification](docs/16-database-schema-specification.md)
-- [Security and data integrity requirements](docs/11-security-and-data-integrity.md)
 - [Supabase security review](docs/17-supabase-security-review.md)
 - [Deployment and environments](docs/15-deployment-and-environments.md)
-
-## Approved technology direction
-- Expo + React Native + TypeScript + Expo Router
-- Supabase PostgreSQL, Auth and Row Level Security
-- TanStack Query
-- EAS Build
-- GitHub
+- [Initial application foundation](docs/19-initial-application-foundation.md)
 
 ## Current status
-Product governance, PRD, FRD, requirement IDs, feature traceability, decision log, release-note policy, domain specifications, proposed database schema and a read-only Supabase security review are maintained in this repository. The schema is not approved for migration. The existing Supabase project has not been modified. Do not implement unapproved business rules or mark a feature verified without test evidence.
+
+Product governance, PRD, FRD, requirement IDs, traceability, decision history, domain specifications, a proposed database schema and a read-only Supabase security review are maintained in this repository. The Expo application foundation is implemented but not verified on an Android device or against a configured Supabase project. No database schema, migration, RLS policy, or Supabase project setting has been changed.
+
+## Setup
+
+1. Install Node.js 20 LTS or later and npm.
+2. Install dependencies:
+
+   ```sh
+   npm install
+   ```
+
+3. Copy `.env.example` to `.env`, then set development-project values for `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Do not use a service-role key.
+4. Configure the development Supabase project's approved Auth provider and create a controlled test user. The client does not expose self-registration.
+5. Start the development server:
+
+   ```sh
+   npm start
+   ```
+
+## Android device development
+
+1. Install Expo Go on the Android device.
+2. Place the device and development machine on the same network.
+3. Run `npm start`, then scan the QR code in Expo Go. Use `npx expo start --tunnel` when local network discovery is unavailable.
+4. Use `npm run android` to open an emulator or attached Android device.
+
+EAS Build configuration and release processes remain future work; see [deployment and environments](docs/15-deployment-and-environments.md).
+
+## Quality commands
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+```
 
 ## Security
-Copy .env.example to your local environment configuration and fill in development project values. Never commit real credentials. Never include Supabase service-role keys or database passwords in the mobile app.
+
+Copy `.env.example` to your local environment configuration and fill in development values. Never commit real credentials. Never include Supabase service-role keys, database passwords, signing keys, or production data in the mobile app or repository.
