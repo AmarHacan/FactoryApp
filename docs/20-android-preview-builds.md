@@ -6,11 +6,11 @@ Every pull request targeting `main`, every push to `main`, and a manually dispat
 
 Workflow: `.github/workflows/android-preview.yml`.
 
-The workflow uses Node.js 22.14.0 and Java 17 for the Android build.
+The workflow uses Node.js 22.14.0 and Java 17 for the Android build. React Native dependencies are pinned to the Expo SDK 54 compatibility line (React 19.1.0, React Native 0.81.5, and react-native-screens ~4.16.0).
 
 ## What the build proves
 
-A successful run proves that the checked-out source passed the configured lint, TypeScript and Node test commands, that Expo generated the Android native project, and that Gradle assembled a debug APK. The workflow currently uses `npm install` because the committed lockfile is out of sync with `package.json` (the initial `npm ci` attempt identified missing `react-dom`, `expo-linking` and `scheduler` lock entries). A dedicated lockfile refresh is still required; until then, dependency resolution is not fully reproducible between builds.
+A successful run proves that the checked-out source passed the configured lint, TypeScript and Node test commands, that Expo generated the Android native project, and that Gradle assembled a debug APK. The workflow currently uses `npm install` because the committed lockfile has not yet been regenerated after the dependency alignment (the initial `npm ci` attempt identified missing `react-dom`, `expo-linking` and `scheduler` lock entries). CI now runs `npx expo install --check` to reject SDK-incompatible native dependency versions. A committed lockfile refresh remains required before switching back to deterministic `npm ci` installs.
 
 It does **not** prove that the app has been installed on a physical device, that Supabase authentication works, or that factory workflows are implemented. Those require separate runtime and acceptance tests.
 
