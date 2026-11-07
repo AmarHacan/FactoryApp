@@ -1,0 +1,148 @@
+# FactoryApp Functional Requirements Specification (FRD)
+
+**Version:** 0.1 — baseline draft  
+**Status:** Proposed baseline; detailed business rules require review  
+**Requirement statuses:** Proposed unless explicitly marked otherwise in the decision log.
+
+## 1. Requirement conventions
+
+Each requirement has a stable ID. Priority:
+- **P0:** required for safe core operation.
+- **P1:** important initial product capability.
+- **P2:** later enhancement or dependent capability.
+
+Verification:
+- **DB:** database/constraint/RLS test.
+- **API:** integration test through Supabase API/RPC.
+- **UI:** Android workflow test.
+- **E2E:** end-to-end factory scenario.
+
+A requirement marked Proposed is not permission to invent its detailed behavior.
+
+## 2. Authentication and identity
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-AUTH-001 | Users shall authenticate through Supabase Auth. | P0 | API/UI |
+| FR-AUTH-002 | The app shall maintain and restore an authenticated session securely. | P0 | UI |
+| FR-AUTH-003 | Each application user shall have a profile linked to the Auth user ID. | P0 | DB/API |
+| FR-AUTH-004 | Access shall be restricted to active users and authorized site memberships. | P0 | DB |
+| FR-AUTH-005 | Role assignment shall be controlled by a trusted administrative workflow. | P0 | DB/API |
+
+## 3. Master data
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-MD-001 | Authorized users shall maintain material/product records. | P1 | API/UI |
+| FR-MD-002 | Authorized users shall maintain grade records. | P1 | API/UI |
+| FR-MD-003 | Authorized users shall maintain supplier and customer records. | P1 | API/UI |
+| FR-MD-004 | Authorized users shall maintain stock locations. | P1 | API/UI |
+| FR-MD-005 | Master records referenced by posted transactions shall not be hard-deleted. | P0 | DB |
+
+## 4. Receiving
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-REC-001 | Authorized users shall create a receipt with supplier, date and source reference. | P1 | UI/API |
+| FR-REC-002 | Receipt lines shall identify material, grade, received quantity/weight and applicable batch/coil details. | P1 | DB/UI |
+| FR-REC-003 | A posted receipt shall create stock ledger movements atomically. | P0 | DB/E2E |
+| FR-REC-004 | Receipt posting shall be idempotent and safe to retry. | P0 | DB |
+| FR-REC-005 | Receipt and source-batch history shall be auditable. | P0 | DB/API |
+
+## 5. Inventory and stock ledger
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-INV-001 | The system shall maintain an authoritative append-only stock movement ledger. | P0 | DB |
+| FR-INV-002 | Stock shall be traceable by site, location, batch and inventory state as approved. | P0 | DB/API |
+| FR-INV-003 | The system shall display current stock balances derived from posted movements. | P0 | API/UI |
+| FR-INV-004 | Stock quantities shall use KG as the base weight unit and display tonnes by conversion. | P0 | DB/UI |
+| FR-INV-005 | The database shall prevent negative available stock. | P0 | DB |
+| FR-INV-006 | Concurrent postings shall serialize or lock affected stock so balances remain correct. | P0 | DB |
+| FR-INV-007 | Duplicate posting requests shall not create duplicate movements. | P0 | DB/API |
+| FR-INV-008 | Posted movements shall not be edited/deleted; corrections shall use authorized reversals. | P0 | DB |
+| FR-INV-009 | Stock balances shall reconcile to the ledger and be rebuildable. | P0 | DB |
+
+## 6. Production
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-PROD-001 | Authorized users shall create and track production orders. | P1 | API/UI |
+| FR-PROD-002 | Authorized users shall record process runs for configured process stages. | P1 | API/UI |
+| FR-PROD-003 | A process run shall record input batches and input KG. | P0 | DB/UI |
+| FR-PROD-004 | A process run shall record output batches and output KG. | P0 | DB/UI |
+| FR-PROD-005 | Production posting shall atomically consume inputs, create outputs and post stock movements. | P0 | DB |
+| FR-PROD-006 | Production posting shall create genealogy links in the same transaction. | P0 | DB |
+| FR-PROD-007 | Production records shall identify responsible users and timestamps. | P1 | DB/API |
+| FR-PROD-008 | Process loss/variance shall be recorded using approved stage-specific rules. | P0 | DB/UI |
+
+## 7. Batch genealogy
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-GEN-001 | Each traceable coil/batch shall have a stable identity. | P0 | DB |
+| FR-GEN-002 | The system shall support parent-to-child batch relationships for splitting. | P0 | DB |
+| FR-GEN-003 | Multiple parent inputs may be linked to a child only under approved combine rules. | P0 | DB |
+| FR-GEN-004 | Users shall trace finished batches backwards to source receipts/coils. | P1 | API/UI |
+| FR-GEN-005 | Users shall trace source coils forward to derived batches and dispatches. | P1 | API/UI |
+| FR-GEN-006 | Genealogy shall remain auditable after reversals and rework. | P0 | DB |
+
+## 8. Quality control
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-QC-001 | Authorized QC users shall record inspections linked to batches or process runs. | P1 | API/UI |
+| FR-QC-002 | QC results shall record test, measurement, unit, inspector and timestamp as configured. | P1 | DB/UI |
+| FR-QC-003 | Material requiring QC disposition shall not be used/dispatched contrary to its approved state. | P0 | DB |
+| FR-QC-004 | QC hold, release, rejection and partial acceptance behavior shall follow approved policy. | P0 | DB/E2E |
+
+## 9. Wastage and scrap
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-WST-001 | Authorized users shall record wastage against its process and source batch. | P1 | API/UI |
+| FR-WST-002 | Wastage records shall capture KG, reason/category and responsible user. | P1 | DB/UI |
+| FR-WST-003 | Recoverable scrap shall be handled as stock only if approved as such. | P0 | DB |
+| FR-WST-004 | Process loss, scrap and unexplained variance shall remain distinguishable. | P0 | DB |
+
+## 10. Sales and dispatch
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-SAL-001 | Authorized sales users shall create sales orders and lines. | P1 | API/UI |
+| FR-SAL-002 | Sales approvals shall follow the approved authority matrix. | P0 | DB/API |
+| FR-DSP-001 | Authorized users shall prepare dispatches linked to orders and finished batches. | P1 | API/UI |
+| FR-DSP-002 | Dispatch shall capture verified dispatched weight and applicable variance. | P0 | DB/UI |
+| FR-DSP-003 | Dispatch posting shall atomically consume eligible finished stock. | P0 | DB |
+| FR-DSP-004 | Duplicate dispatch posting shall not duplicate stock consumption. | P0 | DB |
+| FR-DSP-005 | Dispatch shall preserve traceability to finished batches and source genealogy. | P0 | DB |
+
+## 11. Reporting and audit
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-RPT-001 | Authorized users shall view stock balances and movement history. | P1 | API/UI |
+| FR-RPT-002 | Authorized users shall view batch genealogy. | P1 | API/UI |
+| FR-RPT-003 | Authorized users shall view production input/output and recorded wastage. | P1 | API/UI |
+| FR-RPT-004 | Authorized users shall view QC, sales and dispatch records within their permissions. | P1 | API/UI |
+| FR-AUD-001 | Sensitive actions shall record actor, action, timestamp and entity reference. | P0 | DB |
+| FR-AUD-002 | Posted transaction history shall remain available after reversal. | P0 | DB/API |
+
+## 12. Non-functional requirements
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| NFR-SEC-001 | Every API-exposed application table shall have RLS enabled and reviewed policies. | P0 | DB |
+| NFR-SEC-002 | Database grants shall follow least privilege independently of RLS. | P0 | DB |
+| NFR-SEC-003 | Service-role/secret keys shall never be embedded in the mobile application. | P0 | Static review |
+| NFR-SEC-004 | Authorization shall not rely on user-editable user_metadata. | P0 | DB/API |
+| NFR-REL-001 | Critical multi-record operations shall be atomic. | P0 | DB |
+| NFR-REL-002 | Posting APIs shall be idempotent. | P0 | DB/API |
+| NFR-REL-003 | Backup and restore procedures shall be tested before production use. | P0 | Operational test |
+| NFR-PERF-001 | List/detail queries shall be paginated and indexed according to observed access patterns. | P1 | Query plan |
+| NFR-UX-001 | Screens shall provide loading, empty, success and actionable error states. | P1 | UI |
+| NFR-UX-002 | Critical actions shall provide clear confirmation and prevent accidental duplicate submission. | P0 | UI/E2E |
+
+## 13. Traceability and change notes
+
+This FRD is a baseline derived from the supplied guide and approved architecture direction. It intentionally does not specify unsupported calculations, tolerances, approval thresholds, exact screen layouts or unconfirmed process routes. Such details must be added as new requirement detail or decision-log entries before implementation.
