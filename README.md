@@ -44,11 +44,11 @@ Product governance, PRD, FRD, requirement IDs, traceability, decision history, d
 
 ## Setup
 
-1. Install Node.js 20 LTS or later and npm.
+1. Install Node.js 22.14 LTS or later and npm.
 2. Install dependencies:
 
    ```sh
-   npm ci
+   npm install
    ```
 
 3. Copy `.env.example` to `.env`, then set development-project values for `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Do not use a service-role key.
