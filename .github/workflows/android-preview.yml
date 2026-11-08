@@ -44,7 +44,7 @@ jobs:
         run: npm test
 
   android-debug-apk:
-    name: Build installable Android debug APK
+    name: Build standalone Android preview APK
     needs: quality
     runs-on: ubuntu-latest
     env:
@@ -77,14 +77,14 @@ jobs:
       - name: Generate native Android project
         run: npx expo prebuild --platform android --non-interactive --no-install
 
-      - name: Assemble debug APK
+      - name: Assemble standalone preview APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleRelease
 
-      - name: Upload installable debug APK
+      - name: Upload standalone preview APK
         uses: actions/upload-artifact@v4
         with:
-          name: factoryapp-android-debug-${{ github.run_number }}-${{ github.sha }}
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: factoryapp-android-preview-${{ github.run_number }}-${{ github.sha }}
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
