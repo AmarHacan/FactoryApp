@@ -49,7 +49,7 @@ export class SupabaseReceivingRepository implements ReceivingRepository {
     const { data, error } = await supabase
       .from('receiving_drafts')
       .insert({
-        coil_id: draft.coilId,
+        ...(draft.coilIdSource === 'user' ? { coil_id: draft.coilId } : {}),
         coil_id_source: draft.coilIdSource,
         thickness_mm: draft.thicknessMm,
         width_mm: draft.widthMm,
