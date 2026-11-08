@@ -10,10 +10,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: android-preview-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   quality:
     name: Quality checks
@@ -45,6 +41,8 @@ jobs:
 
   android-debug-apk:
     name: Build standalone Android preview APK
+    # APKs are produced only for pushes to main (including merged PRs).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: quality
     runs-on: ubuntu-latest
     env:
