@@ -190,7 +190,7 @@ export default function ReceivingScreen() {
         <Card key={draft.id} mode="outlined" style={styles.draftCard}>
           <Card.Content style={styles.draftContent}>
             <Text variant="titleSmall">{draft.id}</Text>
-            <Text variant="bodyMedium}>{draft.thicknessMm} mm thick · {draft.widthMm} mm wide · {draft.weightKg} kg</Text>
+            <Text variant="bodyMedium">{draft.thicknessMm} mm thick · {draft.widthMm} mm wide · {draft.weightKg} kg</Text>
             <Text variant="bodySmall" style={styles.helper}>Entry date: {draft.entryDate}</Text>
           </Card.Content>
         </Card>
