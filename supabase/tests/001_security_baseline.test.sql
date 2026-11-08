@@ -31,9 +31,17 @@ select ok(
 );
 
 select ok(
-  not has_table_privilege('anon', 'public', 'SELECT')
-  or not has_table_privilege('authenticated', 'public', 'SELECT'),
-  'client roles do not receive broad default table access through this baseline'
+  not exists (
+    select 1
+    from pg_default_acl d
+    cross join lateral aclexplode(d.defaclacl) acl
+    where d.defaclrole = 'postgres'::regrole
+      and d.defaclnamespace = 'public'::regnamespace
+      and d.defaclobjtype in ('r', 'S')
+      and acl.grantee in ('anon'::regrole, 'authenticated'::regrole)
+      and acl.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'USAGE')
+  ),
+  'anon and authenticated have no broad default table or sequence privileges'
 );
 
 select * from finish();
