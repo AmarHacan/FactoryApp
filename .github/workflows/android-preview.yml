@@ -24,8 +24,10 @@ jobs:
           node-version: 22.14.0
           cache: npm
 
-      - name: Regenerate lockfile from the committed package manifest
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Regenerate a clean lockfile from the committed package manifest
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
       - name: Install dependencies from the regenerated lockfile
         run: npm ci --no-audit --no-fund
@@ -123,8 +125,10 @@ jobs:
       # GitHub's ubuntu-latest runner image already includes the Android SDK.
       # Avoid android-actions/setup-android here: its default setup attempts to
       # install the retired SDK package named "tools".
-      - name: Regenerate lockfile from the committed package manifest
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Regenerate a clean lockfile from the committed package manifest
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
       - name: Install dependencies from the regenerated lockfile
         run: npm ci --no-audit --no-fund
