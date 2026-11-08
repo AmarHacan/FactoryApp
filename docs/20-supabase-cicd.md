@@ -1,0 +1,52 @@
+# Supabase CI/CD and migration workflow
+
+## Source of truth
+
+The Git repository is the source of truth for the Supabase schema. Every schema change is represented by a timestamped SQL migration under `supabase/migrations/`. App code and the migration it depends on are reviewed together.
+
+Never edit an already-applied migration. Add a forward migration instead.
+
+## Pull request validation
+
+`.github/workflows/supabase-migrations.yml` starts a clean local Supabase stack, applies all migrations, runs database lint, and executes pgTAP tests under `supabase/tests/`. The validation job does not connect to or modify the hosted development project.
+
+## Development deployment
+
+The deployment job is manual-only, runs only from `main`, and uses the protected GitHub Environment named `development`.
+
+Configure GitHub repository settings:
+
+- Settings → Environments → create `development`.
+- Require a reviewer for deployments.
+- Add environment secret `SUPABASE_ACCESS_TOKEN`.
+- Add environment secret `SUPABASE_DB_PASSWORD`.
+- Add environment variable `SUPABASE_PROJECT_REF` with the development project ref.
+
+The workflow links the development project, previews pending migrations with `supabase db push --dry-run`, then applies them. No production deployment is configured.
+
+## Local developer workflow
+
+```bash
+npx supabase init                 # only if supabase/config.toml is absent
+npx supabase start
+npx supabase migration new descriptive_change_name
+# edit generated SQL
+npx supabase db reset             # local database only
+npx supabase db lint --fail-on error
+npx supabase test db
+```
+
+## Safety
+
+- Never run `db reset` against a hosted project.
+- Never rewrite or delete an applied migration.
+- Prefer additive changes (expand → deploy app → contract in a later migration).
+- Destructive migrations require a verified backup/restore plan.
+- Keep production in a separate Supabase project and protected GitHub Environment.
+- A passing migration job does not replace RLS, authorization, concurrency, integration or recovery tests.
+
+## Current security baseline
+
+The first migration removes client EXECUTE on the Supabase-managed `public.rls_auto_enable()` SECURITY DEFINER event-trigger function while preserving its `ensure_rls` event trigger. It also removes implicit client grants from future `postgres`-created objects in `public` and creates a restricted `private` schema.
+
+Business tables and their exact grants/RLS policies must be introduced with their respective feature migrations. This baseline does not make domain schema decisions.
