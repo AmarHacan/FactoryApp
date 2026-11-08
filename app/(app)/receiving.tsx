@@ -97,7 +97,7 @@ export default function ReceivingScreen() {
     }
 
     try {
-      await createDraftMutation.mutateAsync({
+      const savedDraft = await createDraftMutation.mutateAsync({
         coilId: coilReference.trim(),
         coilIdSource: isCustomCoilReference ? 'user' : 'system',
         thicknessMm,
@@ -108,7 +108,7 @@ export default function ReceivingScreen() {
         biltyNumber: biltyNumber.trim() || null,
         certificationReference: certificationReference.trim() || null,
       });
-      setNotice(`${coilReference.trim()} saved to receiving drafts.`);
+      setNotice(`${savedDraft.coilId} saved to receiving drafts.`);
       resetForm();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unable to save this receiving draft.';
@@ -172,7 +172,7 @@ export default function ReceivingScreen() {
           ) : drafts.some((draft) => draft.id.trim().toLocaleLowerCase() === coilReference.trim().toLocaleLowerCase()) ? (
             <Text variant="bodySmall" style={styles.validation}>This ID is already used in receiving drafts.</Text>
           ) : null}
-          <Text variant="bodySmall" style={styles.helper}>You can enter your own text-based ID or generate one automatically. Coil IDs are checked case-insensitively by the database across all receiving drafts.</Text>
+          <Text variant="bodySmall" style={styles.helper}>You can enter your own text-based ID or generate one automatically. User-entered IDs are checked case-insensitively by the database. System IDs are finalized by the database when saved.</Text>
         </Card.Content>
       </Card>
 
