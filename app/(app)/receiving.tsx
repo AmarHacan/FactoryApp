@@ -71,7 +71,7 @@ export default function ReceivingScreen() {
     const values = [thicknessMm, widthMm, weightKg];
     const normalizedReference = coilReference.trim().toLocaleLowerCase();
     const isUniqueInSession = normalizedReference.length > 0
-      && !drafts.some((draft) => draft.id.trim().toLocaleLowerCase() === normalizedReference);
+      && !drafts.some((draft) => draft.coilId.trim().toLocaleLowerCase() === normalizedReference);
     return values.every((value) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0)
       && isValidCalendarDate(entryDate)
       && isUniqueInSession;
@@ -91,7 +91,7 @@ export default function ReceivingScreen() {
 
   async function saveDraft() {
     if (!canSubmit) {
-      const duplicate = drafts.some((draft) => draft.id.trim().toLocaleLowerCase() === coilReference.trim().toLocaleLowerCase());
+      const duplicate = drafts.some((draft) => draft.coilId.trim().toLocaleLowerCase() === coilReference.trim().toLocaleLowerCase());
       setNotice(duplicate ? 'This coil ID is already used in receiving drafts.' : 'Enter a unique coil ID, positive measurements and a valid calendar date.');
       return;
     }
@@ -169,7 +169,7 @@ export default function ReceivingScreen() {
           </Button>
           {coilReference.trim().length === 0 ? (
             <Text variant="bodySmall" style={styles.validation}>A coil ID is required.</Text>
-          ) : drafts.some((draft) => draft.id.trim().toLocaleLowerCase() === coilReference.trim().toLocaleLowerCase()) ? (
+          ) : drafts.some((draft) => draft.coilId.trim().toLocaleLowerCase() === coilReference.trim().toLocaleLowerCase()) ? (
             <Text variant="bodySmall" style={styles.validation}>This ID is already used in receiving drafts.</Text>
           ) : null}
           <Text variant="bodySmall" style={styles.helper}>You can enter your own text-based ID or generate one automatically. User-entered IDs are checked case-insensitively by the database. System IDs are finalized by the database when saved.</Text>
@@ -217,7 +217,7 @@ export default function ReceivingScreen() {
       </Button>
 
       <View style={styles.draftsHeader}>
-        <Text variant="titleMedium" style={styles.sectionTitle}>Drafts in this session</Text>
+        <Text variant="titleMedium" style={styles.sectionTitle}>Saved receiving drafts</Text>
         <Chip compact>{drafts.length}</Chip>
       </View>
       {isLoading ? (
@@ -227,13 +227,13 @@ export default function ReceivingScreen() {
       ) : drafts.length === 0 ? (
         <Card mode="outlined">
           <Card.Content>
-            <Text variant="bodyMedium" style={styles.empty}>No drafts added in this session.</Text>
+            <Text variant="bodyMedium" style={styles.empty}>No receiving drafts saved yet.</Text>
           </Card.Content>
         </Card>
       ) : drafts.map((draft) => (
         <Card key={draft.id} mode="outlined" style={styles.draftCard}>
           <Card.Content style={styles.draftContent}>
-            <Text variant="titleSmall">{draft.id}</Text>
+            <Text variant="titleSmall">{draft.coilId}</Text>
             <Text variant="bodyMedium">{draft.thicknessMm} mm thick · {draft.widthMm} mm wide · {draft.weightKg} kg</Text>
             <Text variant="bodySmall" style={styles.helper}>Entry date: {draft.entryDate}</Text>
           </Card.Content>
