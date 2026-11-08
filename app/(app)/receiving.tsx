@@ -1,17 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Banner, Button, Card, Chip, Divider, Snackbar, Text, TextInput } from 'react-native-paper';
-
-type CoilDraft = {
-  id: string;
-  thicknessMm: string;
-  widthMm: string;
-  weightKg: string;
-  entryDate: string;
-  source: string;
-  biltyNumber: string;
-  certificationReference: string;
-};
+import { ActivityIndicator, Banner, Button, Card, Chip, Divider, Snackbar, Text, TextInput } from 'react-native-paper';
+import { useCreateReceivingDraft, useReceivingDrafts } from '@/src/features/receiving/hooks/use-receiving-drafts';
+import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
+import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
 
 function isValidCalendarDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -61,6 +53,9 @@ function MeasurementField({
 }
 
 export default function ReceivingScreen() {
+  const receivingService = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
+  const { data: drafts = [], isLoading, isError, refetch } = useReceivingDrafts(receivingService);
+  const createDraftMutation = useCreateReceivingDraft(receivingService);
   const [coilReference, setCoilReference] = useState(createDraftReference);
   const [isCustomCoilReference, setIsCustomCoilReference] = useState(false);
   const [thicknessMm, setThicknessMm] = useState('');
@@ -70,7 +65,6 @@ export default function ReceivingScreen() {
   const [source, setSource] = useState('');
   const [biltyNumber, setBiltyNumber] = useState('');
   const [certificationReference, setCertificationReference] = useState('');
-  const [drafts, setDrafts] = useState<CoilDraft[]>([]);
   const [notice, setNotice] = useState('');
 
   const canSubmit = useMemo(() => {
@@ -95,26 +89,33 @@ export default function ReceivingScreen() {
     setCertificationReference('');
   }
 
-  function saveDraft() {
+  async function saveDraft() {
     if (!canSubmit) {
       const duplicate = drafts.some((draft) => draft.id.trim().toLocaleLowerCase() === coilReference.trim().toLocaleLowerCase());
-      setNotice(duplicate ? 'This coil ID is already used in the current session.' : 'Enter a unique coil ID, positive measurements and a valid calendar date.');
+      setNotice(duplicate ? 'This coil ID is already used in receiving drafts.' : 'Enter a unique coil ID, positive measurements and a valid calendar date.');
       return;
     }
 
-    const draft: CoilDraft = {
-      id: coilReference.trim(),
-      thicknessMm,
-      widthMm,
-      weightKg,
-      entryDate,
-      source,
-      biltyNumber,
-      certificationReference,
-    };
-    setDrafts((current) => [draft, ...current]);
-    setNotice(`${coilReference.trim()} added to this session only. It has not been saved to Supabase.`);
-    resetForm();
+    try {
+      await createDraftMutation.mutateAsync({
+        coilId: coilReference.trim(),
+        coilIdSource: isCustomCoilReference ? 'user' : 'system',
+        thicknessMm,
+        widthMm,
+        weightKg,
+        entryDate,
+        source: source.trim() || null,
+        biltyNumber: biltyNumber.trim() || null,
+        certificationReference: certificationReference.trim() || null,
+      });
+      setNotice(`${coilReference.trim()} saved to receiving drafts.`);
+      resetForm();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to save this receiving draft.';
+      setNotice(message.includes('receiving_drafts_coil_id_ci_uidx')
+        ? 'This coil ID already exists. Enter a different ID.'
+        : message);
+    }
   }
 
   return (
@@ -129,7 +130,7 @@ export default function ReceivingScreen() {
         icon="information-outline"
         style={styles.banner}
       >
-        Preview only: drafts remain in this screen&apos;s memory. Cloud saving and stock posting are not enabled.
+        Drafts are saved to the cloud. Stock posting remains a separate workflow.
       </Banner>
 
       <Card mode="outlined" style={styles.referenceCard}>
@@ -169,9 +170,9 @@ export default function ReceivingScreen() {
           {coilReference.trim().length === 0 ? (
             <Text variant="bodySmall" style={styles.validation}>A coil ID is required.</Text>
           ) : drafts.some((draft) => draft.id.trim().toLocaleLowerCase() === coilReference.trim().toLocaleLowerCase()) ? (
-            <Text variant="bodySmall" style={styles.validation}>This ID is already used in the current session.</Text>
+            <Text variant="bodySmall" style={styles.validation}>This ID is already used in receiving drafts.</Text>
           ) : null}
-          <Text variant="bodySmall" style={styles.helper}>You can enter your own text-based ID or generate one automatically. This preview checks duplicates only within this session; permanent uniqueness will be enforced when server-side receiving is implemented.</Text>
+          <Text variant="bodySmall" style={styles.helper}>You can enter your own text-based ID or generate one automatically. Coil IDs are checked case-insensitively by the database across all receiving drafts.</Text>
         </Card.Content>
       </Card>
 
@@ -205,21 +206,25 @@ export default function ReceivingScreen() {
 
       <Button
         accessibilityLabel="Add receiving draft"
-        disabled={!canSubmit}
+        disabled={!canSubmit || createDraftMutation.isPending}
         icon="plus-circle-outline"
         mode="contained"
-        onPress={saveDraft}
+        onPress={() => void saveDraft()}
         style={styles.submitButton}
         contentStyle={styles.submitContent}
       >
-        Add receiving draft
+        {createDraftMutation.isPending ? 'Saving…' : 'Save receiving draft'}
       </Button>
 
       <View style={styles.draftsHeader}>
         <Text variant="titleMedium" style={styles.sectionTitle}>Drafts in this session</Text>
         <Chip compact>{drafts.length}</Chip>
       </View>
-      {drafts.length === 0 ? (
+      {isLoading ? (
+        <ActivityIndicator accessibilityLabel="Loading receiving drafts" />
+      ) : isError ? (
+        <Card mode="outlined"><Card.Content><Text variant="bodyMedium">Unable to load receiving drafts.</Text><Button onPress={() => void refetch()}>Retry</Button></Card.Content></Card>
+      ) : drafts.length === 0 ? (
         <Card mode="outlined">
           <Card.Content>
             <Text variant="bodyMedium" style={styles.empty}>No drafts added in this session.</Text>
