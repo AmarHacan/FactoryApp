@@ -24,8 +24,19 @@ jobs:
           node-version: 22.14.0
           cache: npm
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Regenerate lockfile from the committed package manifest
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install dependencies from the regenerated lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Preserve regenerated lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Verify Expo SDK dependency compatibility
         run: npx expo install --check
@@ -69,13 +80,49 @@ jobs:
       # GitHub's ubuntu-latest runner image already includes the Android SDK.
       # Avoid android-actions/setup-android here: its default setup attempts to
       # install the retired SDK package named "tools".
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Regenerate lockfile from the committed package manifest
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install dependencies from the regenerated lockfile
+        run: npm ci --no-audit --no-fund
 
       - name: Generate native Android project
         env:
           CI: "1"
         run: npx expo prebuild --platform android --no-install
+
+      # Capture the exact native-module metadata consumed by the Expo Gradle plugin.
+      # The previous failure was a missing publication.version at modules[4].projects[0].
+      - name: Diagnose Android Expo autolinking metadata
+        working-directory: .
+        run: |
+          npx expo-modules-autolinking resolve --platform android --json > autolinking-android.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const result = JSON.parse(fs.readFileSync('autolinking-android.json', 'utf8'));
+          for (const [moduleIndex, module] of (result.modules ?? []).entries()) {
+            for (const [projectIndex, project] of (module.projects ?? []).entries()) {
+              const publication = project.publication;
+              console.log(JSON.stringify({
+                moduleIndex,
+                packageName: module.packageName ?? module.name ?? module.path,
+                projectIndex,
+                projectName: project.name,
+                publication: publication ?? null,
+                missingPublicationVersion: Boolean(publication && !publication.version),
+              }));
+            }
+          }
+          NODE
+
+      - name: Preserve autolinking diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-autolinking-diagnostics
+          path: autolinking-android.json
+          if-no-files-found: warn
+          retention-days: 7
 
       # Gradle wrapper defaults to a 10-second download timeout. Expo generates
       # this file during prebuild, so increase the timeout before invoking it.
