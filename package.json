@@ -25,7 +25,8 @@
     "expo-linking": "~8.0.12",
     "react-dom": "19.1.0",
     "@expo/vector-icons": "^15.0.3",
-    "react-native-paper": "^5.14.5"
+    "react-native-paper": "^5.14.5",
+    "expo-font": "~14.0.12"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
