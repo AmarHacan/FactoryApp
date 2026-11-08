@@ -1,6 +1,6 @@
 # FactoryApp Feature Status and Traceability Register
 
-**Last reviewed:** 2026-11-07  
+**Last reviewed:** 2026-11-08  
 **Rule:** Status reflects inspected and verified repository evidence, not intention or UI appearance.
 
 ## Status definitions
@@ -14,7 +14,7 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Authentication foundation | FR-AUTH-001–002; NFR-SEC-003 | Implemented (not verified) | Password sign-in, session restoration, sign-out and route protection: app/(auth)/sign-in.tsx, src/features/auth/auth-provider.tsx, src/lib/supabase.ts, src/lib/secure-storage.ts, app/_layout.tsx, app/(app)/settings.tsx and app/index.tsx. Supabase session persistence uses Expo SecureStore. Auth initialization race and sign-in submission cleanup addressed. Android/Supabase runtime verification remains outstanding. |
 | User/site/role administration | FR-AUTH-003–005, NFR-SEC-004 | Proposed | Requires approved identity model and provisioning workflow. |
 | Master data | FR-MD-001–005 | Proposed | No committed implementation evidence reviewed in this register. |
-| Receiving | FR-REC-001–008 | Approved (requirements baseline only) | Coil receiving fields and optional references are specified in FRD and docs/19. No receiving UI, schema or posting implementation exists. |
+| Receiving | FR-REC-001–008 | In progress | `app/(app)/receiving.tsx` provides a mobile draft form with auto-generated temporary preview reference, required measurements/date, optional source references and session-only draft list. It does not persist data, create stock or post receipts. Supabase schema/RLS/posting remain unimplemented and require separate approval. |
 | Inventory ledger | FR-INV-001–009 | Proposed | Critical database posting design and concurrency tests required. |
 | Production workflow baseline | FR-PROD-001–016 | Approved (requirements baseline only) | Six-stage route, stage fields and open decisions documented in docs/19 and docs/06. No production UI, schema, RPC or posting implementation exists. |
 | Batch genealogy | FR-GEN-001–008 | Approved (requirements baseline only) | Parent/root lineage and one-to-many split requirements documented in docs/07 and docs/19. No genealogy implementation exists. |
@@ -28,4 +28,4 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 
 ## Important limitation
 
-The authentication client foundation is implemented, but not Verified: it has not been exercised against a configured Supabase development project or Android device. No database-backed profiles, site memberships, roles, RLS policies or authorization controls exist yet. No Supabase project changes or migrations were made.
+The authentication client foundation has been exercised by the product owner on an Android device against the configured Supabase project: sign-in, sign-out and session restoration after app restart were reported successful. Database-backed profiles, site memberships, roles, RLS policies and authorization controls are not yet implemented. No Supabase project changes or migrations were made.
