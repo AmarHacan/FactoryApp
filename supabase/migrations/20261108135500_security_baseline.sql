@@ -5,10 +5,16 @@
 
 begin;
 
--- The Supabase-managed event trigger must remain active: it enables RLS on
--- newly-created public tables. Clients do not need to invoke its function.
-revoke execute on function public.rls_auto_enable()
-  from public, anon, authenticated, service_role;
+-- Hosted projects may already have the FactoryApp/Supabase-managed automatic
+-- RLS event trigger, while a clean local Supabase stack does not. If present,
+-- preserve the trigger and remove only client RPC execution on its function.
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    execute 'revoke execute on function public.rls_auto_enable() from public, anon, authenticated, service_role';
+  end if;
+end
+$$;
 
 -- Migrations are applied as postgres. Remove implicit client privileges from
 -- objects that this role creates in the exposed public schema.
