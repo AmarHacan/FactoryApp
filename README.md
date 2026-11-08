@@ -40,7 +40,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 
 ## Current status
 
-Product governance, PRD, FRD, requirement IDs, traceability, decision history, domain specifications, a proposed database schema and a read-only Supabase security review are maintained in this repository. The Expo application foundation is implemented but not yet runtime-verified on an Android device or against the development Supabase project. No database schema, migration, RLS policy, or Supabase project setting has been changed.
+Product governance, PRD, FRD, requirement IDs, traceability, decision history and domain specifications are maintained in this repository. The Supabase security baseline and owner-scoped receiving-drafts schema have been applied to the development project and are versioned in GitHub migrations. Receiving drafts now persist through Supabase; they do not post stock. Broader site/role authorization, inventory ledger and production schema remain pending. Android runtime verification and migration CI are still outstanding.
 
 ## Setup
 

@@ -1,6 +1,6 @@
 # Supabase Security Review — FactoryApp Development Project
 
-**Status:** Read-only review completed; remediation proposed, not applied  
+**Status:** Initial security baseline applied to development; remaining recommendations are not yet applied  
 **Project:** `ttawlhviacvivdwhcuzb`  
 **Region:** `ap-south-1`  
 **PostgreSQL:** 17.11  
@@ -48,7 +48,7 @@ Platform-managed schemas such as `auth`, `storage`, `realtime` and `vault` exist
 4. For public tables, enable RLS in the migration and add explicit policies before granting access.
 5. Test using actual `anon`, `authenticated` and privileged roles; do not infer security from dashboard visibility alone.
 
-The exact SQL and owner/role scope must be validated against the current ACLs immediately before the first migration.
+The initial migration has removed the postgres-created public-schema defaults for client roles and created the restricted private schema. Recheck owner/role scope and actual ACLs before each future migration that adds exposed objects.
 
 ### F-02 — SECURITY DEFINER event-trigger function has client EXECUTE grants
 
@@ -162,4 +162,4 @@ SECURITY DEFINER should be used only where necessary to perform controlled write
 
 ## 8. Approval boundary
 
-This review proposes a remediation plan only. No changes have been made to the Supabase project. The first migration remains blocked pending review of this design, confirmation of key factory decisions and explicit approval to apply schema/security changes.
+The initial security baseline and receiving-draft schema have been applied to the development project. Remaining domain schema changes (inventory, production, QC, scrap, sales and dispatch) remain gated on unresolved factory decisions and explicit approval. The Auth leaked-password-protection advisor warning remains outstanding and is a dashboard Auth setting, not a database migration.

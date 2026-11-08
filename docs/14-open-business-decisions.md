@@ -38,7 +38,11 @@ The six-stage route and the field requirements explicitly listed in `docs/19-coi
 - Backup frequency, retention, recovery point and recovery time objectives.
 - Data retention and export requirements.
 
-## 4. Foundation implementation questions
+## 4. Receiving access policy (deferred)
+
+- Confirm whether receiving drafts are visible to all active members of a factory site or restricted by role (for example Store Keeper and Manager). Current implementation uses creator-only RLS as a safe interim boundary. Do not broaden access until the site membership and role model is approved.
+
+## 5. Foundation implementation questions
 
 - **Authentication provisioning:** Decide whether user accounts are provisioned only by administrators, by invitation, or through another controlled process. The initial client exposes sign-in only and does not enable self-registration.
 - **Supabase Auth policy:** Confirm approved sign-in methods, password policy, MFA requirements, session duration and account-recovery process before release.

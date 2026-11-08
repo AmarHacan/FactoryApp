@@ -60,4 +60,4 @@ Subscribe only to relevant changes and user scopes. Do not broadcast every table
 Free-tier infrastructure is suitable for learning and limited pilot validation, not a production uptime guarantee. Before factory-wide reliance, define backup frequency, point-in-time recovery needs, restore objectives, monitoring and support expectations.
 
 ## Implementation boundary
-Receiving domain types, validation, a repository contract, a service and TanStack Query hooks establish the first reusable application boundary. The concrete Supabase repository and durable receiving drafts remain gated on the separately approved database schema/RLS migration. This foundation does not apply a migration.
+Receiving domain types, validation, a repository contract, a service and TanStack Query hooks establish the first reusable application boundary. The concrete Supabase receiving repository now persists unposted drafts against `public.receiving_drafts`; database RLS is the authoritative creator-only boundary pending the site/role permission model. This adapter does not post receipts, create batches or move stock.
