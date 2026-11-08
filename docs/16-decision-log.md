@@ -27,7 +27,7 @@ This log records decisions that constrain product behavior or architecture. Do n
 | DEC-013 | Store Supabase authentication session credentials using Expo SecureStore on supported native platforms. | Confirmed | Product owner approved implementation; OS-backed local credential storage does not replace RLS or server-side authorization. |
 | DEC-014 | The baseline coil-to-pipe route is receiving → big slitting → acid pickling/washing → cold rolling → small slitting → pipe making, with the field requirements recorded in docs/19. | Confirmed | Product-owner workflow description, 2026-11-07. Specific mass-balance, QC, remnant, serialisation and exception rules remain open; this decision does not authorize database migrations. |
 
-| DEC-015 | New received coils use an automatically generated coil identifier. The permanent identifier format and authoritative uniqueness mechanism remain to be defined before database-backed creation. | Confirmed | Product-owner instruction, 2026-11-08. Preview UI uses a temporary client-generated draft reference only; it is not the permanent coil ID. |
+| DEC-015 | A received coil may use either a user-entered text identifier or an automatically generated identifier. The permanent identifier format, collision policy and authoritative uniqueness mechanism remain to be defined before database-backed creation. | Confirmed | Product-owner instructions, 2026-11-08. Preview UI supports editable text IDs and temporary auto-generated draft IDs; uniqueness is checked only within the current session and is not authoritative. |
 
 ## Proposed decisions — awaiting approval
 
