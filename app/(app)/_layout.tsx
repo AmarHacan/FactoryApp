@@ -32,6 +32,7 @@ export default function AppLayout() {
       <Tabs.Screen
         name="receiving"
         options={{
+          href: null,
           title: 'Receiving',
           tabBarIcon: ({ color, size, focused }) => (
             <MaterialCommunityIcons name={focused ? 'package-variant-closed' : 'package-variant'} color={color} size={size} />
