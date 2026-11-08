@@ -1,14 +1,6 @@
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Banner, Button, Card, Chip, Divider, Snackbar, Text, TextInput } from 'react-native-paper';
 
 type CoilDraft = {
   id: string;
@@ -22,7 +14,7 @@ type CoilDraft = {
 };
 
 function isValidCalendarDate(value: string) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
   if (!match) return false;
 
   const year = Number(match[1]);
@@ -43,32 +35,28 @@ function createDraftReference() {
   return `DRAFT-COIL-${timePart}-${randomPart}`;
 }
 
-function Field({
+function MeasurementField({
   label,
   value,
   onChangeText,
   placeholder,
-  keyboardType,
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   placeholder: string;
-  keyboardType?: 'default' | 'numeric' | 'decimal-pad';
 }) {
   return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        keyboardType={keyboardType ?? 'default'}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor="#8A929E"
-        style={styles.input}
-        value={value}
-      />
-    </View>
+    <TextInput
+      accessibilityLabel={label}
+      keyboardType="decimal-pad"
+      label={label}
+      mode="outlined"
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      style={styles.input}
+      value={value}
+    />
   );
 }
 
@@ -82,11 +70,12 @@ export default function ReceivingScreen() {
   const [biltyNumber, setBiltyNumber] = useState('');
   const [certificationReference, setCertificationReference] = useState('');
   const [drafts, setDrafts] = useState<CoilDraft[]>([]);
+  const [notice, setNotice] = useState('');
 
   const canSubmit = useMemo(() => {
     const values = [thicknessMm, widthMm, weightKg];
     return values.every((value) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0)
-      && /^\d{4}-\d{2}-\d{2}$/.test(entryDate);
+      && isValidCalendarDate(entryDate);
   }, [entryDate, thicknessMm, weightKg, widthMm]);
 
   function resetForm() {
@@ -102,7 +91,7 @@ export default function ReceivingScreen() {
 
   function saveDraft() {
     if (!canSubmit) {
-      Alert.alert('Check required fields', 'Enter positive numeric thickness, width and weight, plus the entry date.');
+      setNotice('Enter positive measurements and a valid calendar date.');
       return;
     }
 
@@ -117,82 +106,122 @@ export default function ReceivingScreen() {
       certificationReference,
     };
     setDrafts((current) => [draft, ...current]);
-    Alert.alert('Draft added', `${coilReference} was added to this screen's temporary draft list. It has not been saved to Supabase.`);
+    setNotice(`${coilReference} added to this session only. It has not been saved to Supabase.`);
     resetForm();
   }
 
   return (
-    <SafeAreaView style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Raw Coil Receiving</Text>
-        <Text style={styles.subtitle}>Capture a newly received raw coil.</Text>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={styles.intro}>
+        <Text variant="titleLarge" style={styles.heading}>Raw coil receiving</Text>
+        <Text variant="bodyMedium" style={styles.subtitle}>Capture the measurements and delivery references for an incoming coil.</Text>
+      </View>
 
-        <View style={styles.notice}>
-          <Text style={styles.noticeTitle}>Preview milestone</Text>
-          <Text style={styles.noticeText}>Drafts are held temporarily on this screen only. Cloud saving and stock posting are not enabled yet.</Text>
-        </View>
+      <Banner
+        visible
+        icon="information-outline"
+        style={styles.banner}
+      >
+        Preview only: drafts remain in this screen's memory. Cloud saving and stock posting are not enabled.
+      </Banner>
 
-        <View style={styles.referenceCard}>
-          <Text style={styles.label}>Auto-generated coil reference</Text>
-          <Text selectable style={styles.reference}>{coilReference}</Text>
-          <Text style={styles.helper}>Temporary preview reference. The permanent numbering format will be confirmed before database implementation.</Text>
-        </View>
-
-        <Text style={styles.sectionTitle}>Required measurements</Text>
-        <Field label="Thickness (mm) *" value={thicknessMm} onChangeText={setThicknessMm} placeholder="e.g. 3.00" keyboardType="decimal-pad" />
-        <Field label="Width (mm) *" value={widthMm} onChangeText={setWidthMm} placeholder="e.g. 1210" keyboardType="decimal-pad" />
-        <Field label="Coil weight (kg) *" value={weightKg} onChangeText={setWeightKg} placeholder="Enter measured weight in kg" keyboardType="decimal-pad" />
-        <Field label="Entry date (YYYY-MM-DD) *" value={entryDate} onChangeText={setEntryDate} placeholder="YYYY-MM-DD" />
-
-        <Text style={styles.sectionTitle}>Optional references</Text>
-        <Field label="Source" value={source} onChangeText={setSource} placeholder="Supplier / origin reference" />
-        <Field label="Bilty / delivery document number" value={biltyNumber} onChangeText={setBiltyNumber} placeholder="Enter document number" />
-        <Field label="Coil certification reference" value={certificationReference} onChangeText={setCertificationReference} placeholder="Enter certificate reference" />
-
-        <Pressable accessibilityRole="button" onPress={saveDraft} style={[styles.primaryButton, !canSubmit && styles.disabledButton]}>
-          <Text style={styles.primaryButtonText}>Add receiving draft</Text>
-        </Pressable>
-
-        <View style={styles.draftsHeader}>
-          <Text style={styles.sectionTitle}>Drafts in this session</Text>
-          <Text style={styles.count}>{drafts.length}</Text>
-        </View>
-        {drafts.length === 0 ? (
-          <Text style={styles.empty}>No drafts added in this session.</Text>
-        ) : drafts.map((draft) => (
-          <View key={draft.id} style={styles.draftCard}>
-            <Text style={styles.draftId}>{draft.id}</Text>
-            <Text style={styles.draftDetails}>{draft.thicknessMm} mm thick · {draft.widthMm} mm wide · {draft.weightKg} kg</Text>
-            <Text style={styles.helper}>Entry date: {draft.entryDate}</Text>
+      <Card mode="outlined" style={styles.referenceCard}>
+        <Card.Content style={styles.referenceContent}>
+          <View style={styles.referenceHeading}>
+            <Text variant="labelLarge">Temporary coil reference</Text>
+            <Chip compact icon="autorenew">Auto-generated</Chip>
           </View>
-        ))}
-      </ScrollView>
-    </SafeAreaView>
+          <Text selectable variant="titleMedium" style={styles.reference}>{coilReference}</Text>
+          <Text variant="bodySmall" style={styles.helper}>Permanent numbering format will be confirmed before database implementation.</Text>
+        </Card.Content>
+      </Card>
+
+      <View style={styles.section}>
+        <Text variant="titleMedium" style={styles.sectionTitle}>Required measurements</Text>
+        <MeasurementField label="Thickness (mm) *" value={thicknessMm} onChangeText={setThicknessMm} placeholder="e.g. 3.00" />
+        <MeasurementField label="Width (mm) *" value={widthMm} onChangeText={setWidthMm} placeholder="e.g. 1210" />
+        <MeasurementField label="Coil weight (kg) *" value={weightKg} onChangeText={setWeightKg} placeholder="Enter measured weight in kg" />
+        <TextInput
+          accessibilityLabel="Entry date"
+          label="Entry date (YYYY-MM-DD) *"
+          mode="outlined"
+          onChangeText={setEntryDate}
+          placeholder="YYYY-MM-DD"
+          style={styles.input}
+          value={entryDate}
+        />
+        {!isValidCalendarDate(entryDate) ? (
+          <Text variant="bodySmall" style={styles.validation}>Enter a real date in YYYY-MM-DD format.</Text>
+        ) : null}
+      </View>
+
+      <Divider />
+
+      <View style={styles.section}>
+        <Text variant="titleMedium" style={styles.sectionTitle}>Optional references</Text>
+        <TextInput label="Source" mode="outlined" onChangeText={setSource} placeholder="Supplier / origin reference" value={source} style={styles.input} />
+        <TextInput label="Bilty / delivery document number" mode="outlined" onChangeText={setBiltyNumber} placeholder="Enter document number" value={biltyNumber} style={styles.input} />
+        <TextInput label="Coil certification reference" mode="outlined" onChangeText={setCertificationReference} placeholder="Enter certificate reference" value={certificationReference} style={styles.input} />
+      </View>
+
+      <Button
+        accessibilityLabel="Add receiving draft"
+        disabled={!canSubmit}
+        icon="plus-circle-outline"
+        mode="contained"
+        onPress={saveDraft}
+        style={styles.submitButton}
+        contentStyle={styles.submitContent}
+      >
+        Add receiving draft
+      </Button>
+
+      <View style={styles.draftsHeader}>
+        <Text variant="titleMedium" style={styles.sectionTitle}>Drafts in this session</Text>
+        <Chip compact>{drafts.length}</Chip>
+      </View>
+      {drafts.length === 0 ? (
+        <Card mode="outlined">
+          <Card.Content>
+            <Text variant="bodyMedium" style={styles.empty}>No drafts added in this session.</Text>
+          </Card.Content>
+        </Card>
+      ) : drafts.map((draft) => (
+        <Card key={draft.id} mode="outlined" style={styles.draftCard}>
+          <Card.Content style={styles.draftContent}>
+            <Text variant="titleSmall">{draft.id}</Text>
+            <Text variant="bodyMedium}>{draft.thicknessMm} mm thick · {draft.widthMm} mm wide · {draft.weightKg} kg</Text>
+            <Text variant="bodySmall" style={styles.helper}>Entry date: {draft.entryDate}</Text>
+          </Card.Content>
+        </Card>
+      ))}
+
+      <Snackbar visible={notice.length > 0} onDismiss={() => setNotice('')} duration={3500} action={{ label: 'Dismiss', onPress: () => setNotice('') }}>
+        {notice}
+      </Snackbar>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: '#F5F6F8', flex: 1 },
-  content: { gap: 14, padding: 20, paddingBottom: 40 },
-  title: { color: '#111827', fontSize: 27, fontWeight: '700' },
-  subtitle: { color: '#5B6472', fontSize: 15, marginBottom: 4 },
-  notice: { backgroundColor: '#FFF7E6', borderColor: '#F1D59B', borderRadius: 10, borderWidth: 1, gap: 4, padding: 12 },
-  noticeTitle: { color: '#7A4B00', fontSize: 14, fontWeight: '700' },
-  noticeText: { color: '#684A1B', fontSize: 13, lineHeight: 19 },
-  referenceCard: { backgroundColor: '#FFFFFF', borderRadius: 10, gap: 6, padding: 14 },
-  reference: { color: '#172554', fontSize: 16, fontWeight: '700' },
-  helper: { color: '#6B7280', fontSize: 12, lineHeight: 17 },
-  sectionTitle: { color: '#111827', fontSize: 17, fontWeight: '700', marginTop: 8 },
-  field: { gap: 6 },
-  label: { color: '#374151', fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: '#FFFFFF', borderColor: '#CBD0D8', borderRadius: 9, borderWidth: 1, color: '#111827', fontSize: 16, minHeight: 50, paddingHorizontal: 13 },
-  primaryButton: { alignItems: 'center', backgroundColor: '#1769AA', borderRadius: 9, marginTop: 8, padding: 15 },
-  disabledButton: { opacity: 0.55 },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  content: { backgroundColor: '#F4F6F8', gap: 18, padding: 16, paddingBottom: 36 },
+  intro: { gap: 4 },
+  heading: { color: '#17252D', fontWeight: '700' },
+  subtitle: { color: '#52616B', lineHeight: 21 },
+  banner: { backgroundColor: '#E8F2F5', borderRadius: 8 },
+  referenceCard: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' },
+  referenceContent: { gap: 8 },
+  referenceHeading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
+  reference: { color: '#155E75', fontWeight: '700' },
+  helper: { color: '#667780' },
+  section: { gap: 12 },
+  sectionTitle: { color: '#17252D', fontWeight: '700' },
+  input: { backgroundColor: '#FFFFFF' },
+  validation: { color: '#BA1A1A', marginTop: -6 },
+  submitButton: { borderRadius: 8 },
+  submitContent: { minHeight: 48 },
   draftsHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  count: { backgroundColor: '#E5E7EB', borderRadius: 14, color: '#374151', fontSize: 13, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 3 },
-  empty: { color: '#6B7280', fontSize: 13, paddingVertical: 10 },
-  draftCard: { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', borderRadius: 9, borderWidth: 1, gap: 5, padding: 12 },
-  draftId: { color: '#1F2937', fontSize: 14, fontWeight: '700' },
-  draftDetails: { color: '#374151', fontSize: 13 },
+  empty: { color: '#667780' },
+  draftCard: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' },
+  draftContent: { gap: 6 },
 });
