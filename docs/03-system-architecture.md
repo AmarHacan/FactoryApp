@@ -7,12 +7,25 @@
 - Supabase Auth and Row Level Security.
 - Supabase Storage where file/photo attachments are required.
 - Selective Supabase Realtime subscriptions.
-- TanStack Query for server state.
+- TanStack Query v5 for server state, caching and mutation lifecycle.
+- React Native Paper for shared Material Design components and theming.
 - EAS Build for Android and later iOS distribution.
 - GitHub for version control.
 
 ## Architecture style
 Use a modular monolith. Keep business domains separated in the mobile application and database, but do not introduce microservices for the initial product.
+
+## Feature request flow
+Screens and reusable UI components call feature hooks. Feature hooks use TanStack Query and delegate operations to application services. Services validate use-case inputs and coordinate domain behavior through repository interfaces. Repository implementations own Supabase queries and row/domain mapping. Database constraints, RLS and transactional functions remain authoritative for persistence, authorization and business-critical invariants.
+
+Screen → TanStack Query hook → feature service → repository → Supabase
+
+- **Screens/UI:** presentation, navigation and user interaction only.
+- **TanStack Query:** server-state cache, loading/error state, mutations and invalidation. It is not a replacement for local UI state or database transactions.
+- **Services:** use-case orchestration and application-level validation; no React or Supabase client dependency.
+- **Repositories:** persistence boundary and database mapping; no presentation concerns.
+- **Domain models:** typed business concepts and explicit decimal-string representations for PostgreSQL NUMERIC values.
+- **Shared components:** reusable, themed React Native Paper controls and common loading/empty/error states.
 
 ## Logical view
 Mobile app -> Supabase client/API -> PostgreSQL tables, policies and transactional database functions.
@@ -45,3 +58,6 @@ Subscribe only to relevant changes and user scopes. Do not broadcast every table
 
 ## Reliability
 Free-tier infrastructure is suitable for learning and limited pilot validation, not a production uptime guarantee. Before factory-wide reliance, define backup frequency, point-in-time recovery needs, restore objectives, monitoring and support expectations.
+
+## Implementation boundary
+Receiving domain types, validation, a repository contract, a service and TanStack Query hooks establish the first reusable application boundary. The concrete Supabase repository and durable receiving drafts remain gated on the separately approved database schema/RLS migration. This foundation does not apply a migration.
