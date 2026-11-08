@@ -62,6 +62,7 @@ function MeasurementField({
 
 export default function ReceivingScreen() {
   const [coilReference, setCoilReference] = useState(createDraftReference);
+  const [isCustomCoilReference, setIsCustomCoilReference] = useState(false);
   const [thicknessMm, setThicknessMm] = useState('');
   const [widthMm, setWidthMm] = useState('');
   const [weightKg, setWeightKg] = useState('');
@@ -74,12 +75,17 @@ export default function ReceivingScreen() {
 
   const canSubmit = useMemo(() => {
     const values = [thicknessMm, widthMm, weightKg];
+    const normalizedReference = coilReference.trim().toLocaleLowerCase();
+    const isUniqueInSession = normalizedReference.length > 0
+      && !drafts.some((draft) => draft.id.trim().toLocaleLowerCase() === normalizedReference);
     return values.every((value) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0)
-      && isValidCalendarDate(entryDate);
-  }, [entryDate, thicknessMm, weightKg, widthMm]);
+      && isValidCalendarDate(entryDate)
+      && isUniqueInSession;
+  }, [coilReference, drafts, entryDate, thicknessMm, weightKg, widthMm]);
 
   function resetForm() {
     setCoilReference(createDraftReference());
+    setIsCustomCoilReference(false);
     setThicknessMm('');
     setWidthMm('');
     setWeightKg('');
@@ -91,12 +97,13 @@ export default function ReceivingScreen() {
 
   function saveDraft() {
     if (!canSubmit) {
-      setNotice('Enter positive measurements and a valid calendar date.');
+      const duplicate = drafts.some((draft) => draft.id.trim().toLocaleLowerCase() === coilReference.trim().toLocaleLowerCase());
+      setNotice(duplicate ? 'This coil ID is already used in the current session.' : 'Enter a unique coil ID, positive measurements and a valid calendar date.');
       return;
     }
 
     const draft: CoilDraft = {
-      id: coilReference,
+      id: coilReference.trim(),
       thicknessMm,
       widthMm,
       weightKg,
@@ -106,7 +113,7 @@ export default function ReceivingScreen() {
       certificationReference,
     };
     setDrafts((current) => [draft, ...current]);
-    setNotice(`${coilReference} added to this session only. It has not been saved to Supabase.`);
+    setNotice(`${coilReference.trim()} added to this session only. It has not been saved to Supabase.`);
     resetForm();
   }
 
@@ -128,11 +135,43 @@ export default function ReceivingScreen() {
       <Card mode="outlined" style={styles.referenceCard}>
         <Card.Content style={styles.referenceContent}>
           <View style={styles.referenceHeading}>
-            <Text variant="labelLarge">Temporary coil reference</Text>
-            <Chip compact icon="autorenew">Auto-generated</Chip>
+            <Text variant="labelLarge">Coil unique ID *</Text>
+            <Chip compact icon={isCustomCoilReference ? 'pencil-outline' : 'autorenew'}>
+              {isCustomCoilReference ? 'User-defined' : 'Auto-generated'}
+            </Chip>
           </View>
-          <Text selectable variant="titleMedium" style={styles.reference}>{coilReference}</Text>
-          <Text variant="bodySmall" style={styles.helper}>Permanent numbering format will be confirmed before database implementation.</Text>
+          <TextInput
+            accessibilityLabel="Coil unique ID"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            label="Coil ID"
+            mode="outlined"
+            onChangeText={(value) => {
+              setCoilReference(value);
+              setIsCustomCoilReference(true);
+            }}
+            placeholder="Enter your own coil ID or use generated ID"
+            style={styles.input}
+            value={coilReference}
+          />
+          <Button
+            compact
+            icon="autorenew"
+            mode="outlined"
+            onPress={() => {
+              setCoilReference(createDraftReference());
+              setIsCustomCoilReference(false);
+            }}
+            style={styles.generateButton}
+          >
+            Generate ID
+          </Button>
+          {coilReference.trim().length === 0 ? (
+            <Text variant="bodySmall" style={styles.validation}>A coil ID is required.</Text>
+          ) : drafts.some((draft) => draft.id.trim().toLocaleLowerCase() === coilReference.trim().toLocaleLowerCase()) ? (
+            <Text variant="bodySmall" style={styles.validation}>This ID is already used in the current session.</Text>
+          ) : null}
+          <Text variant="bodySmall" style={styles.helper}>You can enter your own text-based ID or generate one automatically. This preview checks duplicates only within this session; permanent uniqueness will be enforced when server-side receiving is implemented.</Text>
         </Card.Content>
       </Card>
 
