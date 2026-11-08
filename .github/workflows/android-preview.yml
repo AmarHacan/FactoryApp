@@ -91,7 +91,7 @@ jobs:
           if re.search(r"(?m)^networkTimeout=", content):
               content = re.sub(r"(?m)^networkTimeout=.*$", "networkTimeout=120000", content)
           else:
-              content = content.rstrip() + "\\nnetworkTimeout=120000\\n"
+              content = content.rstrip() + chr(10) + "networkTimeout=120000" + chr(10)
           wrapper.write_text(content)
           print("Configured Gradle wrapper networkTimeout=120000ms")
           PY
