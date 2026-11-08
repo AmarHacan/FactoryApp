@@ -15,7 +15,7 @@ function RouteGuard() {
       return;
     }
 
-    const isAuthRoute = segments[0] === '(auth)';
+    const isAuthRoute = segments[0] === '(auth)' || segments[0] === 'auth';
     if (!session && !isAuthRoute) {
       router.replace('/sign-in');
     }
