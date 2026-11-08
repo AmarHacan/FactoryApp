@@ -23,7 +23,8 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Sales | FR-SAL-001–002 | Proposed | Approval matrix and order lifecycle need confirmation. |
 | Dispatch | FR-DSP-001–005 | Proposed | Weight verification and variance rules need confirmation. |
 | Reporting/audit | FR-RPT-001–004, FR-AUD-001–002 | Proposed | Depends on posted data model and authorization. |
-| Receiving draft schema | FR-REC-006–008; NFR-SEC-001–002 | Implemented (verification pending) | `supabase/migrations/20261108160851_receiving_drafts.sql`; hosted development migration applied and catalog checks confirm RLS, four policies, authenticated-only grants and private schema isolation. pgTAP/CI verification pending. |\n| Inventory and production schema | FR-INV-001–009; FR-PROD-001–016 | Design proposed; not migrated | Posting, stock ledger, balances, genealogy and production workflows remain gated on unresolved business rules. |
+| Receiving draft schema | FR-REC-006–008; NFR-SEC-001–002 | Implemented (verification pending) | `supabase/migrations/20261108160851_receiving_drafts.sql`; hosted development migration applied and catalog checks confirm RLS, four policies, authenticated-only grants and private schema isolation. pgTAP/CI verification pending. |
+| Inventory and production schema | FR-INV-001–009; FR-PROD-001–016 | Design proposed; not migrated | Posting, stock ledger, balances, genealogy and production workflows remain gated on unresolved business rules. |
 | Supabase security remediation | NFR-SEC-001–004 | Review complete; remediation not applied | See 17-supabase-security-review.md; explicit approval required before changes. |
 
 ## Important limitation
