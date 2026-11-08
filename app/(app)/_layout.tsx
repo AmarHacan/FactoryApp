@@ -1,11 +1,52 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
 export default function AppLayout() {
   return (
-    <Tabs>
-      <Tabs.Screen name="dashboard" options={{ title: 'Home' }} />
-      <Tabs.Screen name="receiving" options={{ title: 'Receiving' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+    <Tabs
+      screenOptions={{
+        headerStyle: { backgroundColor: '#FFFFFF' },
+        headerShadowVisible: false,
+        headerTitleStyle: { color: '#17252D', fontSize: 20, fontWeight: '700' },
+        tabBarActiveTintColor: '#155E75',
+        tabBarInactiveTintColor: '#77858D',
+        tabBarStyle: {
+          backgroundColor: '#FFFFFF',
+          borderTopColor: '#E1E7EA',
+          height: 66,
+          paddingTop: 6,
+          paddingBottom: 6,
+        },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+      }}
+    >
+      <Tabs.Screen
+        name="dashboard"
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ color, size, focused }) => (
+            <MaterialCommunityIcons name={focused ? 'view-dashboard' : 'view-dashboard-outline'} color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="receiving"
+        options={{
+          title: 'Receiving',
+          tabBarIcon: ({ color, size, focused }) => (
+            <MaterialCommunityIcons name={focused ? 'package-variant-closed' : 'package-variant'} color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Settings',
+          tabBarIcon: ({ color, size, focused }) => (
+            <MaterialCommunityIcons name={focused ? 'cog' : 'cog-outline'} color={color} size={size} />
+          ),
+        }}
+      />
     </Tabs>
   );
 }
