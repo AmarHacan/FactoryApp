@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Every pull request targeting `main`, every push to `main`, and a manually dispatched workflow run execute the quality checks and build an installable Android **debug APK**. The APK is uploaded as a GitHub Actions artifact for 14 days.
+Every pull request targeting `main`, every push to `main`, and a manually dispatched workflow run execute the quality checks and build an standalone Android **preview APK**. The APK is uploaded as a GitHub Actions artifact for 14 days.
 
 Workflow: `.github/workflows/android-preview.yml`.
 
@@ -10,7 +10,7 @@ The workflow uses Node.js 22.14.0 and Java 17 for the Android build. Native depe
 
 ## What the build proves
 
-A successful run proves that the checked-out source passed the configured lint, TypeScript and Node test commands, that Expo generated the Android native project, and that Gradle assembled a debug APK. The workflow currently uses `npm install` because the committed lockfile has not yet been regenerated after the dependency alignment (the initial `npm ci` attempt identified missing `react-dom`, `expo-linking` and `scheduler` lock entries). CI now runs `npx expo install --check` to reject SDK-incompatible native dependency versions. A committed lockfile refresh remains required before switching back to deterministic `npm ci` installs.
+A successful run proves that the checked-out source passed the configured lint, TypeScript and Node test commands, that Expo generated the Android native project, and that Gradle assembled a release-variant preview APK with the JavaScript bundle packaged in the APK. The workflow currently uses `npm install` because the committed lockfile has not yet been regenerated after the dependency alignment (the initial `npm ci` attempt identified missing `react-dom`, `expo-linking` and `scheduler` lock entries). CI now runs `npx expo install --check` to reject SDK-incompatible native dependency versions. A committed lockfile refresh remains required before switching back to deterministic `npm ci` installs.
 
 It does **not** prove that the app has been installed on a physical device, that Supabase authentication works, or that factory workflows are implemented. Those require separate runtime and acceptance tests.
 
@@ -27,10 +27,10 @@ The workflow deliberately falls back to non-functional placeholder values when s
 
 1. Open the repository's **Actions** tab.
 2. Select the successful **Android preview APK** run for the pull request or main commit.
-3. Download the artifact named `factoryapp-android-debug-...`.
-4. Extract the ZIP and install `app-debug.apk` on an Android test device.
+3. Download the artifact named `factoryapp-android-preview-...`.
+4. Extract the ZIP and install `app-release.apk` on an Android test device.
 
-The debug APK is for controlled development testing. It is not a signed production release. Android may require allowing installation from the browser or file manager used to open the APK.
+The preview APK is built from the Android release variant so it includes the JavaScript bundle and can launch without Metro. It uses the generated development signing configuration for test installation; it is not a production-signed release. Android may require allowing installation from the browser or file manager used to open the APK.
 
 ## Versioning
 
@@ -38,4 +38,4 @@ The app's user-facing version remains the value in `app.json`. Pull requests do 
 
 ## Release boundary
 
-Do not distribute this debug APK as a production build. A later release pipeline must use protected signing credentials, a deliberate versionCode/version policy, release notes, and a verified installation/upgrade test.
+Do not distribute this preview APK as a production build. A later release pipeline must use protected signing credentials, a deliberate versionCode/version policy, release notes, and a verified installation/upgrade test.
