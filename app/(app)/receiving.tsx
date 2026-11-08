@@ -252,6 +252,7 @@ const styles = StyleSheet.create({
   referenceContent: { gap: 8 },
   referenceHeading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   reference: { color: '#155E75', fontWeight: '700' },
+  generateButton: { alignSelf: 'flex-start' },
   helper: { color: '#667780' },
   section: { gap: 12 },
   sectionTitle: { color: '#17252D', fontWeight: '700' },
