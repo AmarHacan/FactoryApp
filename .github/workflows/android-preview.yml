@@ -50,6 +50,49 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Generate native Android project for PR diagnostics
+        if: github.event_name == 'pull_request'
+        env:
+          CI: "1"
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://factoryapp-build-placeholder.supabase.co' }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'factoryapp-build-placeholder-anon-key' }}
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Diagnose Android Expo autolinking metadata on PRs
+        if: github.event_name == 'pull_request'
+        run: |
+          npx expo-modules-autolinking resolve --platform android --json > autolinking-android.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const result = JSON.parse(fs.readFileSync('autolinking-android.json', 'utf8'));
+          let missing = 0;
+          for (const [moduleIndex, module] of (result.modules ?? []).entries()) {
+            for (const [projectIndex, project] of (module.projects ?? []).entries()) {
+              const publication = project.publication;
+              const missingPublicationVersion = Boolean(publication && !publication.version);
+              if (missingPublicationVersion) missing++;
+              console.log(JSON.stringify({
+                moduleIndex,
+                packageName: module.packageName ?? module.name ?? module.path,
+                projectIndex,
+                projectName: project.name,
+                publication: publication ?? null,
+                missingPublicationVersion,
+              }));
+            }
+          }
+          console.log(`Modules with missing publication.version: ${missing}`);
+          NODE
+
+      - name: Preserve PR autolinking diagnostics
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-autolinking-diagnostics-pr-${{ github.event.number }}
+          path: autolinking-android.json
+          if-no-files-found: warn
+          retention-days: 7
+
   android-debug-apk:
     name: Build standalone Android preview APK
     # APKs are produced only for pushes to main (including merged PRs).
