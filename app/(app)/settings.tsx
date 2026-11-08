@@ -1,24 +1,68 @@
-import { Alert, Button, SafeAreaView, StyleSheet, Text } from 'react-native';
+import { useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Button, Card, Divider, List, Text } from 'react-native-paper';
 
 import { supabase } from '@/src/lib/supabase';
 
 export default function SettingsScreen() {
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
   async function signOut() {
+    setIsSigningOut(true);
     const { error } = await supabase.auth.signOut();
+    setIsSigningOut(false);
     if (error) {
       Alert.alert('Sign out failed', error.message);
     }
   }
 
   return (
-    <SafeAreaView style={styles.page}>
-      <Text style={styles.title}>Settings</Text>
-      <Button onPress={signOut} title="Sign out" />
-    </SafeAreaView>
+    <View style={styles.content}>
+      <View style={styles.intro}>
+        <Text variant="headlineMedium" style={styles.title}>Settings</Text>
+        <Text variant="bodyMedium" style={styles.subtitle}>Application preferences and account access.</Text>
+      </View>
+
+      <Card mode="outlined" style={styles.card}>
+        <List.Item
+          title="Appearance"
+          description="Material Design 3 · Light theme"
+          left={(props) => <List.Icon {...props} icon="palette-outline" />}
+        />
+        <Divider />
+        <List.Item
+          title="Application"
+          description="FactoryApp · Android preview"
+          left={(props) => <List.Icon {...props} icon="factory" />}
+        />
+      </Card>
+
+      <Card mode="outlined" style={styles.card}>
+        <Card.Content style={styles.account}>
+          <Text variant="titleMedium" style={styles.title}>Account</Text>
+          <Text variant="bodySmall" style={styles.subtitle}>Sign out of the current FactoryApp session.</Text>
+          <Button
+            icon="logout"
+            mode="outlined"
+            onPress={signOut}
+            loading={isSigningOut}
+            disabled={isSigningOut}
+            style={styles.signOut}
+          >
+            Sign out
+          </Button>
+        </Card.Content>
+      </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, gap: 16, padding: 24 },
-  title: { fontSize: 28, fontWeight: '700' },
+  content: { backgroundColor: '#F4F6F8', flex: 1, gap: 20, padding: 16 },
+  intro: { gap: 5, paddingTop: 4 },
+  title: { color: '#17252D', fontWeight: '700' },
+  subtitle: { color: '#52616B', lineHeight: 20 },
+  card: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' },
+  account: { gap: 8 },
+  signOut: { alignSelf: 'flex-start', marginTop: 8 },
 });
