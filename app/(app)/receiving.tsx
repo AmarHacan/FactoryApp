@@ -122,7 +122,7 @@ export default function ReceivingScreen() {
         icon="information-outline"
         style={styles.banner}
       >
-        Preview only: drafts remain in this screen's memory. Cloud saving and stock posting are not enabled.
+        Preview only: drafts remain in this screen&apos;s memory. Cloud saving and stock posting are not enabled.
       </Banner>
 
       <Card mode="outlined" style={styles.referenceCard}>
