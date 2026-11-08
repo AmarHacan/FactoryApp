@@ -73,11 +73,56 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Generate native Android project
-        run: npx expo prebuild --platform android --non-interactive --no-install
+        env:
+          CI: "1"
+        run: npx expo prebuild --platform android --no-install
+
+      # Gradle wrapper defaults to a 10-second download timeout. Expo generates
+      # this file during prebuild, so increase the timeout before invoking it.
+      - name: Increase Gradle wrapper network timeout
+        working-directory: android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          wrapper = Path("gradle/wrapper/gradle-wrapper.properties")
+          content = wrapper.read_text()
+          if re.search(r"(?m)^networkTimeout=", content):
+              content = re.sub(r"(?m)^networkTimeout=.*$", "networkTimeout=120000", content)
+          else:
+              content = content.rstrip() + chr(10) + "networkTimeout=120000" + chr(10)
+          wrapper.write_text(content)
+          print("Configured Gradle wrapper networkTimeout=120000ms")
+          PY
+
+      # Cache both downloaded Gradle distributions and dependency artifacts.
+      # The generated wrapper properties provide a stable Gradle-version key.
+      - name: Cache Gradle distributions and dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Assemble standalone preview APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleRelease
+        run: |
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt ${attempt}/3"
+            if ./gradlew --no-daemon assembleRelease; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              echo "Gradle attempt failed; retrying in 15 seconds..."
+              sleep 15
+            fi
+          done
+          echo "Gradle build failed after 3 attempts."
+          exit 1
 
       - name: Upload standalone preview APK
         uses: actions/upload-artifact@v4
