@@ -27,7 +27,7 @@ export default function AuthCallbackScreen() {
         const url = new URL(rawUrl);
         const errorDescription = getParam(url, 'error_description') ?? getParam(url, 'error');
         if (errorDescription) {
-          throw new Error(decodeURIComponent(errorDescription.replace(/\+/g, ' ')));
+          throw new Error(errorDescription);
         }
 
         const code = getParam(url, 'code');
