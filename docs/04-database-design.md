@@ -28,6 +28,8 @@ These are a starting model, not a final schema. Validate against factory workflo
 - process_types
 
 ### Receiving
+- `receiving_drafts`: unposted coil receiving entries; authenticated users may read shared rows and create entries. Ordinary clients cannot update or delete a coil. Corrections are represented by `receiving_edit_requests`; no privileged resolution workflow is defined yet.
+- `receiving_edit_requests`: requester-attributed correction requests linked to a receiving draft; request status lifecycle exists in schema, but support assignment/resolution UI is not yet implemented.
 - purchase_receipts
 - receipt_lines
 - coils
