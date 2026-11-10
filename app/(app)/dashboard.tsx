@@ -48,7 +48,7 @@ export default function DashboardScreen() {
         </Card.Actions>
       </Card>
 
-      <Text variant="labelMedium" style={styles.footer}>Current milestone: receiving draft UI · Session-only preview</Text>
+      <Text variant="labelMedium" style={styles.footer}>Current milestone: cloud-backed receiving register</Text>
     </ScrollView>
   );
 }
