@@ -42,7 +42,7 @@ A milestone is complete only when relevant checks have actually run and results 
 
 ## Workflow state-machine acceptance
 - Auth bootstrap resolves to authenticated or unauthenticated only after session restoration/auth event; failures are observable and cannot leave an indefinite spinner.
-- Switching or signing out accounts clears cached identity-scoped data before another account can see it.
+- Switching or signing out accounts clears cached identity-scoped data before another account can see it; validate sign-out and user-A-to-user-B transitions.
 - Receiving create is single-flight; a failed write preserves inputs and a confirmed write resets them.
 - Audit history transitions through collapsed/loading/loaded/empty/error and offers bounded retry.
 - Sign-out is single-flight and reports errors; protected navigation follows confirmed session state.
