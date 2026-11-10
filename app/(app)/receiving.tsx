@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Banner, Button, Card, Chip, Divider, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { supabase } from '@/src/lib/supabase';
-import { useCreateReceivingDraft, useDeleteReceivingDraft, useReceivingDraftAudit, useReceivingDrafts, useUpdateReceivingDraft } from '@/src/features/receiving/hooks/use-receiving-drafts';
+import { useCreateReceivingDraft, useReceivingDraftAudit, useReceivingDrafts } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import type { ReceivingDraft } from '@/src/features/receiving/models/receiving-draft';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
@@ -37,9 +37,6 @@ export default function ReceivingScreen() {
   const { session } = useAuth();
   const { data: drafts = [], isLoading, isError, refetch } = useReceivingDrafts(service);
   const createMutation = useCreateReceivingDraft(service);
-  const updateMutation = useUpdateReceivingDraft(service);
-  const deleteMutation = useDeleteReceivingDraft(service);
-  const [editing, setEditing] = useState<ReceivingDraft | null>(null);
   const [requestingEdit, setRequestingEdit] = useState<ReceivingDraft | null>(null);
   const [requestReason, setRequestReason] = useState('');
   const [coilReference, setCoilReference] = useState(createDraftReference);
@@ -53,32 +50,21 @@ export default function ReceivingScreen() {
   const [certificationReference, setCertificationReference] = useState('');
   const [notice, setNotice] = useState('');
   const canSubmit = useMemo(() => {
-    const duplicate = !editing && drafts.some((draft) => draft.coilId.trim().toLowerCase() === coilReference.trim().toLowerCase());
+    const duplicate = drafts.some((draft) => draft.coilId.trim().toLowerCase() === coilReference.trim().toLowerCase());
     return [thicknessMm, widthMm, weightKg].every((value) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0)
       && isValidCalendarDate(entryDate) && coilReference.trim().length > 0 && !duplicate;
-  }, [coilReference, drafts, editing, entryDate, thicknessMm, weightKg, widthMm]);
+  }, [coilReference, drafts, entryDate, thicknessMm, weightKg, widthMm]);
   function resetForm() {
-    setEditing(null); setCoilReference(createDraftReference()); setIsCustomCoilReference(false);
+    setCoilReference(createDraftReference()); setIsCustomCoilReference(false);
     setThicknessMm(''); setWidthMm(''); setWeightKg(''); setEntryDate(new Date().toISOString().slice(0, 10));
     setSource(''); setBiltyNumber(''); setCertificationReference('');
   }
-  function startEdit(draft: ReceivingDraft) {
-    setEditing(draft); setCoilReference(draft.coilId); setIsCustomCoilReference(draft.coilIdSource === 'user');
-    setThicknessMm(draft.thicknessMm); setWidthMm(draft.widthMm); setWeightKg(draft.weightKg);
-    setEntryDate(draft.entryDate); setSource(draft.source ?? ''); setBiltyNumber(draft.biltyNumber ?? '');
-    setCertificationReference(draft.certificationReference ?? '');
-  }
   async function submitEditRequest() {
     if (!requestingEdit || requestReason.trim().length < 5) { setNotice('Please explain the requested correction (at least 5 characters).'); return; }
-    const { error } = await supabase.from('receiving_edit_requests').insert({ receiving_draft_id: requestingEdit.id, requested_by: session?.user.id, reason: requestReason.trim(), requested_changes: {} });
+    if (!session?.user.id) { setNotice('Sign in again before submitting a correction request.'); return; }
+    const { error } = await supabase.from('receiving_edit_requests').insert({ receiving_draft_id: requestingEdit.id, requested_by: session.user.id, reason: requestReason.trim(), requested_changes: {} });
     if (error) { setNotice(error.message); return; }
     setNotice('Edit request submitted for ' + requestingEdit.coilId + '.'); setRequestingEdit(null); setRequestReason('');
-  }
-  function confirmDelete(draft: ReceivingDraft) {
-    Alert.alert('Delete receiving record?', `Archive ${draft.coilId}? It will disappear from the active register, while its audit history is retained.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { void deleteMutation.mutateAsync(draft.id).then(() => setNotice(`${draft.coilId} deleted from the active register.`)).catch((error: unknown) => setNotice(error instanceof Error ? error.message : 'Unable to delete this record.')); } },
-    ]);
   }
   async function saveDraft() {
     if (!canSubmit) { setNotice('Enter a coil ID, positive measurements and a valid calendar date.'); return; }
@@ -88,29 +74,24 @@ export default function ReceivingScreen() {
       biltyNumber: biltyNumber.trim() || null, certificationReference: certificationReference.trim() || null,
     };
     try {
-      if (editing) {
-        await updateMutation.mutateAsync({ ...values, id: editing.id });
-        setNotice(`${values.coilId} updated. The change is recorded in activity history.`);
-      } else {
-        const saved = await createMutation.mutateAsync(values);
-        setNotice(`${saved.coilId} saved to shared receiving drafts.`);
-      }
+      const saved = await createMutation.mutateAsync(values);
+      setNotice(`${saved.coilId} saved to shared receiving drafts.`);
       resetForm();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to save this receiving draft.');
     }
   }
-  const saving = createMutation.isPending || updateMutation.isPending;
+  const saving = createMutation.isPending;
   return <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     <View style={styles.intro}>
       <Text variant="titleLarge" style={styles.heading}>Raw coil receiving</Text>
-      <Text variant="bodyMedium" style={styles.subtitle}>Shared receiving register. All authenticated users can view records; only the creator can edit.</Text>
+      <Text variant="bodyMedium" style={styles.subtitle}>Shared receiving register. All authenticated users can view records. Coil entries cannot be edited or deleted; submit a correction request for changes.</Text>
     </View>
-    <Banner visible icon="information-outline" style={styles.banner}>Drafts are cloud-saved and visible to authenticated users. Editing is restricted by database row-level security to the record owner. Stock posting remains separate.</Banner>
+    <Banner visible icon="information-outline" style={styles.banner}>Drafts are cloud-saved and visible to authenticated users. Direct updates and deletion are disabled at the database permission layer. Request corrections through the support request action. Stock posting remains separate.</Banner>
     <Card mode="outlined" style={styles.referenceCard}><Card.Content style={styles.referenceContent}>
-      <View style={styles.referenceHeading}><Text variant="labelLarge">Coil unique ID *</Text><Chip compact>{editing ? 'Editing record' : isCustomCoilReference ? 'User-defined' : 'Auto-generated'}</Chip></View>
+      <View style={styles.referenceHeading}><Text variant="labelLarge">Coil unique ID *</Text><Chip compact>{isCustomCoilReference ? 'User-defined' : 'Auto-generated'}</Chip></View>
       <TextInput accessibilityLabel="Coil unique ID" autoCapitalize="characters" autoCorrect={false} label="Coil ID" mode="outlined" onChangeText={(value) => { setCoilReference(value); setIsCustomCoilReference(true); }} style={styles.input} value={coilReference} />
-      {!editing ? <Button compact icon="autorenew" mode="outlined" onPress={() => { setCoilReference(createDraftReference()); setIsCustomCoilReference(false); }} style={styles.generateButton}>Generate ID</Button> : null}
+      <Button compact icon="autorenew" mode="outlined" onPress={() => { setCoilReference(createDraftReference()); setIsCustomCoilReference(false); }} style={styles.generateButton}>Generate ID</Button>
     </Card.Content></Card>
     <View style={styles.section}>
       <Text variant="titleMedium" style={styles.sectionTitle}>Required measurements</Text>
@@ -127,8 +108,7 @@ export default function ReceivingScreen() {
       <TextInput label="Bilty / delivery document number" mode="outlined" value={biltyNumber} onChangeText={setBiltyNumber} style={styles.input} />
       <TextInput label="Coil certification reference" mode="outlined" value={certificationReference} onChangeText={setCertificationReference} style={styles.input} />
     </View>
-    <Button disabled={!canSubmit || saving} icon={editing ? 'content-save-edit-outline' : 'plus-circle-outline'} mode="contained" onPress={() => void saveDraft()} style={styles.submitButton} contentStyle={styles.submitContent}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Save receiving draft'}</Button>
-    {editing ? <Button mode="text" onPress={resetForm}>Cancel editing</Button> : null}
+    <Button disabled={!canSubmit || saving} icon="plus-circle-outline" mode="contained" onPress={() => void saveDraft()} style={styles.submitButton} contentStyle={styles.submitContent}>{saving ? 'Saving…' : 'Save receiving draft'}</Button>
     <View style={styles.draftsHeader}><Text variant="titleMedium" style={styles.sectionTitle}>Shared receiving drafts</Text><Chip compact>{drafts.length}</Chip></View>
     {isLoading ? <ActivityIndicator accessibilityLabel="Loading receiving drafts" /> : isError ?
       <Card mode="outlined"><Card.Content><Text>Unable to load receiving drafts.</Text><Button onPress={() => void refetch()}>Retry</Button></Card.Content></Card> :
@@ -144,18 +124,17 @@ export default function ReceivingScreen() {
             <Text style={[styles.tableCell, styles.actionCell, styles.headerText]}>Actions</Text>
           </View>
           {drafts.map((draft, index) => {
-            const isOwner = Boolean(session?.user.id && session.user.id === draft.createdBy);
             return <View key={draft.id} style={[styles.tableRow, index % 2 === 1 ? styles.alternateRow : null]}>
               <View style={[styles.tableCell, styles.serialCell]}>
                 <Text variant="bodyMedium" style={styles.serialText}>{draft.coilId}</Text>
-                <Text variant="labelSmall" style={styles.helper}>{isOwner ? 'Created by you' : 'Shared record'}</Text>
+                <Text variant="labelSmall" style={styles.helper}>Shared record</Text>
               </View>
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.thicknessMm} mm</Text>
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.widthMm} mm</Text>
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.weightKg} kg</Text>
               <Text style={[styles.tableCell, styles.dateCell]}>{draft.entryDate}</Text>
               <View style={[styles.tableCell, styles.actionCell]}>
-                <Button compact icon="message-text-outline" onPress={() => { setRequestingEdit(draft); setRequestReason(""); }}>Request edit</Button>{isOwner ? <Button compact icon="delete-outline" textColor="#BA1A1A" onPress={() => confirmDelete(draft)} disabled={deleteMutation.isPending}>Delete</Button> : null}
+                <Button compact icon="message-text-outline" onPress={() => { setRequestingEdit(draft); setRequestReason(''); }} disabled={!session?.user.id}>Request correction</Button>
                 <DraftActivity service={service} draft={draft} />
               </View>
             </View>;
