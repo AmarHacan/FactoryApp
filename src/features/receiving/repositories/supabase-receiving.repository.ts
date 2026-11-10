@@ -34,7 +34,7 @@ function mapAudit(row: AuditRow): ReceivingDraftAuditEvent {
 /** RLS exposes the shared authenticated list; database policies enforce owner-only updates. */
 export class SupabaseReceivingRepository implements ReceivingRepository {
   async listDrafts(): Promise<ReceivingDraft[]> {
-    const { data, error } = await supabase.from('receiving_drafts').select(draftColumns).order('created_at', { ascending: false });
+    const { data, error } = await supabase.from('receiving_drafts').select(draftColumns).order('entry_date', { ascending: false }).order('created_at', { ascending: false });
     if (error) throw error;
     return (data ?? []).map((row) => mapReceivingDraft(row as ReceivingDraftRow));
   }
