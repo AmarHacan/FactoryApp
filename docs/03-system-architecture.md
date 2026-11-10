@@ -61,3 +61,26 @@ Free-tier infrastructure is suitable for learning and limited pilot validation, 
 
 ## Implementation boundary
 Receiving domain types, validation, a repository contract, a service and TanStack Query hooks establish the first reusable application boundary. The concrete Supabase receiving repository now persists unposted drafts against `public.receiving_drafts`; database RLS is the authoritative creator-only boundary pending the site/role permission model. This adapter does not post receipts, create batches or move stock.
+
+
+## Explicit workflow state machines
+The initial application contains workflows whose states are represented implicitly across component state, auth callbacks, TanStack Query flags and navigation effects. Treat these as explicit state contracts; do not introduce a state-machine dependency solely for these flows.
+
+| Workflow | States | Guardrails |
+|---|---|---|
+| Authentication bootstrap | initializing, authenticated, unauthenticated, error | Restore persisted session before protected navigation; auth events are authoritative after subscription; sign-out or identity switch clears user-scoped query cache. |
+| Sign-in | idle, submitting, authenticated, error | One submission at a time; success derives from auth session; failures retain email and allow retry. |
+| Route access | resolving, public, protected | Resolve only from auth state; unauthenticated users cannot render protected routes. |
+| Receiving form | editing, invalid, submitting, saved, error | Validate before submit; prevent duplicate submission; reset only after server-confirmed creation; failure preserves inputs. |
+| Receiving list | loading, loaded, empty, stale, error | Cached data may remain visible during refresh; expose retry; never show stale data after account switch. |
+| Audit timeline | collapsed, loading, loaded, empty, error | Load on demand; bounded request; render changed fields only; retry returns to loading. |
+| Sign-out | signing_out, signed_out, error | Disable repeated action; clear identity-scoped cache on confirmed auth transition; surface failure. |
+| Release pipeline | validating, building, artifact_ready, failed | PR validation does not create a release APK; only successful main build with verified APK artifact is releasable. |
+
+### Cross-cutting state rules
+- TanStack Query owns remote request/cache lifecycle; component state owns transient presentation and form input; PostgreSQL owns durable business state and authorization.
+- Scope query keys to authenticated identity when data is user/site-specific, and clear cache when identity changes.
+- Every asynchronous operation must have observable pending, success and error outcomes; retryable failures expose a retry transition.
+- Network interruption must not be mistaken for an empty result or successful mutation.
+- Do not clear form state until the server confirms the write; protect mutations against repeated taps.
+- UI state is never an authorization control; database grants, RLS and transactional constraints remain authoritative.
