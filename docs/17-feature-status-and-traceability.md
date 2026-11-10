@@ -11,6 +11,10 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
+| Release identification in Settings | FR-APP-001; DEC-023 | In progress | Settings reads the installed Expo config version and Android versionCode; app config baseline is 0.1.1 / 80. Verify the built APK displays these values and increment both for subsequent releases. |
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
 | Authentication foundation | FR-AUTH-001–002; NFR-SEC-003 | Implemented (not verified) | Password sign-in, session restoration, sign-out and route protection: app/(auth)/sign-in.tsx, src/features/auth/auth-provider.tsx, src/lib/supabase.ts, src/lib/secure-storage.ts, app/_layout.tsx, app/(app)/settings.tsx and app/index.tsx. Supabase session persistence uses Expo SecureStore. Auth initialization race and sign-in submission cleanup addressed. Android/Supabase runtime verification remains outstanding. |
 | User/site/role administration | FR-AUTH-003–005, NFR-SEC-004 | Proposed | Requires approved identity model and provisioning workflow. |
 | Master data | FR-MD-001–005 | Proposed | No committed implementation evidence reviewed in this register. |
