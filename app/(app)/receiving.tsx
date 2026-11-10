@@ -155,7 +155,7 @@ export default function ReceivingScreen() {
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.weightKg} kg</Text>
               <Text style={[styles.tableCell, styles.dateCell]}>{draft.entryDate}</Text>
               <View style={[styles.tableCell, styles.actionCell]}>
-                {isOwner ? <><Button compact icon="message-text-outline" onPress={() => { setRequestingEdit(draft); setRequestReason(""); }}>Request edit</Button><Button compact icon="delete-outline" textColor="#BA1A1A" onPress={() => confirmDelete(draft)} disabled={deleteMutation.isPending}>Delete</Button></> : null}
+                <Button compact icon="message-text-outline" onPress={() => { setRequestingEdit(draft); setRequestReason(""); }}>Request edit</Button>{isOwner ? <Button compact icon="delete-outline" textColor="#BA1A1A" onPress={() => confirmDelete(draft)} disabled={deleteMutation.isPending}>Delete</Button> : null}
                 <DraftActivity service={service} draft={draft} />
               </View>
             </View>;
