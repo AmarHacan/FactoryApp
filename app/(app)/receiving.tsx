@@ -136,7 +136,7 @@ export default function ReceivingScreen() {
           <DraftActivity service={service} draft={draft} />
         </Card.Content></Card>;
       })}
-      </View>
+      </View>}
     <Snackbar visible={notice.length > 0} onDismiss={() => setNotice('')} duration={4000}>{notice}</Snackbar>
   </ScrollView>;
 }
