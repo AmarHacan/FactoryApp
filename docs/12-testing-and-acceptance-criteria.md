@@ -24,6 +24,7 @@
 - Reversal and audit trail.
 - Permission changes take effect.
 - App handles empty, loading and error states.
+- Receiving audit history transitions out of loading within 12 seconds when the request stalls, shows a useful error, and offers a retry action.
 - APK installation and upgrade behavior.
 
 ## Receiving release acceptance
