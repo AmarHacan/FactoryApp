@@ -79,7 +79,7 @@ The initial application contains workflows whose states are represented implicit
 
 ### Cross-cutting state rules
 - TanStack Query owns remote request/cache lifecycle; component state owns transient presentation and form input; PostgreSQL owns durable business state and authorization.
-- Scope query keys to authenticated identity when data is user/site-specific, and clear cache when identity changes.
+- Scope query keys to authenticated identity when data is user/site-specific, and clear cache when identity changes. AuthProvider clears the TanStack Query cache when an established session signs out or switches users.
 - Every asynchronous operation must have observable pending, success and error outcomes; retryable failures expose a retry transition.
 - Network interruption must not be mistaken for an empty result or successful mutation.
 - Do not clear form state until the server confirms the write; protect mutations against repeated taps.
