@@ -22,6 +22,7 @@
 | 2026-11-10 | “Only support ticket/request can be logged to request coil entry edit”. | FR-REC-010, FR-REC-012; DEC-019 | No direct self-service coil editing. A correction must be requested through a support request linked to the coil. The support-side approval and correction authority must be designed separately. | Confirmed; current PR #14 has leftover direct-update paths |
 | 2026-11-10 | “The requirements you get directly from me must log them in documents”. | DEC-021 | Every direct requirement/clarification must be captured in this register and mirrored into affected canonical documents and traceability. | Confirmed; governance rule |
 | 2026-11-10 | “Every code change must have its documentation with the commit or pr”. | DEC-022 | Every code change must include substantive corresponding documentation in the same commit or PR; code-only commits/PRs are not ready for review or merge. Update traceability and record actual test evidence in that same PR. | Confirmed; mandatory change-control rule |
+| 2026-11-10 | “Maintain a version field for release identification”. | FR-APP-001; DEC-023 | Settings must show the installed app semantic version and Android build number. Release version and build number must be maintained in Expo app configuration and incremented for subsequent releases. | Confirmed; implementation in progress |
 
 ## Open clarification / scope boundaries
 
