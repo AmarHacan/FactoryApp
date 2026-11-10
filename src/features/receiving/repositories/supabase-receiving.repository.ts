@@ -1,5 +1,5 @@
 import type { CoilIdSource } from '@/src/domain/receiving/coil';
-import type { ReceivingDraft, ReceivingDraftAuditEvent, UpdateReceivingDraftInput } from '@/src/features/receiving/models/receiving-draft';
+import type { ReceivingDraft, ReceivingDraftAuditEvent } from '@/src/features/receiving/models/receiving-draft';
 import type { ReceivingRepository } from '@/src/features/receiving/repositories/receiving.repository';
 import { supabase } from '@/src/lib/supabase';
 
@@ -31,7 +31,7 @@ function mapAudit(row: AuditRow): ReceivingDraftAuditEvent {
     occurredAt: row.occurred_at, oldValues: row.old_values, newValues: row.new_values,
   };
 }
-/** RLS exposes the shared authenticated list; database policies enforce owner-only updates. */
+/** Authenticated clients can read and create receiving entries; database grants deny direct update/delete. */
 export class SupabaseReceivingRepository implements ReceivingRepository {
   async listDrafts(): Promise<ReceivingDraft[]> {
     const { data, error } = await supabase.from('receiving_drafts').select(draftColumns).order('entry_date', { ascending: false }).order('created_at', { ascending: false }).is('deleted_at', null);
@@ -48,21 +48,6 @@ export class SupabaseReceivingRepository implements ReceivingRepository {
     if (error) throw error;
     if (!data) throw new Error('Supabase did not return the saved receiving draft.');
     return mapReceivingDraft(data as ReceivingDraftRow);
-  }
-  async updateDraft(draft: UpdateReceivingDraftInput): Promise<ReceivingDraft> {
-    const { data, error } = await supabase.from('receiving_drafts').update({
-      coil_id: draft.coilId, coil_id_source: draft.coilIdSource, thickness_mm: draft.thicknessMm,
-      width_mm: draft.widthMm, weight_kg: draft.weightKg, entry_date: draft.entryDate,
-      source: draft.source, bilty_number: draft.biltyNumber, certification_reference: draft.certificationReference,
-    }).eq('id', draft.id).select(draftColumns).single();
-    if (error) throw error;
-    if (!data) throw new Error('Draft update was not accepted. You may not own this record.');
-    return mapReceivingDraft(data as ReceivingDraftRow);
-  }
-  async deleteDraft(id: string): Promise<void> {
-    const { data, error } = await supabase.from('receiving_drafts').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id').maybeSingle();
-    if (error) throw error;
-    if (!data) throw new Error('Delete was not accepted. Only the record owner can delete it.');
   }
   async listAuditEvents(draftId: string): Promise<ReceivingDraftAuditEvent[]> {
     const { data, error } = await supabase.from('receiving_draft_audit')
