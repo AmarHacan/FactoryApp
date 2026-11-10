@@ -118,7 +118,21 @@ Before commit:
 6. Update release notes only for a release, not merely a commit.
 7. Review the diff for secrets, undocumented behavior and scope creep.
 
-## 7. Evidence and anti-hallucination rules
+## 7. Documentation is mandatory for every code change
+
+**No code change may be committed or merged without its corresponding documentation in the same commit or pull request.** This applies to application code, tests, database migrations, RLS/policies, configuration, CI/CD workflows, dependencies, scripts and infrastructure.
+
+Required practice:
+1. Identify the requirement ID(s) or approved technical change that justify the code change.
+2. Update the relevant canonical documentation in the same commit/PR. Document behavior and contracts for code changes; schema/security docs for migrations and authorization changes; architecture/configuration/deployment docs for infrastructure and configuration changes; testing docs for test strategy or acceptance changes.
+3. Update `17-feature-status-and-traceability.md` so the requirement, implementation paths, migration/API, authorization, tests and status remain traceable.
+4. Add or update tests and record the exact checks run and their observed outcomes. Do not write planned checks as passed.
+5. Include a documentation section in the PR description listing the docs updated, or explain why no existing canonical document needs a content change. A README-only or commit-message-only note does not replace substantive documentation.
+6. Keep documentation and code changes together: do not defer required documentation to a later PR or follow-up commit after the code has already been merged.
+
+A documentation-only change is allowed. A code-only change is not considered ready for review or merge.
+
+## 8. Evidence and anti-hallucination rules
 
 - Distinguish **confirmed**, **proposed**, **assumed for technical design**, and **unknown**.
 - Every business rule must cite a requirement ID or decision-log entry.
@@ -129,7 +143,7 @@ Before commit:
 - If the original guide is silent, record an open decision rather than filling the gap with a plausible-sounding rule.
 - Keep a source/reference note for requirements originating in the supplied Factory ERP guide.
 
-## 8. Git and review workflow
+## 9. Git and review workflow
 
 - GitHub `main` is the shared source of truth.
 - User can review the latest committed code and docs with `git pull`.
@@ -139,7 +153,7 @@ Before commit:
 - Do not commit secrets, local environment files, signing keys or production data.
 - Each milestone should be reviewable independently.
 
-## 9. Current scope guardrails
+## 10. Current scope guardrails
 
 - Android APK first; iOS later from the same Expo React Native codebase.
 - Mobile-only; no web/Windows application unless explicitly approved.
@@ -149,6 +163,6 @@ Before commit:
 - No microservices or .NET backend in the initial scope.
 - Existing Supabase project is approved for development, but schema/security changes are not approved until separately authorized.
 
-## 10. Definition of done
+## 11. Definition of done
 
 A feature is complete only when its approved requirements, UI behavior, data contracts, authorization, error handling, tests, documentation and release status agree. A commit is not a release; a rendered screen is not a verified feature.
