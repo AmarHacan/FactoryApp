@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Banner, Button, Card, Chip, Divider, Snackbar, Text, TextInput } from 'react-native-paper';
-import { useAuth } from '@/src/features/auth/auth-provider';
-import { supabase } from '@/src/lib/supabase';
 import { useCreateReceivingDraft, useReceivingDraftAudit, useReceivingDrafts } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import type { ReceivingDraft } from '@/src/features/receiving/models/receiving-draft';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
@@ -23,18 +21,17 @@ function DraftActivity({ service, draft }: { service: ReceivingService; draft: R
   const { data: events = [], isLoading, isError, refetch } = useReceivingDraftAudit(service, expanded ? draft.id : '');
   return <View style={styles.activity}>
     <Button compact icon="history" onPress={() => setExpanded((value) => !value)}>{expanded ? 'Hide activity' : 'View activity'}</Button>
-    {expanded && (isLoading ? <ActivityIndicator /> : isError ? <Text variant="bodySmall">Could not load audit history.</Text> : events.length === 0 ? <Text variant="bodySmall">No activity recorded.</Text> : events.map((event) =>
+    {expanded && (isLoading ? <ActivityIndicator /> : isError ? <Text variant="bodySmall">Could not load activity history. Check your connection and retry.</Text><Button compact onPress={() => void refetch()}>Retry</Button> : events.length === 0 ? <Text variant="bodySmall">No activity yet.</Text> : events.map((event) =>
       <View key={event.id} style={styles.event}>
         <Text variant="labelMedium">{event.action === 'created' ? 'Created' : event.action === 'deleted' ? 'Deleted' : 'Updated'} by {event.actorName || event.actorEmail || 'Authenticated user'}</Text>
         <Text variant="bodySmall" style={styles.helper}>{new Date(event.occurredAt).toLocaleString()}</Text>
-        {event.action === 'updated' && event.oldValues && event.newValues ? <Text variant="bodySmall">Before → after: {JSON.stringify(event.oldValues)} → {JSON.stringify(event.newValues)}</Text> : null}
+        {event.action === 'updated' && event.oldValues && event.newValues ? <Text variant="bodySmall">{Object.keys(event.newValues).filter((key) => JSON.stringify(event.oldValues?.[key]) !== JSON.stringify(event.newValues?.[key])).map((key) => `${key.replace(/_/g, ' ')}: ${String(event.oldValues?.[key] ?? 'Not set')} → ${String(event.newValues?.[key] ?? 'Not set')}`).join('\n')}</Text> : null}
       </View>
     ))}
   </View>;
 }
 export default function ReceivingScreen() {
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
-  const { session } = useAuth();
   const { data: drafts = [], isLoading, isError, refetch } = useReceivingDrafts(service);
   const createMutation = useCreateReceivingDraft(service);
   const [coilReference, setCoilReference] = useState(createDraftReference);
@@ -118,14 +115,13 @@ export default function ReceivingScreen() {
             return <View key={draft.id} style={[styles.tableRow, index % 2 === 1 ? styles.alternateRow : null]}>
               <View style={[styles.tableCell, styles.serialCell]}>
                 <Text variant="bodyMedium" style={styles.serialText}>{draft.coilId}</Text>
-                <Text variant="labelSmall" style={styles.helper}>Shared record</Text>
-              </View>
+                              </View>
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.thicknessMm} mm</Text>
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.widthMm} mm</Text>
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.weightKg} kg</Text>
               <Text style={[styles.tableCell, styles.dateCell]}>{draft.entryDate}</Text>
               <View style={[styles.tableCell, styles.actionCell]}>
-                <Button compact icon="message-text-outline" <DraftActivity service={service} draft={draft} />
+                <DraftActivity service={service} draft={draft} />
               </View>
             </View>;
           })}
