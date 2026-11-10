@@ -51,6 +51,10 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 | FR-REC-006 | A received coil shall have a unique coil/material identifier, required thickness, width, weight and entry date. | P0 | DB/UI |
 | FR-REC-007 | Source, bilty/delivery number and coil certification reference shall be optional receiving fields. | P1 | UI/API |
 | FR-REC-008 | Receiving shall preserve original coil measurements and associate the coil with its receipt/source record. | P0 | DB/E2E |
+| FR-REC-009 | The shared receiving register shall display coil entries in a tabular/grid layout with serial number, thickness, width, weight and entry date; default ordering shall be newest entry date first, with a deterministic secondary order for ties. | P1 | UI/API |
+| FR-REC-010 | A coil entry shall not be directly edited by its owner or another ordinary user. A correction must be submitted as a support ticket/request linked to the coil entry; direct self-service editing is not an allowed workflow. | P0 | DB/API/UI |
+| FR-REC-011 | A coil entry owner shall not be able to delete the entry. Deletion/archive permissions and any exceptional removal workflow require a separately approved policy; do not infer owner deletion rights. | P0 | DB/API/UI |
+| FR-REC-012 | Authenticated users shall be able to submit a support correction request for a shared coil entry, with a required explanation and requester attribution. | P1 | DB/API/UI |
 
 ## 5. Inventory and stock ledger
 
@@ -160,3 +164,8 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 ## 13. Traceability and change notes
 
 The six-stage coil-to-pipe workflow and its specified field requirements are detailed in `docs/19-coil-to-pipe-production-workflow.md`. Examples in that document are illustrative, not fixed serial formats, default dimensions or tolerances. The exact mass-balance formulas, output weight allocation, QC dispositions, scrap treatment, rework and process-route exceptions remain open decisions and must not be hard-coded before approval.
+
+
+### 14. Product-owner requirements added 2026-11-10
+
+The receiving-specific requirements FR-REC-009 through FR-REC-012 were added from explicit product-owner instructions. They supersede conflicting assumptions in earlier implementation work. In particular, owner deletion is prohibited and direct coil edits are replaced by a support-request workflow. The support request submission record is not, by itself, a complete support desk, approval or resolution workflow.

@@ -15,6 +15,12 @@ Enforce critical rules in PostgreSQL constraints, policies and transactional fun
 - Valid batch genealogy.
 - Role/approval restrictions.
 
+## Receiving immutability
+- `receiving_drafts` is shared-read for authenticated users and insertable by authenticated users under RLS.
+- Authenticated clients have no UPDATE or DELETE table privileges, and owner-scoped update/delete policies are removed. Hiding UI controls is not the security boundary.
+- Corrections must be submitted as `receiving_edit_requests` with `requested_by = auth.uid()` and a required reason. No support/admin resolution permission is granted until the role/permission model is approved.
+- The legacy `deleted_at` column/deletion-audit trigger, if present from an earlier migration, is inert for ordinary clients because UPDATE is revoked.
+
 ## Auditability
 Record actor, event, timestamp, source reference and relevant before/after context for sensitive actions. Avoid logging credentials or unnecessary personal data.
 

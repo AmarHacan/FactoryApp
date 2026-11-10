@@ -26,5 +26,14 @@
 - App handles empty, loading and error states.
 - APK installation and upgrade behavior.
 
+## Receiving release acceptance
+- Authenticated users can read the shared receiving register and create a coil entry.
+- Receiving rows sort by entry date descending, then creation timestamp descending for stable ties.
+- Authenticated clients cannot update coil values or set archive/deletion fields, even when acting as the original creator.
+- Authenticated clients cannot physically delete a coil.
+- A signed-in user can submit a correction request linked to a coil with a nonblank reason; requester identity must match `auth.uid()`.
+- An unauthenticated request cannot create a correction request.
+- The register, correction request and audit history remain available after sign-out/sign-in and app restart.
+
 ## Definition of done
 A milestone is complete only when relevant checks have actually run and results are documented. Do not mark a feature complete solely because its UI renders.
