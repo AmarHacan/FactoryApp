@@ -56,3 +56,5 @@ See 14-open-business-decisions.md. When an item is resolved, add a confirmed dec
 | DEC-022 | Every code change must include its corresponding documentation in the same commit or pull request. | Confirmed | Direct instruction, 2026-11-10. Code-only commits/PRs are not ready for review or merge; update traceability and record observed test evidence alongside implementation. |
 | DEC-023 | Settings must display the installed release version and Android build number; maintain both in Expo app configuration for release identification. | Confirmed | Direct product-owner instruction, 2026-11-10. FR-APP-001. Bump the semantic version and Android versionCode for each release; versionCode must increase monotonically. |
 
+
+| DEC-026 | Model cross-cutting application workflows with documented explicit states and guarded transitions; use existing React/TanStack Query/Expo Router primitives unless complexity justifies a dedicated state-machine library. | Confirmed | Product-owner workflow-design directive, 2026-11-10. Inventory documented in system architecture and test acceptance criteria. Avoid adding a state-machine dependency without evidence it is needed. |
