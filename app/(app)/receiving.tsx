@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Banner, Button, Card, Chip, Divider, Snackbar, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Banner, Button, Card, Chip, Divider, IconButton, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useCreateReceivingDraft, useReceivingDraftAudit, useReceivingDrafts } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import type { ReceivingDraft } from '@/src/features/receiving/models/receiving-draft';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
@@ -20,7 +20,7 @@ function DraftActivity({ service, draft }: { service: ReceivingService; draft: R
   const [expanded, setExpanded] = useState(false);
   const { data: events = [], isLoading, isError, refetch } = useReceivingDraftAudit(service, expanded ? draft.id : '');
   return <View style={styles.activity}>
-    <Button compact icon="history" onPress={() => setExpanded((value) => !value)}>{expanded ? 'Hide activity' : 'View activity'}</Button>
+    <IconButton icon="history" accessibilityLabel={expanded ? 'Hide activity' : 'View activity'} accessibilityHint="Opens the read-only audit timeline for this coil" onPress={() => setExpanded((value) => !value)} size={22} />
     {expanded && (isLoading ? <ActivityIndicator /> : isError ? <View><Text variant="bodySmall">Could not load activity history. Check your connection and retry.</Text><Button compact onPress={() => void refetch()}>Retry</Button></View> : events.length === 0 ? <Text variant="bodySmall">No activity yet.</Text> : events.map((event) =>
       <View key={event.id} style={styles.event}>
         <Text variant="labelMedium">{event.action === 'created' ? 'Created' : event.action === 'deleted' ? 'Deleted' : 'Updated'} by {event.actorName || event.actorEmail || 'Authenticated user'}</Text>
@@ -109,7 +109,7 @@ export default function ReceivingScreen() {
             <Text style={[styles.tableCell, styles.numberCell, styles.headerText]}>Width</Text>
             <Text style={[styles.tableCell, styles.numberCell, styles.headerText]}>Weight</Text>
             <Text style={[styles.tableCell, styles.dateCell, styles.headerText]}>Date</Text>
-            <Text style={[styles.tableCell, styles.actionCell, styles.headerText]}>Actions</Text>
+            <View style={[styles.tableCell, styles.actionCell]}><Text style={styles.headerText}>Activity</Text></View>
           </View>
           {drafts.map((draft, index) => {
             return <View key={draft.id} style={[styles.tableRow, index % 2 === 1 ? styles.alternateRow : null]}>
