@@ -50,3 +50,19 @@ The authentication client foundation has been exercised by the product owner on 
 | DEC-022 | Every code change must include its documentation in the same commit or PR. | Governance rule and requirements register updated; receiving code, migration, tests and related documentation are maintained in this PR. | Keep implementation and substantive docs together; record only observed CI and runtime results. |
 
 **Scope note:** Direct client update/delete paths have been removed from the receiving feature and a forward migration denies those privileges to authenticated clients. This remains In progress until updated CI migration tests pass and development-database authorization checks are observed. Correction requests are submission-only; support assignment, approval and resolution are not implemented.
+
+
+## Workflow state-machine audit — 2026-11-10
+
+| Workflow | Current evidence | Risk / follow-up |
+|---|---|---|
+| Authentication bootstrap | AuthProvider combines a boolean loading flag, nullable session, auth subscription and getSession race guard. | Needs explicit error state and bounded bootstrap; ensure query cache is cleared on identity change. |
+| Route protection | Root layout derives public/protected routing from segments and session. | Keep route access derived from one auth state source; verify deep links and callback paths. |
+| Sign-in | Screen-local submitting boolean and Alert-based error handling. | Preserve input on failure; success should be session-driven; test duplicate taps and network failure. |
+| Receiving create | Local form state + TanStack mutation state + service validation. | Preserve values on failure and reset only after confirmed insert; enforce idempotency if retry could duplicate a write. |
+| Receiving list | TanStack query with global retry/stale-time defaults. | Define stale/offline presentation and identity-scoped cache behavior. |
+| Audit timeline | Per-row local expansion state + query state + 12-second repository timeout. | Timeout does not cancel underlying request; test retry and collapse/reopen; map audit fields to readable labels. |
+| Sign-out | Screen-local loading boolean; auth event drives route guard. | Explicitly clear query cache after confirmed identity change; surface errors without losing session. |
+| Release pipeline | Separate PR quality checks and main-branch APK packaging. | Only publish direct APK link after main build succeeds and artifact exists. |
+
+**Recommended sequence:** (1) identity-scoped cache invalidation and auth lifecycle tests; (2) bounded auth bootstrap/error state; (3) reusable async-state components; (4) mutation idempotency and offline/reconnect policy before stock-posting workflows. No new state-machine package is justified at this stage.
