@@ -13,6 +13,7 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 |---|---|---|---|
 | Release identification in Settings | FR-APP-001; DEC-023 | In progress | Settings reads the installed Expo config version and Android versionCode; app config baseline is 0.1.1 / 80. Verify the built APK displays these values and increment both for subsequent releases. |
 | Receiving correction-request UI | FR-REC-012; DEC-024 | Deferred by product owner | Correction action buttons and request form are hidden in the current preview. Backend request table remains available for a future support workflow; no request submission is possible through the current Receiving UI. |
+| Receiving audit loading resilience | FR-REC-005; DEC-025 | In progress | Audit reads now have a 12-second timeout and an explicit retry state; validate timeout, success, empty and error behavior in automated tests and on Android. |
 
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
