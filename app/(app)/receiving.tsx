@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Banner, Button, Card, Chip, Divider, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { useCreateReceivingDraft, useReceivingDraftAudit, useReceivingDrafts, useUpdateReceivingDraft } from '@/src/features/receiving/hooks/use-receiving-drafts';
@@ -34,8 +34,6 @@ function DraftActivity({ service, draft }: { service: ReceivingService; draft: R
 export default function ReceivingScreen() {
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
   const { session } = useAuth();
-  const { width: screenWidth } = useWindowDimensions();
-  const gridColumns = screenWidth >= 700 ? 3 : 2;
   const { data: drafts = [], isLoading, isError, refetch } = useReceivingDrafts(service);
   const createMutation = useCreateReceivingDraft(service);
   const updateMutation = useUpdateReceivingDraft(service);
@@ -119,24 +117,35 @@ export default function ReceivingScreen() {
     {isLoading ? <ActivityIndicator accessibilityLabel="Loading receiving drafts" /> : isError ?
       <Card mode="outlined"><Card.Content><Text>Unable to load receiving drafts.</Text><Button onPress={() => void refetch()}>Retry</Button></Card.Content></Card> :
       drafts.length === 0 ? <Card mode="outlined"><Card.Content><Text style={styles.empty}>No receiving drafts saved yet.</Text></Card.Content></Card> :
-      <View style={styles.coilGrid}>
-      {drafts.map((draft) => {
-        const isOwner = Boolean(session?.user.id && session.user.id === draft.createdBy);
-        return <Card key={draft.id} mode="outlined" style={[styles.draftCard, { width: gridColumns === 3 ? '32%' : '48%' }]}><Card.Content style={styles.draftContent}>
-          <Text variant="titleSmall" style={styles.coilId}>{draft.coilId}</Text>
-          <Chip compact style={styles.recordChip}>{isOwner ? 'Created by you' : 'Shared record'}</Chip>
-          <View style={styles.measurementGrid}>
-            <View style={styles.measurementCell}><Text variant="labelSmall" style={styles.metricLabel}>Thickness</Text><Text variant="titleMedium" style={styles.metricValue}>{draft.thicknessMm}<Text variant="labelSmall"> mm</Text></Text></View>
-            <View style={styles.measurementCell}><Text variant="labelSmall" style={styles.metricLabel}>Width</Text><Text variant="titleMedium" style={styles.metricValue}>{draft.widthMm}<Text variant="labelSmall"> mm</Text></Text></View>
-            <View style={styles.measurementCell}><Text variant="labelSmall" style={styles.metricLabel}>Weight</Text><Text variant="titleMedium" style={styles.metricValue}>{draft.weightKg}<Text variant="labelSmall"> kg</Text></Text></View>
+      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.tableScroll}>
+        <View style={styles.table}>
+          <View style={[styles.tableRow, styles.tableHeader]}>
+            <Text style={[styles.tableCell, styles.serialCell, styles.headerText]}>Serial number</Text>
+            <Text style={[styles.tableCell, styles.numberCell, styles.headerText]}>Thickness</Text>
+            <Text style={[styles.tableCell, styles.numberCell, styles.headerText]}>Width</Text>
+            <Text style={[styles.tableCell, styles.numberCell, styles.headerText]}>Weight</Text>
+            <Text style={[styles.tableCell, styles.dateCell, styles.headerText]}>Date</Text>
+            <Text style={[styles.tableCell, styles.actionCell, styles.headerText]}>Actions</Text>
           </View>
-          <Text variant="bodySmall" style={styles.helper}>Entry: {draft.entryDate}</Text>
-          <Text variant="bodySmall" style={styles.helper}>Created: {new Date(draft.createdAt).toLocaleString()}</Text>
-          {isOwner ? <Button compact icon="pencil-outline" onPress={() => startEdit(draft)} style={styles.generateButton}>Edit</Button> : null}
-          <DraftActivity service={service} draft={draft} />
-        </Card.Content></Card>;
-      })}
-      </View>}
+          {drafts.map((draft, index) => {
+            const isOwner = Boolean(session?.user.id && session.user.id === draft.createdBy);
+            return <View key={draft.id} style={[styles.tableRow, index % 2 === 1 ? styles.alternateRow : null]}>
+              <View style={[styles.tableCell, styles.serialCell]}>
+                <Text variant="bodyMedium" style={styles.serialText}>{draft.coilId}</Text>
+                <Text variant="labelSmall" style={styles.helper}>{isOwner ? 'Created by you' : 'Shared record'}</Text>
+              </View>
+              <Text style={[styles.tableCell, styles.numberCell]}>{draft.thicknessMm} mm</Text>
+              <Text style={[styles.tableCell, styles.numberCell]}>{draft.widthMm} mm</Text>
+              <Text style={[styles.tableCell, styles.numberCell]}>{draft.weightKg} kg</Text>
+              <Text style={[styles.tableCell, styles.dateCell]}>{draft.entryDate}</Text>
+              <View style={[styles.tableCell, styles.actionCell]}>
+                {isOwner ? <Button compact icon="pencil-outline" onPress={() => startEdit(draft)}>Edit</Button> : null}
+                <DraftActivity service={service} draft={draft} />
+              </View>
+            </View>;
+          })}
+        </View>
+      </ScrollView>}
     <Snackbar visible={notice.length > 0} onDismiss={() => setNotice('')} duration={4000}>{notice}</Snackbar>
   </ScrollView>;
 }
@@ -149,11 +158,11 @@ const styles = StyleSheet.create({
   sectionTitle: { color: '#17252D', fontWeight: '700' }, input: { backgroundColor: '#FFFFFF' },
   validation: { color: '#BA1A1A', marginTop: -6 }, submitButton: { borderRadius: 8 }, submitContent: { minHeight: 48 },
   draftsHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, empty: { color: '#667780' },
-  coilGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 },
-  draftCard: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' }, draftContent: { gap: 8 },
-  coilId: { color: '#17252D', fontWeight: '700' }, recordChip: { alignSelf: 'flex-start' },
-  measurementGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  measurementCell: { backgroundColor: '#F1F5F6', borderRadius: 8, flexGrow: 1, flexBasis: '28%', minWidth: 62, padding: 7 },
-  metricLabel: { color: '#667780' }, metricValue: { color: '#173F4A', fontWeight: '700' },
+  tableScroll: { paddingBottom: 4 }, table: { minWidth: 760, backgroundColor: '#FFFFFF', borderColor: '#D7E0E4', borderRadius: 10, borderWidth: 1, overflow: 'hidden' },
+  tableRow: { alignItems: 'center', borderBottomColor: '#E1E7EA', borderBottomWidth: 1, flexDirection: 'row', minHeight: 64 },
+  tableHeader: { backgroundColor: '#E8F2F5', minHeight: 48 }, alternateRow: { backgroundColor: '#F7F9FA' },
+  tableCell: { justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 10 },
+  serialCell: { width: 220 }, numberCell: { width: 105 }, dateCell: { width: 120 }, actionCell: { width: 150 },
+  headerText: { color: '#173F4A', fontWeight: '700' }, serialText: { color: '#17252D', fontWeight: '700' },
   activity: { borderTopColor: '#E0E6E9', borderTopWidth: 1, marginTop: 6, paddingTop: 4 }, event: { gap: 3, paddingVertical: 6 },
 });
