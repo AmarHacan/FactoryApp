@@ -21,7 +21,7 @@ function DraftActivity({ service, draft }: { service: ReceivingService; draft: R
   const { data: events = [], isLoading, isError, refetch } = useReceivingDraftAudit(service, expanded ? draft.id : '');
   return <View style={styles.activity}>
     <Button compact icon="history" onPress={() => setExpanded((value) => !value)}>{expanded ? 'Hide activity' : 'View activity'}</Button>
-    {expanded && (isLoading ? <ActivityIndicator /> : isError ? <Text variant="bodySmall">Could not load activity history. Check your connection and retry.</Text><Button compact onPress={() => void refetch()}>Retry</Button> : events.length === 0 ? <Text variant="bodySmall">No activity yet.</Text> : events.map((event) =>
+    {expanded && (isLoading ? <ActivityIndicator /> : isError ? <View><Text variant="bodySmall">Could not load activity history. Check your connection and retry.</Text><Button compact onPress={() => void refetch()}>Retry</Button></View> : events.length === 0 ? <Text variant="bodySmall">No activity yet.</Text> : events.map((event) =>
       <View key={event.id} style={styles.event}>
         <Text variant="labelMedium">{event.action === 'created' ? 'Created' : event.action === 'deleted' ? 'Deleted' : 'Updated'} by {event.actorName || event.actorEmail || 'Authenticated user'}</Text>
         <Text variant="bodySmall" style={styles.helper}>{new Date(event.occurredAt).toLocaleString()}</Text>
