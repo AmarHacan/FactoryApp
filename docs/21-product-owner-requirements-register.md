@@ -38,3 +38,5 @@
 - `16-decision-log.md` — approved product and architecture decisions.
 - `17-feature-status-and-traceability.md` — implementation evidence and outstanding work.
 - `00-documentation-governance.md` — change-control and source-of-truth rules.
+
+| 2026-11-10 | “Find all implicit state machines in my app; improve UX, developer experience and agent experience without breaking existing behaviour.” | DEC-026 | Audit implicit workflows across authentication, navigation, receiving, activity, sign-out and release; document explicit states/transitions, define safe guardrails and prioritize identity/cache correctness without adding unnecessary dependencies. | Confirmed; audit documented and incremental implementation in progress |
