@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(7);
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.receiving_drafts'::regclass),
