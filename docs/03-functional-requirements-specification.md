@@ -19,7 +19,13 @@ Verification:
 
 A requirement marked Proposed is not permission to invent its detailed behavior.
 
-## 2. Authentication and identity
+## 2. Application release identification
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-APP-001 | Settings shall display the installed application release version and Android build number so users can identify the exact installed release when reporting issues. | P1 | UI |
+
+## 3. Authentication and identity
 
 | ID | Requirement | Priority | Verification |
 |---|---|---:|---|
