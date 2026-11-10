@@ -22,7 +22,7 @@ When sources conflict, apply this order:
 6. Original supplied guide and other reference material.
 7. Developer assumptions or general industry practice.
 
-A lower-level source cannot silently override a higher-level one. If the conversation confirms a decision that is not yet in Git, record it in the decision log and update affected docs before implementation.
+A lower-level source cannot silently override a higher-level one. If the conversation confirms a decision that is not yet in Git, record it in the product-owner requirements register and decision log, then update affected canonical docs before implementation.
 
 ## 3. Required documentation set
 
@@ -45,6 +45,7 @@ A lower-level source cannot silently override a higher-level one. If the convers
 | `13-development-roadmap.md` | Milestones and dependencies | Delivery plan change |
 | `14-open-business-decisions.md` | Unresolved business/technical questions | Decision resolved/new question |
 | `16-decision-log.md` | Decision history and rationale | Every approved decision |
+| `21-product-owner-requirements-register.md` | Chronological register of every direct product-owner requirement and clarification | Every direct requirement or change of direction |
 | `17-feature-status-and-traceability.md` | Feature status, requirement-to-code-to-test links | Every implementation change |
 | `18-release-notes.md` | User-visible changes by release | Each release |
 | `15-deployment-and-environments.md` | Environment and deployment procedure | Deployment change |
@@ -108,7 +109,8 @@ During coding:
 5. Do not use fabricated factory rules or demo data as if they were real.
 
 Before commit:
-1. Update FRD/domain docs if behavior changed.
+1. Record every direct product-owner requirement or clarification in `21-product-owner-requirements-register.md`.
+2. Update FRD/domain docs if behavior changed.
 2. Update feature traceability and status.
 3. Update architecture/schema/security docs if affected.
 4. Record approved decisions.
