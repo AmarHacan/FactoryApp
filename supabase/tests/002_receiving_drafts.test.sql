@@ -1,6 +1,6 @@
 begin;
 
-select plan(7);
+select plan(8);
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.receiving_drafts'::regclass),
@@ -10,8 +10,8 @@ select ok(
 select is(
   (select count(*)::integer from pg_policies
    where schemaname = 'public' and tablename = 'receiving_drafts'),
-  4,
-  'receiving drafts has four explicit owner-scoped policies'
+  2,
+  'receiving drafts has only shared-read and authenticated-create policies'
 );
 
 select ok(
@@ -45,8 +45,10 @@ select ok(
 select ok(
   has_table_privilege('authenticated', 'public.receiving_drafts', 'SELECT')
   and has_table_privilege('authenticated', 'public.receiving_drafts', 'INSERT')
+  and not has_table_privilege('authenticated', 'public.receiving_drafts', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.receiving_drafts', 'DELETE')
   and not has_table_privilege('anon', 'public.receiving_drafts', 'SELECT'),
-  'only authenticated API users receive direct table grants'
+  'authenticated users can read and create but cannot update or delete coils'
 );
 
 select ok(
