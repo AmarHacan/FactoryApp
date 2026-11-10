@@ -24,6 +24,7 @@
 | 2026-11-10 | “Every code change must have its documentation with the commit or pr”. | DEC-022 | Every code change must include substantive corresponding documentation in the same commit or PR; code-only commits/PRs are not ready for review or merge. Update traceability and record actual test evidence in that same PR. | Confirmed; mandatory change-control rule |
 | 2026-11-10 | “Maintain a version field for release identification”. | FR-APP-001; DEC-023 | Settings must show the installed app semantic version and Android build number. Release version and build number must be maintained in Expo app configuration and incremented for subsequent releases. | Confirmed; implementation in progress |
 | 2026-11-10 | “For now hide or remove request form”. | FR-REC-012; DEC-024 | Temporarily hide the correction request form and its entry-point buttons from the Receiving UI. Keep backend request storage intact for a future support workflow; do not permit submission from the current preview UI. | Confirmed; implementation in progress |
+| 2026-11-10 | “It keeps rotating” (activity history spinner). | FR-REC-005; DEC-025 | Bound activity-history requests to 12 seconds and transition stalled requests into a visible error state with retry. | Confirmed; implementation in progress |
 
 ## Open clarification / scope boundaries
 
