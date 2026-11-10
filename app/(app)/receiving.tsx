@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Banner, Button, Card, Chip, Divider, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useAuth } from '@/src/features/auth/auth-provider';
+import { supabase } from '@/src/lib/supabase';
 import { useCreateReceivingDraft, useDeleteReceivingDraft, useReceivingDraftAudit, useReceivingDrafts, useUpdateReceivingDraft } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import type { ReceivingDraft } from '@/src/features/receiving/models/receiving-draft';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
@@ -39,6 +40,8 @@ export default function ReceivingScreen() {
   const updateMutation = useUpdateReceivingDraft(service);
   const deleteMutation = useDeleteReceivingDraft(service);
   const [editing, setEditing] = useState<ReceivingDraft | null>(null);
+  const [requestingEdit, setRequestingEdit] = useState<ReceivingDraft | null>(null);
+  const [requestReason, setRequestReason] = useState('');
   const [coilReference, setCoilReference] = useState(createDraftReference);
   const [isCustomCoilReference, setIsCustomCoilReference] = useState(false);
   const [thicknessMm, setThicknessMm] = useState('');
@@ -64,6 +67,12 @@ export default function ReceivingScreen() {
     setThicknessMm(draft.thicknessMm); setWidthMm(draft.widthMm); setWeightKg(draft.weightKg);
     setEntryDate(draft.entryDate); setSource(draft.source ?? ''); setBiltyNumber(draft.biltyNumber ?? '');
     setCertificationReference(draft.certificationReference ?? '');
+  }
+  async function submitEditRequest() {
+    if (!requestingEdit || requestReason.trim().length < 5) { setNotice('Please explain the requested correction (at least 5 characters).'); return; }
+    const { error } = await supabase.from('receiving_edit_requests').insert({ receiving_draft_id: requestingEdit.id, requested_by: session?.user.id, reason: requestReason.trim(), requested_changes: {} });
+    if (error) { setNotice(error.message); return; }
+    setNotice('Edit request submitted for ' + requestingEdit.coilId + '.'); setRequestingEdit(null); setRequestReason('');
   }
   function confirmDelete(draft: ReceivingDraft) {
     Alert.alert('Delete receiving record?', `Archive ${draft.coilId}? It will disappear from the active register, while its audit history is retained.`, [
@@ -146,13 +155,19 @@ export default function ReceivingScreen() {
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.weightKg} kg</Text>
               <Text style={[styles.tableCell, styles.dateCell]}>{draft.entryDate}</Text>
               <View style={[styles.tableCell, styles.actionCell]}>
-                {isOwner ? <><Button compact icon="pencil-outline" onPress={() => startEdit(draft)}>Edit</Button><Button compact icon="delete-outline" textColor="#BA1A1A" onPress={() => confirmDelete(draft)} disabled={deleteMutation.isPending}>Delete</Button></> : null}
+                {isOwner ? <><Button compact icon="message-text-outline" onPress={() => { setRequestingEdit(draft); setRequestReason(""); }}>Request edit</Button><Button compact icon="delete-outline" textColor="#BA1A1A" onPress={() => confirmDelete(draft)} disabled={deleteMutation.isPending}>Delete</Button></> : null}
                 <DraftActivity service={service} draft={draft} />
               </View>
             </View>;
           })}
         </View>
       </ScrollView>}
+    {requestingEdit ? <Card mode="outlined"><Card.Content style={styles.requestPanel}>
+      <Text variant="titleMedium">Request coil correction</Text>
+      <Text variant="bodySmall">Coil: {requestingEdit.coilId}. Direct edits are disabled. Submit a support request describing the correction needed.</Text>
+      <TextInput label="Reason / requested correction *" mode="outlined" multiline value={requestReason} onChangeText={setRequestReason} style={styles.input} />
+      <View style={styles.referenceHeading}><Button onPress={() => { setRequestingEdit(null); setRequestReason(""); }}>Cancel</Button><Button mode="contained" onPress={() => void submitEditRequest()} disabled={requestReason.trim().length < 5}>Submit request</Button></View>
+    </Card.Content></Card> : null}
     <Snackbar visible={notice.length > 0} onDismiss={() => setNotice('')} duration={4000}>{notice}</Snackbar>
   </ScrollView>;
 }
@@ -171,5 +186,5 @@ const styles = StyleSheet.create({
   tableCell: { justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 10 },
   serialCell: { width: 220 }, numberCell: { width: 105 }, dateCell: { width: 120 }, actionCell: { width: 150 },
   headerText: { color: '#173F4A', fontWeight: '700' }, serialText: { color: '#17252D', fontWeight: '700' },
-  activity: { borderTopColor: '#E0E6E9', borderTopWidth: 1, marginTop: 6, paddingTop: 4 }, event: { gap: 3, paddingVertical: 6 },
+  requestPanel: { gap: 10 }, activity: { borderTopColor: '#E0E6E9', borderTopWidth: 1, marginTop: 6, paddingTop: 4 }, event: { gap: 3, paddingVertical: 6 },
 });
