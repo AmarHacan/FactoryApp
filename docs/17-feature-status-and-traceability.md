@@ -56,7 +56,7 @@ The authentication client foundation has been exercised by the product owner on 
 
 | Workflow | Current evidence | Risk / follow-up |
 |---|---|---|
-| Authentication bootstrap | AuthProvider combines a boolean loading flag, nullable session, auth subscription and getSession race guard. | Needs explicit error state and bounded bootstrap; ensure query cache is cleared on identity change. |
+| Authentication bootstrap | AuthProvider combines a boolean loading flag, nullable session, auth subscription and getSession race guard. | Query cache is now cleared when an established session signs out or switches user. Explicit auth bootstrap error state and bounded bootstrap remain follow-up work. |
 | Route protection | Root layout derives public/protected routing from segments and session. | Keep route access derived from one auth state source; verify deep links and callback paths. |
 | Sign-in | Screen-local submitting boolean and Alert-based error handling. | Preserve input on failure; success should be session-driven; test duplicate taps and network failure. |
 | Receiving create | Local form state + TanStack mutation state + service validation. | Preserve values on failure and reset only after confirmed insert; enforce idempotency if retry could duplicate a write. |
