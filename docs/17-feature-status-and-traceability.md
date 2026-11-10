@@ -12,6 +12,7 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
 | Release identification in Settings | FR-APP-001; DEC-023 | In progress | Settings reads the installed Expo config version and Android versionCode; app config baseline is 0.1.1 / 80. Verify the built APK displays these values and increment both for subsequent releases. |
+| Receiving correction-request UI | FR-REC-012; DEC-024 | Deferred by product owner | Correction action buttons and request form are hidden in the current preview. Backend request table remains available for a future support workflow; no request submission is possible through the current Receiving UI. |
 
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
