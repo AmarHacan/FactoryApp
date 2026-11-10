@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Banner, Button, Card, Chip, Divider, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useAuth } from '@/src/features/auth/auth-provider';
-import { useCreateReceivingDraft, useReceivingDraftAudit, useReceivingDrafts, useUpdateReceivingDraft } from '@/src/features/receiving/hooks/use-receiving-drafts';
+import { useCreateReceivingDraft, useDeleteReceivingDraft, useReceivingDraftAudit, useReceivingDrafts, useUpdateReceivingDraft } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import type { ReceivingDraft } from '@/src/features/receiving/models/receiving-draft';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
@@ -24,7 +24,7 @@ function DraftActivity({ service, draft }: { service: ReceivingService; draft: R
     <Button compact icon="history" onPress={() => setExpanded((value) => !value)}>{expanded ? 'Hide activity' : 'View activity'}</Button>
     {expanded && (isLoading ? <ActivityIndicator /> : isError ? <Text variant="bodySmall">Could not load audit history.</Text> : events.length === 0 ? <Text variant="bodySmall">No activity recorded.</Text> : events.map((event) =>
       <View key={event.id} style={styles.event}>
-        <Text variant="labelMedium">{event.action === 'created' ? 'Created' : 'Updated'} by {event.actorName || event.actorEmail || 'Authenticated user'}</Text>
+        <Text variant="labelMedium">{event.action === 'created' ? 'Created' : event.action === 'deleted' ? 'Deleted' : 'Updated'} by {event.actorName || event.actorEmail || 'Authenticated user'}</Text>
         <Text variant="bodySmall" style={styles.helper}>{new Date(event.occurredAt).toLocaleString()}</Text>
         {event.action === 'updated' && event.oldValues && event.newValues ? <Text variant="bodySmall">Before → after: {JSON.stringify(event.oldValues)} → {JSON.stringify(event.newValues)}</Text> : null}
       </View>
@@ -37,6 +37,7 @@ export default function ReceivingScreen() {
   const { data: drafts = [], isLoading, isError, refetch } = useReceivingDrafts(service);
   const createMutation = useCreateReceivingDraft(service);
   const updateMutation = useUpdateReceivingDraft(service);
+  const deleteMutation = useDeleteReceivingDraft(service);
   const [editing, setEditing] = useState<ReceivingDraft | null>(null);
   const [coilReference, setCoilReference] = useState(createDraftReference);
   const [isCustomCoilReference, setIsCustomCoilReference] = useState(false);
@@ -63,6 +64,12 @@ export default function ReceivingScreen() {
     setThicknessMm(draft.thicknessMm); setWidthMm(draft.widthMm); setWeightKg(draft.weightKg);
     setEntryDate(draft.entryDate); setSource(draft.source ?? ''); setBiltyNumber(draft.biltyNumber ?? '');
     setCertificationReference(draft.certificationReference ?? '');
+  }
+  function confirmDelete(draft: ReceivingDraft) {
+    Alert.alert('Delete receiving record?', `Archive ${draft.coilId}? It will disappear from the active register, while its audit history is retained.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { void deleteMutation.mutateAsync(draft.id).then(() => setNotice(`${draft.coilId} deleted from the active register.`)).catch((error: unknown) => setNotice(error instanceof Error ? error.message : 'Unable to delete this record.')); } },
+    ]);
   }
   async function saveDraft() {
     if (!canSubmit) { setNotice('Enter a coil ID, positive measurements and a valid calendar date.'); return; }
@@ -139,7 +146,7 @@ export default function ReceivingScreen() {
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.weightKg} kg</Text>
               <Text style={[styles.tableCell, styles.dateCell]}>{draft.entryDate}</Text>
               <View style={[styles.tableCell, styles.actionCell]}>
-                {isOwner ? <Button compact icon="pencil-outline" onPress={() => startEdit(draft)}>Edit</Button> : null}
+                {isOwner ? <><Button compact icon="pencil-outline" onPress={() => startEdit(draft)}>Edit</Button><Button compact icon="delete-outline" textColor="#BA1A1A" onPress={() => confirmDelete(draft)} disabled={deleteMutation.isPending}>Delete</Button></> : null}
                 <DraftActivity service={service} draft={draft} />
               </View>
             </View>;
