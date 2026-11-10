@@ -14,6 +14,19 @@ type AuditRow = {
   actor_email: string | null; actor_name: string | null; occurred_at: string;
   old_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null;
 };
+async function withRequestTimeout<T>(request: PromiseLike<T>, timeoutMs = 12000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(request),
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Activity history request timed out. Check your connection and retry.')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 const draftColumns = 'id, coil_id, coil_id_source, thickness_mm, width_mm, weight_kg, entry_date, source, bilty_number, certification_reference, created_at, updated_at, created_by, deleted_at';
 function mapReceivingDraft(row: ReceivingDraftRow): ReceivingDraft {
   return {
@@ -50,9 +63,9 @@ export class SupabaseReceivingRepository implements ReceivingRepository {
     return mapReceivingDraft(data as ReceivingDraftRow);
   }
   async listAuditEvents(draftId: string): Promise<ReceivingDraftAuditEvent[]> {
-    const { data, error } = await supabase.from('receiving_draft_audit')
+    const { data, error } = await withRequestTimeout(supabase.from('receiving_draft_audit')
       .select('id, receiving_draft_id, action, actor_id, actor_email, actor_name, occurred_at, old_values, new_values')
-      .eq('receiving_draft_id', draftId).order('occurred_at', { ascending: false });
+      .eq('receiving_draft_id', draftId).order('occurred_at', { ascending: false }));
     if (error) throw error;
     return (data ?? []).map((row) => mapAudit(row as AuditRow));
   }

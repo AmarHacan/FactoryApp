@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Constants from 'expo-constants';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Button, Card, Divider, List, Text } from 'react-native-paper';
 
@@ -34,6 +35,12 @@ export default function SettingsScreen() {
           title="Application"
           description="FactoryApp · Android preview"
           left={(props) => <List.Icon {...props} icon="factory" />}
+        />
+        <Divider />
+        <List.Item
+          title="Release version"
+          description={String(Constants.expoConfig?.version ?? 'Unknown') + ' · Build ' + String(Constants.expoConfig?.android?.versionCode ?? 'Unknown')}
+          left={(props) => <List.Icon {...props} icon="tag-outline" />}
         />
       </Card>
 

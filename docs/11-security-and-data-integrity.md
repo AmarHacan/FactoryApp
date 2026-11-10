@@ -22,6 +22,7 @@ Enforce critical rules in PostgreSQL constraints, policies and transactional fun
 - The legacy `deleted_at` column/deletion-audit trigger, if present from an earlier migration, is inert for ordinary clients because UPDATE is revoked.
 
 ## Auditability
+- Audit-history reads in the mobile client have a bounded 12-second request timeout. A stalled request must transition to a visible error state rather than leaving an indefinite loading indicator.
 Record actor, event, timestamp, source reference and relevant before/after context for sensitive actions. Avoid logging credentials or unnecessary personal data.
 
 ## Operational security

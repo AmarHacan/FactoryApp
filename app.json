@@ -2,7 +2,7 @@
   "expo": {
     "name": "FactoryApp",
     "slug": "factory-app",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "factoryapp",
@@ -11,7 +11,8 @@
       "typedRoutes": true
     },
     "android": {
-      "package": "com.factoryapp.mobile"
+      "package": "com.factoryapp.mobile",
+      "versionCode": 80
     }
   }
 }

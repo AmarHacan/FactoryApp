@@ -19,7 +19,13 @@ Verification:
 
 A requirement marked Proposed is not permission to invent its detailed behavior.
 
-## 2. Authentication and identity
+## 2. Application release identification
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-APP-001 | Settings shall display the installed application release version and Android build number so users can identify the exact installed release when reporting issues. | P1 | UI |
+
+## 3. Authentication and identity
 
 | ID | Requirement | Priority | Verification |
 |---|---|---:|---|
@@ -54,7 +60,7 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 | FR-REC-009 | The shared receiving register shall display coil entries in a tabular/grid layout with serial number, thickness, width, weight and entry date; default ordering shall be newest entry date first, with a deterministic secondary order for ties. | P1 | UI/API |
 | FR-REC-010 | A coil entry shall not be directly edited by its owner or another ordinary user. A correction must be submitted as a support ticket/request linked to the coil entry; direct self-service editing is not an allowed workflow. | P0 | DB/API/UI |
 | FR-REC-011 | A coil entry owner shall not be able to delete the entry. Deletion/archive permissions and any exceptional removal workflow require a separately approved policy; do not infer owner deletion rights. | P0 | DB/API/UI |
-| FR-REC-012 | Authenticated users shall be able to submit a support correction request for a shared coil entry, with a required explanation and requester attribution. | P1 | DB/API/UI |
+| FR-REC-012 | Authenticated users shall be able to submit a support correction request for a shared coil entry, with a required explanation and requester attribution. | P1 | DB/API/UI (UI deferred in current preview) |
 
 ## 5. Inventory and stock ledger
 
