@@ -20,7 +20,7 @@ function createDraftReference() {
 }
 function DraftActivity({ service, draft }: { service: ReceivingService; draft: ReceivingDraft }) {
   const [expanded, setExpanded] = useState(false);
-  const { data: events = [], isLoading, isError } = useReceivingDraftAudit(service, expanded ? draft.id : '');
+  const { data: events = [], isLoading, isError, refetch } = useReceivingDraftAudit(service, expanded ? draft.id : '');
   return <View style={styles.activity}>
     <Button compact icon="history" onPress={() => setExpanded((value) => !value)}>{expanded ? 'Hide activity' : 'View activity'}</Button>
     {expanded && (isLoading ? <ActivityIndicator /> : isError ? <Text variant="bodySmall">Could not load audit history.</Text> : events.length === 0 ? <Text variant="bodySmall">No activity recorded.</Text> : events.map((event) =>
