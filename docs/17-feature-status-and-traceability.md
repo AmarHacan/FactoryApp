@@ -1,6 +1,6 @@
 # FactoryApp Feature Status and Traceability Register
 
-**Last reviewed:** 2026-11-08  
+**Last reviewed:** 2026-11-10  
 **Rule:** Status reflects inspected and verified repository evidence, not intention or UI appearance.
 
 ## Status definitions
@@ -37,9 +37,10 @@ The authentication client foundation has been exercised by the product owner on 
 | Requirement | Explicit direction | Current evidence/status | Required follow-up |
 |---|---|---|---|
 | FR-REC-009 | Coil entries shown in a table/grid with serial number, thickness, width, weight and date; newest first. | Implemented in PR #14 UI; CI checks passed for head SHA `da71103789d8fcf95764066c1f6e2bf0f1be8718`. | Verify date ordering and tie-break behavior on device. |
-| FR-REC-010 | Owner/ordinary users cannot directly edit coil entries; correction requests go through support ticket/request. | Request-edit form and request table exist in PR #14, but stale edit form, update mutation and repository update method remain in the code; current DB owner UPDATE policy also still allows direct update. Not compliant yet. | Remove direct edit UI/code path and revoke ordinary authenticated UPDATE; define privileged support resolution path separately. |
-| FR-REC-011 | Owner cannot delete coil entry. | PR #14 currently implements owner-only soft-delete and deletion audit. This conflicts with the explicit requirement. | Remove owner delete UI/repository path and add a forward migration that denies ordinary user deletion/archive. Preserve records and audit history. |
+| FR-REC-010 | Owner/ordinary users cannot directly edit coil entries; correction requests go through support ticket/request. | PR #14 removes the client update form, mutation, service and repository paths; forward migration `20261110150000_receiving_entries_immutable.sql` removes update policies and authenticated UPDATE privilege. Updated CI verification pending. | Confirm migration and pgTAP assertions pass; test direct update denial as owner and non-owner against development DB. |
+| FR-REC-011 | Owner cannot delete coil entry. | PR #14 removes delete UI, mutation, service and repository paths; forward migration removes delete policy and authenticated DELETE privilege. Updated CI verification pending. | Confirm direct DELETE and `deleted_at` update are denied for authenticated users; exceptional removal authority remains unspecified. |
 | FR-REC-012 | Authenticated users can submit a correction request linked to a coil with reason and requester identity. | Request table and UI submission exist in PR #14. | Add request status/activity handling and ensure users can only create requests for active coils; support inbox/resolution is not implemented. |
 | DEC-021 | All direct product-owner requirements must be logged in project documents. | This register and canonical docs updated in this PR branch. | Keep register, FRD, decision log and traceability in sync for every new instruction. |
+| DEC-022 | Every code change must include its documentation in the same commit or PR. | Governance rule and requirements register updated; receiving code, migration, tests and related documentation are maintained in this PR. | Keep implementation and substantive docs together; record only observed CI and runtime results. |
 
-**Scope note:** PR #14 is not ready to merge until the conflicting owner-delete and direct-edit behavior is corrected and security tests verify the intended restrictions.
+**Scope note:** Direct client update/delete paths have been removed from the receiving feature and a forward migration denies those privileges to authenticated clients. This remains In progress until updated CI migration tests pass and development-database authorization checks are observed. Correction requests are submission-only; support assignment, approval and resolution are not implemented.
