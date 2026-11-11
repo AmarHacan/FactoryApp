@@ -2,18 +2,22 @@ import { useState } from 'react';
 import Constants from 'expo-constants';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Button, Card, Divider, List, Text } from 'react-native-paper';
-
+import { useAuth } from '@/src/features/auth/auth-provider';
 import { supabase } from '@/src/lib/supabase';
 
 export default function SettingsScreen() {
+  const { session } = useAuth();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   async function signOut() {
     setIsSigningOut(true);
-    const { error } = await supabase.auth.signOut();
-    setIsSigningOut(false);
-    if (error) {
-      Alert.alert('Sign out failed', error.message);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) Alert.alert('Sign out failed', error.message);
+    } catch {
+      Alert.alert('Sign out failed', 'Unable to sign out. Check your connection and try again.');
+    } finally {
+      setIsSigningOut(false);
     }
   }
 
@@ -23,41 +27,18 @@ export default function SettingsScreen() {
         <Text variant="headlineMedium" style={styles.title}>Settings</Text>
         <Text variant="bodyMedium" style={styles.subtitle}>Application preferences and account access.</Text>
       </View>
-
       <Card mode="outlined" style={styles.card}>
-        <List.Item
-          title="Appearance"
-          description="Material Design 3 · Light theme"
-          left={(props) => <List.Icon {...props} icon="palette-outline" />}
-        />
+        <List.Item title="Appearance" description="Material Design 3 · Light theme" left={(props) => <List.Icon {...props} icon="palette-outline" />} />
         <Divider />
-        <List.Item
-          title="Application"
-          description="FactoryApp · Android preview"
-          left={(props) => <List.Icon {...props} icon="factory" />}
-        />
+        <List.Item title="Application" description="FactoryApp · Android preview" left={(props) => <List.Icon {...props} icon="factory" />} />
         <Divider />
-        <List.Item
-          title="Release version"
-          description={String(Constants.expoConfig?.version ?? 'Unknown') + ' · Build ' + String(Constants.expoConfig?.android?.versionCode ?? 'Unknown')}
-          left={(props) => <List.Icon {...props} icon="tag-outline" />}
-        />
+        <List.Item title="Release version" description={String(Constants.expoConfig?.version ?? 'Unknown') + ' · Build ' + String(Constants.expoConfig?.android?.versionCode ?? 'Unknown')} left={(props) => <List.Icon {...props} icon="tag-outline" />} />
       </Card>
-
       <Card mode="outlined" style={styles.card}>
         <Card.Content style={styles.account}>
           <Text variant="titleMedium" style={styles.title}>Account</Text>
-          <Text variant="bodySmall" style={styles.subtitle}>Sign out of the current FactoryApp session.</Text>
-          <Button
-            icon="logout"
-            mode="outlined"
-            onPress={signOut}
-            loading={isSigningOut}
-            disabled={isSigningOut}
-            style={styles.signOut}
-          >
-            Sign out
-          </Button>
+          <Text variant="bodyMedium" style={styles.email}>{session?.user.email ?? 'Email unavailable'}</Text>
+          <Button icon="logout" mode="outlined" onPress={signOut} loading={isSigningOut} disabled={isSigningOut} style={styles.signOut}>Sign out</Button>
         </Card.Content>
       </Card>
     </View>
@@ -66,10 +47,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   content: { backgroundColor: '#F4F6F8', flex: 1, gap: 20, padding: 16 },
-  intro: { gap: 5, paddingTop: 4 },
-  title: { color: '#17252D', fontWeight: '700' },
-  subtitle: { color: '#52616B', lineHeight: 20 },
-  card: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' },
-  account: { gap: 8 },
-  signOut: { alignSelf: 'flex-start', marginTop: 8 },
+  intro: { gap: 5, paddingTop: 4 }, title: { color: '#17252D', fontWeight: '700' },
+  subtitle: { color: '#52616B', lineHeight: 20 }, card: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' },
+  account: { gap: 10 }, email: { color: '#52616B' }, signOut: { alignSelf: 'flex-start', marginTop: 8 },
 });

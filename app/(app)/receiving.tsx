@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Banner, Button, Card, Chip, Divider, IconButton, Snackbar, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, Card, Chip, Divider, IconButton, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useCreateReceivingDraft, useReceivingDraftAudit, useReceivingDrafts } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import type { ReceivingDraft } from '@/src/features/receiving/models/receiving-draft';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
@@ -43,19 +43,22 @@ export default function ReceivingScreen() {
   const [source, setSource] = useState('');
   const [biltyNumber, setBiltyNumber] = useState('');
   const [certificationReference, setCertificationReference] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
+  const [serverDuplicateError, setServerDuplicateError] = useState(false);
+  const duplicateCoilId = useMemo(() => coilReference.trim().length > 0
+    && drafts.some((draft) => draft.coilId.trim().toLowerCase() === coilReference.trim().toLowerCase()), [coilReference, drafts]);
   const canSubmit = useMemo(() => {
-    const duplicate = drafts.some((draft) => draft.coilId.trim().toLowerCase() === coilReference.trim().toLowerCase());
     return [thicknessMm, widthMm, weightKg].every((value) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0)
-      && isValidCalendarDate(entryDate) && coilReference.trim().length > 0 && !duplicate;
-  }, [coilReference, drafts, entryDate, thicknessMm, weightKg, widthMm]);
+      && isValidCalendarDate(entryDate) && coilReference.trim().length > 0 && !duplicateCoilId;
+  }, [coilReference, duplicateCoilId, entryDate, thicknessMm, weightKg, widthMm]);
   function resetForm() {
     setCoilReference(createDraftReference()); setIsCustomCoilReference(false);
     setThicknessMm(''); setWidthMm(''); setWeightKg(''); setEntryDate(new Date().toISOString().slice(0, 10));
     setSource(''); setBiltyNumber(''); setCertificationReference('');
   }
   async function saveDraft() {
-    if (!canSubmit) { setNotice('Enter a coil ID, positive measurements and a valid calendar date.'); return; }
+    if (duplicateCoilId) { setNotice({ message: 'This Coil ID already exists. Enter a unique ID.', tone: 'error' }); return; }
+    if (!canSubmit) { setNotice({ message: 'Enter a coil ID, positive measurements and a valid calendar date.', tone: 'error' }); return; }
     const values = {
       coilId: coilReference.trim(), coilIdSource: isCustomCoilReference ? 'user' as const : 'system' as const,
       thicknessMm, widthMm, weightKg, entryDate, source: source.trim() || null,
@@ -63,10 +66,13 @@ export default function ReceivingScreen() {
     };
     try {
       const saved = await createMutation.mutateAsync(values);
-      setNotice(`${saved.coilId} saved to shared receiving drafts.`);
+      setNotice({ message: `${saved.coilId} saved to shared receiving drafts.`, tone: 'success' });
       resetForm();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Unable to save this receiving draft.');
+      const message = error instanceof Error ? error.message : 'Unable to save this receiving draft.';
+      const isDuplicate = /23505|receiving_drafts_coil_id_ci_uidx|duplicate key/i.test(message);
+      setServerDuplicateError(isDuplicate);
+      setNotice({ message: isDuplicate ? 'This Coil ID already exists. Enter a unique ID.' : message, tone: 'error' });
     }
   }
   const saving = createMutation.isPending;
@@ -75,10 +81,10 @@ export default function ReceivingScreen() {
       <Text variant="titleLarge" style={styles.heading}>Raw coil receiving</Text>
       <Text variant="bodyMedium" style={styles.subtitle}>Shared receiving register. All authenticated users can view records. Coil entries cannot be edited or deleted.</Text>
     </View>
-    <Banner visible icon="information-outline" style={styles.banner}>Drafts are cloud-saved and visible to authenticated users. Direct updates and deletion are disabled at the database permission layer. Correction requests are temporarily unavailable in this preview. Stock posting remains separate.</Banner>
     <Card mode="outlined" style={styles.referenceCard}><Card.Content style={styles.referenceContent}>
       <View style={styles.referenceHeading}><Text variant="labelLarge">Coil unique ID *</Text><Chip compact>{isCustomCoilReference ? 'User-defined' : 'Auto-generated'}</Chip></View>
-      <TextInput accessibilityLabel="Coil unique ID" autoCapitalize="characters" autoCorrect={false} label="Coil ID" mode="outlined" onChangeText={(value) => { setCoilReference(value); setIsCustomCoilReference(true); }} style={styles.input} value={coilReference} />
+      <TextInput accessibilityLabel="Coil unique ID" autoCapitalize="characters" autoCorrect={false} error={duplicateCoilId || serverDuplicateError} label="Coil ID" mode="outlined" onChangeText={(value) => { setCoilReference(value); setServerDuplicateError(false); setIsCustomCoilReference(true); }} style={styles.input} value={coilReference} />
+      {duplicateCoilId || serverDuplicateError ? <Text accessibilityRole="alert" variant="bodySmall" style={styles.validation}>This Coil ID already exists. Enter a unique ID.</Text> : null}
       <Button compact icon="autorenew" mode="outlined" onPress={() => { setCoilReference(createDraftReference()); setIsCustomCoilReference(false); }} style={styles.generateButton}>Generate ID</Button>
     </Card.Content></Card>
     <View style={styles.section}>
@@ -127,17 +133,21 @@ export default function ReceivingScreen() {
           })}
         </View>
       </ScrollView>}
-    <Snackbar visible={notice.length > 0} onDismiss={() => setNotice('')} duration={4000}>{notice}</Snackbar>
+    <Portal>
+      <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={3500}
+        style={[styles.toast, notice?.tone === 'success' ? styles.toastSuccess : styles.toastError]}
+        wrapperStyle={styles.toastWrapper}>{notice?.message ?? ''}</Snackbar>
+    </Portal>
   </ScrollView>;
 }
 const styles = StyleSheet.create({
   content: { backgroundColor: '#F4F6F8', gap: 18, padding: 16, paddingBottom: 36 },
   intro: { gap: 4 }, heading: { color: '#17252D', fontWeight: '700' }, subtitle: { color: '#52616B', lineHeight: 21 },
-  banner: { backgroundColor: '#E8F2F5', borderRadius: 8 }, referenceCard: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' },
+  referenceCard: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' },
   referenceContent: { gap: 8 }, referenceHeading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   generateButton: { alignSelf: 'flex-start' }, helper: { color: '#667780' }, section: { gap: 12 },
   sectionTitle: { color: '#17252D', fontWeight: '700' }, input: { backgroundColor: '#FFFFFF' },
-  validation: { color: '#BA1A1A', marginTop: -6 }, submitButton: { borderRadius: 8 }, submitContent: { minHeight: 48 },
+  validation: { color: '#BA1A1A', marginTop: -6 }, toastWrapper: { bottom: 82 }, toast: { borderRadius: 12, marginHorizontal: 16 }, toastSuccess: { backgroundColor: '#18794E' }, toastError: { backgroundColor: '#B3261E' }, submitButton: { borderRadius: 8 }, submitContent: { minHeight: 48 },
   draftsHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, empty: { color: '#667780' },
   tableScroll: { paddingBottom: 4 }, table: { minWidth: 760, backgroundColor: '#FFFFFF', borderColor: '#D7E0E4', borderRadius: 10, borderWidth: 1, overflow: 'hidden' },
   tableRow: { alignItems: 'center', borderBottomColor: '#E1E7EA', borderBottomWidth: 1, flexDirection: 'row', minHeight: 64 },
