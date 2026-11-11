@@ -14,7 +14,7 @@ The following matters remain unresolved and must not be embedded as assumptions 
 
 ## 2. Coil-to-pipe workflow decisions
 
-The six-stage route and the field requirements explicitly listed in `docs/19-coil-to-pipe-production-workflow.md` are confirmed as the baseline. The following details are still open:
+The six-stage route and the field requirements explicitly listed in `docs/19-coil-to-pipe-production-workflow.md` are confirmed as the baseline. Big Slitting's four-screen UI and latest-first searchable parent-coil selector are approved; see `docs/20-big-slitting-implementation-plan.md`. The selector's ordering is confirmed, but its eligible-stock source is blocked until authoritative inventory receipt posting exists. The following operating details are still open:
 
 1. **Big-slitting cut plan:** Can operators define any number of child coils and arbitrary widths, subject to physical width reconciliation? How are edge trims recorded?
 2. **Child weight allocation:** Is every child weighed independently? How are differences between parent and children allocated or explained?
