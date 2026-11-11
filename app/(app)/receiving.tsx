@@ -44,6 +44,7 @@ export default function ReceivingScreen() {
   const [biltyNumber, setBiltyNumber] = useState('');
   const [certificationReference, setCertificationReference] = useState('');
   const [notice, setNotice] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
+  const [serverDuplicateError, setServerDuplicateError] = useState(false);
   const duplicateCoilId = useMemo(() => coilReference.trim().length > 0
     && drafts.some((draft) => draft.coilId.trim().toLowerCase() === coilReference.trim().toLowerCase()), [coilReference, drafts]);
   const canSubmit = useMemo(() => {
@@ -70,6 +71,7 @@ export default function ReceivingScreen() {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unable to save this receiving draft.';
       const isDuplicate = /23505|receiving_drafts_coil_id_ci_uidx|duplicate key/i.test(message);
+      setServerDuplicateError(isDuplicate);
       setNotice({ message: isDuplicate ? 'This Coil ID already exists. Enter a unique ID.' : message, tone: 'error' });
     }
   }
@@ -81,8 +83,8 @@ export default function ReceivingScreen() {
     </View>
     <Card mode="outlined" style={styles.referenceCard}><Card.Content style={styles.referenceContent}>
       <View style={styles.referenceHeading}><Text variant="labelLarge">Coil unique ID *</Text><Chip compact>{isCustomCoilReference ? 'User-defined' : 'Auto-generated'}</Chip></View>
-      <TextInput accessibilityLabel="Coil unique ID" autoCapitalize="characters" autoCorrect={false} error={duplicateCoilId} label="Coil ID" mode="outlined" onChangeText={(value) => { setCoilReference(value); setIsCustomCoilReference(true); }} style={styles.input} value={coilReference} />
-      {duplicateCoilId ? <Text accessibilityRole="alert" variant="bodySmall" style={styles.validation}>This Coil ID already exists. Enter a unique ID.</Text> : null}
+      <TextInput accessibilityLabel="Coil unique ID" autoCapitalize="characters" autoCorrect={false} error={duplicateCoilId || serverDuplicateError} label="Coil ID" mode="outlined" onChangeText={(value) => { setCoilReference(value); setServerDuplicateError(false); setIsCustomCoilReference(true); }} style={styles.input} value={coilReference} />
+      {duplicateCoilId || serverDuplicateError ? <Text accessibilityRole="alert" variant="bodySmall" style={styles.validation}>This Coil ID already exists. Enter a unique ID.</Text> : null}
       <Button compact icon="autorenew" mode="outlined" onPress={() => { setCoilReference(createDraftReference()); setIsCustomCoilReference(false); }} style={styles.generateButton}>Generate ID</Button>
     </Card.Content></Card>
     <View style={styles.section}>
