@@ -12,10 +12,11 @@ OTA is not a replacement for an Android binary. Changes to native modules, Expo 
 - OTA library: `expo-updates` (SDK-compatible version managed by Expo).
 - Runtime policy: `appVersion`.
 - Channels: `preview` and `production`.
+- The GitHub Actions Android preview APK embeds the `preview` channel explicitly. Production devices need a production-channel APK.
 - Publishing: manual GitHub Actions workflow dispatch; no automatic production release on every merge.
 - Android APK build remains a separate GitHub Actions workflow.
 
-The app config reads `EXPO_PROJECT_ID` from the build environment. When present, it configures `https://u.expo.dev/<project-id>`, enables Expo Updates and attaches the EAS project ID. Without it, OTA is explicitly disabled so CI diagnostics and non-EAS builds remain usable.
+The app config reads `EXPO_PROJECT_ID` from the build environment. When present, it configures `https://u.expo.dev/<project-id>`, enables Expo Updates and attaches the EAS project ID. It also embeds `expo-channel-name` from `EXPO_UPDATE_CHANNEL` (default `preview`). The GitHub Actions Android preview build sets this to `preview`, so its installed APK receives only preview-channel updates. Without a project ID, OTA is explicitly disabled so CI diagnostics and non-EAS builds remain usable.
 
 ## One-time setup
 
@@ -29,7 +30,8 @@ The app config reads `EXPO_PROJECT_ID` from the build environment. When present,
    - `EXPO_PROJECT_ID`: EAS project UUID.
    - `EXPO_TOKEN`: Expo access token. Treat as a credential; never commit it or print it in logs.
 6. Confirm the Expo project slug / owner is the intended FactoryApp project.
-7. Build and install a new Android APK from main after the project ID and OTA configuration are available. This is mandatory: existing APKs do not contain the native `expo-updates` client and cannot receive EAS OTA updates.
+7. Create the `preview` channel (and `production` when preparing a production release) with `npx eas-cli@latest channel:create preview` and `npx eas-cli@latest channel:create production`.
+8. Build and install a new Android preview APK from main after the project ID and OTA configuration are available. This is mandatory: existing APKs do not contain the native `expo-updates` client and cannot receive EAS OTA updates.
 
 ## Release process
 
@@ -47,7 +49,7 @@ The app config reads `EXPO_PROJECT_ID` from the build environment. When present,
 2. Confirm no native dependency, native config, permission, SDK, or runtime change is included.
 3. GitHub → Actions → Publish EAS Update → Run workflow.
 4. Select channel `production` and enter a release message.
-5. Confirm successful publication in EAS. Devices on the production channel check on app load and download compatible updates.
+5. Confirm successful publication in EAS. Devices on the production channel check on app load and download compatible updates. The current GitHub Actions preview APK is pinned to `preview`; do not expect it to receive production-channel updates.
 6. The downloaded update is normally applied on the next app restart. Ask users to fully close and reopen FactoryApp if they do not see it immediately.
 
 Production publishing is deliberately manual. A merge to main or a green CI run does not by itself publish an OTA update.
