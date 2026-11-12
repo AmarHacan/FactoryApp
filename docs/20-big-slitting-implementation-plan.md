@@ -32,10 +32,11 @@ Follow the four-screen mobile design supplied by the product owner on 2026-11-11
 
 ### Screen D — Output Coils / Review
 - Support one parent producing a variable number of child coils in one operation.
-- Editable output rows contain child Coil ID, actual width (mm) and measured weight (kg); thickness defaults from parent unless a later approved rule permits changing it.
+- Editable output rows contain child Coil ID, actual width (mm) and independently measured weight (kg) for every child; thickness defaults from parent unless a later approved rule permits changing it.
 - Provide Add Coil and row removal before posting.
-- Show input weight, total measured output weight and variance; require a clear review of variance and its explanation.
-- Do not automatically label variance as scrap, process loss or trim.
+- Show input weight, total measured child-coil weight, separately measured trim weight and the resulting variance in the review summary, following the approved UI.
+- No manager-approval gate is required for weight variance. Remarks are optional; preserve the entered explanation when supplied.
+- Record edge-trim width (mm) and measured edge-trim weight (kg) as separate fields. Do not silently classify unexplained variance as scrap or process loss.
 - Review & Save is the final action; posting must be atomic and idempotent.
 - Preserve direct-parent and original-root genealogy for every child.
 - Posted operations are immutable; corrections require authorized reversal/adjustment, not editing/deleting posted rows.
@@ -57,7 +58,7 @@ Until inventory receipt posting and stock balance rules exist:
 - One parent coil can create one or many uniquely identified child coils in one run.
 - Every child records its direct parent, original root coil, production run, actual width and measured weight.
 - Input and output measurements remain separately preserved.
-- Width reconciliation must account for any measured edge trim, but trim capture rules remain to be approved.
+- Record measured edge trim as width (mm) and weight (kg) separately; width reconciliation must account for trim width. Trim disposition remains unapproved.
 - Store weight in KG at the project's established precision (NUMERIC(18,3)); display conversions must not change stored values.
 - Create input consumption, child outputs, genealogy and approved waste movements atomically.
 - Prevent double consumption and duplicate retry posting.
@@ -76,9 +77,9 @@ Until inventory receipt posting and stock balance rules exist:
 ## 5. Blocking business decisions
 
 Do not hard-code these assumptions:
-1. Whether each child coil must be independently weighed (recommended operationally, but confirm).
-2. How parent-to-child weight variance is classified and who can approve it; define tolerance, rounding and mandatory explanation.
-3. How edge trim is measured and recorded (width, weight, both, or another approved method) and its stock disposition.
+1. **Resolved:** independently weigh every child coil and record each measured weight.
+2. **Resolved:** show input/output weight variance in the review UI; no manager approval is required. Remarks are optional. The variance must remain visible and must not be silently classified as scrap or process loss.
+3. **Partially resolved:** record edge-trim width (mm) and measured weight (kg) separately. Its inventory disposition remains open.
 4. Whether a parent may be partially consumed across multiple runs and how remaining stock is represented.
 5. Child Coil ID generation convention; allow user-entered IDs only under the approved uniqueness policy. Auto-generation pattern is not yet approved.
 6. Whether child thickness is always inherited from parent or can be entered as an actual measured value.
@@ -104,7 +105,7 @@ Do not hard-code these assumptions:
 | Home process sections (not bottom tabs) | Approved |
 | Latest-first searchable parent selector | Approved |
 | Parent coil availability source | Blocked on inventory ledger / receipt posting |
-| Big Slitting posting and genealogy schema | Not started; business rules open |
+| Big Slitting posting and genealogy schema | Not started; trim disposition and other stock rules remain open |
 | UI implementation | Not started |
 | Database migrations | Not created or applied |
 | Tests / APK | Not run; no implementation changes yet |
