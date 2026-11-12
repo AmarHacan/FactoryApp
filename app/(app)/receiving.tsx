@@ -132,7 +132,7 @@ export default function ReceivingScreen() {
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.weightKg} kg</Text>
               <Text style={[styles.tableCell, styles.dateCell]}>{draft.entryDate}</Text>
               <View style={[styles.tableCell, styles.actionCell]}>
-                {inventoryCoils.some((coil) => coil.sourceReceivingDraftId === draft.id) ? <Chip compact icon="check-circle">In Stock</Chip> :
+                {inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id) ? <Chip compact icon={inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id)?.status === 'available' ? 'check-circle' : 'lock'}>{inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id)?.status === 'available' ? 'Available' : 'Consumed'}</Chip> :
                   <Button compact mode="outlined" loading={postToInventory.isPending && postToInventory.variables === draft.id}
                     disabled={postToInventory.isPending || inventoryLoading}
                     onPress={() => postToInventory.mutate(draft.id, {
