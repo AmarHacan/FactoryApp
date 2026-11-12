@@ -39,6 +39,8 @@ export default function AppLayout() {
           ),
         }}
       />
+      <Tabs.Screen name="big-slitting" options={{ href: null, title: 'Big Slitting' }} />
+      <Tabs.Screen name="new-big-slitting" options={{ href: null, title: 'New Big Slitting' }} />
       <Tabs.Screen
         name="settings"
         options={{
