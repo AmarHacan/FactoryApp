@@ -37,3 +37,14 @@ Genealogy links must be created in the same transaction as the production postin
 - A source coil forward-traces to all descendants.
 - Split outputs and input consumption reconcile under the approved mass-balance rules.
 - Reversal does not erase historical genealogy.
+
+## Current implementation status (2026-11-12)
+
+Implemented on the Big Slitting feature branch:
+- Posted receiving inventory coils are root coils with a stable Coil ID and receipt-draft reference.
+- Big Slitting outputs store their direct parent coil, original root coil and creating operation.
+- Each child has its own Coil ID, measured width and independently measured weight.
+- The operation consumes the complete parent and creates all children in one database transaction.
+- Operation and inventory movement records retain actor and timestamps.
+
+Not yet implemented: forward/backward genealogy query screens, washing, cold rolling, small slitting, pipe-level genealogy, dispatch traceability, and reversal/compensation workflows.
