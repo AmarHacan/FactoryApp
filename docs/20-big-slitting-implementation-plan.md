@@ -136,3 +136,10 @@ The feature branch now includes the first database-backed implementation:
 | Tests / APK | Not run; no implementation changes yet |
 
 Update this document whenever a product decision is confirmed or implementation status changes. Keep `docs/14-open-business-decisions.md` synchronized with unresolved decisions.
+
+
+## Post-save navigation and form lifecycle
+
+- After a successful Big Slitting transaction, replace the creation route with the Operations screen; do not leave a success modal open over the review form.
+- Show the success confirmation as a Snackbar on the Operations screen, alongside the newly refreshed operation history.
+- Reset the creation form whenever its route receives focus, including when the operator returns from Operations and starts another operation. Failed submissions keep the entered values for correction/retry.
