@@ -16,8 +16,8 @@ The following matters remain unresolved and must not be embedded as assumptions 
 
 The six-stage route and the field requirements explicitly listed in `docs/19-coil-to-pipe-production-workflow.md` are confirmed as the baseline. Big Slitting's four-screen UI and latest-first searchable parent-coil selector are approved; see `docs/20-big-slitting-implementation-plan.md`. The selector's ordering is confirmed, but its eligible-stock source is blocked until authoritative inventory receipt posting exists. The following operating details are still open:
 
-1. **Big-slitting cut plan:** Can operators define any number of child coils and arbitrary widths, subject to physical width reconciliation? How are edge trims recorded?
-2. **Child weight allocation:** Is every child weighed independently? How are differences between parent and children allocated or explained?
+1. **Big-slitting cut plan:** Variable child count and actual widths are supported. Edge trim must be recorded by width (mm) and independently measured weight (kg); trim disposition remains open.
+2. **Child weight allocation — resolved:** Every child coil is independently weighed. The UI displays parent input weight, total child output weight and variance. No manager approval is required; remarks are optional. Do not silently classify variance as scrap or process loss.
 3. **Washing repetition and measurements:** Can a coil be washed more than once? Is pre-wash weight mandatory? How is washing duration measured?
 4. **Cold-rolling outputs:** Can one input produce multiple output coils or different target thicknesses? Which output dimensions must be measured?
 5. **Small-slitting remnant:** Is the remaining 5 mm (in the example) always scrap, a reusable remnant, or determined by the operator/manager? How is its weight established?
