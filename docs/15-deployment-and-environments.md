@@ -39,3 +39,8 @@ Maintain platform-compatible React Native dependencies and validate iOS behavior
 ## Free-tier caution
 
 Free resources are appropriate for development and limited pilot experimentation. They do not guarantee production-grade uptime, backup retention, recovery objectives or support. Upgrade before operational dependence when the factory's requirements demand it.
+
+
+## OTA delivery
+
+See [Over-the-air updates](22-over-the-air-updates.md) for EAS project setup, GitHub secrets, preview/production publication, runtime compatibility, rollback and the rule for when a new APK is required. Existing APKs require one replacement build containing `expo-updates` before OTA delivery can work.
