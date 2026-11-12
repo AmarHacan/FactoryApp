@@ -154,6 +154,9 @@ begin
   if coalesce(p_trim_width_mm, 0) < 0 or coalesce(p_trim_weight_kg, 0) < 0 then
     raise exception 'Trim measurements cannot be negative';
   end if;
+  if (coalesce(p_trim_width_mm, 0) = 0) <> (coalesce(p_trim_weight_kg, 0) = 0) then
+    raise exception 'Enter both trim width and measured trim weight, or leave both at zero';
+  end if;
 
   select * into v_parent from public.inventory_coils where id = p_parent_coil_id for update;
   if not found then raise exception 'Parent coil not found'; end if;
