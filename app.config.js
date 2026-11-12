@@ -8,6 +8,7 @@ module.exports = ({ config }) => {
 
   return {
     ...expoConfig,
+    plugins: [...(expoConfig.plugins ?? []), 'expo-updates'],
     updates: projectId
       ? {
           enabled: true,
