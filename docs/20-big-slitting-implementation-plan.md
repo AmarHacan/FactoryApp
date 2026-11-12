@@ -107,7 +107,22 @@ Committed to `feat/big-slitting-foundation`:
 - Final Save is intentionally disabled; the UI is a non-posting scaffold until atomic inventory consumption, outputs and genealogy are implemented.
 - No Supabase migration was created or applied. No tests or APK builds have been run yet.
 
-## 8. Current delivery status
+## 8. Inventory-backed implementation (2026-11-12)
+
+The feature branch now includes the first database-backed implementation:
+- Added an inventory coil register with available/consumed state, unique Coil IDs, receipt provenance and parent/root genealogy.
+- Added an explicit **Post to Inventory** action for immutable receiving drafts. Posting is idempotent and creates the receipt movement and available coil in one database function.
+- Added Big Slitting operation, output and inventory movement records. The parent is fully consumed; child coils inherit thickness and retain direct-parent and root-coil links.
+- Added one atomic database function to lock the parent, reject already-consumed coils, validate unique child IDs and width reconciliation, create the operation and all children, consume the parent, and record movements.
+- Added idempotency-key serialization to protect retry/double-submit behaviour.
+- Added live available-coil and operation queries, latest-first parent selection, dynamic child entry, separate trim measurements, variance review and posting.
+- Receiving rows now show whether a coil is in inventory, including after it has been consumed.
+- Edge trim is recorded for reconciliation only; it is not yet a reusable stock item. Its disposition remains open.
+- Authorization currently follows the existing authenticated-user model. Factory roles and per-process permissions are not implemented.
+- Migration is committed to the feature branch but has **not** been applied to the connected Supabase project. CI validation is running; deploy only after review/merge.
+- No APK build has been requested from main yet.
+
+## 9. Current delivery status
 
 | Area | Status |
 |---|---|
