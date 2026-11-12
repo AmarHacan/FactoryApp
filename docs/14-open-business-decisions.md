@@ -14,7 +14,7 @@ The following matters remain unresolved and must not be embedded as assumptions 
 
 ## 2. Coil-to-pipe workflow decisions
 
-The six-stage route and the field requirements explicitly listed in `docs/19-coil-to-pipe-production-workflow.md` are confirmed as the baseline. Big Slitting's four-screen UI and latest-first searchable parent-coil selector are approved; see `docs/20-big-slitting-implementation-plan.md`. The selector's ordering is confirmed, but its eligible-stock source is blocked until authoritative inventory receipt posting exists. The following operating details are still open:
+The six-stage route and the field requirements explicitly listed in `docs/19-coil-to-pipe-production-workflow.md` are confirmed as the baseline. Big Slitting's four-screen UI and latest-first searchable parent-coil selector are approved. One operation consumes the complete parent coil; partial consumption is not supported in this version; see `docs/20-big-slitting-implementation-plan.md`. The selector's ordering is confirmed. An explicit receiving-to-inventory posting step and available/consumed stock register are now implemented in the feature branch; deployment awaits CI and review. The following operating details are still open:
 
 1. **Big-slitting cut plan:** Variable child count and actual widths are supported. Edge trim must be recorded by width (mm) and independently measured weight (kg); trim disposition remains open.
 2. **Child weight allocation — resolved:** Every child coil is independently weighed. The UI displays parent input weight, total child output weight and variance. No manager approval is required; remarks are optional. Do not silently classify variance as scrap or process loss.
