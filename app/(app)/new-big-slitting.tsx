@@ -63,6 +63,7 @@ export default function NewBigSlittingScreen() {
     }
     if (duplicateIds) { setValidation('Child Coil IDs must be unique.'); return; }
     if (!Number.isFinite(trimWidth) || trimWidth < 0 || !Number.isFinite(trimWeight) || trimWeight < 0) { setValidation('Trim measurements cannot be negative.'); return; }
+    if ((trimWidth === 0) !== (trimWeight === 0)) { setValidation('Enter both trim width and measured trim weight, or leave both at zero.'); return; }
     if (childWidth + trimWidth > Number(selectedCoil?.widthMm ?? 0)) { setValidation('Child widths plus trim width exceed the parent coil width.'); return; }
     setValidation(''); setStep(2);
   }
