@@ -12,7 +12,10 @@ function makeUuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy
 function makeChildId() { return `SLIT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; }
 function validDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
+  const parts = value.split('-').map(Number);
+  const year = parts[0] ?? NaN;
+  const month = parts[1] ?? NaN;
+  const day = parts[2] ?? NaN;
   const date = new Date(0); date.setUTCHours(0, 0, 0, 0); date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
@@ -98,7 +101,7 @@ export default function NewBigSlittingScreen() {
           <Menu visible={menuVisible} onDismiss={() => setMenuVisible(false)} anchor={<Button mode="outlined" icon="chevron-down" contentStyle={styles.dropdownContent} onPress={() => setMenuVisible(true)}>{selectedCoil ? selectedCoil.coilId : 'Choose available coil'}</Button>}>
             <View style={styles.menuSearch}><TextInput dense mode="outlined" placeholder="Search Coil ID" value={search} onChangeText={setSearch}/></View>
             <ScrollView style={styles.menuList} keyboardShouldPersistTaps="handled">
-              {filteredCoils.map((coil) => <Menu.Item key={coil.id} title={coil.coilId} description={`${coil.widthMm} mm · ${coil.weightKg} kg`} onPress={() => { setSelectedCoil(coil); setMenuVisible(false); setSearch(''); }}/>)}
+              {filteredCoils.map((coil) => <Menu.Item key={coil.id} title={`${coil.coilId} · ${coil.widthMm} mm · ${coil.weightKg} kg`} onPress={() => { setSelectedCoil(coil); setMenuVisible(false); setSearch(''); }}/>)}
               {filteredCoils.length === 0 ? <Menu.Item title="No matching available coils" disabled/> : null}
             </ScrollView>
           </Menu>
