@@ -1,14 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Card, Chip, Divider, SegmentedButtons, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Card, Chip, Divider, Portal, SegmentedButtons, Snackbar, Text } from 'react-native-paper';
 import { useAvailableInventoryCoils, useBigSlittingOperations } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 
 type OperationTab = 'operations' | 'coils';
 export default function BigSlittingScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ saved?: string; coilId?: string; childCount?: string }>();
   const [tab, setTab] = useState<OperationTab>('operations');
   const repository = useMemo(() => new SlittingRepository(), []);
   const operationsQuery = useBigSlittingOperations(repository);
@@ -70,6 +71,9 @@ export default function BigSlittingScreen() {
       </>}
       <Divider />
       <Button mode="contained" icon="plus" contentStyle={styles.actionContent} onPress={() => router.push('/new-big-slitting')}>New Big Slitting</Button>
+      <Portal><Snackbar visible={params.saved === '1'} onDismiss={() => router.setParams({ saved: undefined, coilId: undefined, childCount: undefined })} duration={3500} style={styles.toast} wrapperStyle={styles.toastWrapper}>
+        {`${params.coilId ?? 'Parent coil'} consumed · ${params.childCount ?? '0'} child coils created.`}
+      </Snackbar></Portal>
     </ScrollView>
   );
 }
@@ -81,5 +85,5 @@ const styles = StyleSheet.create({
   row: { alignItems: 'center', flexDirection: 'row', gap: 8 }, operationCard: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' }, operationContent: { gap: 8 },
   summary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 },
   emptyCard: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' }, emptyContent: { alignItems: 'center', gap: 9, paddingVertical: 22 },
-  actionContent: { minHeight: 48 },
+  actionContent: { minHeight: 48 }, toastWrapper: { bottom: 82 }, toast: { backgroundColor: '#18794E', borderRadius: 12, marginHorizontal: 16 },
 });
