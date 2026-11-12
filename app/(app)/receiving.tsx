@@ -6,7 +6,7 @@ import type { ReceivingDraft } from '@/src/features/receiving/models/receiving-d
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
 import { SlittingRepository } from '@/src/features/slitting/repository';
-import { useAvailableInventoryCoils, usePostReceivingDraft } from '@/src/features/slitting/hooks';
+import { useInventoryCoils, usePostReceivingDraft } from '@/src/features/slitting/hooks';
 
 function isValidCalendarDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -35,7 +35,7 @@ function DraftActivity({ service, draft }: { service: ReceivingService; draft: R
 export default function ReceivingScreen() {
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
   const inventoryRepository = useMemo(() => new SlittingRepository(), []);
-  const { data: inventoryCoils = [], isLoading: inventoryLoading } = useAvailableInventoryCoils(inventoryRepository);
+  const { data: inventoryCoils = [], isLoading: inventoryLoading } = useInventoryCoils(inventoryRepository);
   const postToInventory = usePostReceivingDraft(inventoryRepository);
   const { data: drafts = [], isLoading, isError, refetch } = useReceivingDrafts(service);
   const createMutation = useCreateReceivingDraft(service);
