@@ -145,6 +145,7 @@ begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if p_operation_date is null then raise exception 'Operation date is required'; end if;
   if p_idempotency_key is null then raise exception 'Idempotency key is required'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key::text, 1));
   select id into v_existing_id from public.big_slitting_operations where idempotency_key = p_idempotency_key;
   if found then return v_existing_id; end if;
   if jsonb_typeof(p_outputs) <> 'array' or jsonb_array_length(p_outputs) < 1 then
