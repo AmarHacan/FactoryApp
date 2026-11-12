@@ -97,16 +97,26 @@ Do not hard-code these assumptions:
 7. Add unit, integration and database concurrency/idempotency tests.
 8. Review changes and CI before preparing an APK. Do not run builds without new approved changes.
 
-## 7. Current delivery status
+## 7. Initial UI scaffold (2026-11-12)
+
+Committed to `feat/big-slitting-foundation`:
+- Home dashboard now lists the approved manufacturing process sections; Receiving remains available and Big Slitting opens its module.
+- Big Slitting screen has Operations / Available Coils tabs, honest empty states and a New Big Slitting action. No fake counts or operation history are shown.
+- New Big Slitting screen has the three-step Input / Outputs / Review flow, dynamic child rows, independently entered child weights, separate trim width/weight fields, variance display and optional remarks.
+- Parent coil selection is intentionally disabled until an authoritative inventory availability source exists. The receiving register is not treated as stock.
+- Final Save is intentionally disabled; the UI is a non-posting scaffold until atomic inventory consumption, outputs and genealogy are implemented.
+- No Supabase migration was created or applied. No tests or APK builds have been run yet.
+
+## 8. Current delivery status
 
 | Area | Status |
 |---|---|
 | Four-screen UI reference | Approved |
 | Home process sections (not bottom tabs) | Approved |
 | Latest-first searchable parent selector | Approved |
-| Parent coil availability source | Blocked on inventory ledger / receipt posting |
+| Parent coil availability source | Blocked on inventory ledger / receipt posting; selector intentionally disabled in scaffold |
 | Big Slitting posting and genealogy schema | Not started; trim disposition and other stock rules remain open |
-| UI implementation | Not started |
+| UI implementation | Initial Home / Big Slitting / New Big Slitting screens committed as a non-posting scaffold; needs review and data integration |
 | Database migrations | Not created or applied |
 | Tests / APK | Not run; no implementation changes yet |
 
