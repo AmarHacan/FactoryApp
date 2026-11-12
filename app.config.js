@@ -15,6 +15,9 @@ module.exports = ({ config }) => {
           url: `https://u.expo.dev/${projectId}`,
           checkAutomatically: 'ON_LOAD',
           fallbackToCacheTimeout: 0,
+          requestHeaders: {
+            'expo-channel-name': process.env.EXPO_UPDATE_CHANNEL ?? 'preview',
+          },
         }
       : { enabled: false },
     runtimeVersion: { policy: 'appVersion' },
