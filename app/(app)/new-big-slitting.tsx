@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, Divider, HelperText, Menu, Text, TextInput } from 'react-native-paper';
 import { useAvailableInventoryCoils, useCreateBigSlitting } from '@/src/features/slitting/hooks';
 import type { InventoryCoil } from '@/src/features/slitting/models';
@@ -70,8 +70,23 @@ export default function NewBigSlittingScreen() {
     if (childWidth + trimWidth > Number(selectedCoil?.widthMm ?? 0)) { setValidation('Child widths plus trim width exceed the parent coil width.'); return; }
     setValidation(''); setStep(2);
   }
+  function resetForm() {
+    setStep(0); setSelectedCoil(null); setMenuVisible(false); setSearch('');
+    setOperationDate(new Date().toISOString().slice(0, 10)); setReference('');
+    setOutputs([{ key: 1, coilId: makeChildId(), widthMm: '', weightKg: '' }]);
+    setTrimWidthMm('0'); setTrimWeightKg('0'); setRemarks(''); setValidation('');
+    setIdempotencyKey(makeUuid());
+  }
+
+  useFocusEffect(useCallback(() => {
+    resetForm();
+    return undefined;
+  }, []));
+
   async function saveOperation() {
     if (!selectedCoil) return;
+    const savedCoilId = selectedCoil.coilId;
+    const savedChildCount = outputs.length;
     try {
       await createMutation.mutateAsync({
         operationDate, reference: reference.trim() || null, parentCoilId: selectedCoil.id,
@@ -79,9 +94,7 @@ export default function NewBigSlittingScreen() {
         trimWidthMm: String(trimWidth), trimWeightKg: String(trimWeight), remarks: remarks.trim() || null,
         idempotencyKey,
       });
-      Alert.alert('Big Slitting saved', `${selectedCoil.coilId} consumed and ${outputs.length} child coils created.`, [
-        { text: 'View Operations', onPress: () => router.replace('/big-slitting') },
-      ]);
+      router.replace({ pathname: '/big-slitting', params: { saved: '1', coilId: savedCoilId, childCount: String(savedChildCount) } });
     } catch (error) {
       setValidation(error instanceof Error ? error.message : 'Unable to save Big Slitting operation.');
     }
