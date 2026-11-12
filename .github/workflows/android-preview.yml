@@ -57,7 +57,7 @@ jobs:
         env:
           CI: "1"
           EXPO_PROJECT_ID: ${{ secrets.EXPO_PROJECT_ID }}
-      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://factoryapp-build-placeholder.supabase.co' }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://factoryapp-build-placeholder.supabase.co' }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'factoryapp-build-placeholder-anon-key' }}
         run: npx expo prebuild --platform android --no-install
 
