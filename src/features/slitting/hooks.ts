@@ -35,6 +35,7 @@ export function useCreateBigSlitting(repository: SlittingRepository) {
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: slittingQueryKeys.coils() }),
+        client.invalidateQueries({ queryKey: [...slittingQueryKeys.all, 'all-coils'] }),
         client.invalidateQueries({ queryKey: slittingQueryKeys.operations() }),
       ]);
     },
