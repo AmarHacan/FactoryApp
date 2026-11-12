@@ -70,18 +70,18 @@ export default function NewBigSlittingScreen() {
     if (childWidth + trimWidth > Number(selectedCoil?.widthMm ?? 0)) { setValidation('Child widths plus trim width exceed the parent coil width.'); return; }
     setValidation(''); setStep(2);
   }
-  function resetForm() {
+  const resetForm = useCallback(() => {
     setStep(0); setSelectedCoil(null); setMenuVisible(false); setSearch('');
     setOperationDate(new Date().toISOString().slice(0, 10)); setReference('');
     setOutputs([{ key: 1, coilId: makeChildId(), widthMm: '', weightKg: '' }]);
     setTrimWidthMm('0'); setTrimWeightKg('0'); setRemarks(''); setValidation('');
     setIdempotencyKey(makeUuid());
-  }
+  }, []);
 
   useFocusEffect(useCallback(() => {
     resetForm();
     return undefined;
-  }, []));
+  }, [resetForm]));
 
   async function saveOperation() {
     if (!selectedCoil) return;
