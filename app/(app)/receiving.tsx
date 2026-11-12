@@ -5,6 +5,8 @@ import { useCreateReceivingDraft, useReceivingDraftAudit, useReceivingDrafts } f
 import type { ReceivingDraft } from '@/src/features/receiving/models/receiving-draft';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
+import { SlittingRepository } from '@/src/features/slitting/repository';
+import { useAvailableInventoryCoils, usePostReceivingDraft } from '@/src/features/slitting/hooks';
 
 function isValidCalendarDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -32,6 +34,9 @@ function DraftActivity({ service, draft }: { service: ReceivingService; draft: R
 }
 export default function ReceivingScreen() {
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
+  const inventoryRepository = useMemo(() => new SlittingRepository(), []);
+  const { data: inventoryCoils = [], isLoading: inventoryLoading } = useAvailableInventoryCoils(inventoryRepository);
+  const postToInventory = usePostReceivingDraft(inventoryRepository);
   const { data: drafts = [], isLoading, isError, refetch } = useReceivingDrafts(service);
   const createMutation = useCreateReceivingDraft(service);
   const [coilReference, setCoilReference] = useState(createDraftReference);
@@ -127,6 +132,13 @@ export default function ReceivingScreen() {
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.weightKg} kg</Text>
               <Text style={[styles.tableCell, styles.dateCell]}>{draft.entryDate}</Text>
               <View style={[styles.tableCell, styles.actionCell]}>
+                {inventoryCoils.some((coil) => coil.sourceReceivingDraftId === draft.id) ? <Chip compact icon="check-circle">In Stock</Chip> :
+                  <Button compact mode="outlined" loading={postToInventory.isPending && postToInventory.variables === draft.id}
+                    disabled={postToInventory.isPending || inventoryLoading}
+                    onPress={() => postToInventory.mutate(draft.id, {
+                      onSuccess: () => setNotice({ message: `${draft.coilId} posted to available inventory.`, tone: 'success' }),
+                      onError: (error) => setNotice({ message: error instanceof Error ? error.message : 'Unable to post coil to inventory.', tone: 'error' }),
+                    })}>Post to Inventory</Button>}
                 <DraftActivity service={service} draft={draft} />
               </View>
             </View>;
