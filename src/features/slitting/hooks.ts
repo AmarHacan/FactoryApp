@@ -6,6 +6,9 @@ export const slittingQueryKeys = {
   coils: () => [...slittingQueryKeys.all, 'available-coils'] as const,
   operations: () => [...slittingQueryKeys.all, 'operations'] as const,
 };
+export function useInventoryCoils(repository: SlittingRepository) {
+  return useQuery({ queryKey: [...slittingQueryKeys.all, 'all-coils'], queryFn: () => repository.listInventoryCoils() });
+}
 export function useAvailableInventoryCoils(repository: SlittingRepository) {
   return useQuery({ queryKey: slittingQueryKeys.coils(), queryFn: () => repository.listAvailableCoils() });
 }
@@ -19,6 +22,7 @@ export function usePostReceivingDraft(repository: SlittingRepository) {
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: slittingQueryKeys.coils() }),
+        client.invalidateQueries({ queryKey: [...slittingQueryKeys.all, 'all-coils'] }),
         client.invalidateQueries({ queryKey: ['receiving'] }),
       ]);
     },
