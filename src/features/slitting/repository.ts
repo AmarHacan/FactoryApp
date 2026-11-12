@@ -6,7 +6,12 @@ const mapCoil = (row: CoilRow): InventoryCoil => ({ id: row.id, coilId: row.coil
 
 export class SlittingRepository {
   async listAvailableCoils(): Promise<InventoryCoil[]> {
-    const { data, error } = await supabase.from('inventory_coils').select('id,coil_id,thickness_mm,width_mm,weight_kg,status,source_receiving_draft_id,parent_coil_id,root_coil_id,received_at,created_at').eq('status', 'available').order('received_at', { ascending: false }).order('created_at', { ascending: false });
+    return this.listInventoryCoils(true);
+  }
+  async listInventoryCoils(availableOnly = false): Promise<InventoryCoil[]> {
+    let query = supabase.from('inventory_coils').select('id,coil_id,thickness_mm,width_mm,weight_kg,status,source_receiving_draft_id,parent_coil_id,root_coil_id,received_at,created_at').order('received_at', { ascending: false }).order('created_at', { ascending: false });
+    if (availableOnly) query = query.eq('status', 'available');
+    const { data, error } = await query;
     if (error) throw error;
     return (data ?? []).map((row) => mapCoil(row as CoilRow));
   }
