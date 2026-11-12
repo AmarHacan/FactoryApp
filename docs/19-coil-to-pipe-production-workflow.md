@@ -46,7 +46,7 @@ One input coil may be slit into multiple sub-coils. Example: `AAA`, 1210 mm wide
 
 Each child records its unique ID, parent ID, root ID, actual thickness, width, measured weight, production-run reference and processing date/time. Operator, machine and remarks may be captured.
 
-The 1210 mm → 2 × 605 mm example is not a fixed rule. Output widths must reconcile to input width; edge trim, if any, must be recorded. Weight allocation and loss calculation remain open.
+The 1210 mm → 2 × 605 mm example is not a fixed rule. Output widths must reconcile to input width; edge trim, if any, must be recorded. One operation consumes the entire selected parent coil; partial consumption is not supported in this version. Every child coil is independently weighed. The UI displays input weight, total child output weight and variance; no manager approval is required and remarks are optional. Edge trim is recorded separately by measured width (mm) and weight (kg). Do not silently classify variance as scrap or process loss. Trim disposition, variance tolerance/rounding and any formal loss calculation remain open.
 
 ## 5. Process 3 — Acid pickling / washing
 
@@ -107,8 +107,9 @@ Exact pipe specification fields, quantity/yield calculations, pipe-level versus 
 - Pipe making forms pipes from slit strips.
 
 ### Unresolved — do not hard-code
-- Big-slitting arbitrary output widths/counts and edge-trim measurement.
-- Whether each child is independently weighed and how weight differences are allocated.
+- Big-slitting child count and actual widths are operator-entered; each child is independently weighed (confirmed).
+- Edge trim is recorded by width and measured weight (confirmed); its disposition remains open.
+- Variance is displayed without manager approval; optional remarks are supported. Variance tolerance/rounding and formal loss classification remain open.
 - Repeated washing and pre/post weight conventions.
 - Multiple rolling outputs and target-thickness variations.
 - Small-slitting remnant disposition and weight measurement.

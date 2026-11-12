@@ -29,3 +29,17 @@ Provide a controlled reconciliation process that compares balances with ledger-d
 - Negative stock is rejected.
 - Reversal preserves original transaction and audit links.
 - Balance projection equals ledger-derived balance.
+
+## Current implementation status (2026-11-12)
+
+The feature branch introduces the first inventory-backed slice:
+- `inventory_coils` is the available/consumed coil register, sourced from explicitly posted receiving drafts.
+- `inventory_movements` records receipt, full-parent Big Slitting consumption and child-coil output movements.
+- Receipt posting and Big Slitting posting are database functions. Big Slitting locks the parent row and posts consumption, operation, outputs, genealogy and movements atomically.
+- A parent coil is fully consumed by one Big Slitting operation; partial consumption is not supported in this version.
+- Child coils are independently weighed and become available inventory.
+- Posting uses an idempotency key; coil identity checks are serialized with transaction advisory locks.
+- Direct authenticated table writes are revoked for inventory and production tables; clients read records and call the posting functions.
+- Edge trim width and weight are stored on the operation for reconciliation only. Trim is not yet stock.
+- Transfers, location balances, dispatch, returns, approved adjustments, reversals, reconciliation tooling and general-purpose ledger balance projections are not implemented.
+- This is an initial coil-level stock ledger slice, not yet the complete factory-wide inventory ledger.

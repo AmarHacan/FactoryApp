@@ -33,3 +33,7 @@ The accounting and stock treatment of recoverable scrap/remnants is an open busi
 ## Validation
 
 Do not apply a default loss percentage. Define stage-specific mass-balance formulas, allowable tolerances, measurement points, rounding, remnant disposition and authorization before implementation.
+
+## Big Slitting implementation status (2026-11-12)
+
+Big Slitting records measured edge-trim width (mm) and weight (kg) separately on the production operation. Both values must be supplied together or both left at zero. Trim contributes to the displayed mass-balance variance but is not currently posted as reusable inventory or classified as scrap. No default loss percentage or approval gate is applied. Trim disposition and allowable variance/tolerance remain open decisions.
