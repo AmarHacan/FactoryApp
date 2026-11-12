@@ -48,7 +48,39 @@ export default function DashboardScreen() {
         </Card.Actions>
       </Card>
 
-      <Text variant="labelMedium" style={styles.footer}>Current milestone: cloud-backed receiving register</Text>
+      <Card mode="outlined" style={styles.actionCard}>
+        <Card.Content style={styles.actionContent}>
+          <View style={styles.actionIcon}><MaterialCommunityIcons name="content-cut" size={26} color="#155E75" /></View>
+          <View style={styles.actionText}>
+            <Text variant="titleSmall">Big Slitting</Text>
+            <Text variant="bodySmall" style={styles.subtitle}>Split a parent coil into traceable child coils.</Text>
+          </View>
+          <Chip compact icon="check-circle-outline">In progress</Chip>
+        </Card.Content>
+        <Card.Actions>
+          <Button mode="contained" icon="arrow-right" contentStyle={styles.buttonContent} onPress={() => router.push('/big-slitting')}>Open Big Slitting</Button>
+        </Card.Actions>
+      </Card>
+
+      {[
+        { title: 'Washing / Pickling', detail: 'Acid pickling and cleaning.', icon: 'water-outline' as const },
+        { title: 'Cold Rolling', detail: 'Reduce thickness and improve finish.', icon: 'cog-outline' as const },
+        { title: 'Small Slitting', detail: 'Slit rolled material to required widths.', icon: 'content-cut' as const },
+        { title: 'Pipe Making', detail: 'Convert prepared strips into pipes.', icon: 'pipe' as const },
+      ].map((process) => (
+        <Card key={process.title} mode="outlined" style={styles.actionCard}>
+          <Card.Content style={styles.actionContent}>
+            <View style={styles.actionIcon}><MaterialCommunityIcons name={process.icon} size={26} color="#155E75" /></View>
+            <View style={styles.actionText}>
+              <Text variant="titleSmall">{process.title}</Text>
+              <Text variant="bodySmall" style={styles.subtitle}>{process.detail}</Text>
+            </View>
+            <Chip compact>Coming next</Chip>
+          </Card.Content>
+        </Card>
+      ))}
+
+      <Text variant="labelMedium" style={styles.footer}>Production modules are being introduced in sequence.</Text>
     </ScrollView>
   );
 }
