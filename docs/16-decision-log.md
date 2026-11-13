@@ -38,7 +38,7 @@ This log records decisions that constrain product behavior or architecture. Do n
 | DEC-024 | Temporarily hide the correction request form and its entry points; retain backend storage for future workflow. | Confirmed | Direct instruction, 2026-11-10. |
 | DEC-025 | Bound activity-history requests and show a visible error with retry if stalled. | Confirmed | Direct instruction, 2026-11-10. |
 | DEC-026 | Model cross-cutting application workflows with documented explicit states and guarded transitions; use existing primitives unless complexity justifies a state-machine library. | Confirmed | Product-owner workflow-design directive, 2026-11-10. |
-| DEC-027 | Big Slitting parent original weight and width are immutable. Do not capture parent before/after batch weights. Calculate remaining parent weight as original parent weight minus the sum of all child coil weights across all batches. Child widths are batch measurements, not a cumulative remaining-width balance. Recalculate historical operations too; reopen operations with a positive derived balance. | Confirmed | Direct product-owner clarifications, 2026-11-13. Trim weight is not deducted; historical before/after readings remain readable and unchanged. |
+| DEC-027 | Big Slitting parent original weight and width are immutable. Do not capture parent before/after batch weights. Calculate remaining parent weight as original parent weight minus the sum of all child coil weights across all batches. Child widths are batch measurements, not a cumulative remaining-width balance. Recalculate historical operations too; reopen operations with a positive derived balance. | Superseded in structure; weight rule retained | Direct product-owner clarifications, 2026-11-13. Trim weight is not deducted; legacy readings remain in migrated historical records only where retained. |
 
 ## Proposed decisions — awaiting approval
 
@@ -53,3 +53,4 @@ This log records decisions that constrain product behavior or architecture. Do n
 ## Open decisions
 
 See 14-open-business-decisions.md. When an item is resolved, add a confirmed decision here and update affected docs.
+\n\n| DEC-028 | Replace the legacy inventory-coil and batch/output schema with `parent_coils`, `big_slitting_operations`, and `big_slitting_children`. Keep Receiving screens/draft lifecycle, but post directly into `parent_coils`. Child rows distinguish usable coils from waste; both weights reduce calculated parent remaining weight. No batch entity or `inventory_coils` table remains in the target schema. | Confirmed | Direct product-owner instruction, 2026-11-14: “Move all to new db schema i shared.” Canonical details: docs/23-parent-child-coil-ledger.md. Migration and runtime verification pending. |\n
