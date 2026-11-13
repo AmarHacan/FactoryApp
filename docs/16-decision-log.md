@@ -29,6 +29,16 @@ This log records decisions that constrain product behavior or architecture. Do n
 | DEC-015 | A received coil may use either a user-entered text identifier or an automatically generated identifier. The permanent identifier format, collision policy and authoritative uniqueness mechanism remain to be defined before database-backed creation. | Confirmed | Product-owner instructions, 2026-11-08. Preview UI supports editable text IDs and temporary auto-generated draft IDs; uniqueness is not authoritative. |
 | DEC-016 | TanStack Query v5 is the standard server-state/query and mutation layer; React Native Paper remains the shared Material Design component system. Redux Toolkit is not introduced solely for server state. | Confirmed | Product-owner instruction, 2026-11-08. |
 | DEC-017 | Until the factory role/site permission matrix is reviewed, receiving drafts are visible and editable only by their creator. | Interim technical safeguard | Conservative owner-scoped RLS applied with the receiving-draft migration, 2026-11-08. This is not the final factory permission model; revise through a forward migration after role/access decisions. |
+| DEC-018 | The shared receiving register must present coil entries in a table/grid with serial number, thickness, width, weight and date, ordered newest entry date first. | Confirmed | Direct product-owner instruction. Tracked as FR-REC-009. |
+| DEC-019 | Coil entries must not be directly edited by their owner or ordinary users; correction must be requested through a support ticket/request linked to the coil. | Confirmed | Direct product-owner instruction. Tracked as FR-REC-010 and FR-REC-012. |
+| DEC-020 | A coil entry owner must not be able to delete the entry. | Confirmed | Direct product-owner instruction: “Owner cannot delete”. Exceptional removal authority remains undefined. |
+| DEC-021 | Every requirement stated directly by the product owner must be recorded in repository documentation and traceability. | Confirmed | Direct instruction, 2026-11-10. |
+| DEC-022 | Every code change must include corresponding documentation in the same commit or PR. | Confirmed | Direct instruction, 2026-11-10. |
+| DEC-023 | Settings must display installed release version and Android build number; maintain both in Expo app configuration. | Confirmed | Direct instruction, 2026-11-10. |
+| DEC-024 | Temporarily hide the correction request form and its entry points; retain backend storage for future workflow. | Confirmed | Direct instruction, 2026-11-10. |
+| DEC-025 | Bound activity-history requests and show a visible error with retry if stalled. | Confirmed | Direct instruction, 2026-11-10. |
+| DEC-026 | Model cross-cutting application workflows with documented explicit states and guarded transitions; use existing primitives unless complexity justifies a state-machine library. | Confirmed | Product-owner workflow-design directive, 2026-11-10. |
+| DEC-027 | Big Slitting parent original weight and width are immutable. Do not capture parent before/after batch weights. Calculate remaining parent weight as original parent weight minus the sum of all child coil weights across all batches. Child widths are batch measurements, not a cumulative remaining-width balance. | Confirmed | Direct product-owner clarification, 2026-11-13. Trim weight is not deducted by this formula; historical before/after readings must remain readable. |
 
 ## Proposed decisions — awaiting approval
 
@@ -43,18 +53,3 @@ This log records decisions that constrain product behavior or architecture. Do n
 ## Open decisions
 
 See 14-open-business-decisions.md. When an item is resolved, add a confirmed decision here and update affected docs.
-
-
-## Additional confirmed product-owner decisions — 2026-11-10
-
-| ID | Decision | Status | Basis / impact |
-|---|---|---|---|
-| DEC-018 | The shared receiving register must present coil entries in a table/grid with serial number, thickness, width, weight and date, ordered newest entry date first. | Confirmed | Direct product-owner instruction. Tracked as FR-REC-009. |
-| DEC-019 | Coil entries must not be directly edited by their owner or ordinary users; correction must be requested through a support ticket/request linked to the coil. | Confirmed | Direct product-owner instruction. Tracked as FR-REC-010 and FR-REC-012. |
-| DEC-020 | A coil entry owner must not be able to delete the entry. | Confirmed | Direct product-owner instruction: “Owner cannot delete”. Tracked as FR-REC-011. Any exceptional archive/removal authority remains undefined and must not be assumed. |
-| DEC-021 | Every requirement stated directly by the product owner in the project conversation must be recorded in the repository documentation and traceability records. | Confirmed | Direct instruction, 2026-11-10. Maintain a chronological product-owner requirements register and update affected canonical documents. |
-| DEC-022 | Every code change must include its corresponding documentation in the same commit or pull request. | Confirmed | Direct instruction, 2026-11-10. Code-only commits/PRs are not ready for review or merge; update traceability and record observed test evidence alongside implementation. |
-| DEC-023 | Settings must display the installed release version and Android build number; maintain both in Expo app configuration for release identification. | Confirmed | Direct product-owner instruction, 2026-11-10. FR-APP-001. Bump the semantic version and Android versionCode for each release; versionCode must increase monotonically. |
-
-
-| DEC-026 | Model cross-cutting application workflows with documented explicit states and guarded transitions; use existing React/TanStack Query/Expo Router primitives unless complexity justifies a dedicated state-machine library. | Confirmed | Product-owner workflow-design directive, 2026-11-10. Inventory documented in system architecture and test acceptance criteria. Avoid adding a state-machine dependency without evidence it is needed. |
