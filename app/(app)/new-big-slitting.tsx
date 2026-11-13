@@ -16,7 +16,7 @@ export default function NewBigSlittingScreen(){
  const [children,setChildren]=useState<ChildInput[]>([{key:1,childCode:childId(),childType:'coil',widthMm:'',weightKg:''}]);
  const [remarks,setRemarks]=useState('');const [error,setError]=useState('');const [requestKey]=useState(uuid());
  useFocusEffect(useCallback(()=>{setError('');return undefined;},[]));
- useEffect(()=>{if(params.parentId&&all.data){const found=all.data.find(x=>x.id===params.parentId);if(found){setParent(found);setReference(params.reference??'');}},[params.parentId,params.reference,all.data]);
+ useEffect(()=>{if(params.parentId&&all.data){const found=all.data.find(x=>x.id===params.parentId);if(found){setParent(found);setReference(params.reference??'');}}},[params.parentId,params.reference,all.data]);
  const usedIds=new Set((operations.data??[]).filter(o=>o.status==='completed').map(o=>o.parentCoilId));
  const filtered=(available.data??[]).filter(x=>!usedIds.has(x.id)&&x.coilId.toLowerCase().includes(search.toLowerCase().trim()));
  const totalWeight=children.reduce((sum,x)=>sum+(Number(x.weightKg)||0),0);
