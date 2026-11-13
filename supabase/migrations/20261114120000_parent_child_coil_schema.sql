@@ -306,4 +306,52 @@ grant execute on function public.add_big_slitting_children(date,text,uuid,jsonb,
 revoke all on function public.complete_big_slitting_operation(uuid) from public,anon;
 grant execute on function public.complete_big_slitting_operation(uuid) to authenticated;
 
+-- Protect immutable parent identity and original measurements.
+create or replace function public.guard_parent_coil_immutability()
+returns trigger language plpgsql set search_path=''
+as $
+begin
+  if tg_op='DELETE' then raise exception 'Parent coils cannot be physically deleted'; end if;
+  if new.id is distinct from old.id
+    or new.coil_code is distinct from old.coil_code
+    or new.thickness_mm is distinct from old.thickness_mm
+    or new.width_mm is distinct from old.width_mm
+    or new.original_weight_kg is distinct from old.original_weight_kg
+    or new.source_receiving_draft_id is distinct from old.source_receiving_draft_id
+    or new.created_at is distinct from old.created_at
+    or new.created_by is distinct from old.created_by then
+    raise exception 'Parent coil identity and original measurements are immutable';
+  end if;
+  return new;
+end;
+$;
+create trigger parent_coils_immutable_fields
+before update or delete on public.parent_coils
+for each row execute function public.guard_parent_coil_immutability();
+
+-- Child identity, type and measured dimensions/weight are immutable after posting.
+-- Status may change as a usable child coil moves through later production stages.
+create or replace function public.guard_big_slitting_child_immutability()
+returns trigger language plpgsql set search_path=''
+as $
+begin
+  if tg_op='DELETE' then raise exception 'Posted child records cannot be physically deleted'; end if;
+  if new.id is distinct from old.id
+    or new.child_code is distinct from old.child_code
+    or new.child_type is distinct from old.child_type
+    or new.operation_id is distinct from old.operation_id
+    or new.created_at is distinct from old.created_at
+    or new.created_by is distinct from old.created_by
+    or new.width_mm is distinct from old.width_mm
+    or new.weight_kg is distinct from old.weight_kg
+    or new.idempotency_key is distinct from old.idempotency_key then
+    raise exception 'Posted child identity and measurements are immutable';
+  end if;
+  return new;
+end;
+$;
+create trigger big_slitting_children_immutable_fields
+before update or delete on public.big_slitting_children
+for each row execute function public.guard_big_slitting_child_immutability();
+
 commit;
