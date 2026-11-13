@@ -175,7 +175,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_draft public.receiving_drafts%rowtype;
   v_inventory_id uuid;
@@ -199,6 +199,6 @@ begin
   values('receipt', v_inventory_id, v_draft.weight_kg);
   return v_inventory_id;
 end;
-$;
+$$;
 
 commit;
