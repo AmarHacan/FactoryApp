@@ -31,12 +31,13 @@ export default function BigSlittingScreen(){
   </>:<>
    <View style={s.between}><Text variant="titleMedium" style={s.title}>Available Coils</Text><Button compact icon="refresh" onPress={()=>void coilsQ.refetch()}>Refresh</Button></View>
    <Searchbar placeholder="Search Coil ID" value={search} onChangeText={setSearch} style={s.search}/>
-   {coilsQ.isLoading?<ActivityIndicator/>:coilsQ.isError?<Text>Unable to load inventory.</Text>:coils.filter(c=>c.coilId.toLowerCase().includes(q)).map(c=><Card key={c.id} mode="outlined" style={s.card}><Card.Content style={s.cardContent}>
-    <View style={s.between}><Text variant="titleMedium" style={s.title}>{c.coilId}</Text><Chip compact>{c.parentCoilId?'Child Coil':'Received Coil'}</Chip></View>
+   {coilsQ.isLoading?<ActivityIndicator/>:coilsQ.isError?<Text>Unable to load inventory.</Text>:coils.filter(c=>c.coilId.toLowerCase().includes(q)).map(c=>{const operation=ops.find(o=>o.parentCoilId===c.id);return <Card key={c.id} mode="outlined" style={s.card} onPress={operation?()=>router.push({pathname:'/big-slitting-operation',params:{id:operation.id}}):undefined}><Card.Content style={s.cardContent}>
+    <View style={s.between}><Text variant="titleMedium" style={s.title}>{c.coilId}</Text><Chip compact>{operation?(operation.status==='in_progress'?'Slitting In Progress':'Operation Completed'):(c.parentCoilId?'Child Coil':'Received Coil')}</Chip></View>
     <Text style={s.muted}>{c.thicknessMm} mm thick · {c.widthMm} mm wide</Text>
     <View style={s.grid}><View><Text style={s.label}>Original weight</Text><Text style={s.title}>{Number(c.weightKg).toFixed(3)} kg</Text></View><View><Text style={s.label}>Available weight</Text><Text style={s.title}>{Number(c.remainingWeightKg).toFixed(3)} kg</Text></View></View>
-    {c.parentCoilId?<Text style={s.muted}>Parent Coil: {c.parentCoilCode}</Text>:null}
-   </Card.Content></Card>)}
+    {c.parentCoilCode?<Text style={s.muted}>Parent Coil: {c.parentCoilCode}</Text>:null}
+    {operation?<Text style={s.link}>Open linked operation details</Text>:null}
+   </Card.Content></Card>})}
   </>}
   <Divider/><Button mode="contained" icon="plus" contentStyle={{minHeight:48}} onPress={()=>router.push('/new-big-slitting')}>New Big Slitting</Button>
   <Portal><Snackbar visible={params.saved==='1'} onDismiss={()=>router.setParams({saved:undefined,coilId:undefined,childCount:undefined})} duration={3500}>{`Batch posted for ${params.coilId??'parent coil'} · ${params.childCount??'0'} child coils created.`}</Snackbar></Portal>
