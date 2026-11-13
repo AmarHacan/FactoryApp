@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(14);
 
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at)
 values ('f1000000-0000-4000-8000-000000000001','authenticated','authenticated','big-slitting-test@example.test','',now())
@@ -76,5 +76,13 @@ select is(
  3,'all child outputs from both batches remain linked to the operation'
 );
 
+select is(
+ (select count(*)::integer from public.inventory_coils where source_batch_id is not null and parent_coil_id=(select id from public.inventory_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001')),
+ 3,'each child inventory coil retains its source batch'
+);
+select is(
+ (select count(*)::integer from public.inventory_movements where batch_id is not null and operation_id=(select id from public.big_slitting_operations where reference='TEST-SLIT-001')),
+ 5,'parent consumption and child output movements retain batch references'
+);
 select * from finish();
 rollback;
