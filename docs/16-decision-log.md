@@ -38,7 +38,7 @@ This log records decisions that constrain product behavior or architecture. Do n
 | DEC-024 | Temporarily hide the correction request form and its entry points; retain backend storage for future workflow. | Confirmed | Direct instruction, 2026-11-10. |
 | DEC-025 | Bound activity-history requests and show a visible error with retry if stalled. | Confirmed | Direct instruction, 2026-11-10. |
 | DEC-026 | Model cross-cutting application workflows with documented explicit states and guarded transitions; use existing primitives unless complexity justifies a state-machine library. | Confirmed | Product-owner workflow-design directive, 2026-11-10. |
-| DEC-027 | Big Slitting parent original weight and width are immutable. Do not capture parent before/after batch weights. Calculate remaining parent weight as original parent weight minus the sum of all child coil weights across all batches. Child widths are batch measurements, not a cumulative remaining-width balance. | Confirmed | Direct product-owner clarification, 2026-11-13. Trim weight is not deducted by this formula; historical before/after readings must remain readable. |
+| DEC-027 | Big Slitting parent original weight and width are immutable. Do not capture parent before/after batch weights. Calculate remaining parent weight as original parent weight minus the sum of all child coil weights across all batches. Child widths are batch measurements, not a cumulative remaining-width balance. Recalculate historical operations too; reopen operations with a positive derived balance. | Confirmed | Direct product-owner clarifications, 2026-11-13. Trim weight is not deducted; historical before/after readings remain readable and unchanged. |
 
 ## Proposed decisions — awaiting approval
 
