@@ -167,4 +167,38 @@ revoke all on function public.add_big_slitting_batch(date,text,uuid,numeric,nume
 revoke all on function public.complete_big_slitting_operation(uuid) from public,anon;
 grant execute on function public.add_big_slitting_batch(date,text,uuid,numeric,numeric,jsonb,numeric,numeric,text,uuid) to authenticated;
 grant execute on function public.complete_big_slitting_operation(uuid) to authenticated;
+
+
+-- Keep receiving compatible with the remaining-weight inventory ledger.
+create or replace function public.post_receiving_draft(p_receiving_draft_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_draft public.receiving_drafts%rowtype;
+  v_inventory_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into v_draft from public.receiving_drafts
+   where id = p_receiving_draft_id and deleted_at is null for update;
+  if not found then raise exception 'Receiving entry not found or deleted'; end if;
+  if exists (select 1 from public.inventory_coils where source_receiving_draft_id = v_draft.id) then
+    select id into v_inventory_id from public.inventory_coils where source_receiving_draft_id = v_draft.id;
+    return v_inventory_id;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(lower(btrim(v_draft.coil_id)), 0));
+  if exists (select 1 from public.inventory_coils where lower(btrim(coil_id)) = lower(btrim(v_draft.coil_id))) then
+    raise exception 'Coil ID already exists in inventory';
+  end if;
+  insert into public.inventory_coils(coil_id, thickness_mm, width_mm, weight_kg, remaining_weight_kg, status, source_receiving_draft_id, received_at)
+  values(v_draft.coil_id, v_draft.thickness_mm, v_draft.width_mm, v_draft.weight_kg, v_draft.weight_kg, 'available', v_draft.id, v_draft.created_at)
+  returning id into v_inventory_id;
+  insert into public.inventory_movements(movement_type, inventory_coil_id, quantity_kg)
+  values('receipt', v_inventory_id, v_draft.weight_kg);
+  return v_inventory_id;
+end;
+$;
+
 commit;
