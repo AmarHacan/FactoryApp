@@ -1,4 +1,3 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -18,7 +17,7 @@ export default function NewBigSlittingScreen(){
  const [before,setBefore]=useState('');const [after,setAfter]=useState('');
  const [outputs,setOutputs]=useState<Output[]>([{key:1,coilId:childId(),widthMm:'',weightKg:''}]);
  const [trimWidth,setTrimWidth]=useState('0');const [trimWeight,setTrimWeight]=useState('0');const [remarks,setRemarks]=useState('');
- const [error,setError]=useState('');const [key,setKey]=useState(uuid());
+ const [error,setError]=useState('');const [key]=useState(uuid());
  useFocusEffect(useCallback(()=>{setError('');return undefined;},[]));
  useEffect(()=>{if(params.parentId&&coils.data){const found=coils.data.find(x=>x.id===params.parentId);if(found){setParent(found);setBefore(found.remainingWeightKg);setReference(params.reference??'');}}},[params.parentId,params.reference,coils.data]);
  const filtered=(coils.data??[]).filter(x=>x.coilId.toLowerCase().includes(search.toLowerCase().trim()));
@@ -48,7 +47,7 @@ export default function NewBigSlittingScreen(){
    {isAdditional?<><Text variant="titleLarge" style={s.title}>{parent?.coilId??params.parentCoil??'Loading…'}</Text><Text style={s.muted}>Remaining in inventory: {parent?.remainingWeightKg??'—'} kg</Text></>:
    <Menu visible={menu} onDismiss={()=>setMenu(false)} anchor={<Button mode="outlined" onPress={()=>setMenu(true)} icon="chevron-down">{parent?.coilId??'Select available parent coil'}</Button>}>
     <View style={s.search}><TextInput dense mode="outlined" placeholder="Search Coil ID" value={search} onChangeText={setSearch}/></View>
-    <ScrollView style={{maxHeight:250}}>{filtered.map(x=><Menu.Item key={x.id} title={x.coilId} onPress={()=>{setParent(x);setBefore(x.remainingWeightKg);setMenu(false);}} description={`${x.widthMm} mm · ${x.remainingWeightKg} kg remaining`}/>)}</ScrollView>
+    <ScrollView style={{maxHeight:250}}>{filtered.map(x=><Menu.Item key={x.id} title={`${x.coilId} · ${x.widthMm} mm · ${x.remainingWeightKg} kg`} onPress={()=>{setParent(x);setBefore(x.remainingWeightKg);setMenu(false);}}/>)}</ScrollView>
    </Menu>}
    {parent?<View style={s.metrics}><View style={s.metric}><Text style={s.muted}>Thickness</Text><Text>{parent.thicknessMm} mm</Text></View><View style={s.metric}><Text style={s.muted}>Width</Text><Text>{parent.widthMm} mm</Text></View><View style={s.metric}><Text style={s.muted}>Original</Text><Text>{parent.weightKg} kg</Text></View></View>:null}
    <TextInput label="Parent weight BEFORE batch (kg)" mode="outlined" keyboardType="decimal-pad" value={before} onChangeText={setBefore}/>
