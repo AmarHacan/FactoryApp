@@ -30,6 +30,15 @@ set status=case when c.remaining_weight_kg=0 then 'consumed' else 'reserved' end
     consumed_at=case when c.remaining_weight_kg=0 then coalesce(c.consumed_at,now()) else null end
 where exists(select 1 from public.big_slitting_operations op where op.parent_coil_id=c.id);
 
+-- Historical operations follow the same derived balance: reopen any formerly completed
+-- operation whose child-output total leaves a positive parent balance; keep zero-balance
+-- operations completed. Legacy batch readings remain untouched and readable.
+update public.big_slitting_operations op
+set status=case when c.remaining_weight_kg=0 then 'completed' else 'in_progress' end,
+    completed_at=case when c.remaining_weight_kg=0 then coalesce(op.completed_at,now()) else null end
+from public.inventory_coils c
+where c.id=op.parent_coil_id;
+
 create or replace function public.add_big_slitting_batch(
  p_operation_date date,
  p_reference text,
