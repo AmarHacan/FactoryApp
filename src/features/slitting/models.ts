@@ -1,19 +1,18 @@
 export interface InventoryCoil {
   id: string; coilId: string; thicknessMm: string; widthMm: string; weightKg: string; remainingWeightKg: string;
-  status: 'available' | 'consumed'; sourceReceivingDraftId: string | null;
+  status: 'available' | 'reserved' | 'consumed'; sourceReceivingDraftId: string | null;
   parentCoilId: string | null; parentCoilCode: string | null; rootCoilId: string | null; receivedAt: string | null; createdAt: string;
 }
 export interface BigSlittingOutputInput { coilId: string; widthMm: string; weightKg: string; }
 export interface CreateBigSlittingInput {
   operationDate: string; reference: string | null; parentCoilId: string;
-  parentWeightBeforeKg: string; parentWeightAfterKg: string;
   outputs: BigSlittingOutputInput[]; trimWidthMm: string; trimWeightKg: string;
   remarks: string | null; idempotencyKey: string;
 }
 export interface SlittingBatch {
-  id: string; batchNumber: number; parentWeightBeforeKg: string; parentWeightAfterKg: string;
-  consumedWeightKg: string; childOutputWeightKg: string; trimWidthMm: string; trimWeightKg: string;
-  varianceKg: string; remarks: string | null; createdAt: string;
+  id: string; batchNumber: number; parentWeightBeforeKg: string | null; parentWeightAfterKg: string | null;
+  consumedWeightKg: string | null; childOutputWeightKg: string; trimWidthMm: string; trimWeightKg: string;
+  varianceKg: string | null; remarks: string | null; createdAt: string;
   outputs: { id: string; coilId: string; widthMm: string; weightKg: string }[];
 }
 export interface BigSlittingOperation {
