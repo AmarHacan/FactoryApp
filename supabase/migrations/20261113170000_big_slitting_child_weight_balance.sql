@@ -119,6 +119,9 @@ begin
    values('slitting_output',v_child,v_operation_id,v_batch_id,v_weight);
  end loop;
 
+ insert into public.inventory_movements(movement_type,inventory_coil_id,operation_id,batch_id,quantity_kg)
+ values('slitting_consumption',v_parent.id,v_operation_id,v_batch_id,v_batch_weight);
+
  update public.inventory_coils
  set remaining_weight_kg=v_remaining,
      status=case when v_remaining=0 then 'consumed' else 'reserved' end,
@@ -127,7 +130,6 @@ begin
 
  update public.big_slitting_operations set
    child_output_weight_kg=v_cumulative_child_weight,
-   total_consumed_weight_kg=v_cumulative_child_weight,
    total_child_output_weight_kg=v_cumulative_child_weight,
    total_trim_weight_kg=total_trim_weight_kg+v_trim_weight,
    status=case when v_remaining=0 then 'completed' else 'in_progress' end,
