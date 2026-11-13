@@ -1,7 +1,7 @@
 export interface InventoryCoil {
   id: string; coilId: string; thicknessMm: string; widthMm: string; weightKg: string; remainingWeightKg: string;
   status: 'available' | 'consumed'; sourceReceivingDraftId: string | null;
-  parentCoilId: string | null; rootCoilId: string | null; receivedAt: string | null; createdAt: string;
+  parentCoilId: string | null; parentCoilCode: string | null; rootCoilId: string | null; receivedAt: string | null; createdAt: string;
 }
 export interface BigSlittingOutputInput { coilId: string; widthMm: string; weightKg: string; }
 export interface CreateBigSlittingInput {
