@@ -45,6 +45,8 @@ update public.big_slitting_outputs o set batch_id=b.id from public.big_slitting_
 alter table public.big_slitting_outputs alter column batch_id set not null;
 update public.inventory_coils c set source_batch_id=o.batch_id
 from public.big_slitting_outputs o where o.inventory_coil_id=c.id;
+update public.inventory_movements m set batch_id=b.id
+from public.big_slitting_batches b where m.operation_id=b.operation_id;
 create index inventory_coils_source_batch_idx on public.inventory_coils(source_batch_id) where source_batch_id is not null;
 create index inventory_movements_batch_idx on public.inventory_movements(batch_id) where batch_id is not null;
 update public.big_slitting_operations set
