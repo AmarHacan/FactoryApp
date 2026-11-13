@@ -113,7 +113,10 @@ Use forward-only migrations. Preserve legacy batch readings and existing operati
 - [x] Product owner confirmed no parent before/after batch readings.
 - [x] Product owner confirmed original parent weight remains unchanged and visible.
 - [x] Product owner confirmed remaining weight is original parent weight minus all child output weights.
-- [ ] Update migration/RPC schema and client models to implement the approved formula.
+- [x] Add forward migration/RPC contract for child-output-derived remaining weight and parent reservation (validation pending).
+- [x] Remove parent before/after fields from new batch UI and RPC payload.
+- [x] Update operation detail to show derived balance and prevent early completion in the UI.
+- [ ] Add automated tests and run CI against the new migration/client contract.
 - [ ] Add unit/database/concurrency/idempotency tests and run them.
 - [ ] Review migration against deployed schema and historical data.
 - [ ] Update traceability and all affected documentation in the same PR.
