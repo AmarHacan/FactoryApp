@@ -36,11 +36,17 @@ create table public.big_slitting_batches (
 );
 
 alter table public.big_slitting_outputs add column batch_id uuid references public.big_slitting_batches(id) on delete restrict;
+alter table public.inventory_coils add column source_batch_id uuid references public.big_slitting_batches(id) on delete restrict;
+alter table public.inventory_movements add column batch_id uuid references public.big_slitting_batches(id) on delete restrict;
 insert into public.big_slitting_batches(operation_id,batch_number,parent_weight_before_kg,parent_weight_after_kg,child_output_weight_kg,trim_width_mm,trim_weight_kg,remarks,created_by,created_at,idempotency_key)
 select id,1,input_weight_kg,0,child_output_weight_kg,trim_width_mm,trim_weight_kg,remarks,created_by,created_at,gen_random_uuid()
 from public.big_slitting_operations;
 update public.big_slitting_outputs o set batch_id=b.id from public.big_slitting_batches b where b.operation_id=o.operation_id;
 alter table public.big_slitting_outputs alter column batch_id set not null;
+update public.inventory_coils c set source_batch_id=o.batch_id
+from public.big_slitting_outputs o where o.inventory_coil_id=c.id;
+create index inventory_coils_source_batch_idx on public.inventory_coils(source_batch_id) where source_batch_id is not null;
+create index inventory_movements_batch_idx on public.inventory_movements(batch_id) where batch_id is not null;
 update public.big_slitting_operations set
   total_consumed_weight_kg=input_weight_kg,
   total_child_output_weight_kg=child_output_weight_kg,
@@ -121,17 +127,17 @@ begin
    status=case when p_parent_weight_after_kg=0 then 'consumed' else 'available' end,
    consumed_at=case when p_parent_weight_after_kg=0 then now() else null end
  where id=v_parent.id;
- insert into public.inventory_movements(movement_type,inventory_coil_id,operation_id,quantity_kg)
- values('slitting_consumption',v_parent.id,v_operation_id,v_consumed);
+ insert into public.inventory_movements(movement_type,inventory_coil_id,operation_id,batch_id,quantity_kg)
+ values('slitting_consumption',v_parent.id,v_operation_id,v_batch_id,v_consumed);
  for v_item in select value from jsonb_array_elements(p_outputs) loop
    v_coil:=btrim(v_item->>'coil_id'); v_width:=(v_item->>'width_mm')::numeric; v_weight:=(v_item->>'weight_kg')::numeric;
-   insert into public.inventory_coils(coil_id,thickness_mm,width_mm,weight_kg,remaining_weight_kg,status,parent_coil_id,root_coil_id,source_operation_id,received_at)
-   values(v_coil,v_parent.thickness_mm,v_width,v_weight,v_weight,'available',v_parent.id,coalesce(v_parent.root_coil_id,v_parent.id),v_operation_id,now())
+   insert into public.inventory_coils(coil_id,thickness_mm,width_mm,weight_kg,remaining_weight_kg,status,parent_coil_id,root_coil_id,source_operation_id,source_batch_id,received_at)
+   values(v_coil,v_parent.thickness_mm,v_width,v_weight,v_weight,'available',v_parent.id,coalesce(v_parent.root_coil_id,v_parent.id),v_operation_id,v_batch_id,now())
    returning id into v_child;
    insert into public.big_slitting_outputs(operation_id,batch_id,inventory_coil_id,coil_id,width_mm,weight_kg)
    values(v_operation_id,v_batch_id,v_child,v_coil,v_width,v_weight);
-   insert into public.inventory_movements(movement_type,inventory_coil_id,operation_id,quantity_kg)
-   values('slitting_output',v_child,v_operation_id,v_weight);
+   insert into public.inventory_movements(movement_type,inventory_coil_id,operation_id,batch_id,quantity_kg)
+   values('slitting_output',v_child,v_operation_id,v_batch_id,v_weight);
  end loop;
  v_variance:=v_consumed-v_total_weight-v_trim_weight;
  update public.big_slitting_operations set
