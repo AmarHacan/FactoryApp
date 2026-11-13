@@ -132,13 +132,13 @@ export default function ReceivingScreen() {
               <Text style={[styles.tableCell, styles.numberCell]}>{draft.weightKg} kg</Text>
               <Text style={[styles.tableCell, styles.dateCell]}>{draft.entryDate}</Text>
               <View style={[styles.tableCell, styles.actionCell]}>
-                {inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id) ? <Chip compact icon={inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id)?.status === 'available' ? 'check-circle' : 'lock'}>{inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id)?.status === 'available' ? 'Available' : 'Consumed'}</Chip> :
+                {inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id) ? <Chip compact icon={inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id)?.status === 'available' ? 'check-circle' : 'lock'}>{inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id)?.status === 'available' ? 'Available' : inventoryCoils.find((coil) => coil.sourceReceivingDraftId === draft.id)?.status === 'reserved' ? 'Reserved' : 'Consumed'}</Chip> :
                   <Button compact mode="outlined" loading={postToInventory.isPending && postToInventory.variables === draft.id}
                     disabled={postToInventory.isPending || inventoryLoading}
                     onPress={() => postToInventory.mutate(draft.id, {
-                      onSuccess: () => setNotice({ message: `${draft.coilId} posted to available inventory.`, tone: 'success' }),
-                      onError: (error) => setNotice({ message: error instanceof Error ? error.message : 'Unable to post coil to inventory.', tone: 'error' }),
-                    })}>Post to Inventory</Button>}
+                      onSuccess: () => setNotice({ message: `${draft.coilId} posted as a parent coil.`, tone: 'success' }),
+                      onError: (error) => setNotice({ message: error instanceof Error ? error.message : 'Unable to post parent coil.', tone: 'error' }),
+                    })}>Post Parent Coil</Button>}
                 <DraftActivity service={service} draft={draft} />
               </View>
             </View>;
