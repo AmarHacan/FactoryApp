@@ -1,4 +1,3 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams,useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView,StyleSheet,View } from 'react-native';
