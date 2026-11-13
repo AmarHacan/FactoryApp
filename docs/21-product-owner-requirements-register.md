@@ -42,3 +42,4 @@
 - `17-feature-status-and-traceability.md` — implementation evidence and outstanding work.
 - `22-cumulative-big-slitting-operations.md` — canonical Big Slitting behavior and acceptance criteria.
 - `00-documentation-governance.md` — change-control and source-of-truth rules.
+\n| 2026-11-14 | “Remove inventory coils nothing on imui uses that” / “Move all to new db schema i shared”. | DEC-028 | Replace legacy inventory coil storage with parent_coils, big_slitting_operations and big_slitting_children; Receiving retains its current UI/draft lifecycle but posts to parent_coils. Coil and waste child rows share one ledger; no batch table. | Confirmed; migration and verification pending |\n
