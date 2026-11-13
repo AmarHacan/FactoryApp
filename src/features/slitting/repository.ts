@@ -1,14 +1,14 @@
 import { supabase } from '@/src/lib/supabase';
 import type { BigSlittingOperation, CreateBigSlittingInput, InventoryCoil, SlittingBatch } from './models';
 
-type CoilRow = { id: string; coil_id: string; thickness_mm: number|string; width_mm: number|string; weight_kg: number|string; remaining_weight_kg?: number|string|null; status:'available'|'consumed'; source_receiving_draft_id:string|null; parent_coil_id:string|null; parent?: {coil_id:string}|{coil_id:string}[]|null; root_coil_id:string|null; received_at:string|null; created_at:string };
-const mapCoil=(r:CoilRow):InventoryCoil=>({id:r.id,coilId:r.coil_id,thicknessMm:String(r.thickness_mm),widthMm:String(r.width_mm),weightKg:String(r.weight_kg),remainingWeightKg:String(r.remaining_weight_kg ?? (r.status==='available'?r.weight_kg:0)),status:r.status,sourceReceivingDraftId:r.source_receiving_draft_id,parentCoilId:r.parent_coil_id,parentCoilCode:(Array.isArray(r.parent)?r.parent[0]?.coil_id:r.parent?.coil_id)??null,rootCoilId:r.root_coil_id,receivedAt:r.received_at,createdAt:r.created_at});
+type CoilRow = { id: string; coil_id: string; thickness_mm: number|string; width_mm: number|string; weight_kg: number|string; remaining_weight_kg?: number|string|null; status:'available'|'consumed'; source_receiving_draft_id:string|null; parent_coil_id:string|null; root_coil_id:string|null; received_at:string|null; created_at:string };
+const mapCoil=(r:CoilRow):InventoryCoil=>({id:r.id,coilId:r.coil_id,thicknessMm:String(r.thickness_mm),widthMm:String(r.width_mm),weightKg:String(r.weight_kg),remainingWeightKg:String(r.remaining_weight_kg ?? (r.status==='available'?r.weight_kg:0)),status:r.status,sourceReceivingDraftId:r.source_receiving_draft_id,parentCoilId:r.parent_coil_id,parentCoilCode:null,rootCoilId:r.root_coil_id,receivedAt:r.received_at,createdAt:r.created_at});
 export class SlittingRepository {
  async listAvailableCoils():Promise<InventoryCoil[]>{return this.listInventoryCoils(true);}
  async listInventoryCoils(availableOnly=false):Promise<InventoryCoil[]>{
-  let q=supabase.from('inventory_coils').select('id,coil_id,thickness_mm,width_mm,weight_kg,remaining_weight_kg,status,source_receiving_draft_id,parent_coil_id,root_coil_id,received_at,created_at,parent:inventory_coils!inventory_coils_parent_coil_id_fkey(coil_id)').order('received_at',{ascending:false}).order('created_at',{ascending:false});
+  let q=supabase.from('inventory_coils').select('id,coil_id,thickness_mm,width_mm,weight_kg,remaining_weight_kg,status,source_receiving_draft_id,parent_coil_id,root_coil_id,received_at,created_at').order('received_at',{ascending:false}).order('created_at',{ascending:false});
   if(availableOnly)q=q.eq('status','available');
-  const {data,error}=await q;if(error)throw error;return(data??[]).map(r=>mapCoil(r as CoilRow));
+  const {data,error}=await q;if(error)throw error;const rows=(data??[]) as CoilRow[];const parentIds=[...new Set(rows.map(r=>r.parent_coil_id).filter((id):id is string=>Boolean(id)))];let parentCodes=new Map<string,string>();if(parentIds.length){const {data:parents,error:parentError}=await supabase.from('inventory_coils').select('id,coil_id').in('id',parentIds);if(parentError)throw parentError;parentCodes=new Map((parents??[]).map(p=>[String(p.id),String(p.coil_id)]));}return rows.map(r=>({...mapCoil(r),parentCoilCode:r.parent_coil_id?parentCodes.get(r.parent_coil_id)??null:null}));
  }
  async postReceivingDraft(id:string):Promise<string>{const {data,error}=await supabase.rpc('post_receiving_draft',{p_receiving_draft_id:id});if(error)throw error;if(!data)throw new Error('Inventory posting did not return a coil ID.');return data as string;}
  async createOperation(input:CreateBigSlittingInput):Promise<string>{
