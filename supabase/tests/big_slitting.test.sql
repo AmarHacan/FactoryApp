@@ -35,7 +35,7 @@ select lives_ok(
 );
 select is(
  (select remaining_weight_kg from public.inventory_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
- 400::numeric,'first batch updates the parent's remaining balance'
+ 400::numeric,'first batch updates the parent remaining balance'
 );
 select is(
  (select status from public.big_slitting_operations where reference='TEST-SLIT-001'),
