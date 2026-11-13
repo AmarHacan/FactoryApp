@@ -1,188 +1,75 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, Divider, HelperText, Menu, Text, TextInput } from 'react-native-paper';
-import { useAvailableInventoryCoils, useCreateBigSlitting } from '@/src/features/slitting/hooks';
+import { useAvailableInventoryCoils, useBigSlittingOperations, useCreateBigSlitting } from '@/src/features/slitting/hooks';
 import type { InventoryCoil } from '@/src/features/slitting/models';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 
-type OutputCoil = { key: number; coilId: string; widthMm: string; weightKg: string };
-function makeUuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }); }
-function makeChildId() { return `SLIT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; }
-function validDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parts = value.split('-').map(Number);
-  const year = parts[0] ?? NaN;
-  const month = parts[1] ?? NaN;
-  const day = parts[2] ?? NaN;
-  const date = new Date(0); date.setUTCHours(0, 0, 0, 0); date.setUTCFullYear(year, month - 1, day);
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+type Output={key:number;coilId:string;widthMm:string;weightKg:string};
+const uuid=()=> 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);});
+const childId=()=>`SLIT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2,6).toUpperCase()}`;
+export default function NewBigSlittingScreen(){
+ const router=useRouter();const params=useLocalSearchParams<{parentId?:string;parentCoil?:string;reference?:string}>();
+ const repo=useMemo(()=>new SlittingRepository(),[]);const coils=useAvailableInventoryCoils(repo);const operations=useBigSlittingOperations(repo);const mutation=useCreateBigSlitting(repo);
+ const [parent,setParent]=useState<InventoryCoil|null>(null);const [menu,setMenu]=useState(false);const [search,setSearch]=useState('');
+ const [date,setDate]=useState(new Date().toISOString().slice(0,10));const [reference,setReference]=useState('');
+ const [before,setBefore]=useState('');const [after,setAfter]=useState('');
+ const [outputs,setOutputs]=useState<Output[]>([{key:1,coilId:childId(),widthMm:'',weightKg:''}]);
+ const [trimWidth,setTrimWidth]=useState('0');const [trimWeight,setTrimWeight]=useState('0');const [remarks,setRemarks]=useState('');
+ const [error,setError]=useState('');const [key]=useState(uuid());
+ useFocusEffect(useCallback(()=>{setError('');return undefined;},[]));
+ useEffect(()=>{if(params.parentId&&coils.data){const found=coils.data.find(x=>x.id===params.parentId);if(found){setParent(found);setBefore(found.remainingWeightKg);setReference(params.reference??'');}}},[params.parentId,params.reference,coils.data]);
+ const usedParentIds=new Set((operations.data??[]).map(x=>x.parentCoilId));const filtered=(coils.data??[]).filter(x=>!usedParentIds.has(x.id)&&x.coilId.toLowerCase().includes(search.toLowerCase().trim()));
+ const sumWeight=outputs.reduce((s,x)=>s+(Number(x.weightKg)||0),0),sumWidth=outputs.reduce((s,x)=>s+(Number(x.widthMm)||0),0);
+ const trimW=Number(trimWeight)||0,trimWd=Number(trimWidth)||0,consumed=Number(before)-Number(after);
+ const variance=consumed-sumWeight-trimW;
+ const isAdditional=Boolean(params.parentId);
+ const update=(id:number,field:'coilId'|'widthMm'|'weightKg',value:string)=>setOutputs(xs=>xs.map(x=>x.key===id?{...x,[field]:value}:x));
+ async function submit(){
+  if(!parent){setError('Select a parent coil.');return;}
+  if(!before.trim()||!after.trim()||!Number.isFinite(Number(before))||!Number.isFinite(Number(after))||Number(before)<=0||Number(after)<0||Number(after)>=Number(before)){setError('Enter valid parent scale readings. After must be lower than before.');return;}
+  if(Number(before)!==Number(parent.remainingWeightKg)){setError(`Before reading must match the current inventory balance of ${parent.remainingWeightKg} kg. Reconcile the scale difference before posting.`);return;}
+  if(outputs.some(x=>!x.coilId.trim()||!Number.isFinite(Number(x.widthMm))||Number(x.widthMm)<=0||!Number.isFinite(Number(x.weightKg))||Number(x.weightKg)<=0)){setError('Each child needs an ID, positive width and measured weight.');return;}
+  const ids=outputs.map(x=>x.coilId.trim().toLowerCase());if(new Set(ids).size!==ids.length){setError('Child Coil IDs must be unique.');return;}
+  if(trimWd<0||trimW<0||((trimWd===0)!==(trimW===0))){setError('Trim width and weight must both be zero or both be positive.');return;}
+  if(sumWidth+trimWd>Number(parent.widthMm)){setError('Child widths plus trim width exceed parent width.');return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){setError('Enter operation date as YYYY-MM-DD.');return;}
+  try{
+   await mutation.mutateAsync({operationDate:date,reference:reference.trim()||null,parentCoilId:parent.id,parentWeightBeforeKg:before,parentWeightAfterKg:after,outputs:outputs.map(({coilId,widthMm,weightKg})=>({coilId:coilId.trim(),widthMm,weightKg})),trimWidthMm:String(trimWd),trimWeightKg:String(trimW),remarks:remarks.trim()||null,idempotencyKey:key});
+   router.replace({pathname:'/big-slitting',params:{saved:'1',coilId:parent.coilId,childCount:String(outputs.length)}});
+  }catch(e){setError(e instanceof Error?e.message:'Unable to post slitting batch.');}
+ }
+ return <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+  <View style={s.heading}><Text variant="headlineSmall" style={s.title}>{isAdditional?'Add Slitting Batch':'New Big Slitting'}</Text><Text style={s.muted}>One operation per parent coil. Add further batches to the same operation as material is processed.</Text></View>
+  <Card mode="outlined" style={s.card}><Card.Content style={s.section}>
+   <Text variant="titleMedium" style={s.title}>Parent Coil</Text>
+   {isAdditional?<><Text variant="titleLarge" style={s.title}>{parent?.coilId??params.parentCoil??'Loading…'}</Text><Text style={s.muted}>Remaining in inventory: {parent?.remainingWeightKg??'—'} kg</Text></>:
+   <Menu visible={menu} onDismiss={()=>setMenu(false)} anchor={<Button mode="outlined" onPress={()=>setMenu(true)} icon="chevron-down">{parent?.coilId??'Select available parent coil'}</Button>}>
+    <View style={s.search}><TextInput dense mode="outlined" placeholder="Search Coil ID" value={search} onChangeText={setSearch}/></View>
+    <ScrollView style={{maxHeight:250}}>{filtered.map(x=><Menu.Item key={x.id} title={`${x.coilId} · ${x.widthMm} mm · ${x.remainingWeightKg} kg`} onPress={()=>{setParent(x);setBefore(x.remainingWeightKg);setMenu(false);}}/>)}</ScrollView>
+   </Menu>}
+   {parent?<View style={s.metrics}><View style={s.metric}><Text style={s.muted}>Thickness</Text><Text>{parent.thicknessMm} mm</Text></View><View style={s.metric}><Text style={s.muted}>Width</Text><Text>{parent.widthMm} mm</Text></View><View style={s.metric}><Text style={s.muted}>Original</Text><Text>{parent.weightKg} kg</Text></View></View>:null}
+   <TextInput label="Parent weight BEFORE batch (kg)" mode="outlined" keyboardType="decimal-pad" value={before} onChangeText={setBefore}/>
+   <TextInput label="Parent weight AFTER batch (kg)" mode="outlined" keyboardType="decimal-pad" value={after} onChangeText={setAfter}/>
+   {before&&after&&Number(after)<Number(before)?<Text variant="bodyMedium" style={s.info}>Consumed this batch: {consumed.toFixed(3)} kg · Remaining: {Number(after).toFixed(3)} kg</Text>:null}
+  </Card.Content></Card>
+  {!isAdditional?<Card mode="outlined" style={s.card}><Card.Content style={s.section}><Text variant="titleMedium" style={s.title}>Operation Details</Text><TextInput label="Operation date (YYYY-MM-DD)" mode="outlined" value={date} onChangeText={setDate}/><TextInput label="Reference (optional)" mode="outlined" value={reference} onChangeText={setReference}/></Card.Content></Card>:null}
+  <Card mode="outlined" style={s.card}><Card.Content style={s.section}>
+   <View style={s.between}><Text variant="titleMedium" style={s.title}>Child Coils</Text><Chip>{outputs.length}</Chip></View>
+   {outputs.map((x,i)=><View key={x.key} style={s.output}><View style={s.between}><Text style={s.title}>Child {i+1}</Text><Button compact icon="delete-outline" disabled={outputs.length===1} onPress={()=>setOutputs(xs=>xs.filter(y=>y.key!==x.key))}>Remove</Button></View>
+    <TextInput dense mode="outlined" label="Child Coil ID" autoCapitalize="characters" value={x.coilId} onChangeText={v=>update(x.key,'coilId',v)}/>
+    <View style={s.row}><TextInput dense mode="outlined" label="Width (mm)" keyboardType="decimal-pad" value={x.widthMm} onChangeText={v=>update(x.key,'widthMm',v)} style={s.half}/><TextInput dense mode="outlined" label="Measured weight (kg)" keyboardType="decimal-pad" value={x.weightKg} onChangeText={v=>update(x.key,'weightKg',v)} style={s.half}/></View>
+   </View>)}
+   <Button mode="outlined" icon="plus" onPress={()=>setOutputs(xs=>[...xs,{key:Math.max(0,...xs.map(x=>x.key))+1,coilId:childId(),widthMm:'',weightKg:''}])}>Add Child Coil</Button>
+  </Card.Content></Card>
+  <Card mode="outlined" style={s.card}><Card.Content style={s.section}><Text variant="titleMedium" style={s.title}>Trim & Reconciliation</Text><View style={s.row}><TextInput label="Trim width (mm)" mode="outlined" keyboardType="decimal-pad" value={trimWidth} onChangeText={setTrimWidth} style={s.half}/><TextInput label="Measured trim (kg)" mode="outlined" keyboardType="decimal-pad" value={trimWeight} onChangeText={setTrimWeight} style={s.half}/></View>
+   <Divider/><View style={s.between}><Text style={s.muted}>Parent consumed</Text><Text>{Number.isFinite(consumed)?consumed.toFixed(3):'—'} kg</Text></View><View style={s.between}><Text style={s.muted}>Child outputs</Text><Text>{sumWeight.toFixed(3)} kg</Text></View><View style={s.between}><Text style={s.muted}>Measured trim</Text><Text>{trimW.toFixed(3)} kg</Text></View><View style={s.between}><Text variant="titleSmall" style={s.title}>Variance</Text><Text variant="titleMedium" style={variance<0?s.negative:s.title}>{variance.toFixed(3)} kg</Text></View>
+   <TextInput label="Remarks (optional)" mode="outlined" multiline value={remarks} onChangeText={setRemarks}/>
+   <Text style={s.muted}>The before reading must equal the inventory balance. Batch history is retained; posting updates the remaining parent weight atomically.</Text>
+  </Card.Content></Card>
+  {error?<HelperText type="error" visible>{error}</HelperText>:null}
+  <View style={s.actions}><Button mode="outlined" onPress={()=>router.back()} style={{flex:1}}>Cancel</Button><Button mode="contained" icon="content-cut" loading={mutation.isPending} disabled={mutation.isPending||!parent||(!isAdditional&&operations.isLoading)} onPress={()=>void submit()} style={{flex:1}} contentStyle={{minHeight:48}}>{isAdditional?'Post Batch':'Post Operation'}</Button></View>
+ </ScrollView>;
 }
-export default function NewBigSlittingScreen() {
-  const router = useRouter();
-  const repository = useMemo(() => new SlittingRepository(), []);
-  const coilsQuery = useAvailableInventoryCoils(repository);
-  const createMutation = useCreateBigSlitting(repository);
-  const [step, setStep] = useState(0);
-  const [selectedCoil, setSelectedCoil] = useState<InventoryCoil | null>(null);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [search, setSearch] = useState('');
-  const [operationDate, setOperationDate] = useState(new Date().toISOString().slice(0, 10));
-  const [reference, setReference] = useState('');
-  const [outputs, setOutputs] = useState<OutputCoil[]>([{ key: 1, coilId: makeChildId(), widthMm: '', weightKg: '' }]);
-  const [trimWidthMm, setTrimWidthMm] = useState('0');
-  const [trimWeightKg, setTrimWeightKg] = useState('0');
-  const [remarks, setRemarks] = useState('');
-  const [validation, setValidation] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState(makeUuid());
-
-  const filteredCoils = (coilsQuery.data ?? []).filter((coil) => coil.coilId.toLowerCase().includes(search.trim().toLowerCase()));
-  const childWeight = outputs.reduce((sum, item) => sum + (Number(item.weightKg) || 0), 0);
-  const childWidth = outputs.reduce((sum, item) => sum + (Number(item.widthMm) || 0), 0);
-  const trimWeight = Number(trimWeightKg) || 0;
-  const trimWidth = Number(trimWidthMm) || 0;
-  const variance = selectedCoil ? Number(selectedCoil.weightKg) - childWeight - trimWeight : 0;
-  const normalizedIds = outputs.map((item) => item.coilId.trim().toLowerCase());
-  const duplicateIds = normalizedIds.some((id, index) => id.length > 0 && normalizedIds.indexOf(id) !== index);
-
-  function updateOutput(key: number, field: keyof Omit<OutputCoil, 'key'>, value: string) {
-    setOutputs((items) => items.map((item) => item.key === key ? { ...item, [field]: value } : item));
-  }
-  function addOutput() {
-    setOutputs((items) => [...items, { key: Math.max(0, ...items.map((item) => item.key)) + 1, coilId: makeChildId(), widthMm: '', weightKg: '' }]);
-  }
-  function removeOutput(key: number) {
-    setOutputs((items) => items.length > 1 ? items.filter((item) => item.key !== key) : items);
-  }
-  function continueFromInput() {
-    if (!selectedCoil) { setValidation('Select an available parent coil.'); return; }
-    if (!validDate(operationDate)) { setValidation('Enter a valid operation date in YYYY-MM-DD format.'); return; }
-    setValidation(''); setStep(1);
-  }
-  function continueToReview() {
-    if (outputs.some((item) => !item.coilId.trim() || !Number.isFinite(Number(item.widthMm)) || Number(item.widthMm) <= 0 || !Number.isFinite(Number(item.weightKg)) || Number(item.weightKg) <= 0)) {
-      setValidation('Every output needs a unique Coil ID, positive width and independently measured weight.'); return;
-    }
-    if (duplicateIds) { setValidation('Child Coil IDs must be unique.'); return; }
-    if (!Number.isFinite(trimWidth) || trimWidth < 0 || !Number.isFinite(trimWeight) || trimWeight < 0) { setValidation('Trim measurements cannot be negative.'); return; }
-    if ((trimWidth === 0) !== (trimWeight === 0)) { setValidation('Enter both trim width and measured trim weight, or leave both at zero.'); return; }
-    if (childWidth + trimWidth > Number(selectedCoil?.widthMm ?? 0)) { setValidation('Child widths plus trim width exceed the parent coil width.'); return; }
-    setValidation(''); setStep(2);
-  }
-  const resetForm = useCallback(() => {
-    setStep(0); setSelectedCoil(null); setMenuVisible(false); setSearch('');
-    setOperationDate(new Date().toISOString().slice(0, 10)); setReference('');
-    setOutputs([{ key: 1, coilId: makeChildId(), widthMm: '', weightKg: '' }]);
-    setTrimWidthMm('0'); setTrimWeightKg('0'); setRemarks(''); setValidation('');
-    setIdempotencyKey(makeUuid());
-  }, []);
-
-  useFocusEffect(useCallback(() => {
-    resetForm();
-    return undefined;
-  }, [resetForm]));
-
-  async function saveOperation() {
-    if (!selectedCoil) return;
-    const savedCoilId = selectedCoil.coilId;
-    const savedChildCount = outputs.length;
-    try {
-      await createMutation.mutateAsync({
-        operationDate, reference: reference.trim() || null, parentCoilId: selectedCoil.id,
-        outputs: outputs.map(({ coilId, widthMm, weightKg }) => ({ coilId: coilId.trim(), widthMm, weightKg })),
-        trimWidthMm: String(trimWidth), trimWeightKg: String(trimWeight), remarks: remarks.trim() || null,
-        idempotencyKey,
-      });
-      router.replace({ pathname: '/big-slitting', params: { saved: '1', coilId: savedCoilId, childCount: String(savedChildCount) } });
-    } catch (error) {
-      setValidation(error instanceof Error ? error.message : 'Unable to save Big Slitting operation.');
-    }
-  }
-
-  return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.heading}><Text variant="headlineSmall" style={styles.title}>New Big Slitting</Text><Text variant="bodySmall" style={styles.muted}>The complete parent coil is consumed when this operation is posted.</Text></View>
-      <View style={styles.steps}>{['Input Coil', 'Output Coils', 'Review'].map((label, index) => <View key={label} style={styles.step}>
-        <View style={[styles.stepDot, index <= step && styles.stepActive]}><Text style={[styles.stepNumber, index <= step && styles.stepNumberActive]}>{index + 1}</Text></View>
-        <Text variant="labelSmall" style={index === step ? styles.stepLabelActive : styles.muted}>{label}</Text>
-      </View>)}</View>
-
-      {step === 0 ? <>
-        <Card mode="outlined" style={styles.card}><Card.Content style={styles.section}>
-          <Text variant="titleMedium" style={styles.title}>Select Input Coil (Parent)</Text>
-          <Menu visible={menuVisible} onDismiss={() => setMenuVisible(false)} anchor={<Button mode="outlined" icon="chevron-down" contentStyle={styles.dropdownContent} onPress={() => setMenuVisible(true)}>{selectedCoil ? selectedCoil.coilId : 'Choose available coil'}</Button>}>
-            <View style={styles.menuSearch}><TextInput dense mode="outlined" placeholder="Search Coil ID" value={search} onChangeText={setSearch}/></View>
-            <ScrollView style={styles.menuList} keyboardShouldPersistTaps="handled">
-              {filteredCoils.map((coil) => <Menu.Item key={coil.id} title={`${coil.coilId} · ${coil.widthMm} mm · ${coil.weightKg} kg`} onPress={() => { setSelectedCoil(coil); setMenuVisible(false); setSearch(''); }}/>)}
-              {filteredCoils.length === 0 ? <Menu.Item title="No matching available coils" disabled/> : null}
-            </ScrollView>
-          </Menu>
-          {coilsQuery.isLoading ? <Text style={styles.muted}>Loading available inventory…</Text> : coilsQuery.isError ? <Button compact onPress={() => void coilsQuery.refetch()}>Retry inventory load</Button> : null}
-          {selectedCoil ? <View style={styles.measurements}>
-            <View style={styles.measurement}><Text variant="labelSmall" style={styles.muted}>Thickness</Text><Text variant="bodyMedium">{selectedCoil.thicknessMm} mm</Text></View>
-            <View style={styles.measurement}><Text variant="labelSmall" style={styles.muted}>Width</Text><Text variant="bodyMedium">{selectedCoil.widthMm} mm</Text></View>
-            <View style={styles.measurement}><Text variant="labelSmall" style={styles.muted}>Weight</Text><Text variant="bodyMedium">{Number(selectedCoil.weightKg).toLocaleString()} kg</Text></View>
-          </View> : <Text variant="bodySmall" style={styles.helper}>Only coils explicitly posted to inventory and not yet consumed are selectable. Newest received coils appear first.</Text>}
-        </Card.Content></Card>
-        <Card mode="outlined" style={styles.card}><Card.Content style={styles.section}>
-          <Text variant="titleMedium" style={styles.title}>Operation Details</Text>
-          <TextInput label="Operation Date (YYYY-MM-DD)" mode="outlined" value={operationDate} onChangeText={setOperationDate}/>
-          <TextInput label="Reference (Optional)" mode="outlined" value={reference} onChangeText={setReference}/>
-        </Card.Content></Card>
-      </> : null}
-
-      {step === 1 ? <>
-        <Card mode="outlined" style={styles.card}><Card.Content style={styles.section}>
-          <View style={styles.rowBetween}><Text variant="titleMedium" style={styles.title}>Output Coils (Slit Coils)</Text><Chip compact>{outputs.length} Coils</Chip></View>
-          {outputs.map((item, index) => <View key={item.key} style={styles.outputCard}>
-            <View style={styles.rowBetween}><Text variant="labelMedium" style={styles.title}>Output {index + 1}</Text><Button compact icon="delete-outline" onPress={() => removeOutput(item.key)} disabled={outputs.length === 1}>Remove</Button></View>
-            <TextInput dense mode="outlined" label="Child Coil ID" autoCapitalize="characters" value={item.coilId} onChangeText={(value) => updateOutput(item.key, 'coilId', value)}/>
-            <View style={styles.row}><TextInput dense mode="outlined" label="Width (mm)" keyboardType="decimal-pad" value={item.widthMm} onChangeText={(value) => updateOutput(item.key, 'widthMm', value)} style={styles.halfInput}/><TextInput dense mode="outlined" label="Measured weight (kg)" keyboardType="decimal-pad" value={item.weightKg} onChangeText={(value) => updateOutput(item.key, 'weightKg', value)} style={styles.halfInput}/></View>
-          </View>)}
-          <Button mode="outlined" icon="plus" onPress={addOutput}>Add Coil</Button>
-        </Card.Content></Card>
-        <Card mode="outlined" style={styles.card}><Card.Content style={styles.section}>
-          <Text variant="titleMedium" style={styles.title}>Edge Trim (Measured)</Text>
-          <View style={styles.row}><TextInput label="Trim width (mm)" mode="outlined" keyboardType="decimal-pad" value={trimWidthMm} onChangeText={setTrimWidthMm} style={styles.halfInput}/><TextInput label="Trim weight (kg)" mode="outlined" keyboardType="decimal-pad" value={trimWeightKg} onChangeText={setTrimWeightKg} style={styles.halfInput}/></View>
-          <Text variant="bodySmall" style={styles.helper}>Trim width and measured weight are recorded separately. Trim is recorded for reconciliation; it is not yet a reusable inventory coil.</Text>
-        </Card.Content></Card>
-      </> : null}
-
-      {step === 2 && selectedCoil ? <Card mode="outlined" style={styles.card}><Card.Content style={styles.section}>
-        <Text variant="titleMedium" style={styles.title}>Review & Reconciliation</Text>
-        <Text variant="bodySmall" style={styles.muted}>Parent: {selectedCoil.coilId} · {selectedCoil.widthMm} mm</Text>
-        <View style={styles.summaryRow}><Text style={styles.muted}>Input coil weight</Text><Text>{Number(selectedCoil.weightKg).toLocaleString()} kg</Text></View>
-        <View style={styles.summaryRow}><Text style={styles.muted}>Total child coil weight</Text><Text>{childWeight.toFixed(3)} kg</Text></View>
-        <View style={styles.summaryRow}><Text style={styles.muted}>Measured trim weight</Text><Text>{trimWeight.toFixed(3)} kg</Text></View>
-        <View style={styles.summaryRow}><Text style={styles.muted}>Child width + trim width</Text><Text>{(childWidth + trimWidth).toFixed(3)} / {selectedCoil.widthMm} mm</Text></View>
-        <Divider/>
-        <View style={styles.summaryRow}><Text variant="titleSmall" style={styles.title}>Unaccounted variance</Text><Text variant="titleMedium" style={variance < 0 ? styles.negative : styles.title}>{variance.toFixed(3)} kg</Text></View>
-        <TextInput label="Remarks (Optional)" mode="outlined" multiline value={remarks} onChangeText={setRemarks}/>
-        <Text variant="bodySmall" style={styles.helper}>Variance is recorded and displayed without manager approval. Saving consumes the complete parent coil and creates all child coils atomically.</Text>
-      </Card.Content></Card> : null}
-
-      {validation ? <HelperText type="error" visible>{validation}</HelperText> : null}
-      <View style={styles.actions}>
-        {step > 0 ? <Button mode="outlined" onPress={() => { setValidation(''); setStep((value) => value - 1); }} style={styles.backButton}>Back</Button> : null}
-        {step === 0 ? <Button mode="contained" onPress={continueFromInput} disabled={coilsQuery.isLoading || !selectedCoil} style={styles.nextButton} contentStyle={styles.actionContent}>Next: Add Output Coils</Button> : null}
-        {step === 1 ? <Button mode="contained" onPress={continueToReview} style={styles.nextButton} contentStyle={styles.actionContent}>Review & Save</Button> : null}
-        {step === 2 ? <Button mode="contained" loading={createMutation.isPending} disabled={createMutation.isPending} onPress={() => void saveOperation()} style={styles.nextButton} contentStyle={styles.actionContent}>Post Big Slitting</Button> : null}
-      </View>
-    </ScrollView>
-  );
-}
-const styles = StyleSheet.create({
-  content: { backgroundColor: '#F4F6F8', flexGrow: 1, gap: 16, padding: 16, paddingBottom: 32 },
-  heading: { gap: 4 }, title: { color: '#17252D', fontWeight: '700' }, muted: { color: '#52616B' }, helper: { color: '#667780', lineHeight: 19 },
-  steps: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8 },
-  step: { alignItems: 'center', flex: 1, gap: 5 }, stepDot: { alignItems: 'center', backgroundColor: '#E1E7EA', borderRadius: 16, height: 30, justifyContent: 'center', width: 30 },
-  stepActive: { backgroundColor: '#13877F' }, stepNumber: { color: '#52616B', fontWeight: '700' }, stepNumberActive: { color: '#FFFFFF' }, stepLabelActive: { color: '#155E75', fontWeight: '700' },
-  card: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' }, section: { gap: 12 }, dropdownContent: { justifyContent: 'space-between' },
-  menuSearch: { paddingHorizontal: 12, paddingTop: 8, width: 270 }, menuList: { maxHeight: 280 },
-  measurements: { flexDirection: 'row', gap: 8 }, measurement: { backgroundColor: '#F4F6F8', borderRadius: 8, flex: 1, gap: 4, padding: 10 },
-  row: { flexDirection: 'row', gap: 8 }, halfInput: { flex: 1, minWidth: 0 }, rowBetween: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  outputCard: { backgroundColor: '#F8FAFB', borderColor: '#E1E7EA', borderRadius: 10, borderWidth: 1, gap: 8, padding: 10 },
-  summaryRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }, negative: { color: '#B3261E', fontWeight: '700' },
-  actions: { flexDirection: 'row', gap: 10 }, backButton: { flex: 0.8 }, nextButton: { flex: 1.5 }, actionContent: { minHeight: 46 },
-});
+const s=StyleSheet.create({content:{backgroundColor:'#F4F6F8',flexGrow:1,gap:14,padding:16,paddingBottom:32},heading:{gap:5},title:{color:'#17252D',fontWeight:'700'},muted:{color:'#52616B',lineHeight:20},info:{color:'#155E75',fontWeight:'700'},negative:{color:'#B3261E',fontWeight:'700'},card:{backgroundColor:'#FFF',borderColor:'#D7E0E4'},section:{gap:12},search:{paddingHorizontal:12,paddingTop:8,width:270},metrics:{flexDirection:'row',gap:8},metric:{backgroundColor:'#F4F6F8',borderRadius:8,flex:1,gap:4,padding:10},between:{alignItems:'center',flexDirection:'row',justifyContent:'space-between',gap:8},row:{flexDirection:'row',gap:8},half:{flex:1,minWidth:0},output:{backgroundColor:'#F8FAFB',borderColor:'#E1E7EA',borderRadius:10,borderWidth:1,gap:8,padding:10},actions:{flexDirection:'row',gap:10}});

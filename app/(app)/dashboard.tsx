@@ -28,7 +28,7 @@ export default function DashboardScreen() {
 
       <View style={styles.sectionHeading}>
         <Text variant="titleMedium" style={styles.cardTitle}>Production workflow</Text>
-        <Text variant="bodySmall" style={styles.subtitle}>Six approved stages from raw coil to pipe.</Text>
+        <Text variant="bodySmall" style={styles.subtitle}>Currently available production modules.</Text>
       </View>
 
       <Card mode="outlined" style={styles.actionCard}>
@@ -62,25 +62,6 @@ export default function DashboardScreen() {
         </Card.Actions>
       </Card>
 
-      {[
-        { title: 'Washing / Pickling', detail: 'Acid pickling and cleaning.', icon: 'water-outline' as const },
-        { title: 'Cold Rolling', detail: 'Reduce thickness and improve finish.', icon: 'cog-outline' as const },
-        { title: 'Small Slitting', detail: 'Slit rolled material to required widths.', icon: 'content-cut' as const },
-        { title: 'Pipe Making', detail: 'Convert prepared strips into pipes.', icon: 'pipe' as const },
-      ].map((process) => (
-        <Card key={process.title} mode="outlined" style={styles.actionCard}>
-          <Card.Content style={styles.actionContent}>
-            <View style={styles.actionIcon}><MaterialCommunityIcons name={process.icon} size={26} color="#155E75" /></View>
-            <View style={styles.actionText}>
-              <Text variant="titleSmall">{process.title}</Text>
-              <Text variant="bodySmall" style={styles.subtitle}>{process.detail}</Text>
-            </View>
-            <Chip compact>Coming next</Chip>
-          </Card.Content>
-        </Card>
-      ))}
-
-      <Text variant="labelMedium" style={styles.footer}>Production modules are being introduced in sequence.</Text>
     </ScrollView>
   );
 }
@@ -102,5 +83,4 @@ const styles = StyleSheet.create({
   actionIcon: { alignItems: 'center', backgroundColor: '#E8F2F5', borderRadius: 10, height: 48, justifyContent: 'center', width: 48 },
   actionText: { flex: 1, gap: 4 },
   buttonContent: { flexDirection: 'row-reverse' },
-  footer: { color: '#667780' },
 });
