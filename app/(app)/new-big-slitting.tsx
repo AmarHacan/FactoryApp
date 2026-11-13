@@ -2,7 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, Divider, HelperText, Menu, Text, TextInput } from 'react-native-paper';
-import { useAvailableInventoryCoils, useCreateBigSlitting } from '@/src/features/slitting/hooks';
+import { useAvailableInventoryCoils, useBigSlittingOperations, useCreateBigSlitting } from '@/src/features/slitting/hooks';
 import type { InventoryCoil } from '@/src/features/slitting/models';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 
@@ -11,7 +11,7 @@ const uuid=()=> 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const
 const childId=()=>`SLIT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2,6).toUpperCase()}`;
 export default function NewBigSlittingScreen(){
  const router=useRouter();const params=useLocalSearchParams<{parentId?:string;parentCoil?:string;reference?:string}>();
- const repo=useMemo(()=>new SlittingRepository(),[]);const coils=useAvailableInventoryCoils(repo);const mutation=useCreateBigSlitting(repo);
+ const repo=useMemo(()=>new SlittingRepository(),[]);const coils=useAvailableInventoryCoils(repo);const operations=useBigSlittingOperations(repo);const mutation=useCreateBigSlitting(repo);
  const [parent,setParent]=useState<InventoryCoil|null>(null);const [menu,setMenu]=useState(false);const [search,setSearch]=useState('');
  const [date,setDate]=useState(new Date().toISOString().slice(0,10));const [reference,setReference]=useState('');
  const [before,setBefore]=useState('');const [after,setAfter]=useState('');
@@ -20,7 +20,7 @@ export default function NewBigSlittingScreen(){
  const [error,setError]=useState('');const [key]=useState(uuid());
  useFocusEffect(useCallback(()=>{setError('');return undefined;},[]));
  useEffect(()=>{if(params.parentId&&coils.data){const found=coils.data.find(x=>x.id===params.parentId);if(found){setParent(found);setBefore(found.remainingWeightKg);setReference(params.reference??'');}}},[params.parentId,params.reference,coils.data]);
- const filtered=(coils.data??[]).filter(x=>x.coilId.toLowerCase().includes(search.toLowerCase().trim()));
+ const usedParentIds=new Set((operations.data??[]).map(x=>x.parentCoilId));const filtered=(coils.data??[]).filter(x=>!usedParentIds.has(x.id)&&x.coilId.toLowerCase().includes(search.toLowerCase().trim()));
  const sumWeight=outputs.reduce((s,x)=>s+(Number(x.weightKg)||0),0),sumWidth=outputs.reduce((s,x)=>s+(Number(x.widthMm)||0),0);
  const trimW=Number(trimWeight)||0,trimWd=Number(trimWidth)||0,consumed=Number(before)-Number(after);
  const variance=consumed-sumWeight-trimW;
@@ -69,7 +69,7 @@ export default function NewBigSlittingScreen(){
    <Text style={s.muted}>The before reading must equal the inventory balance. Batch history is retained; posting updates the remaining parent weight atomically.</Text>
   </Card.Content></Card>
   {error?<HelperText type="error" visible>{error}</HelperText>:null}
-  <View style={s.actions}><Button mode="outlined" onPress={()=>router.back()} style={{flex:1}}>Cancel</Button><Button mode="contained" icon="content-cut" loading={mutation.isPending} disabled={mutation.isPending||!parent} onPress={()=>void submit()} style={{flex:1}} contentStyle={{minHeight:48}}>{isAdditional?'Post Batch':'Post Operation'}</Button></View>
+  <View style={s.actions}><Button mode="outlined" onPress={()=>router.back()} style={{flex:1}}>Cancel</Button><Button mode="contained" icon="content-cut" loading={mutation.isPending} disabled={mutation.isPending||!parent||(!isAdditional&&operations.isLoading)} onPress={()=>void submit()} style={{flex:1}} contentStyle={{minHeight:48}}>{isAdditional?'Post Batch':'Post Operation'}</Button></View>
  </ScrollView>;
 }
 const s=StyleSheet.create({content:{backgroundColor:'#F4F6F8',flexGrow:1,gap:14,padding:16,paddingBottom:32},heading:{gap:5},title:{color:'#17252D',fontWeight:'700'},muted:{color:'#52616B',lineHeight:20},info:{color:'#155E75',fontWeight:'700'},negative:{color:'#B3261E',fontWeight:'700'},card:{backgroundColor:'#FFF',borderColor:'#D7E0E4'},section:{gap:12},search:{paddingHorizontal:12,paddingTop:8,width:270},metrics:{flexDirection:'row',gap:8},metric:{backgroundColor:'#F4F6F8',borderRadius:8,flex:1,gap:4,padding:10},between:{alignItems:'center',flexDirection:'row',justifyContent:'space-between',gap:8},row:{flexDirection:'row',gap:8},half:{flex:1,minWidth:0},output:{backgroundColor:'#F8FAFB',borderColor:'#E1E7EA',borderRadius:10,borderWidth:1,gap:8,padding:10},actions:{flexDirection:'row',gap:10}});
