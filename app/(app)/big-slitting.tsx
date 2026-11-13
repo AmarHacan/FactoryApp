@@ -35,7 +35,7 @@ export default function BigSlittingScreen(){
     <View style={s.between}><Text variant="titleMedium" style={s.title}>{c.coilId}</Text><Chip compact>{c.parentCoilId?'Child Coil':'Received Coil'}</Chip></View>
     <Text style={s.muted}>{c.thicknessMm} mm thick · {c.widthMm} mm wide</Text>
     <View style={s.grid}><View><Text style={s.label}>Original weight</Text><Text style={s.title}>{Number(c.weightKg).toFixed(3)} kg</Text></View><View><Text style={s.label}>Available weight</Text><Text style={s.title}>{Number(c.remainingWeightKg).toFixed(3)} kg</Text></View></View>
-    {c.parentCoilId?<Text style={s.muted}>Parent reference: {c.parentCoilId}</Text>:null}
+    {c.parentCoilId?<Text style={s.muted}>Parent Coil: {c.parentCoilCode}</Text>:null}
    </Card.Content></Card>)}
   </>}
   <Divider/><Button mode="contained" icon="plus" contentStyle={{minHeight:48}} onPress={()=>router.push('/new-big-slitting')}>New Big Slitting</Button>
