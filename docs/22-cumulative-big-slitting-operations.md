@@ -1,6 +1,6 @@
 # 22. Cumulative Big Slitting Operations
 
-**Status:** Approved workflow; implementation in progress  
+**Status:** Implementation drafted; validation and migration review pending  
 **Product-owner approval:** 2026-11-12  
 **Feature branch:** `feat/cumulative-big-slitting-operations`
 
@@ -118,10 +118,24 @@ The forward migration adds a remaining-weight field, operation state and a batch
 - [x] Product-owner workflow and measurement method confirmed.
 - [x] Feature branch created.
 - [x] Forward migration foundation drafted and committed.
-- [ ] Atomic batch RPCs and inventory movement semantics implemented.
-- [ ] Repository, hooks, and screens implemented.
+- [x] Atomic batch-posting and explicit completion RPCs drafted in the forward migration.
+- [x] Repository, hooks, operations list, batch entry, and operation detail screens implemented.
 - [ ] Unit/database/concurrency/idempotency tests added and run.
 - [ ] Migration reviewed against existing project schema and tested on a safe database.
 - [ ] CI passes.
 - [ ] Product-owner approval before applying Supabase migration.
 - [ ] Preview APK/OTA update only after approved code changes and successful validation.
+
+
+## 10. Implementation notes (2026-11-13)
+
+The feature branch now contains:
+- A forward migration adding authoritative remaining weight, operation state, cumulative totals and the batch ledger.
+- A single `add_big_slitting_batch` transaction that locks the parent inventory row, checks the before reading against the stored balance, records child coils and movement rows, and updates the remaining balance.
+- A guarded `complete_big_slitting_operation` RPC. Reaching zero remaining weight automatically completes the operation; otherwise the operator can explicitly close it.
+- Revocation of authenticated execution on the legacy one-shot `create_big_slitting` RPC so clients cannot bypass batch accounting.
+- An operations list with search and status filters, an operation detail screen with batch timeline and genealogy, and a batch form that captures before/after scale readings.
+
+**Important rollout boundary:** the migration has not been applied to Supabase, and the feature branch has not been merged or released. The new client expects the migration's columns and RPCs; do not install or use a build containing this client against the old schema. Before applying the migration, validate it against a safe database snapshot and verify the actual deployed schema, constraints, RLS policies and existing operation data.
+
+**Known behavior:** an operator may explicitly complete an operation while a positive remainder exists. That remainder stays visible in inventory, but the unique parent-operation rule prevents starting another operation for that parent. A reopen or transfer workflow is intentionally not included.
