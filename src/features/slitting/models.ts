@@ -1,27 +1,56 @@
-export interface InventoryCoil {
-  id: string; coilId: string; thicknessMm: string; widthMm: string; weightKg: string; remainingWeightKg: string;
-  status: 'available' | 'reserved' | 'consumed'; sourceReceivingDraftId: string | null;
-  parentCoilId: string | null; parentCoilCode: string | null; rootCoilId: string | null; receivedAt: string | null; createdAt: string;
+export type ParentCoilStatus = 'available' | 'reserved' | 'consumed';
+export interface ParentCoil {
+  id: string;
+  coilId: string;
+  thicknessMm: string;
+  widthMm: string;
+  originalWeightKg: string;
+  remainingWeightKg: string;
+  status: ParentCoilStatus;
+  sourceReceivingDraftId: string | null;
+  createdAt: string;
 }
-export interface BigSlittingOutputInput { coilId: string; widthMm: string; weightKg: string; }
+// Temporary type alias keeps existing screen imports source-compatible during this refactor.
+export type InventoryCoil = ParentCoil;
+export type BigSlittingChildType = 'coil' | 'waste';
+export interface BigSlittingChildInput {
+  childCode: string;
+  childType: BigSlittingChildType;
+  widthMm: string;
+  weightKg: string;
+}
 export interface CreateBigSlittingInput {
-  operationDate: string; reference: string | null; parentCoilId: string;
-  outputs: BigSlittingOutputInput[]; trimWidthMm: string; trimWeightKg: string;
-  remarks: string | null; idempotencyKey: string;
+  operationDate: string;
+  reference: string | null;
+  parentCoilId: string;
+  children: BigSlittingChildInput[];
+  remarks: string | null;
+  idempotencyKey: string;
 }
-export interface SlittingBatch {
-  id: string; batchNumber: number; parentWeightBeforeKg: string | null; parentWeightAfterKg: string | null;
-  consumedWeightKg: string | null; childOutputWeightKg: string; trimWidthMm: string; trimWeightKg: string;
-  varianceKg: string | null; remarks: string | null; createdAt: string;
-  outputs: { id: string; coilId: string; widthMm: string; weightKg: string }[];
+export interface BigSlittingChild {
+  id: string;
+  childCode: string;
+  childType: BigSlittingChildType;
+  widthMm: string;
+  weightKg: string;
+  status: 'available' | 'recorded' | 'consumed';
+  createdAt: string;
 }
 export interface BigSlittingOperation {
-  id: string; operationDate: string; reference: string | null; parentCoilId: string;
-  parentCoilCode: string; parentWidthMm: string; parentThicknessMm: string; originalWeightKg: string; remainingWeightKg: string;
-  inputWeightKg: string; childOutputWeightKg: string; trimWidthMm: string;
-  trimWeightKg: string; varianceKg: string; totalConsumedWeightKg: string;
-  totalChildOutputWeightKg: string; totalTrimWeightKg: string; totalVarianceKg: string;
-  status: 'in_progress' | 'completed'; completedAt: string | null; remarks: string | null; createdAt: string;
-  outputs: { id: string; coilId: string; widthMm: string; weightKg: string; batchId: string | null }[];
-  batches: SlittingBatch[];
+  id: string;
+  operationDate: string;
+  reference: string | null;
+  parentCoilId: string;
+  parentCoilCode: string;
+  parentWidthMm: string;
+  parentThicknessMm: string;
+  originalWeightKg: string;
+  remainingWeightKg: string;
+  totalChildWeightKg: string;
+  status: 'in_progress' | 'completed';
+  completedAt: string | null;
+  remarks: string | null;
+  createdAt: string;
+  children: BigSlittingChild[];
+  outputs: { id: string; coilId: string; widthMm: string; weightKg: string; childType: BigSlittingChildType }[];
 }
