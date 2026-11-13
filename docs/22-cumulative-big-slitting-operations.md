@@ -88,7 +88,7 @@ The calculated remaining parent weight must be zero for the operation to be cons
 
 ## 7. Migration and historical compatibility
 
-Use forward-only migrations. Preserve legacy batch readings and existing operation history. New batches must not require before/after parent readings. If legacy schema columns are retained for compatibility, they must be nullable/unused for new batch writes; historical values remain unchanged. Backfill or derived-balance changes must be reviewed against existing production data and tested before rollout.
+Use forward-only migrations. Preserve legacy batch readings and existing operation history. New batches must not require before/after parent readings. If legacy schema columns are retained for compatibility, they must be nullable/unused for new batch writes; historical values remain unchanged. Recalculate every historical operation during the forward migration using original parent weight minus all linked child output weights. Historical operations with a positive recalculated balance are reopened as in-progress and their parent coils become reserved; zero-balance operations remain completed/consumed. Preserve legacy before/after batch readings unchanged. This behavior was explicitly selected by the product owner on 2026-11-13.
 
 ## 8. Acceptance criteria
 
@@ -104,7 +104,7 @@ Use forward-only migrations. Preserve legacy batch readings and existing operati
 - Trim and variance remain separately visible and are not deducted in the remaining-weight formula.
 - Parent locking prevents unrelated use while the operation is in progress.
 - Completion is guarded by calculated remaining weight equal to zero.
-- Legacy operations and historical before/after readings remain readable without rewriting.
+- All legacy operations are recalculated using the same child-output formula; positive-balance operations reopen as in-progress with reserved parents, zero-balance operations remain completed. Historical before/after readings remain unchanged and readable.
 - Idempotency/concurrency protections prevent duplicate outputs and movements.
 - Posted batches are immutable; corrections require an authorized future reversal workflow.
 
@@ -118,6 +118,7 @@ Use forward-only migrations. Preserve legacy batch readings and existing operati
 - [x] Update operation detail to show derived balance and prevent early completion in the UI.
 - [ ] Add automated tests and run CI against the new migration/client contract.
 - [ ] Add unit/database/concurrency/idempotency tests and run them.
+- [x] Product owner chose to recalculate historical operations too; positive-balance completed operations reopen and their parents are reserved.
 - [ ] Review migration against deployed schema and historical data.
 - [ ] Update traceability and all affected documentation in the same PR.
 - [ ] CI passes and PR reviewed.
