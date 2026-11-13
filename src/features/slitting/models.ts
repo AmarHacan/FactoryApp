@@ -14,7 +14,7 @@ export interface SlittingBatch {
   id: string; batchNumber: number; parentWeightBeforeKg: string; parentWeightAfterKg: string;
   consumedWeightKg: string; childOutputWeightKg: string; trimWidthMm: string; trimWeightKg: string;
   varianceKg: string; remarks: string | null; createdAt: string;
-  outputs: Array<{ id: string; coilId: string; widthMm: string; weightKg: string }>;
+  outputs: { id: string; coilId: string; widthMm: string; weightKg: string }[];
 }
 export interface BigSlittingOperation {
   id: string; operationDate: string; reference: string | null; parentCoilId: string;
@@ -23,6 +23,6 @@ export interface BigSlittingOperation {
   trimWeightKg: string; varianceKg: string; totalConsumedWeightKg: string;
   totalChildOutputWeightKg: string; totalTrimWeightKg: string; totalVarianceKg: string;
   status: 'in_progress' | 'completed'; completedAt: string | null; remarks: string | null; createdAt: string;
-  outputs: Array<{ id: string; coilId: string; widthMm: string; weightKg: string; batchId: string | null }>;
+  outputs: { id: string; coilId: string; widthMm: string; weightKg: string; batchId: string | null }[];
   batches: SlittingBatch[];
 }
