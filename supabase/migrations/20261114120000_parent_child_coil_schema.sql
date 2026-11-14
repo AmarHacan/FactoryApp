@@ -309,7 +309,7 @@ grant execute on function public.complete_big_slitting_operation(uuid) to authen
 -- Protect immutable parent identity and original measurements.
 create or replace function public.guard_parent_coil_immutability()
 returns trigger language plpgsql set search_path=''
-as $
+as $$
 begin
   if tg_op='DELETE' then raise exception 'Parent coils cannot be physically deleted'; end if;
   if new.id is distinct from old.id
@@ -324,7 +324,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger parent_coils_immutable_fields
 before update or delete on public.parent_coils
 for each row execute function public.guard_parent_coil_immutability();
@@ -333,7 +333,7 @@ for each row execute function public.guard_parent_coil_immutability();
 -- Status may change as a usable child coil moves through later production stages.
 create or replace function public.guard_big_slitting_child_immutability()
 returns trigger language plpgsql set search_path=''
-as $
+as $$
 begin
   if tg_op='DELETE' then raise exception 'Posted child records cannot be physically deleted'; end if;
   if new.id is distinct from old.id
@@ -349,7 +349,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger big_slitting_children_immutable_fields
 before update or delete on public.big_slitting_children
 for each row execute function public.guard_big_slitting_child_immutability();
