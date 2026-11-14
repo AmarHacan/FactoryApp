@@ -36,7 +36,7 @@ export default function BigSlittingScreen(){
    </Card.Content></Card>)}
   </>}
   <Divider/><Button mode="contained" icon="plus" contentStyle={{minHeight:48}} onPress={()=>router.push('/new-big-slitting')}>New Big Slitting</Button>
-  <Portal><Snackbar visible={params.saved==='1'} onDismiss={()=>router.setParams({saved:undefined,coilId:undefined,recordCount:undefined})} duration={3500}>{`Records posted for ${params.coilId??'parent coil'} · ${params.childCount??'0'} records created.`}</Snackbar></Portal>
+  <Portal><Snackbar visible={params.saved==='1'} onDismiss={()=>router.setParams({saved:undefined,coilId:undefined,recordCount:undefined})} duration={3500}>{`Records posted for ${params.coilId??'parent coil'} · ${params.recordCount??'0'} records created.`}</Snackbar></Portal>
  </ScrollView>;
 }
 const s=StyleSheet.create({content:{backgroundColor:'#F4F6F8',flexGrow:1,gap:14,padding:16,paddingBottom:32},heading:{gap:5},title:{color:'#17252D',fontWeight:'700'},muted:{color:'#52616B',lineHeight:20},label:{color:'#657780',fontSize:12},stats:{flexDirection:'row',gap:8},stat:{backgroundColor:'#FFF',borderColor:'#D7E0E4',flex:1},search:{backgroundColor:'#FFF'},between:{alignItems:'center',flexDirection:'row',justifyContent:'space-between',gap:8},idRow:{alignItems:'center',flexDirection:'row',gap:8},card:{backgroundColor:'#FFF',borderColor:'#D7E0E4'},cardContent:{gap:9},grid:{flexDirection:'row',flexWrap:'wrap',gap:12},empty:{alignItems:'center',gap:8,paddingVertical:20},childIds:{color:'#455A64',fontSize:12},link:{color:'#155E75',fontWeight:'700'}});
