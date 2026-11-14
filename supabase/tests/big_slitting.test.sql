@@ -58,22 +58,22 @@ select throws_ok(
 );
 
 select throws_ok(
- $ select public.add_big_slitting_children(
+ $$ select public.add_big_slitting_children(
   date '2026-11-13','TEST-SLIT-OVERWIDTH',
   (select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
   '[{"child_type":"coil","child_code":"TEST-CHILD-OVERWIDTH","width_mm":200,"weight_kg":10}]'::jsonb,
   'Must reject cumulative width overflow','f3000000-0000-4000-8000-000000000003'
- ) $,
+ ) $$,
  'P0001',null,'cumulative child width cannot exceed original parent width'
 );
 
 select lives_ok(
- $ select public.add_big_slitting_children(
+ $$ select public.add_big_slitting_children(
   date '2026-11-13','TEST-SLIT-APPEND',
   (select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
   '[{"child_type":"waste","child_code":"TEST-WASTE-001","width_mm":100,"weight_kg":500}]'::jsonb,
   'Append waste','f3000000-0000-4000-8000-000000000002'
- ) $,'additional waste appends to the existing parent operation'
+ ) $$,'additional waste appends to the existing parent operation'
 );
 select is(
  (select count(*)::integer from public.big_slitting_operations where parent_coil_id=(select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001')),
