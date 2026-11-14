@@ -95,7 +95,7 @@ from public.parent_coils p where p.id=op.parent_coil_id;
 
 -- Preserve the old movement history in a ledger that references the new entities.
 create table public.coil_movements (
-  id uuid primary key,
+  id uuid primary key default gen_random_uuid(),
   movement_type text not null check (movement_type in ('receipt','slitting_consumption','slitting_output')),
   parent_coil_id uuid references public.parent_coils(id) on delete restrict,
   child_id uuid references public.big_slitting_children(id) on delete restrict,
