@@ -93,7 +93,7 @@ select is(
 );
 select is(
  (select count(*)::integer from public.coil_movements where operation_id=(select id from public.big_slitting_operations where reference='TEST-SLIT-001')),
- 3,'receipt and both usable coil output movements are retained'
+ 4,'both usable coil outputs and both posting consumption movements are retained'
 );
 
 select * from finish();
