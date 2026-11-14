@@ -49,7 +49,7 @@ select is(
  'reserved','parent is reserved while derived remaining weight is positive'
 );
 select is(
- (select original_weight_kg - sum(ch.weight_kg) from public.parent_coils p join public.big_slitting_operations op on op.parent_coil_id=p.id join public.big_slitting_children ch on ch.operation_id=op.id where p.source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
+ ((select original_weight_kg from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001') - (select coalesce(sum(ch.weight_kg),0) from public.big_slitting_operations op join public.big_slitting_children ch on ch.operation_id=op.id where op.parent_coil_id=(select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'))),
  500::numeric,'remaining weight is original weight minus child and waste weight'
 );
 select throws_ok(
