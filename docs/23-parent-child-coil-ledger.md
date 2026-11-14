@@ -42,12 +42,14 @@ After the copy, the migration removes `inventory_coils`, `inventory_movements`, 
 
 The posting RPC locks the parent row, validates the operation and child payload, enforces ID uniqueness and the parent weight ceiling, inserts all children, calculates remaining weight and updates operation/parent status in one transaction. An idempotency key prevents duplicate child inserts on retry. Any failure rolls back the complete posting request.
 
-## 6. Validation gates
+## 6. Validation status
 
-- [ ] Review migration against live development catalog and all foreign-key/function dependencies.
-- [ ] Confirm existing receiving drafts, audit and correction requests remain intact.
-- [ ] Verify migration preserves existing parent, operation, child and movement history.
-- [x] Add automated tests for receiving idempotency, one-operation-per-parent, cumulative child-width ceiling, child/waste weight calculation and completion guard. Parent-lock concurrency and transaction rollback remain additional test coverage.
-- [ ] Run Supabase migration validation and application typecheck/lint.
-- [ ] Verify Receiving and Big Slitting end-to-end on Android.
-- [ ] Merge only after review and CI. Do not apply to production without explicit rollout approval.
+- [x] Reviewed the connected Supabase catalog, foreign keys, RPC dependencies and pre-reset data counts.
+- [x] User-approved application-data reset completed; Receiving drafts, audit rows, correction requests, inventory and slitting rows are now empty. Supabase Auth users and project configuration were preserved.
+- [x] Applied migration `20261114024840_parent_child_coil_schema` to the connected Supabase project and confirmed it is recorded in migration history.
+- [x] Verified the replacement tables, foreign keys, RLS policies and three posting/completion RPCs exist; all four legacy inventory/batch tables are absent.
+- [x] Ran a transaction-scoped smoke test: Receiving post, two usable child coils, appended waste, zero remaining weight, consumed/completed statuses, four movement rows and Receiving audit creation. Test data was rolled back.
+- [x] Automated database test suite covers Receiving idempotency, one-operation-per-parent, cumulative child-width ceiling, child/waste weight calculation and completion guard. Parent-lock concurrency and rollback coverage remain additional tests.
+- [ ] GitHub migration CI must pass. The latest attempt was blocked before SQL execution because GitHub Actions could not resolve the latest Supabase CLI release due to API rate limiting.
+- [ ] Android Receiving and Big Slitting runtime verification remains pending.
+- [ ] Merge only after CI and app verification.
