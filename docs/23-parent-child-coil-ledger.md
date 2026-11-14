@@ -1,6 +1,6 @@
 # 23. Parent–Child Coil Ledger
 
-**Status:** Approved schema direction; implementation and migration validation pending  
+**Status:** Approved schema direction; migration applies and lints locally; database tests being updated  
 **Product-owner direction:** 2026-11-14
 
 ## 1. Authoritative schema
