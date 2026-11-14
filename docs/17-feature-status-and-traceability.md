@@ -33,6 +33,12 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Inventory and production schema | FR-INV-001–009; FR-PROD-001–016 | Design proposed; not migrated | Posting, stock ledger, balances, genealogy and production workflows remain gated on unresolved business rules. |
 | Supabase security remediation | NFR-SEC-001–004 | Review complete; remediation not applied | See 17-supabase-security-review.md; explicit approval required before changes. |
 
+## Big Slitting cumulative parent balance — DEC-027
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Cumulative Big Slitting batches and historical recalculation | FR-SLT-001–008; DEC-027 | In progress — PR #21 | Parent original weight/width remain immutable; remaining weight is original weight less all child output weights. Product owner explicitly chose to recalculate historical operations too: operations with positive recalculated balances reopen as in-progress and parent coils become reserved; zero-balance operations remain completed/consumed. Legacy before/after readings are preserved. Migration, SQL tests, CI and Android runtime verification remain pending. See docs/22-cumulative-big-slitting-operations.md. |
+
 ## Important limitation
 
 The authentication client foundation has been exercised by the product owner on an Android device against the configured Supabase project: sign-in, sign-out and session restoration after app restart were reported successful. Database-backed profiles, site memberships, roles, RLS policies and authorization controls are not yet implemented. The Supabase security baseline and receiving-draft migrations have since been applied to the development project. Database-backed profiles, site memberships and role assignments remain unimplemented.
@@ -66,3 +72,4 @@ The authentication client foundation has been exercised by the product owner on 
 | Release pipeline | Separate PR quality checks and main-branch APK packaging. | Only publish direct APK link after main build succeeds and artifact exists. |
 
 **Recommended sequence:** (1) identity-scoped cache invalidation and auth lifecycle tests; (2) bounded auth bootstrap/error state; (3) reusable async-state components; (4) mutation idempotency and offline/reconnect policy before stock-posting workflows. No new state-machine package is justified at this stage.
+\n## Parent-child coil ledger — DEC-028\n\n| Feature | Requirement IDs | Current status | Evidence / next gate |\n|---|---|---|---|\n| Parent/child coil schema replacement | FR-REC-006–008; FR-SLT-001–008; DEC-028 | In progress — refactor branch | New migration copies received parents, operations, child outputs and movement history into the parent/child ledger, then removes legacy inventory/batch/output tables. Receiving UI remains; its post action now creates parent_coils. Validate migration dependencies, RLS/RPC security, CI and Android flows before merge. See docs/23-parent-child-coil-ledger.md. |\n
