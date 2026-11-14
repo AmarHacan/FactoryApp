@@ -32,17 +32,21 @@ The parent coil code is unique case-insensitively across active parent coils, ch
 - The operation is completed only when derived remaining weight is exactly zero.
 - Posted child identity and measurements are immutable. Child status may change as it moves through later production stages.
 
-## 4. Migration strategy
+## 4. User-facing terminology (DEC-029)
+
+Big Slitting screens present usable coil records as **Slitting Outputs** or **Usable Outputs**, not as a separate “Child Coils” feature. The dashboard does not show a Child Coils counter. Output IDs remain visible and searchable. This is a presentation and terminology decision only: the underlying `big_slitting_children` ledger, `coil`/`waste` record types, genealogy links and parent-weight accounting remain authoritative and are not deleted or renamed in the database.
+
+## 5. Migration strategy
 
 The forward migration preserves receiving drafts and their audit/request history. It migrates existing received parent coils using their existing UUIDs, preserves operation UUIDs, and converts existing Big Slitting outputs into `child_type='coil'` rows. Existing movement history is copied to `coil_movements` with parent/child references. Historical operations are recalculated using the approved child-weight formula.
 
 After the copy, the migration removes `inventory_coils`, `inventory_movements`, `big_slitting_batches` and `big_slitting_outputs`. The replacement tables remain protected by RLS and authenticated read-only grants; writes occur through guarded RPCs.
 
-## 5. Transaction and integrity requirements
+## 6. Transaction and integrity requirements
 
 The posting RPC locks the parent row, validates the operation and child payload, enforces ID uniqueness and the parent weight ceiling, inserts all children, calculates remaining weight and updates operation/parent status in one transaction. An idempotency key prevents duplicate child inserts on retry. Any failure rolls back the complete posting request.
 
-## 6. Validation status
+## 7. Validation status
 
 - [x] Reviewed the connected Supabase catalog, foreign keys, RPC dependencies and pre-reset data counts.
 - [x] User-approved application-data reset completed; Receiving drafts, audit rows, correction requests, inventory and slitting rows are now empty. Supabase Auth users and project configuration were preserved.
