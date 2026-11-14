@@ -47,7 +47,7 @@ The posting RPC locks the parent row, validates the operation and child payload,
 - [ ] Review migration against live development catalog and all foreign-key/function dependencies.
 - [ ] Confirm existing receiving drafts, audit and correction requests remain intact.
 - [ ] Verify migration preserves existing parent, operation, child and movement history.
-- [ ] Add automated tests for receiving idempotency, one-operation-per-parent, child/waste weight calculation, unique IDs, parent locking, completion guard and transaction rollback.
+- [x] Add automated tests for receiving idempotency, one-operation-per-parent, cumulative child-width ceiling, child/waste weight calculation and completion guard. Parent-lock concurrency and transaction rollback remain additional test coverage.
 - [ ] Run Supabase migration validation and application typecheck/lint.
 - [ ] Verify Receiving and Big Slitting end-to-end on Android.
 - [ ] Merge only after review and CI. Do not apply to production without explicit rollout approval.
