@@ -1,6 +1,6 @@
 begin;
 
-select plan(16);
+select plan(17);
 
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at)
 values ('f1000000-0000-4000-8000-000000000001','authenticated','authenticated','big-slitting-test@example.test','',now())
@@ -57,8 +57,18 @@ select throws_ok(
  'P0001',null,'operation cannot complete while parent weight remains'
 );
 
+select throws_ok(
+ $ select public.add_big_slitting_children(
+  date '2026-11-13','TEST-SLIT-OVERWIDTH',
+  (select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
+  '[{"child_type":"coil","child_code":"TEST-CHILD-OVERWIDTH","width_mm":200,"weight_kg":10}]'::jsonb,
+  'Must reject cumulative width overflow','f3000000-0000-4000-8000-000000000003'
+ ) $,
+ 'P0001',null,'cumulative child width cannot exceed original parent width'
+);
+
 select lives_ok(
- $$ select public.add_big_slitting_children(
+ $ select public.add_big_slitting_children(
   date '2026-11-13','TEST-SLIT-APPEND',
   (select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
   '[{"child_type":"waste","child_code":"TEST-WASTE-001","width_mm":100,"weight_kg":500}]'::jsonb,
