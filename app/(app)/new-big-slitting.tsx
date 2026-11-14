@@ -26,18 +26,18 @@ export default function NewBigSlittingScreen(){
  const update=(id:number,field:'childCode'|'widthMm'|'weightKg',value:string)=>setChildren(xs=>xs.map(x=>x.key===id?{...x,[field]:value}:x));
  async function submit(){
   if(!parent){setError('Select a parent coil.');return;}
-  if(children.some(x=>!Number.isFinite(Number(x.widthMm))||Number(x.widthMm)<=0||!Number.isFinite(Number(x.weightKg))||Number(x.weightKg)<=0||(x.childType==='coil'&&!x.childCode.trim()))){setError('Each child or waste entry needs a positive width and measured weight. Child coils also need a unique ID.');return;}
-  const ids=children.filter(x=>x.childType==='coil').map(x=>x.childCode.trim().toLowerCase());if(new Set(ids).size!==ids.length){setError('Child Coil IDs must be unique.');return;}
+  if(children.some(x=>!Number.isFinite(Number(x.widthMm))||Number(x.widthMm)<=0||!Number.isFinite(Number(x.weightKg))||Number(x.weightKg)<=0||(x.childType==='coil'&&!x.childCode.trim()))){setError('Each output or waste entry needs a positive width and measured weight. Usable outputs also need a unique ID.');return;}
+  const ids=children.filter(x=>x.childType==='coil').map(x=>x.childCode.trim().toLowerCase());if(new Set(ids).size!==ids.length){setError('Output IDs must be unique.');return;}
   if(totalWidth>Number(parent.widthMm)){setError('Total child and waste width exceeds the original parent width.');return;}
-  if(totalWeight>Number(parent.remainingWeightKg)){setError(`Child and waste weight exceeds the remaining parent allocation of ${parent.remainingWeightKg} kg.`);return;}
+  if(totalWeight>Number(parent.remainingWeightKg)){setError(`Output and waste weight exceeds the remaining parent allocation of ${parent.remainingWeightKg} kg.`);return;}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){setError('Enter operation date as YYYY-MM-DD.');return;}
   try{
    await mutation.mutateAsync({operationDate:date,reference:reference.trim()||null,parentCoilId:parent.id,children:children.map(({childCode,childType,widthMm,weightKg})=>({childCode:childType==='coil'?childCode.trim():'',childType,widthMm,weightKg})),remarks:remarks.trim()||null,idempotencyKey:requestKey});
-   router.replace({pathname:'/big-slitting',params:{saved:'1',coilId:parent.coilId,childCount:String(children.length)}});
-  }catch(e){setError(e instanceof Error?e.message:'Unable to post Big Slitting children.');}
+   router.replace({pathname:'/big-slitting',params:{saved:'1',coilId:parent.coilId,recordCount:String(children.length)}});
+  }catch(e){setError(e instanceof Error?e.message:'Unable to post Big Slitting outputs.');}
  }
  return <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-  <View style={s.heading}><Text variant="headlineSmall" style={s.title}>{isAdditional?'Add Child Records':'New Big Slitting'}</Text><Text style={s.muted}>One operation per parent coil. Add child coils and waste records directly to that operation; no batch records are created.</Text></View>
+  <View style={s.heading}><Text variant="headlineSmall" style={s.title}>{isAdditional?'Add Slitting Outputs':'New Big Slitting'}</Text><Text style={s.muted}>One operation per parent coil. Add usable outputs and waste records directly to that operation; no batch records are created.</Text></View>
   <Card mode="outlined" style={s.card}><Card.Content style={s.section}><Text variant="titleMedium" style={s.title}>Parent Coil</Text>
    {isAdditional?<><Text variant="titleLarge" style={s.title}>{parent?.coilId??params.parentCoil??'Loading…'}</Text><Text style={s.muted}>Original weight: {parent?.originalWeightKg??'—'} kg · Remaining: {parent?.remainingWeightKg??'—'} kg</Text></>:
    <Menu visible={menu} onDismiss={()=>setMenu(false)} anchor={<Button mode="outlined" onPress={()=>setMenu(true)} icon="chevron-down">{parent?.coilId??'Select available parent coil'}</Button>}>
@@ -48,10 +48,10 @@ export default function NewBigSlittingScreen(){
   </Card.Content></Card>
   {!isAdditional?<Card mode="outlined" style={s.card}><Card.Content style={s.section}><Text variant="titleMedium" style={s.title}>Operation Details</Text><TextInput label="Operation date (YYYY-MM-DD)" mode="outlined" value={date} onChangeText={setDate}/><TextInput label="Reference (optional)" mode="outlined" value={reference} onChangeText={setReference}/></Card.Content></Card>:null}
   <Card mode="outlined" style={s.card}><Card.Content style={s.section}>
-   <View style={s.between}><Text variant="titleMedium" style={s.title}>Child Coils & Waste</Text><Chip>{children.length}</Chip></View>
+   <View style={s.between}><Text variant="titleMedium" style={s.title}>Slitting Outputs & Waste</Text><Chip>{children.length}</Chip></View>
    {children.map((x,i)=><View key={x.key} style={s.output}><View style={s.between}><Text style={s.title}>Record {i+1}</Text><Button compact icon="delete-outline" disabled={children.length===1} onPress={()=>setChildren(xs=>xs.filter(y=>y.key!==x.key))}>Remove</Button></View>
-    <View style={s.row}><Button compact mode={x.childType==='coil'?'contained':'outlined'} onPress={()=>setChildren(xs=>xs.map(y=>y.key===x.key?{...y,childType:'coil'}:y))}>Child coil</Button><Button compact mode={x.childType==='waste'?'contained':'outlined'} onPress={()=>setChildren(xs=>xs.map(y=>y.key===x.key?{...y,childType:'waste'}:y))}>Waste</Button></View>
-    {x.childType==='coil'?<TextInput dense mode="outlined" label="Child Coil ID" autoCapitalize="characters" value={x.childCode} onChangeText={v=>update(x.key,'childCode',v)}/>:null}
+    <View style={s.row}><Button compact mode={x.childType==='coil'?'contained':'outlined'} onPress={()=>setChildren(xs=>xs.map(y=>y.key===x.key?{...y,childType:'coil'}:y))}>Usable output</Button><Button compact mode={x.childType==='waste'?'contained':'outlined'} onPress={()=>setChildren(xs=>xs.map(y=>y.key===x.key?{...y,childType:'waste'}:y))}>Waste</Button></View>
+    {x.childType==='coil'?<TextInput dense mode="outlined" label="Output ID" autoCapitalize="characters" value={x.childCode} onChangeText={v=>update(x.key,'childCode',v)}/>:null}
     <View style={s.row}><TextInput dense mode="outlined" label="Width (mm)" keyboardType="decimal-pad" value={x.widthMm} onChangeText={v=>update(x.key,'widthMm',v)} style={s.half}/><TextInput dense mode="outlined" label="Measured weight (kg)" keyboardType="decimal-pad" value={x.weightKg} onChangeText={v=>update(x.key,'weightKg',v)} style={s.half}/></View>
    </View>)}
    <Button mode="outlined" icon="plus" onPress={()=>setChildren(xs=>[...xs,{key:Math.max(0,...xs.map(x=>x.key))+1,childCode:childId(),childType:'coil',widthMm:'',weightKg:''}])}>Add Child / Waste</Button>
