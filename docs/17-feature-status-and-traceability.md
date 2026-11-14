@@ -73,3 +73,9 @@ The authentication client foundation has been exercised by the product owner on 
 
 **Recommended sequence:** (1) identity-scoped cache invalidation and auth lifecycle tests; (2) bounded auth bootstrap/error state; (3) reusable async-state components; (4) mutation idempotency and offline/reconnect policy before stock-posting workflows. No new state-machine package is justified at this stage.
 \n## Parent-child coil ledger — DEC-028\n\n| Feature | Requirement IDs | Current status | Evidence / next gate |\n|---|---|---|---|\n| Parent/child coil schema replacement | FR-REC-006–008; FR-SLT-001–008; DEC-028 | In progress — refactor branch | New migration copies received parents, operations, child outputs and movement history into the parent/child ledger, then removes legacy inventory/batch/output tables. Receiving UI remains; its post action now creates parent_coils. Validate migration dependencies, RLS/RPC security, CI and Android flows before merge. See docs/23-parent-child-coil-ledger.md. |\n
+
+## Big Slitting output terminology — DEC-029
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Big Slitting output terminology | FR-SLT-001–008; DEC-029 | In progress — PR pending | Remove the Child Coils dashboard metric and child-coil wording from Big Slitting screens. Present the records as usable slitting outputs and waste. Preserve the underlying `big_slitting_children` rows, IDs, genealogy and weight calculation; this change does not delete schema or posted data. Verify lint, TypeScript, tests, migration CI and Android preview build before release. |
