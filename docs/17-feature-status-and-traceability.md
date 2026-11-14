@@ -72,7 +72,13 @@ The authentication client foundation has been exercised by the product owner on 
 | Release pipeline | Separate PR quality checks and main-branch APK packaging. | Only publish direct APK link after main build succeeds and artifact exists. |
 
 **Recommended sequence:** (1) identity-scoped cache invalidation and auth lifecycle tests; (2) bounded auth bootstrap/error state; (3) reusable async-state components; (4) mutation idempotency and offline/reconnect policy before stock-posting workflows. No new state-machine package is justified at this stage.
-\n## Parent-child coil ledger — DEC-028\n\n| Feature | Requirement IDs | Current status | Evidence / next gate |\n|---|---|---|---|\n| Parent/child coil schema replacement | FR-REC-006–008; FR-SLT-001–008; DEC-028 | In progress — refactor branch | New migration copies received parents, operations, child outputs and movement history into the parent/child ledger, then removes legacy inventory/batch/output tables. Receiving UI remains; its post action now creates parent_coils. Validate migration dependencies, RLS/RPC security, CI and Android flows before merge. See docs/23-parent-child-coil-ledger.md. |\n
+
+## Parent-child coil ledger — DEC-028
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Parent/child coil schema replacement | FR-REC-006–008; FR-SLT-001–008; DEC-028 | In progress — refactor branch | New migration copies received parents, operations, child outputs and movement history into the parent/child ledger, then removes legacy inventory/batch/output tables. Receiving UI remains; its post action now creates parent_coils. Validate migration dependencies, RLS/RPC security, CI and Android flows before merge. See docs/23-parent-child-coil-ledger.md. |
+
 
 ## Big Slitting output terminology — DEC-029
 
