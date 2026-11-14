@@ -23,6 +23,8 @@ create index parent_coils_available_idx on public.parent_coils(created_at desc) 
 
 -- Keep operation IDs and metadata stable while moving the parent FK.
 alter table public.big_slitting_operations add column if not exists is_deleted boolean not null default false;
+create unique index big_slitting_operations_parent_coil_uidx
+  on public.big_slitting_operations(parent_coil_id);
 
 create table public.big_slitting_children (
   id uuid primary key default gen_random_uuid(),
@@ -206,6 +208,9 @@ begin
     return v_operation_id;
   end if;
 
+  select coalesce(sum(width_mm),0) into v_width_total
+    from public.big_slitting_children where operation_id=v_operation_id and not is_deleted;
+
   for v_item in select value from jsonb_array_elements(p_children) loop
     v_type:=coalesce(v_item->>'child_type','coil');
     if v_type not in ('coil','waste') then raise exception 'Child type must be coil or waste'; end if;
@@ -217,6 +222,7 @@ begin
     if v_type='coil' then
       v_code:=nullif(btrim(v_item->>'child_code'),'');
       if v_code is null then raise exception 'Every child coil requires a unique ID'; end if;
+      perform pg_advisory_xact_lock(hashtextextended(lower(v_code),0));
       if exists(select 1 from public.parent_coils where lower(btrim(coil_code))=lower(v_code) and not is_deleted)
         or exists(select 1 from public.big_slitting_children where child_type='coil' and lower(btrim(child_code))=lower(v_code) and not is_deleted)
         or exists(select 1 from public.receiving_drafts where lower(btrim(coil_id))=lower(v_code) and deleted_at is null) then
