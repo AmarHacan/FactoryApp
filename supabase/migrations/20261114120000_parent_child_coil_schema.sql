@@ -23,8 +23,6 @@ create index parent_coils_available_idx on public.parent_coils(created_at desc) 
 
 -- Keep operation IDs and metadata stable while moving the parent FK.
 alter table public.big_slitting_operations add column if not exists is_deleted boolean not null default false;
-create unique index big_slitting_operations_parent_coil_uidx
-  on public.big_slitting_operations(parent_coil_id);
 
 create table public.big_slitting_children (
   id uuid primary key default gen_random_uuid(),
