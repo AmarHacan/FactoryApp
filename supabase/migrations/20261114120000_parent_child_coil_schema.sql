@@ -80,15 +80,17 @@ on conflict (id) do nothing;
 
 -- Remaining weight is derived from every child row (coil + waste), never stored as a mutable reading.
 update public.parent_coils p
-set status=case when coalesce(x.child_weight,0)>=p.original_weight_kg then 'consumed'
-                when coalesce(x.child_weight,0)>0 then 'reserved' else 'available' end
-from (
-  select op.parent_coil_id,sum(ch.weight_kg) child_weight
-  from public.big_slitting_operations op
-  join public.big_slitting_children ch on ch.operation_id=op.id and not ch.is_deleted
-  group by op.parent_coil_id
-) x
-where p.id=x.parent_coil_id;
+set status=case
+  when coalesce((select sum(ch.weight_kg)
+    from public.big_slitting_operations op
+    join public.big_slitting_children ch on ch.operation_id=op.id and not ch.is_deleted
+    where op.parent_coil_id=p.id),0)>=p.original_weight_kg then 'consumed'
+  when coalesce((select sum(ch.weight_kg)
+    from public.big_slitting_operations op
+    join public.big_slitting_children ch on ch.operation_id=op.id and not ch.is_deleted
+    where op.parent_coil_id=p.id),0)>0 then 'reserved'
+  else 'available'
+end;
 
 update public.big_slitting_operations op
 set status=case when p.status='consumed' then 'completed' else 'in_progress' end,
