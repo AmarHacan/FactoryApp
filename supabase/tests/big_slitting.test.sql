@@ -73,7 +73,7 @@ select lives_ok(
   (select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
   '[{"child_type":"waste","child_code":"TEST-WASTE-001","width_mm":100,"weight_kg":500}]'::jsonb,
   'Append waste','f3000000-0000-4000-8000-000000000002'
- ) $$,'additional waste appends to the existing parent operation'
+ ) $,'additional waste appends to the existing parent operation'
 );
 select is(
  (select count(*)::integer from public.big_slitting_operations where parent_coil_id=(select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001')),
