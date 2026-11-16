@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest Android preview run for each branch.
+concurrency:
+  group: android-preview-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     name: Quality checks
