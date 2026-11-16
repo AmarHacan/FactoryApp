@@ -22,6 +22,9 @@ jobs:
   quality:
     name: Quality checks
     runs-on: ubuntu-latest
+    env:
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+      EXPO_UPDATE_CHANNEL: production
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -32,8 +35,6 @@ jobs:
             echo "Missing repository variable EXPO_PROJECT_ID. Configure it in GitHub Settings > Secrets and variables > Actions > Variables."
             exit 1
           fi
-        env:
-          EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
