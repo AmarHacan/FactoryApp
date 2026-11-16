@@ -78,3 +78,10 @@ The Android workflow now generates the temporary lockfile once in the quality jo
 The generated-lockfile artifact is intentionally retained for now: the repository's committed `package-lock.json` predates the current `package.json` dependency set and does not yet contain all current direct dependencies (including `expo-updates`). Removing lockfile generation and switching immediately to the committed lockfile with `npm ci` would make CI fail. Once a synchronized lockfile is committed, a separate cleanup can remove the regeneration and temporary artifact entirely.
 
 The OTA workflow's lockfile handling is unchanged in this PR for the same compatibility reason. This PR reduces duplicate work without weakening reproducibility or silently relying on an out-of-date lockfile.
+
+
+## Expo project identity correction
+
+The linked Expo project was created as `@factoryapp/factoryapp` with project UUID `27de042e-c918-41e6-9839-8fe3b9b117fb`. The app configuration must use the matching slug `factoryapp`. The previous `factory-app` slug caused EAS Update to reject publication even though the project UUID, token, Supabase configuration, dependency installation, lint, type check, and tests were valid.
+
+The correction changes only the Expo project slug. It does not change the app display name, Android application ID (`com.factoryapp.mobile`), app version, or Android versionCode.
