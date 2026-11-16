@@ -117,3 +117,10 @@ The workflow removes one checkout, one Node setup, one npm install, and one cros
 ## Android Gradle memory safeguards
 
 A main-branch Android build exposed repeated `java.lang.OutOfMemoryError: Metaspace` errors during the release task graph. The release workflow now configures Gradle with a 3 GiB heap and 1 GiB metaspace, caps Gradle workers at two, and disables parallel project execution. This trades some parallel throughput for a bounded memory footprint on standard GitHub-hosted runners. Gradle's build cache remains enabled. The next main-branch APK build is the required validation of these limits; if it still fails, inspect the full Gradle daemon log before increasing memory further.
+
+
+## Expo project identity correction
+
+The linked Expo project is `@factoryapp/factoryapp` with project UUID `27de042e-c918-41e6-9839-8fe3b9b117fb`. The app configuration must use the matching slug `factoryapp`; the previous `factory-app` slug caused EAS Update to reject publication even though the project UUID and credentials were valid.
+
+This correction does not change the app display name, Android application ID (`com.factoryapp.mobile`), app version, or Android versionCode.
