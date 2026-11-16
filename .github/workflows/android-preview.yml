@@ -140,9 +140,25 @@ jobs:
 
           properties = Path("gradle.properties")
           gradle_properties = properties.read_text()
-          if "org.gradle.caching=" not in gradle_properties:
-              properties.write_text(gradle_properties.rstrip() + chr(10) + "org.gradle.caching=true" + chr(10))
-          print("Configured Gradle wrapper timeout and build cache")
+
+          # React Native/Expo release builds can exhaust the default Gradle
+          # metaspace. Bound parallel workers and allocate a larger metaspace
+          # while keeping total JVM memory within a standard GitHub runner.
+          settings = {
+              "org.gradle.jvmargs": "-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8",
+              "org.gradle.workers.max": "2",
+              "org.gradle.parallel": "false",
+              "org.gradle.caching": "true",
+          }
+          for key, value in settings.items():
+              pattern = rf"(?m)^{re.escape(key)}=.*$"
+              line = f"{key}={value}"
+              if re.search(pattern, gradle_properties):
+                  gradle_properties = re.sub(pattern, lambda _: line, gradle_properties)
+              else:
+                  gradle_properties = gradle_properties.rstrip() + chr(10) + line
+          properties.write_text(gradle_properties.rstrip() + chr(10))
+          print("Configured Gradle wrapper timeout, bounded workers, JVM metaspace and build cache")
           PY
 
       # The Basic provider is fully open-source and caches Gradle dependencies,
