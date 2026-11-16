@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "FactoryApp",
-    "slug": "factory-app",
+    "slug": "factoryapp",
     "version": "0.1.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",

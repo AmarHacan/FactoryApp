@@ -50,14 +50,6 @@ jobs:
       - name: Install dependencies from the regenerated lockfile
         run: npm ci --no-audit --no-fund
 
-      - name: Preserve regenerated lockfile for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: regenerated-package-lock
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Verify Expo SDK dependency compatibility
         run: npx expo install --check
 
@@ -113,55 +105,25 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  android-debug-apk:
-    name: Build standalone Android preview APK
-    # APKs are produced only for pushes to main (including merged PRs).
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: quality
-    runs-on: ubuntu-latest
-    env:
-      # Add both repository secrets to enable real Supabase authentication.
-      # Placeholders are only for UI/build smoke tests and cannot authenticate.
-      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://factoryapp-build-placeholder.supabase.co' }}
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'factoryapp-build-placeholder-anon-key' }}
-      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22.14.0
-          cache: npm
-
-      - name: Set up Java
+      # Release-only steps run on the same runner as quality checks. This avoids
+      # a second checkout, Node setup, npm install, and cross-job lockfile artifact.
+      - name: Set up Java for Android release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # GitHub's ubuntu-latest runner image already includes the Android SDK.
-      # Avoid android-actions/setup-android here: its default setup attempts to
-      # install the retired SDK package named "tools".
-      # Reuse the lockfile generated and validated by the quality job.
-      - name: Download validated lockfile
-        uses: actions/download-artifact@v4
-        with:
-          name: regenerated-package-lock
-          path: .
-
-      - name: Install dependencies from the validated lockfile
-        run: npm ci --no-audit --no-fund
-
-      - name: Generate native Android project
+      - name: Generate native Android project for release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           CI: "1"
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://factoryapp-build-placeholder.supabase.co' }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'factoryapp-build-placeholder-anon-key' }}
         run: npx expo prebuild --platform android --no-install
 
-      # Gradle wrapper defaults to a 10-second download timeout. Expo generates
-      # this file during prebuild, so increase the timeout before invoking it.
-      - name: Increase Gradle wrapper network timeout
+      - name: Configure Gradle wrapper timeout and build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: android
         run: |
           python3 - <<'PY'
@@ -175,27 +137,45 @@ jobs:
           else:
               content = content.rstrip() + chr(10) + "networkTimeout=120000" + chr(10)
           wrapper.write_text(content)
-          print("Configured Gradle wrapper networkTimeout=120000ms")
+
+          properties = Path("gradle.properties")
+          gradle_properties = properties.read_text()
+
+          # React Native/Expo release builds can exhaust the default Gradle
+          # metaspace. Bound parallel workers and allocate a larger metaspace
+          # while keeping total JVM memory within a standard GitHub runner.
+          settings = {
+              "org.gradle.jvmargs": "-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8",
+              "org.gradle.workers.max": "2",
+              "org.gradle.parallel": "false",
+              "org.gradle.caching": "true",
+          }
+          for key, value in settings.items():
+              pattern = rf"(?m)^{re.escape(key)}=.*$"
+              line = f"{key}={value}"
+              if re.search(pattern, gradle_properties):
+                  gradle_properties = re.sub(pattern, lambda _: line, gradle_properties)
+              else:
+                  gradle_properties = gradle_properties.rstrip() + chr(10) + line
+          properties.write_text(gradle_properties.rstrip() + chr(10))
+          print("Configured Gradle wrapper timeout, bounded workers, JVM metaspace and build cache")
           PY
 
-      # Cache both downloaded Gradle distributions and dependency artifacts.
-      # The generated wrapper properties provide a stable Gradle-version key.
-      - name: Cache Gradle distributions and dependencies
-        uses: actions/cache@v4
+      # The Basic provider is fully open-source and caches Gradle dependencies,
+      # distributions and the local build cache across main-branch runs.
+      - name: Set up Gradle cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: gradle/actions/setup-gradle@v6
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper/dists
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+          cache-provider: basic
 
       - name: Assemble standalone preview APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: android
         run: |
           for attempt in 1 2 3; do
             echo "Gradle build attempt ${attempt}/3"
-            if ./gradlew --no-daemon assembleRelease; then
+            if ./gradlew --no-daemon --build-cache assembleRelease; then
               exit 0
             fi
             if [ "${attempt}" -lt 3 ]; then
@@ -206,10 +186,17 @@ jobs:
           echo "Gradle build failed after 3 attempts."
           exit 1
 
-      - name: Upload standalone preview APK
+      - name: Generate APK SHA-256 checksum
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: sha256sum android/app/build/outputs/apk/release/app-release.apk > android/app/build/outputs/apk/release/app-release.apk.sha256
+
+      - name: Upload standalone preview APK and checksum
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: factoryapp-android-preview-${{ github.run_number }}-${{ github.sha }}
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/app-release.apk.sha256
           if-no-files-found: error
           retention-days: 14

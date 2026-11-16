@@ -78,3 +78,49 @@ The Android workflow now generates the temporary lockfile once in the quality jo
 The generated-lockfile artifact is intentionally retained for now: the repository's committed `package-lock.json` predates the current `package.json` dependency set and does not yet contain all current direct dependencies (including `expo-updates`). Removing lockfile generation and switching immediately to the committed lockfile with `npm ci` would make CI fail. Once a synchronized lockfile is committed, a separate cleanup can remove the regeneration and temporary artifact entirely.
 
 The OTA workflow's lockfile handling is unchanged in this PR for the same compatibility reason. This PR reduces duplicate work without weakening reproducibility or silently relying on an out-of-date lockfile.
+
+
+## Android CI performance architecture
+
+The Android workflow uses two execution modes:
+
+- Pull requests and manual diagnostics run the quality checks and Android autolinking diagnostics, but do not assemble an APK.
+- A push to `main` runs quality checks and then continues to Android prebuild, Gradle assembly, checksum generation, and artifact upload in the same job/runner.
+
+This avoids a second runner checkout, Node setup, npm installation, and lockfile artifact transfer for each APK release.
+
+### Gradle caching
+
+The release job uses `gradle/actions/setup-gradle@v6` with `cache-provider: basic`. The Basic provider uses the open-source GitHub Actions cache implementation and caches Gradle distributions, dependencies, and the local build cache. Gradle's task output cache is enabled for release assembly using `--build-cache` and the generated Android `gradle.properties` setting `org.gradle.caching=true`.
+
+Configuration Cache is intentionally not enabled yet. It must first be tested against the exact Gradle wrapper, Android Gradle Plugin, Expo-generated project, and native plugins used by this repository. Enabling it with warning-only behavior is not a production substitute for fixing incompatibilities.
+
+### APK integrity
+
+Each uploaded APK is accompanied by a SHA-256 checksum file. The artifact retention period remains 14 days.
+
+### Lockfile status
+
+The repository's committed `package-lock.json` is currently behind `package.json`. Until a synchronized lockfile is generated, reviewed, and committed, the quality job regenerates a temporary lockfile and installs from it. This happens once per run; the generated lockfile is no longer uploaded and transferred to another job because the APK build now runs in the same job.
+
+### Expected performance characteristics
+
+The workflow removes one checkout, one Node setup, one npm install, and one cross-job artifact transfer from each main-branch APK build. Gradle dependency and build outputs can be reused on subsequent main-branch builds. Actual time savings depend on cache hit rate, dependency changes, and how much of the native build remains invalidated.
+
+### Configuration references
+
+- Gradle GitHub Actions integration: https://docs.gradle.org/current/userguide/github-actions.html
+- Gradle Build Cache: https://docs.gradle.org/current/userguide/build_cache.html
+- Gradle Configuration Cache adoption: https://docs.gradle.org/current/userguide/configuration_cache_adoption.html
+
+
+## Android Gradle memory safeguards
+
+A main-branch Android build exposed repeated `java.lang.OutOfMemoryError: Metaspace` errors during the release task graph. The release workflow now configures Gradle with a 3 GiB heap and 1 GiB metaspace, caps Gradle workers at two, and disables parallel project execution. This trades some parallel throughput for a bounded memory footprint on standard GitHub-hosted runners. Gradle's build cache remains enabled. The next main-branch APK build is the required validation of these limits; if it still fails, inspect the full Gradle daemon log before increasing memory further.
+
+
+## Expo project identity correction
+
+The linked Expo project is `@factoryapp/factoryapp` with project UUID `27de042e-c918-41e6-9839-8fe3b9b117fb`. The app configuration must use the matching slug `factoryapp`; the previous `factory-app` slug caused EAS Update to reject publication even though the project UUID and credentials were valid.
+
+This correction does not change the app display name, Android application ID (`com.factoryapp.mobile`), app version, or Android versionCode.
