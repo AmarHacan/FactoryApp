@@ -69,3 +69,12 @@ Use the Expo dashboard to republish a previously known-good update to the same p
 ## Security
 
 Only the Expo token is a new secret. The project UUID is a repository variable. Never put the Expo token in `app.json`, `app.config.js`, source code, build artifacts, or logs.
+
+
+## CI workflow maintenance
+
+The Android workflow now generates the temporary lockfile once in the quality job, uploads it for the duration of that run, and reuses it in the APK job. The APK job no longer regenerates the same lockfile or repeats the autolinking diagnostic already collected by the quality job.
+
+The generated-lockfile artifact is intentionally retained for now: the repository's committed `package-lock.json` predates the current `package.json` dependency set and does not yet contain all current direct dependencies (including `expo-updates`). Removing lockfile generation and switching immediately to the committed lockfile with `npm ci` would make CI fail. Once a synchronized lockfile is committed, a separate cleanup can remove the regeneration and temporary artifact entirely.
+
+The OTA workflow's lockfile handling is unchanged in this PR for the same compatibility reason. This PR reduces duplicate work without weakening reproducibility or silently relying on an out-of-date lockfile.
