@@ -22,7 +22,7 @@ export class SlittingRepository {
     const { data, error } = await query;
     if (error) throw error;
     return (data ?? []).map((raw) => {
-      const row = raw as unknown as ParentCoilRow & { big_slitting_operations?: Array<{ big_slitting_children?: Array<{ weight_kg: number | string; is_deleted: boolean }> }> };
+      const row = raw as unknown as ParentCoilRow & { big_slitting_operations?: { big_slitting_children?: { weight_kg: number | string; is_deleted: boolean }[] }[] };
       const operation = row.big_slitting_operations?.[0];
       const used = (operation?.big_slitting_children ?? []).filter((child) => !child.is_deleted)
         .reduce((sum, child) => sum + Number(child.weight_kg), 0);
