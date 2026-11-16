@@ -112,3 +112,8 @@ The workflow removes one checkout, one Node setup, one npm install, and one cros
 - Gradle GitHub Actions integration: https://docs.gradle.org/current/userguide/github-actions.html
 - Gradle Build Cache: https://docs.gradle.org/current/userguide/build_cache.html
 - Gradle Configuration Cache adoption: https://docs.gradle.org/current/userguide/configuration_cache_adoption.html
+
+
+## Android Gradle memory safeguards
+
+A main-branch Android build exposed repeated `java.lang.OutOfMemoryError: Metaspace` errors during the release task graph. The release workflow now configures Gradle with a 3 GiB heap and 1 GiB metaspace, caps Gradle workers at two, and disables parallel project execution. This trades some parallel throughput for a bounded memory footprint on standard GitHub-hosted runners. Gradle's build cache remains enabled. The next main-branch APK build is the required validation of these limits; if it still fails, inspect the full Gradle daemon log before increasing memory further.
