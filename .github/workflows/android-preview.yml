@@ -113,14 +113,14 @@ jobs:
       # Release-only steps run on the same runner as quality checks. This avoids
       # a second checkout, Node setup, npm install, and cross-job lockfile artifact.
       - name: Set up Java for Android release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Generate native Android project for release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
           CI: "1"
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://factoryapp-build-placeholder.supabase.co' }}
@@ -128,7 +128,7 @@ jobs:
         run: npx expo prebuild --platform android --no-install
 
       - name: Configure Gradle wrapper timeout and build cache
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         working-directory: android
         run: |
           python3 - <<'PY'
@@ -169,13 +169,13 @@ jobs:
       # The Basic provider is fully open-source and caches Gradle dependencies,
       # distributions and the local build cache across main-branch runs.
       - name: Set up Gradle cache
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
 
       - name: Assemble standalone preview APK
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         working-directory: android
         run: |
           for attempt in 1 2 3; do
@@ -192,11 +192,11 @@ jobs:
           exit 1
 
       - name: Generate APK SHA-256 checksum
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: sha256sum android/app/build/outputs/apk/release/app-release.apk > android/app/build/outputs/apk/release/app-release.apk.sha256
 
       - name: Upload standalone preview APK and checksum
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: factoryapp-android-preview-${{ github.run_number }}-${{ github.sha }}
@@ -205,3 +205,23 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk.sha256
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish release result in GitHub Actions summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## FactoryApp Android release"
+            echo
+            echo "- **Result:** ${JOB_STATUS}"
+            echo "- **Trigger:** ${GITHUB_EVENT_NAME}"
+            echo "- **Branch:** ${GITHUB_REF_NAME}"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            if [ "${JOB_STATUS}" = "success" ] && [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+              echo "- **APK:** uploaded as the workflow artifact"
+              echo "- **Integrity:** SHA-256 checksum included"
+            else
+              echo "- **APK:** not confirmed; inspect the failed step and logs"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
