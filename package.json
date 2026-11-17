@@ -35,5 +35,8 @@
     "eslint": "^9.0.0",
     "eslint-config-expo": "^10.0.0",
     "typescript": "~5.9.0"
+  },
+  "overrides": {
+    "csstype": "3.2.3"
   }
 }
