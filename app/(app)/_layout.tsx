@@ -34,11 +34,13 @@ export default function AppLayout() {
         options={{
           href: null,
           title: 'Receiving',
+          headerShown: false,
           tabBarIcon: ({ color, size, focused }) => (
             <MaterialCommunityIcons name={focused ? 'package-variant-closed' : 'package-variant'} color={color} size={size} />
           ),
         }}
       />
+      <Tabs.Screen name="receive-coil" options={{ href: null, title: 'Receive coil', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="big-slitting" options={{ href: null, title: 'Big Slitting' }} />
       <Tabs.Screen name="new-big-slitting" options={{ href: null, title: 'New Big Slitting' }} />
       <Tabs.Screen name="big-slitting-operation" options={{ href: null, title: 'Operation Details' }} />

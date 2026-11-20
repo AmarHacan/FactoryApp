@@ -49,6 +49,13 @@ This log records decisions that constrain product behavior or architecture. Do n
 | PROP-003 | Track recoverable scrap as separate inventory; disposal as non-stock loss. | Proposed | Separates recoverable material from process loss. |
 | PROP-004 | Support QC hold/release/reject; partial acceptance only through controlled batch splitting. | Proposed | Preserves quantity traceability. |
 | PROP-005 | Operators record production; authorized managers approve/post critical transactions. | Proposed | Supports separation of duties, subject to factory approval. |
+| PROP-006 | Add one `security definer` function that inserts a receiving entry and posts it as a parent coil in one transaction with an idempotency key; Save coil calls only that function. | Proposed | Removes the interim two-call save (DEC-029) and fully meets FR-REC-013/FR-REC-022. Applying the migration needs product-owner approval. See docs/25 section 7. |
+
+## Confirmed decisions — 2026-11-20
+
+| ID | Decision | Status | Source |
+|---|---|---|---|
+| DEC-029 | Ship the approved Receiving redesign (docs/25) app-side first. Save coil saves the entry, then posts it with `post_receiving_draft()` (idempotent, retried once). An entry whose posting failed shows as Not finished and can be finished from its history sheet. PROP-006 follows in a separate PR. Use `react-native-paper-dates` (JavaScript only, OTA-compatible) for the calendar picker. | Confirmed | Product-owner choice, 2026-11-20. |
 
 ## Open decisions
 

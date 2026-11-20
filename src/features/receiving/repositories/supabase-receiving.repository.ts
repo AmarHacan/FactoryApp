@@ -1,5 +1,7 @@
 import type { CoilIdSource } from '@/src/domain/receiving/coil';
-import type { ReceivingDraft, ReceivingDraftAuditEvent } from '@/src/features/receiving/models/receiving-draft';
+import type {
+  CreateReceivingDraftInput, ParentCoilLink, ReceiptMovement, ReceivingDraft, ReceivingDraftAuditEvent,
+} from '@/src/features/receiving/models/receiving-draft';
 import type { ReceivingRepository } from '@/src/features/receiving/repositories/receiving.repository';
 import { supabase } from '@/src/lib/supabase';
 
@@ -20,12 +22,16 @@ async function withRequestTimeout<T>(request: PromiseLike<T>, timeoutMs = 12000)
     return await Promise.race([
       Promise.resolve(request),
       new Promise<T>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Activity history request timed out. Check your connection and retry.')), timeoutMs);
+        timer = setTimeout(() => reject(new Error('Request timed out. Check your connection and retry.')), timeoutMs);
       }),
     ]);
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+/** Escape LIKE wildcards so ilike behaves as a case-insensitive equality check. */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 const draftColumns = 'id, coil_id, coil_id_source, thickness_mm, width_mm, weight_kg, entry_date, source, bilty_number, certification_reference, created_at, updated_at, created_by, deleted_at';
 function mapReceivingDraft(row: ReceivingDraftRow): ReceivingDraft {
@@ -47,20 +53,47 @@ function mapAudit(row: AuditRow): ReceivingDraftAuditEvent {
 /** Authenticated clients can read and create receiving entries; database grants deny direct update/delete. */
 export class SupabaseReceivingRepository implements ReceivingRepository {
   async listDrafts(): Promise<ReceivingDraft[]> {
-    const { data, error } = await supabase.from('receiving_drafts').select(draftColumns).order('entry_date', { ascending: false }).order('created_at', { ascending: false }).is('deleted_at', null);
+    const { data, error } = await withRequestTimeout(supabase.from('receiving_drafts').select(draftColumns)
+      .is('deleted_at', null).order('entry_date', { ascending: false }).order('created_at', { ascending: false }));
     if (error) throw error;
     return (data ?? []).map((row) => mapReceivingDraft(row as ReceivingDraftRow));
   }
-  async createDraft(draft: ReceivingDraft): Promise<ReceivingDraft> {
-    const { data, error } = await supabase.from('receiving_drafts').insert({
-      ...(draft.coilIdSource === 'user' ? { coil_id: draft.coilId } : {}),
-      coil_id_source: draft.coilIdSource, thickness_mm: draft.thicknessMm, width_mm: draft.widthMm,
-      weight_kg: draft.weightKg, entry_date: draft.entryDate, source: draft.source,
-      bilty_number: draft.biltyNumber, certification_reference: draft.certificationReference,
-    }).select(draftColumns).single();
+  async listParentCoilLinks(): Promise<ParentCoilLink[]> {
+    const { data, error } = await withRequestTimeout(supabase.from('parent_coils')
+      .select('id, source_receiving_draft_id, status').eq('is_deleted', false).not('source_receiving_draft_id', 'is', null));
     if (error) throw error;
-    if (!data) throw new Error('Supabase did not return the saved receiving draft.');
+    return (data ?? []).map((row) => ({
+      parentCoilId: String(row.id), receivingDraftId: String(row.source_receiving_draft_id),
+      status: row.status as ParentCoilLink['status'],
+    }));
+  }
+  async isCoilIdTaken(coilId: string): Promise<boolean> {
+    const pattern = escapeLike(coilId.trim());
+    const [drafts, parents, children] = await withRequestTimeout(Promise.all([
+      supabase.from('receiving_drafts').select('id').ilike('coil_id', pattern).is('deleted_at', null).limit(1),
+      supabase.from('parent_coils').select('id').ilike('coil_code', pattern).eq('is_deleted', false).limit(1),
+      supabase.from('big_slitting_children').select('id').ilike('child_code', pattern).eq('child_type', 'coil').eq('is_deleted', false).limit(1),
+    ]));
+    for (const result of [drafts, parents, children]) if (result.error) throw result.error;
+    return [drafts, parents, children].some((result) => (result.data ?? []).length > 0);
+  }
+  async createDraft(input: CreateReceivingDraftInput): Promise<ReceivingDraft> {
+    const coilId = input.coilId.trim();
+    const { data, error } = await withRequestTimeout(supabase.from('receiving_drafts').insert({
+      ...(coilId ? { coil_id: coilId } : {}),
+      coil_id_source: coilId ? 'user' : 'system', thickness_mm: input.thicknessMm.trim(), width_mm: input.widthMm.trim(),
+      weight_kg: input.weightKg.trim(), entry_date: input.entryDate, source: input.source,
+      bilty_number: input.biltyNumber, certification_reference: input.certificationReference,
+    }).select(draftColumns).single());
+    if (error) throw error;
+    if (!data) throw new Error('Supabase did not return the saved receiving entry.');
     return mapReceivingDraft(data as ReceivingDraftRow);
+  }
+  async postDraft(draftId: string): Promise<string> {
+    const { data, error } = await withRequestTimeout(supabase.rpc('post_receiving_draft', { p_receiving_draft_id: draftId }));
+    if (error) throw error;
+    if (!data) throw new Error('The coil was saved but not made available for Big Slitting.');
+    return data as string;
   }
   async listAuditEvents(draftId: string): Promise<ReceivingDraftAuditEvent[]> {
     const { data, error } = await withRequestTimeout(supabase.from('receiving_draft_audit')
@@ -68,5 +101,12 @@ export class SupabaseReceivingRepository implements ReceivingRepository {
       .eq('receiving_draft_id', draftId).order('occurred_at', { ascending: false }));
     if (error) throw error;
     return (data ?? []).map((row) => mapAudit(row as AuditRow));
+  }
+  async getReceiptMovement(parentCoilId: string): Promise<ReceiptMovement | null> {
+    const { data, error } = await withRequestTimeout(supabase.from('coil_movements')
+      .select('occurred_at, quantity_kg').eq('parent_coil_id', parentCoilId).eq('movement_type', 'receipt')
+      .order('occurred_at', { ascending: true }).limit(1).maybeSingle());
+    if (error) throw error;
+    return data ? { occurredAt: String(data.occurred_at), quantityKg: String(data.quantity_kg) } : null;
   }
 }

@@ -62,6 +62,23 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 | FR-REC-011 | A coil entry owner shall not be able to delete the entry. Deletion/archive permissions and any exceptional removal workflow require a separately approved policy; do not infer owner deletion rights. | P0 | DB/API/UI |
 | FR-REC-012 | Authenticated users shall be able to submit a support correction request for a shared coil entry, with a required explanation and requester attribution. | P1 | DB/API/UI (UI deferred in current preview) |
 
+### 4.1 Receiving redesign (2026-11-20)
+
+| ID | Requirement | Priority | Verify by |
+|---|---|---|---|
+| FR-REC-013 | Saving a received coil finishes receiving and makes it available for Big Slitting in the same action, with no separate Post step. Entry, parent coil and receipt movement are created in one transaction (PROP-006). | P0 | DB/E2E |
+| FR-REC-014 | A review screen shows every value, warns that the entry can't be edited or deleted afterwards, and offers Back to edit with values kept. | P0 | UI/E2E |
+| FR-REC-015 | Coil ID is one optional text field, empty by default. Left blank, the database assigns `COIL-` + 12 characters (`system`); typed, the trimmed value is stored (`user`). | P0 | UI/DB |
+| FR-REC-016 | The register shows one compact row per coil (ID, status, date, thickness × width, weight). At least 5 rows fit on a 6-inch phone with no horizontal scrolling. Newest entry date first. | P1 | UI |
+| FR-REC-017 | A count bar (All, Available, In slitting, Used up) shows totals and works as a single-select filter. | P1 | UI |
+| FR-REC-018 | Field errors show as the operator types or leaves a field. The disabled main button names the first missing or invalid field. | P1 | UI |
+| FR-REC-019 | Weight is also displayed in tonnes (3 decimals) while typing and on review. Tonnes are never stored. | P2 | UI |
+| FR-REC-020 | Entry date is chosen from a calendar picker, defaulting to today. | P1 | UI |
+| FR-REC-021 | Tapping a register row opens a read-only history (saved by and when, received into stock when). No edit, delete or post action. | P1 | UI/API |
+| FR-REC-022 | Save is protected against double taps and retries with one idempotency key per attempt. | P0 | DB/E2E |
+
+Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-receiving-redesign.md](25-raw-coil-receiving-redesign.md).
+
 ## 5. Inventory and stock ledger
 
 | ID | Requirement | Priority | Verification |
