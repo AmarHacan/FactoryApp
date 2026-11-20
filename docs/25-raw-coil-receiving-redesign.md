@@ -175,3 +175,18 @@ The product owner chose to ship the redesign app-side first and follow with PROP
 
 - Typecheck, lint, unit tests and an Android JS bundle export passed locally.
 - Not yet verified: on-device checks against acceptance criteria 1–10, and database verification.
+
+**Fix, 2026-11-21:**
+
+- The first release (PR #31, OTA published 2026-11-20 23:23 PKT) crashed with "No QueryClient set" whenever Receiving was opened.
+  - Cause: the history sheet uses a TanStack Query hook inside a react-native-paper `<Portal>`. Portals render at the `PaperProvider` level, which sat outside `QueryClientProvider`.
+  - Fix: `src/providers/app-providers.tsx` now puts `QueryClientProvider` outside `PaperProvider`, so any Portal content can use queries.
+- On Android, the keyboard covered the focused field (e.g. Coil certificate reference).
+  - Cause: SDK 54 renders edge-to-edge, so the window no longer resizes for the keyboard.
+  - Fix: the Receive coil form now uses `KeyboardAvoidingView` with `padding` on Android as well.
+- A slow coil-ID duplicate check could apply its result to an ID the operator had since edited. Results for a stale ID are now ignored.
+- **Device check (Expo Go, SDK 54, Android), reported by the product owner:**
+  - The register opens.
+  - The form keeps the focused field above the keyboard.
+  - Receive coil → Review → Save works.
+  - The full acceptance list in section 9 is still to be completed.
