@@ -55,12 +55,7 @@ jobs:
           node-version: 22.14.0
           cache: npm
 
-      - name: Regenerate clean lockfile
-        run: |
-          rm -f package-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
-      - name: Install dependencies
+      - name: Install dependencies from the committed lockfile
         run: npm ci --no-audit --no-fund
 
       - name: Verify Expo SDK dependency compatibility

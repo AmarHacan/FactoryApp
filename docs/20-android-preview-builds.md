@@ -10,7 +10,7 @@ The workflow uses Node.js 22.14.0 and Java 17 for the Android build. Native depe
 
 ## What the build proves
 
-A successful run proves that the checked-out source passed the configured lint, TypeScript and Node test commands, that Expo generated the Android native project, and that Gradle assembled a release-variant preview APK with the JavaScript bundle packaged in the APK. The workflow currently uses `npm install` because the committed lockfile has not yet been regenerated after the dependency alignment (the initial `npm ci` attempt identified missing `react-dom`, `expo-linking` and `scheduler` lock entries). CI now runs `npx expo install --check` to reject SDK-incompatible native dependency versions. A committed lockfile refresh remains required before switching back to deterministic `npm ci` installs.
+A successful run proves that the checked-out source passed the configured lint, TypeScript and Node test commands, that Expo generated the Android native project, and that Gradle assembled a release-variant preview APK with the JavaScript bundle packaged in the APK. CI installs dependencies with `npm ci` from the committed, synchronized `package-lock.json` (refreshed 2026-11-20), so every run installs the exact reviewed dependency tree. CI also runs `npx expo install --check` to reject SDK-incompatible native dependency versions. Dependency changes must update `package.json` and `package-lock.json` together in the same PR; `npm ci` fails if they disagree.
 
 It does **not** prove that the app has been installed on a physical device, that Supabase authentication works, or that factory workflows are implemented. Those require separate runtime and acceptance tests.
 

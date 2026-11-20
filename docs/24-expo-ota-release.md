@@ -41,7 +41,7 @@ The project ID is an identifier, not a credential, so it belongs in Variables.
 ## Workflow behavior
 
 - `.github/workflows/publish-ota.yml` runs for TypeScript/JavaScript changes under `app/` and `src/`, or by manual dispatch on `main`.
-- It checks all required configuration, regenerates the npm lockfile, installs dependencies, checks Expo SDK compatibility, runs lint, typecheck and tests, then publishes an Android update to `production`.
+- It checks all required configuration, installs dependencies with `npm ci` from the committed lockfile, checks Expo SDK compatibility, runs lint, typecheck and tests, then publishes an Android update to `production`.
 - `.github/workflows/android-preview.yml` skips main-branch APK builds for those JS-only paths. Native/config changes continue to use the standalone APK workflow.
 - The APK workflow requires `EXPO_PROJECT_ID` and embeds the OTA update URL and production channel in the native binary.
 
@@ -73,11 +73,7 @@ Only the Expo token is a new secret. The project UUID is a repository variable. 
 
 ## CI workflow maintenance
 
-The Android workflow now generates the temporary lockfile once in the quality job, uploads it for the duration of that run, and reuses it in the APK job. The APK job no longer regenerates the same lockfile or repeats the autolinking diagnostic already collected by the quality job.
-
-The generated-lockfile artifact is intentionally retained for now: the repository's committed `package-lock.json` predates the current `package.json` dependency set and does not yet contain all current direct dependencies (including `expo-updates`). Removing lockfile generation and switching immediately to the committed lockfile with `npm ci` would make CI fail. Once a synchronized lockfile is committed, a separate cleanup can remove the regeneration and temporary artifact entirely.
-
-The OTA workflow's lockfile handling is unchanged in this PR for the same compatibility reason. This PR reduces duplicate work without weakening reproducibility or silently relying on an out-of-date lockfile.
+Both the Android and OTA workflows install dependencies with `npm ci` from the committed `package-lock.json`. Neither workflow regenerates the lockfile. See "Lockfile status" below.
 
 
 ## Android CI performance architecture
@@ -101,7 +97,11 @@ Each uploaded APK is accompanied by a SHA-256 checksum file. The artifact retent
 
 ### Lockfile status
 
-The repository's committed `package-lock.json` is currently behind `package.json`. Until a synchronized lockfile is generated, reviewed, and committed, the quality job regenerates a temporary lockfile and installs from it. This happens once per run; the generated lockfile is no longer uploaded and transferred to another job because the APK build now runs in the same job.
+The committed `package-lock.json` was synchronized with `package.json` on 2026-11-20, and CI now installs from it with `npm ci`.
+
+Previously CI deleted the lockfile and re-resolved every dependency from the npm registry on every run. That made builds non-reproducible, and it failed whenever a run resolved a package version mid-publish: listed in the registry but not yet downloadable. Two such failures happened: `csstype-3.2.4.tgz` returned 404 on 2026-11-17, and Babel 7.29.15 gave ETARGET/E404 on 2026-11-20.
+
+When dependencies change, run `npm install` locally and commit `package.json` and `package-lock.json` together. `npm ci` fails if they disagree.
 
 ### Expected performance characteristics
 
