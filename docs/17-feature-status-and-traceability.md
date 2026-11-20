@@ -44,7 +44,7 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
 | Compact register, count-bar filter, search, read-only history | FR-REC-016, FR-REC-017, FR-REC-021 | Implemented (not verified) | `app/(app)/receiving.tsx`; status from `parent_coils.status` via `source_receiving_draft_id`. Verify 5+ rows fit on a 6-inch Android phone. |
-| Receive coil form, review step, calendar, tonnes, field errors | FR-REC-014, FR-REC-015, FR-REC-018–020 | Implemented (not verified) | `app/(app)/receive-coil.tsx`; validation and formatting unit-tested in `src/features/receiving/services/receiving.test.mjs`. Device verification pending. |
+| Receive coil form, review step, calendar, tonnes, field errors | FR-REC-014, FR-REC-015, FR-REC-018–020 | Implemented (partly verified) | `app/(app)/receive-coil.tsx`; validation and formatting unit-tested in `src/features/receiving/services/receiving.test.mjs`. 2026-11-21: the product owner ran Receive → Review → Save on Android (Expo Go SDK 54) after the crash and keyboard fix (docs/25 section 11). Full acceptance list still pending. |
 | One-step Save coil | FR-REC-013, FR-REC-022 | In progress — interim app-side save | Save inserts the entry, then calls `post_receiving_draft()`. Not one transaction; an entry left Not finished can be finished from the register. PROP-006 migration pending approval. See docs/25 section 11. |
 
 ## Important limitation

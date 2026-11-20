@@ -18,11 +18,14 @@ export function AppProviders({ children }: PropsWithChildren) {
       }),
   );
 
+  // QueryClientProvider must wrap PaperProvider: Paper's <Portal> renders its children at the
+  // PaperProvider level, so components inside a Portal (dialogs, modals, sheets) that use
+  // TanStack Query hooks crash with "No QueryClient set" if the order is reversed.
   return (
-    <PaperProvider theme={appTheme}>
-      <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <PaperProvider theme={appTheme}>
         <AuthProvider>{children}</AuthProvider>
-      </QueryClientProvider>
-    </PaperProvider>
+      </PaperProvider>
+    </QueryClientProvider>
   );
 }

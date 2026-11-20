@@ -74,10 +74,16 @@ export default function ReceiveCoilScreen() {
     return () => subscription.remove();
   }, [requestClose]));
 
+  const latestCoilId = useRef(form.coilId);
+  latestCoilId.current = form.coilId;
   async function checkCoilId() {
     const id = form.coilId.trim();
     if (!id) return;
-    try { setCoilIdTaken(await service.isCoilIdTaken(id)); } catch { /* checked again on save */ }
+    try {
+      const taken = await service.isCoilIdTaken(id);
+      // Ignore a slow reply if the operator has edited the ID since the check started.
+      if (latestCoilId.current.trim() === id) setCoilIdTaken(taken);
+    } catch { /* checked again on save */ }
   }
 
   async function save() {
@@ -130,7 +136,9 @@ export default function ReceiveCoilScreen() {
         <Appbar.Content title={step === 'form' ? 'Receive coil' : 'Check before saving'} titleStyle={s.title} />
       </Appbar.Header>
 
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* SDK 54 renders Android edge-to-edge, so the window no longer resizes for the keyboard:
+          padding is needed on Android as well as iOS to keep the focused field and footer visible. */}
+      <KeyboardAvoidingView style={s.flex} behavior="padding">
         {step === 'form' ? (
           <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
             <View style={s.field}>
