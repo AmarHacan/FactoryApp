@@ -39,6 +39,14 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 |---|---|---|---|
 | Cumulative Big Slitting batches and historical recalculation | FR-SLT-001–008; DEC-027 | In progress — PR #21 | Parent original weight/width remain immutable; remaining weight is original weight less all child output weights. Product owner explicitly chose to recalculate historical operations too: operations with positive recalculated balances reopen as in-progress and parent coils become reserved; zero-balance operations remain completed/consumed. Legacy before/after readings are preserved. Migration, SQL tests, CI and Android runtime verification remain pending. See docs/22-cumulative-big-slitting-operations.md. |
 
+## Receiving redesign — DEC-029
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Compact register, count-bar filter, search, read-only history | FR-REC-016, FR-REC-017, FR-REC-021 | Implemented (not verified) | `app/(app)/receiving.tsx`; status from `parent_coils.status` via `source_receiving_draft_id`. Verify 5+ rows fit on a 6-inch Android phone. |
+| Receive coil form, review step, calendar, tonnes, field errors | FR-REC-014, FR-REC-015, FR-REC-018–020 | Implemented (not verified) | `app/(app)/receive-coil.tsx`; validation and formatting unit-tested in `src/features/receiving/services/receiving.test.mjs`. Device verification pending. |
+| One-step Save coil | FR-REC-013, FR-REC-022 | In progress — interim app-side save | Save inserts the entry, then calls `post_receiving_draft()`. Not one transaction; an entry left Not finished can be finished from the register. PROP-006 migration pending approval. See docs/25 section 11. |
+
 ## Important limitation
 
 The authentication client foundation has been exercised by the product owner on an Android device against the configured Supabase project: sign-in, sign-out and session restoration after app restart were reported successful. Database-backed profiles, site memberships, roles, RLS policies and authorization controls are not yet implemented. The Supabase security baseline and receiving-draft migrations have since been applied to the development project. Database-backed profiles, site memberships and role assignments remain unimplemented.

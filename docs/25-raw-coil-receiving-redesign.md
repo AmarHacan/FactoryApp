@@ -1,0 +1,177 @@
+# Raw Coil Receiving — Functional Requirements (UI redesign)
+
+**Status:** Approved design by product owner, 2026-11-20. Implemented in the app with an interim two-call save (see section 11); PROP-006 migration pending.
+**Visual reference:** [design/receiving-flow.html](design/receiving-flow.html).
+**Builds on:** existing FRD IDs FR-REC-005 to FR-REC-012 and NFR-UX-001/002 in [03-functional-requirements-specification.md](03-functional-requirements-specification.md). New IDs below start at FR-REC-013.
+
+## 1. Product-owner directions (2026-11-20)
+
+| Direction (owner wording) | Recorded as |
+|---|---|
+| "optimize spacing so grid or narrow data row would be preferable keeping in 10 heuristics of nielsen" | FR-REC-016, FR-REC-017; Nielsen review in section 8 |
+| "remove post as parent" | FR-REC-013 |
+| "remove and add empty coil id field text" | FR-REC-015 |
+| "check supabase schema for available fields only" | Section 6: every field maps to an existing column |
+| "love it" / "seems okay" (final flow) | Design approved |
+
+## 2. Requirements
+
+| ID | Requirement | Priority | Verify by |
+|---|---|---|---|
+| FR-REC-013 | Saving a received coil shall finish receiving and make the coil available for Big Slitting in the same action. There shall be no separate "Post as parent coil" step. The receiving entry, parent coil and receipt movement shall be created in one transaction. | P0 | DB / E2E |
+| FR-REC-014 | Before a coil is saved, the app shall show a summary of every entered value, warn that the entry can't be edited or deleted afterwards, and offer "Back to edit" with all values kept. | P0 | UI / E2E |
+| FR-REC-015 | Coil ID shall be a single text field, empty by default. Left empty, the database assigns a `COIL-` + 12-character ID (`coil_id_source = 'system'`). Typed, the trimmed value is stored (`'user'`). The app shall not show a temporary ID that differs from the one saved. | P0 | UI / DB |
+| FR-REC-016 | The receiving register shall show one compact row per coil (minimum 50 px): coil ID, status and entry date; thickness × width (mm); weight (kg). It shall fit at least 5 coils on a 6-inch phone without horizontal scrolling. Order: entry date newest first, then created time newest first. | P1 | UI |
+| FR-REC-017 | A count bar (All, Available, In slitting, Used up) shall show totals and work as a single-select status filter. | P1 | UI |
+| FR-REC-018 | Mistakes shall be shown under the field as the operator types or leaves the field. The save path button shall stay disabled and its label shall name the first missing or invalid field. | P1 | UI |
+| FR-REC-019 | Coil weight shall also be displayed in tonnes (kg ÷ 1000, 3 decimals) while typing and on the review screen. Tonnes are never stored. | P2 | UI |
+| FR-REC-020 | Entry date shall be chosen from a calendar picker, defaulting to today. | P1 | UI |
+| FR-REC-021 | Tapping a register row shall open a read-only history: who saved the coil and when, and when it was received into stock. No edit, delete or post action is offered (FR-REC-010, FR-REC-011). | P1 | UI / API |
+| FR-REC-022 | Save shall be protected against double taps and retries with one idempotency key per attempt, so only one coil is created. | P0 | DB / E2E |
+
+Existing requirements that still apply: FR-REC-006 (required fields), FR-REC-007 (optional references), FR-REC-009 (grid, newest first), FR-REC-010/011 (no edit, no delete), FR-REC-012 with DEC-024 (correction request hidden), NFR-UX-001 (loading, empty, success and error states), NFR-UX-002 (confirmation and no duplicate submission).
+
+## 3. Flow
+
+Register → Receive coil (form) → Check before saving → Saved, back on the register with the new coil highlighted.
+
+## 4. Screens
+
+### 4.1 Register
+
+- **Top to bottom:** app bar with back arrow; **Receive new coil** button (48 px, full width); search field (coil ID, any part, ignoring case); count bar; coil list.
+- **Row:** coil ID in monospace; below it a status dot, the status word and the date (`20 Nov`); then `2.5 × 1250` and `7,980`, both right-aligned; then a chevron.
+- **Status words:**
+
+| Status word | Dot colour | Database value |
+|---|---|---|
+| Available | Green | `available` |
+| In slitting | Teal | `reserved` |
+| Used up | Grey | `consumed` |
+
+  The word is always shown with the dot; colour is never the only signal.
+- **Counts** show register totals and don't change with the search text.
+
+**States:**
+
+| State | Shows |
+|---|---|
+| Loading | Placeholder rows; the count bar shows "–" |
+| Empty register | "No coils received yet. Tap Receive new coil to add the first one." |
+| Empty after search or filter | "No coils match. Clear the search or pick another filter." |
+| Load error | "Couldn't load coils. Check your connection." with a Retry button |
+
+### 4.2 Receive coil
+
+| Field | Required | Input | Rule and message |
+|---|---|---|---|
+| Coil ID | No | Text, empty, placeholder "Enter tag ID" | Helper: "Leave empty to get an automatic COIL-… ID." Duplicate (ignoring case): "This coil ID already exists. Use a different ID." |
+| Thickness | Yes | Decimal keypad, "mm" inside the field | Number above 0, at most 3 decimals: "Use a number above 0, e.g. 2.8" |
+| Width | Yes | Decimal keypad, "mm" | Number above 0, at most 3 decimals |
+| Coil weight | Yes | Decimal keypad, "kg" | Number above 0, at most 3 decimals. Live helper "= 8.105 t" |
+| Entry date | Yes | Calendar, defaults to today | "Pick the date the coil arrived." |
+| Source, Bilty / delivery document no., Coil certificate reference | No | Folded under "Add references (optional)" | When folded, shows what was added, e.g. "Added: Bilty no." |
+
+- An empty required field shows "Required" after the operator leaves it.
+- **Bottom button:** disabled with "Enter width to continue" or "Fix weight to continue" until the form is valid, then **Review coil**.
+- **× (close):** if anything has been typed, asks "Discard this coil?" with Discard and Keep editing.
+
+### 4.3 Check before saving
+
+- **Warning:** "Once saved, this coil is ready for Big Slitting and can't be edited or deleted. Compare these values with the coil tag."
+- **Summary:** every value; weight shown large with tonnes underneath; a blank coil ID shows "Assigned automatically when saved".
+- **Save coil:** "Saving…" and disabled while the request runs.
+- **Back to edit:** returns to the form with all values kept.
+- **Duplicate coil ID:** back to the form with the message on the Coil ID field.
+- **Network or server error:** stays on this screen with "Couldn't save. Check your connection and try again."; values are kept.
+
+### 4.4 After saving
+
+Back on the register, the new coil is at the top with a short highlight (about 3 seconds) and the counts are updated. Toast: "{coil ID} saved. It's ready for Big Slitting." The form resets.
+
+## 5. Out of scope
+
+- Editing, deleting or posting a saved coil.
+- The correction-request form (still hidden, DEC-024).
+- Barcode scanning, scale integration, purchase orders and label printing.
+
+## 6. Data mapping (existing Supabase schema only)
+
+| On screen | Supabase | Database rule |
+|---|---|---|
+| Coil ID | `receiving_drafts.coil_id`, `coil_id_source` | Unique, ignoring case; default `COIL-` + 12 characters |
+| Thickness, Width | `thickness_mm`, `width_mm` | numeric(12,3), greater than 0 |
+| Coil weight | `weight_kg` | numeric(18,3), greater than 0 |
+| Entry date | `entry_date` | date, required |
+| References | `source`, `bilty_number`, `certification_reference` | Optional text |
+| Status | `parent_coils.status`, linked by `source_receiving_draft_id` | `available` / `reserved` / `consumed` |
+| History | `receiving_draft_audit` (actor, time); `coil_movements` `receipt` row | Written by the database |
+
+No new columns are needed. FR-REC-013 needs one new database function (section 7).
+
+## 7. Implementation note and decision needed
+
+Today saving and posting are two separate calls: an insert into `receiving_drafts`, then `post_receiving_draft()`. If the second call fails, the coil is saved but never reaches Big Slitting.
+
+**Proposal for approval (PROP-006):** a new migration adds one `security definer` function that inserts the entry and posts it in one transaction, with an idempotency key. The Save button calls only that function.
+
+**Needs product-owner approval:** applying this migration.
+
+## 8. Nielsen's 10 heuristics check
+
+| # | Heuristic | Where it's met |
+|---|---|---|
+| 1 | Visibility of system status | Count bar, status dot and word, live tonnes, toast, new-row highlight |
+| 2 | Match with the real world | mm / kg / t, tag ID, "bilty", plain status words |
+| 3 | User control and freedom | Close with discard prompt; Back to edit keeps values |
+| 4 | Consistency and standards | One row layout; one main button per screen in the same place; Material components |
+| 5 | Error prevention | Review before an unchangeable save, number keypads, calendar, duplicate ID check, disabled button |
+| 6 | Recognition rather than recall | Units in fields, summary with labels, counts on filters |
+| 7 | Flexibility and efficiency | Search, tap-to-filter, blank ID = automatic, date defaults to today |
+| 8 | Minimalist design | Compact rows; optional fields folded; no Post step |
+| 9 | Recover from errors | Messages under the field say how to fix it; the button names the field |
+| 10 | Help and documentation | Helper text for coil ID and weight; warning on the review screen |
+
+## 9. Acceptance criteria
+
+1. At least 5 coils are visible on a 6-inch Android phone, with no horizontal scrolling.
+2. Counts match each status, and tapping a count filters the list.
+3. A blank coil ID is saved as `COIL-…` with `coil_id_source = 'system'`; a typed ID is saved trimmed with `'user'`.
+4. A duplicate ID in any letter case is rejected on the Coil ID field.
+5. The review button stays disabled and names the field until the form is valid.
+6. A double tap on Save coil creates exactly one entry and one parent coil.
+7. A saved coil appears in Big Slitting's available parent coils with no further action.
+8. If the connection drops during Save, no partial record remains and the values are kept for retry.
+9. Loading, empty, filtered-empty and error states match section 4.1.
+10. No screen offers edit, delete or post for a saved coil.
+
+## 10. Open items
+
+- PROP-006 migration approval (blocks FR-REC-013 and FR-REC-022).
+- Older entries saved without a parent coil: proposed one-time posting as part of the PROP-006 migration.
+- Should future entry dates be blocked? Should thickness, width and weight have allowed ranges? (Business rules, not set.)
+- Paging or server-side search once the register passes a few hundred coils.
+
+## 11. Implementation (2026-11-20)
+
+The product owner chose to ship the redesign app-side first and follow with PROP-006 in a separate PR (DEC-029).
+
+| Area | Where |
+|---|---|
+| Register, count-bar filter, search, history sheet | `app/(app)/receiving.tsx` |
+| Receive coil form and Check before saving | `app/(app)/receive-coil.tsx` |
+| Save then post, duplicate check, history | `src/features/receiving/services/receiving.service.ts`, `repositories/supabase-receiving.repository.ts` |
+| Field rules, button label, tonnes, dates | `services/receiving-validation.ts`, `services/receiving-format.ts` (unit tests: `services/receiving.test.mjs`) |
+| Calendar picker (FR-REC-020) | `react-native-paper-dates` 0.24.1, JavaScript only, so it ships over OTA |
+
+**Interim save behaviour (until PROP-006):**
+
+- **Save coil** inserts into `receiving_drafts` and then calls `post_receiving_draft()`. Posting is idempotent and is retried once.
+- A typed coil ID is checked against receiving entries, parent coils and child coils, ignoring case, before the insert. That way `post_receiving_draft()` can't reject it afterwards.
+- If posting still fails, the entry shows as **Not finished** (amber dot) in the register. Its history sheet offers **Finish**, which posts it again. This is the only action offered on a saved coil, and it can't change any values.
+- **FR-REC-022 is partly met.** The button is disabled while saving and guarded against double taps. However, a retry after a dropped response can still create a second system-ID entry. The full idempotency-key guarantee and the single transaction (FR-REC-013) arrive with PROP-006.
+
+**Verification:**
+
+- Typecheck, lint, unit tests and an Android JS bundle export passed locally.
+- Not yet verified: on-device checks against acceptance criteria 1–10, and database verification.
