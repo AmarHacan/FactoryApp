@@ -55,6 +55,12 @@ This log records decisions that constrain product behavior or architecture. Do n
 
 | ID | Decision | Status | Source |
 |---|---|---|---|
+| DEC-030 | Big Slitting redesign (docs/26):
+<br>• Completion only at exactly 0.000 kg, with no tolerance; any leftover is recorded as a child coil or waste.
+<br>• Suggested child IDs `{parent}-{n}` and waste IDs `{parent}-W{n}`.
+<br>• No manual Complete button; the database completes the operation on the save that reaches 0 kg.
+<br>• Waste always has width > 0 and weight > 0, so no schema change.
+<br>• Same compact-row layout and review step as Receiving, using existing schema only. | Confirmed | Product-owner answers, 2026-11-20: "no tolerance"; yes to suggested IDs; yes to waste IDs; "yes remove" (Complete button); "waste will surely have some minor width … and will have weight as well". |
 | DEC-029 | Ship the approved Receiving redesign (docs/25) app-side first. Save coil saves the entry, then posts it with `post_receiving_draft()` (idempotent, retried once). An entry whose posting failed shows as Not finished and can be finished from its history sheet. PROP-006 follows in a separate PR. Use `react-native-paper-dates` (JavaScript only, OTA-compatible) for the calendar picker. | Confirmed | Product-owner choice, 2026-11-20. |
 
 ## Open decisions

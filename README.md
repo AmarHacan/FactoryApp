@@ -38,6 +38,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Coil-to-pipe production workflow](docs/19-coil-to-pipe-production-workflow.md)
 - [Android preview build guide](docs/20-android-preview-builds.md)
 - [Raw coil receiving redesign](docs/25-raw-coil-receiving-redesign.md)
+- [Big Slitting redesign](docs/26-big-slitting-redesign.md)
 
 ## Current status
 
