@@ -22,7 +22,7 @@ Configure GitHub repository settings:
 - Add environment secret `SUPABASE_DB_PASSWORD`.
 - Add environment variable `SUPABASE_PROJECT_REF` with the development project ref.
 
-The workflow links the development project and previews pending migrations with `supabase db push --dry-run`. It only applies them when the run is started with the **apply** input switched on (default off, added 2026-11-21). To deploy:
+The workflow links the development project and previews pending migrations with `supabase db push --remote --dry-run`. `--remote` is required: newer Supabase CLI versions point `db push` at a local stack by default, and the first deploy attempt on 2026-11-21 failed for that reason without touching the database. It only applies them when the run is started with the **apply** input switched on (default off, added 2026-11-21). To deploy:
 
 1. Run **Supabase migrations** (Actions → Run workflow) on `main` with apply off.
 2. Read the "Preview remote migrations" step. It lists every migration that would be applied.
