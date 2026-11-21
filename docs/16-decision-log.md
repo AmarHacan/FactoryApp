@@ -49,12 +49,23 @@ This log records decisions that constrain product behavior or architecture. Do n
 | PROP-003 | Track recoverable scrap as separate inventory; disposal as non-stock loss. | Proposed | Separates recoverable material from process loss. |
 | PROP-004 | Support QC hold/release/reject; partial acceptance only through controlled batch splitting. | Proposed | Preserves quantity traceability. |
 | PROP-005 | Operators record production; authorized managers approve/post critical transactions. | Proposed | Supports separation of duties, subject to factory approval. |
+| PROP-007 | Washing schema: `washing_runs`, `washing_run_coils`, `start_washing()`, `save_washing_weights()`, and a `washing` movement type in `coil_movements`. | Approved 2026-11-21 (DEC-031) | Migration `20261121170000_acid_pickling_washing.sql` with pgTAP tests. Applied through the migrations workflow (preview, then apply). |
 | PROP-006 | Add one `security definer` function that inserts a receiving entry and posts it as a parent coil in one transaction with an idempotency key; Save coil calls only that function. | Proposed | Removes the interim two-call save (DEC-029) and fully meets FR-REC-013/FR-REC-022. Applying the migration needs product-owner approval. See docs/25 section 7. |
 
 ## Confirmed decisions — 2026-11-20
 
 | ID | Decision | Status | Source |
 |---|---|---|---|
+| DEC-031 | Acid pickling / washing (docs/27):
+<br>• Coils keep their IDs.
+<br>• One wash = one tank load of one or more coils, with one start time and one reference.
+<br>• Weight before = slitting weight, or the weight after the previous wash for a rewash.
+<br>• Each coil has its own out time.
+<br>• Two steps: Start, then weigh each coil out; coils can be saved one at a time, and the wash finishes automatically when the last coil is saved.
+<br>• A coil can be washed again.
+<br>• The difference is shown only; a heavier coil is **allowed with a warning**.
+<br>• The signed-in user is the operator.
+<br>• PROP-007 migration approved: write it and apply it once CI passes. | Confirmed | Product-owner answers in the approved design, 2026-11-21; heavier coil "Allow with a warning"; PROP-007 "Write it and apply it once CI passes". |
 | DEC-030 | Big Slitting redesign (docs/26):
 <br>• Completion only at exactly 0.000 kg, with no tolerance; any leftover is recorded as a child coil or waste.
 <br>• Suggested child IDs `{parent}-{n}` and waste IDs `{parent}-W{n}`.

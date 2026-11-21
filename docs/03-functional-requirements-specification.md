@@ -137,6 +137,25 @@ FR-SLT-001–008 are cited in older traceability rows but were never defined her
 
 Full screens, messages, data mapping and acceptance criteria: [26-big-slitting-redesign.md](26-big-slitting-redesign.md).
 
+### 6.2 Acid pickling / washing (2026-11-21)
+
+| ID | Requirement | Priority | Verify by |
+|---|---|---|---|
+| FR-WSH-001 | Compact list of washes (tank loads) with a count bar (All, In washing, Finished) and search by coil ID or reference; coils keep their IDs. | P1 | UI |
+| FR-WSH-002 | Start washing lists available child coils (not waste, not in an unfinished wash), including washed coils for a rewash; several coils per load. | P0 | UI/DB |
+| FR-WSH-003 | Check-and-start screen: start time defaults to now, can be earlier, never future; reference and remarks optional; no weights at start. | P1 | UI/DB |
+| FR-WSH-004 | Weight before washing = slitting weight, or the weight after the last wash for a rewash; captured at start; slitting weight never changes. | P0 | DB |
+| FR-WSH-005 | A coil can be in only one unfinished wash; starting locks the coils. | P0 | DB |
+| FR-WSH-006 | Starting is idempotent per request key. | P0 | DB |
+| FR-WSH-007 | Wash screen with start time, live time in tank, per-coil before/after/difference; Weigh coils while in washing; finished is read-only. | P1 | UI |
+| FR-WSH-008 | Weigh coils: only coils with a weight are saved; empty means still in the tank. | P0 | UI/DB |
+| FR-WSH-009 | Out time defaults to now when a weight is typed, can be changed, must be after start and not future. | P1 | UI/DB |
+| FR-WSH-010 | Difference shown only; a heavier coil is allowed with the warning "Heavier than before washing. Check the scale reading." | P1 | UI |
+| FR-WSH-011 | Review, then one-transaction idempotent save with a `washing` movement per coil; the wash finishes automatically when no coil is left. No Finish button. | P0 | DB/E2E |
+| FR-WSH-012 | Saved washing data is immutable; clients read only; writes only through `start_washing` / `save_washing_weights`. | P0 | DB |
+
+Full detail: [27-acid-pickling-washing.md](27-acid-pickling-washing.md).
+
 ## 7. Batch genealogy
 
 | ID | Requirement | Priority | Verification |

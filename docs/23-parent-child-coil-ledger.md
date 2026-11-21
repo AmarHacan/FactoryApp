@@ -53,3 +53,15 @@ The posting RPC locks the parent row, validates the operation and child payload,
 - [ ] GitHub migration CI must pass. The latest attempt was blocked before SQL execution because GitHub Actions could not resolve the latest Supabase CLI release due to API rate limiting.
 - [ ] Android Receiving and Big Slitting runtime verification remains pending.
 - [ ] Merge only after CI and app verification.
+
+## Acid pickling / washing extension (2026-11-21, DEC-031)
+
+Migration `20261121170000_acid_pickling_washing.sql` extends the ledger without changing child coils:
+
+- `washing_runs` (one tank load) and `washing_run_coils` (one row per coil in a load, with weight before, and weight after plus out time once weighed).
+- `start_washing()` and `save_washing_weights()` are the only write paths. Both are `security definer`, lock rows and take an idempotency key.
+- `coil_movements` accepts `movement_type = 'washing'` (child coil + `washing_run_id`), added when a coil is weighed out.
+- `big_slitting_children.weight_kg` and `status` are not changed by washing. "In washing" is derived from an open `washing_run_coils` row.
+- Later stages must treat a coil with an open wash as unavailable.
+
+Full requirements: [27-acid-pickling-washing.md](27-acid-pickling-washing.md).

@@ -12,6 +12,11 @@ on:
       - "supabase/**"
       - ".github/workflows/supabase-migrations.yml"
   workflow_dispatch:
+    inputs:
+      apply:
+        description: "Apply migrations to the remote project. Leave off to only preview what would be applied."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -88,4 +93,14 @@ jobs:
         run: supabase db push --dry-run
 
       - name: Apply migrations
+        if: ${{ inputs.apply }}
         run: supabase db push
+
+      - name: Summarize deployment mode
+        shell: bash
+        run: |
+          if [ "${{ inputs.apply }}" = "true" ]; then
+            echo "Migrations applied to the remote project. See the Apply migrations step." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Preview only: nothing was applied. Check the Preview remote migrations step, then re-run with apply enabled." >> "$GITHUB_STEP_SUMMARY"
+          fi
