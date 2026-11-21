@@ -55,10 +55,22 @@ export default function DashboardScreen() {
             <Text variant="titleSmall">Big Slitting</Text>
             <Text variant="bodySmall" style={styles.subtitle}>Split a parent coil into traceable child coils.</Text>
           </View>
-          <Chip compact icon="check-circle-outline">In progress</Chip>
         </Card.Content>
         <Card.Actions>
-          <Button mode="contained" icon="arrow-right" contentStyle={styles.buttonContent} onPress={() => router.push('/big-slitting')}>Open Big Slitting</Button>
+          <Button mode="contained-tonal" icon="arrow-right" contentStyle={styles.buttonContent} onPress={() => router.push('/big-slitting')}>Open Big Slitting</Button>
+        </Card.Actions>
+      </Card>
+
+      <Card mode="outlined" style={styles.actionCard}>
+        <Card.Content style={styles.actionContent}>
+          <View style={styles.actionIcon}><MaterialCommunityIcons name="water-outline" size={26} color="#155E75" /></View>
+          <View style={styles.actionText}>
+            <Text variant="titleSmall">Acid pickling / washing</Text>
+            <Text variant="bodySmall" style={styles.subtitle}>Wash child coils in the tank and weigh them as they come out.</Text>
+          </View>
+        </Card.Content>
+        <Card.Actions>
+          <Button mode="contained-tonal" icon="arrow-right" contentStyle={styles.buttonContent} onPress={() => router.push('/washing')}>Open washing</Button>
         </Card.Actions>
       </Card>
 

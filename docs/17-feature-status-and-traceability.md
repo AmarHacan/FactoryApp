@@ -56,6 +56,13 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Record outputs, live balance, suggested IDs, review, idempotent save | FR-SLT-011–015, 017, 018, 020–022 | Implemented (not verified) | `app/(app)/slitting-record.tsx` → RPC `add_big_slitting_children` (security definer, locks the parent, enforces width/weight ceilings and ID uniqueness, idempotency key). Balance and line rules unit-tested in `src/features/slitting/slitting.test.mjs`. |
 | Automatic completion, no Complete button; operation screen | FR-SLT-016, FR-SLT-019 | Implemented (not verified) | `app/(app)/big-slitting-operation.tsx`; the app no longer calls `complete_big_slitting_operation()`. Existing pgTAP `supabase/tests/big_slitting.test.sql` covers completion at zero. |
 
+## Acid pickling / washing — DEC-031
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Washing schema, functions, RLS, immutability, ledger | FR-WSH-004–006, 011, 012 | Implemented (CI-verified, not yet applied remotely) | `supabase/migrations/20261121170000_acid_pickling_washing.sql`; `supabase/tests/washing.test.sql` (20 assertions) passed in the Supabase migrations CI on a clean database. The remote project still needs the migrations workflow run (preview, then apply). |
+| Washes list, start, wash screen, weigh and review | FR-WSH-001–003, 007–011 | Implemented (not verified) | `app/(app)/washing*.tsx` → `start_washing` / `save_washing_weights`; rules unit-tested in `src/features/washing/washing.test.mjs`. Device verification needs the migration applied. |
+
 ## Important limitation
 
 The authentication client foundation has been exercised by the product owner on an Android device against the configured Supabase project: sign-in, sign-out and session restoration after app restart were reported successful. Database-backed profiles, site memberships, roles, RLS policies and authorization controls are not yet implemented. The Supabase security baseline and receiving-draft migrations have since been applied to the development project. Database-backed profiles, site memberships and role assignments remain unimplemented.

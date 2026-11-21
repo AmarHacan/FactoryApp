@@ -22,7 +22,15 @@ Configure GitHub repository settings:
 - Add environment secret `SUPABASE_DB_PASSWORD`.
 - Add environment variable `SUPABASE_PROJECT_REF` with the development project ref.
 
-The workflow links the development project, previews pending migrations with `supabase db push --dry-run`, then applies them. No production deployment is configured.
+The workflow links the development project and previews pending migrations with `supabase db push --dry-run`. It only applies them when the run is started with the **apply** input switched on (default off, added 2026-11-21). To deploy:
+
+1. Run **Supabase migrations** (Actions → Run workflow) on `main` with apply off.
+2. Read the "Preview remote migrations" step. It lists every migration that would be applied.
+3. If the list is what you expect, run the workflow again with apply on.
+
+No production deployment is configured. The development project is the one the live app currently uses.
+
+Repository configuration used by the deploy job: secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and variable `SUPABASE_PROJECT_REF`. All three were set at repository level on 2026-11-20. The access token is scoped to this one project, with migrations read-write and no data, key or secret access.
 
 ## Local developer workflow
 
