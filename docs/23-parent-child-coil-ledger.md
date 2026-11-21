@@ -65,3 +65,13 @@ Migration `20261121170000_acid_pickling_washing.sql` extends the ledger without 
 - Later stages must treat a coil with an open wash as unavailable.
 
 Full requirements: [27-acid-pickling-washing.md](27-acid-pickling-washing.md).
+
+## Remote migration history reconciliation (2026-11-21)
+
+The first workflow deploy found that the remote `supabase_migrations.schema_migrations` history differs from this repository:
+
+- Six migrations were applied under different version numbers. 20261109103000, 20261110130000, 20261110140000, 20261110150000, 20261112160000 and 20261113100000 are recorded remotely as 20261108182511, 20261110175022, 20261110175024, 20261110175027, 20261112132834 and 20261113150523.
+- `20261113170000_big_slitting_child_weight_balance` is not recorded remotely. It modifies tables that `20261114024840` drops, so it must be marked applied (never executed) on the remote project.
+- `20261114024905_remove_duplicate_parent_operation_index` was applied remotely without a file. It is now captured in `supabase/migrations/` with the exact statement from the remote history (`drop index if exists public.big_slitting_operations_parent_coil_uidx`). That index name is not created by any repository migration, which shows the remote schema may have drifted. The workflow's `supabase db diff --linked` step checks this before any history repair.
+
+The history repair touches only `supabase_migrations.schema_migrations` and needs product-owner approval before it runs.

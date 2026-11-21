@@ -24,7 +24,7 @@ Configure GitHub repository settings:
 
 The workflow links the development project and previews pending migrations with `supabase db push --remote --dry-run`. `--remote` is required: newer Supabase CLI versions point `db push` at a local stack by default, and the first deploy attempt on 2026-11-21 failed for that reason without touching the database. It only applies them when the run is started with the **apply** input switched on (default off, added 2026-11-21). To deploy:
 
-1. Run **Supabase migrations** (Actions → Run workflow) on `main` with apply off.
+1. Run **Supabase migrations** (Actions → Run workflow) on `main` with apply off. Read-only steps first print local vs remote migration history (`supabase migration list --remote`) and the schema difference between the remote database and the repository's migrations (`supabase db diff --linked --schema public`). This shows any history mismatch or drift before anything is pushed.
 2. Read the "Preview remote migrations" step. It lists every migration that would be applied.
 3. If the list is what you expect, run the workflow again with apply on.
 
