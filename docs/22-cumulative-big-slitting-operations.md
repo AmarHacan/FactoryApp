@@ -53,7 +53,7 @@ Per-batch reconciliation may display child output total, measured trim and the r
 - Parent original weight and width are immutable.
 - Remaining parent weight is a derived balance: original weight less all child output weights linked to the operation.
 - Parent remains available to this same operation while calculated remaining weight is positive; do not make it available to unrelated operations.
-- When calculated remaining weight reaches zero, the parent is fully consumed and the operation may be completed automatically or through the guarded completion action.
+- When calculated remaining weight reaches zero, the parent is fully consumed and the operation is completed automatically in the same transaction. The app offers no manual Complete action (DEC-030, FR-SLT-016); `complete_big_slitting_operation()` remains in the database but is not called by the app.
 - Child coils are new inventory items with parent/root genealogy and source operation/batch references.
 - Posted batches and outputs are immutable. Corrections require a future authorized reversal/adjustment workflow.
 

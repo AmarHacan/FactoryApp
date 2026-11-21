@@ -5,13 +5,11 @@ export interface ParentCoil {
   thicknessMm: string;
   widthMm: string;
   originalWeightKg: string;
-  remainingWeightKg: string;
   status: ParentCoilStatus;
-  sourceReceivingDraftId: string | null;
+  /** Receiving entry date when known, otherwise the parent coil's creation date (YYYY-MM-DD). */
+  receivedDate: string;
   createdAt: string;
 }
-// Temporary type alias keeps existing screen imports source-compatible during this refactor.
-export type InventoryCoil = ParentCoil;
 export type BigSlittingChildType = 'coil' | 'waste';
 export interface BigSlittingChildInput {
   childCode: string;
@@ -19,12 +17,13 @@ export interface BigSlittingChildInput {
   widthMm: string;
   weightKg: string;
 }
-export interface CreateBigSlittingInput {
+export interface SaveSlittingRecordsInput {
   operationDate: string;
   reference: string | null;
   parentCoilId: string;
   children: BigSlittingChildInput[];
   remarks: string | null;
+  /** One key per save attempt; retrying the same attempt reuses it (FR-SLT-021). */
   idempotencyKey: string;
 }
 export interface BigSlittingChild {
@@ -40,17 +39,16 @@ export interface BigSlittingOperation {
   id: string;
   operationDate: string;
   reference: string | null;
+  remarks: string | null;
   parentCoilId: string;
   parentCoilCode: string;
   parentWidthMm: string;
   parentThicknessMm: string;
   originalWeightKg: string;
-  remainingWeightKg: string;
-  totalChildWeightKg: string;
   status: 'in_progress' | 'completed';
   completedAt: string | null;
-  remarks: string | null;
   createdAt: string;
   children: BigSlittingChild[];
-  outputs: { id: string; coilId: string; widthMm: string; weightKg: string; childType: BigSlittingChildType }[];
 }
+/** Everything the Record outputs screen needs for one parent coil. */
+export interface SlittingContext { parent: ParentCoil; operation: BigSlittingOperation | null }

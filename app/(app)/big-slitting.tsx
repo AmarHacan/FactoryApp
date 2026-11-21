@@ -1,43 +1,119 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useLocalSearchParams,useRouter } from 'expo-router';
-import { useMemo,useState } from 'react';
-import { ScrollView,StyleSheet,View } from 'react-native';
-import { ActivityIndicator,Button,Card,Chip,Divider,Portal,Searchbar,SegmentedButtons,Snackbar,Text } from 'react-native-paper';
-import { useAvailableParentCoils,useBigSlittingOperations } from '@/src/features/slitting/hooks';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Appbar, Button, Searchbar, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { formatShortDate } from '@/src/features/receiving/services/receiving-format';
+import { useBigSlittingOperations } from '@/src/features/slitting/hooks';
+import type { BigSlittingOperation } from '@/src/features/slitting/models';
 import { SlittingRepository } from '@/src/features/slitting/repository';
-type Tab='operations'|'coils';type Filter='all'|'active'|'completed';
-export default function BigSlittingScreen(){
- const router=useRouter();const params=useLocalSearchParams<{saved?:string;coilId?:string;childCount?:string}>();
- const [tab,setTab]=useState<Tab>('operations');const [filter,setFilter]=useState<Filter>('all');const [search,setSearch]=useState('');
- const repo=useMemo(()=>new SlittingRepository(),[]);const opsQ=useBigSlittingOperations(repo);const coilsQ=useAvailableParentCoils(repo);
- const ops=opsQ.data??[],coils=coilsQ.data??[];const q=search.trim().toLowerCase();
- const shownOps=ops.filter(o=>(filter==='all'||o.status===(filter==='active'?'in_progress':'completed'))&&[o.parentCoilCode,o.reference??'',o.operationDate,...o.children.map(x=>x.childCode)].some(x=>x.toLowerCase().includes(q)));
- const childCount=ops.reduce((sum,o)=>sum+o.children.filter(x=>x.childType==='coil').length,0);
- return <ScrollView contentContainerStyle={s.content}>
-  <View style={s.heading}><Text variant="headlineSmall" style={s.title}>Big Slitting</Text><Text style={s.muted}>One operation per parent coil. Child coils and waste are recorded directly under that operation.</Text></View>
-  <SegmentedButtons value={tab} onValueChange={v=>setTab(v as Tab)} buttons={[{value:'operations',label:`Operations ${ops.length}`,icon:'content-cut'},{value:'coils',label:`Available Parent Coils ${coils.length}`,icon:'database-outline'}]}/>
-  {tab==='operations'?<>
-   <View style={s.stats}><Card mode="outlined" style={s.stat}><Card.Content><Text variant="headlineSmall" style={s.title}>{ops.length}</Text><Text style={s.muted}>Operations</Text></Card.Content></Card><Card mode="outlined" style={s.stat}><Card.Content><Text variant="headlineSmall" style={s.title}>{childCount}</Text><Text style={s.muted}>Child Coils</Text></Card.Content></Card><Card mode="outlined" style={s.stat}><Card.Content><Text variant="headlineSmall" style={s.title}>{ops.filter(o=>o.status==='in_progress').length}</Text><Text style={s.muted}>In Progress</Text></Card.Content></Card></View>
-   <Searchbar placeholder="Search parent ID, reference or child ID" value={search} onChangeText={setSearch} style={s.search}/>
-   <SegmentedButtons value={filter} onValueChange={v=>setFilter(v as Filter)} buttons={[{value:'all',label:'All'},{value:'active',label:'In Progress'},{value:'completed',label:'Completed'}]}/>
-   <View style={s.between}><Text variant="titleMedium" style={s.title}>Submitted Operations</Text><Button compact icon="refresh" onPress={()=>void opsQ.refetch()}>Refresh</Button></View>
-   {opsQ.isLoading?<ActivityIndicator/>:opsQ.isError?<Card mode="outlined" style={s.card}><Card.Content><Text>Unable to load operations.</Text><Button onPress={()=>void opsQ.refetch()}>Retry</Button></Card.Content></Card>:shownOps.length===0?<Card mode="outlined" style={s.card}><Card.Content style={s.empty}><MaterialCommunityIcons name="clipboard-text-outline" size={34} color="#78909C"/><Text variant="titleMedium" style={s.title}>No matching operations</Text><Text style={s.muted}>Posted operations appear here with parent and child genealogy.</Text></Card.Content></Card>:shownOps.map(o=><Card key={o.id} mode="outlined" style={s.card} onPress={()=>router.push({pathname:'/big-slitting-operation',params:{id:o.id}})}>
-    <Card.Content style={s.cardContent}><View style={s.between}><View style={s.idRow}><MaterialCommunityIcons name="content-cut" size={20} color="#13877F"/><Text variant="titleMedium" style={s.title}>{o.parentCoilCode}</Text></View><Chip compact icon={o.status==='in_progress'?'progress-clock':'check-circle-outline'}>{o.status==='in_progress'?'In Progress':'Completed'}</Chip></View>
-     <Text style={s.muted}>{o.reference||'No reference'} · {o.operationDate}</Text>
-     <View style={s.grid}><View><Text style={s.label}>Remaining</Text><Text variant="titleMedium" style={s.title}>{Number(o.remainingWeightKg).toFixed(3)} kg</Text></View><View><Text style={s.label}>Allocated</Text><Text variant="titleMedium" style={s.title}>{Number(o.totalChildWeightKg).toFixed(3)} kg</Text></View><View><Text style={s.label}>Child Coils</Text><Text variant="titleMedium" style={s.title}>{o.children.filter(x=>x.childType==='coil').length}</Text></View><View><Text style={s.label}>Waste</Text><Text variant="titleMedium" style={s.title}>{o.children.filter(x=>x.childType==='waste').length}</Text></View></View>
-     <Text style={s.childIds} numberOfLines={2}>{o.children.map(x=>x.childCode).join(' · ')||'No child records'}</Text><View style={s.between}><Text style={s.link}>View operation & genealogy</Text><MaterialCommunityIcons name="chevron-right" size={22} color="#155E75"/></View>
-    </Card.Content></Card>)}
-  </>:<>
-   <View style={s.between}><Text variant="titleMedium" style={s.title}>Available Parent Coils</Text><Button compact icon="refresh" onPress={()=>void coilsQ.refetch()}>Refresh</Button></View>
-   <Searchbar placeholder="Search Coil ID" value={search} onChangeText={setSearch} style={s.search}/>
-   {coilsQ.isLoading?<ActivityIndicator/>:coilsQ.isError?<Text>Unable to load parent coils.</Text>:coils.filter(c=>c.coilId.toLowerCase().includes(q)).map(c=><Card key={c.id} mode="outlined" style={s.card}><Card.Content style={s.cardContent}>
-    <View style={s.between}><Text variant="titleMedium" style={s.title}>{c.coilId}</Text><Chip compact>{c.status==='available'?'Available':c.status}</Chip></View>
-    <Text style={s.muted}>{c.thicknessMm} mm thick · {c.widthMm} mm wide</Text>
-    <View style={s.grid}><View><Text style={s.label}>Original weight</Text><Text style={s.title}>{Number(c.originalWeightKg).toFixed(3)} kg</Text></View><View><Text style={s.label}>Remaining weight</Text><Text style={s.title}>{Number(c.remainingWeightKg).toFixed(3)} kg</Text></View></View>
-   </Card.Content></Card>)}
-  </>}
-  <Divider/><Button mode="contained" icon="plus" contentStyle={{minHeight:48}} onPress={()=>router.push('/new-big-slitting')}>New Big Slitting</Button>
-  <Portal><Snackbar visible={params.saved==='1'} onDismiss={()=>router.setParams({saved:undefined,coilId:undefined,childCount:undefined})} duration={3500}>{`Records posted for ${params.coilId??'parent coil'} · ${params.childCount??'0'} records created.`}</Snackbar></Portal>
- </ScrollView>;
+import { formatMilli, operationBalance } from '@/src/features/slitting/slitting-math';
+import { CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
+
+type Filter = 'all' | 'in_progress' | 'completed';
+const weightLeftMilli = (operation: BigSlittingOperation) => operationBalance(operation).weightLeft;
+
+export default function BigSlittingScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const repository = useMemo(() => new SlittingRepository(), []);
+  const operations = useBigSlittingOperations(repository);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+
+  const all = useMemo(() => operations.data ?? [], [operations.data]);
+  const counts = useMemo(() => ({
+    all: all.length,
+    in_progress: all.filter((operation) => operation.status === 'in_progress').length,
+    completed: all.filter((operation) => operation.status === 'completed').length,
+  }), [all]);
+  const shown = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return all.filter((operation) => (filter === 'all' || operation.status === filter)
+      && (!term || [operation.parentCoilCode, ...operation.children.map((child) => child.childCode)]
+        .some((code) => code.toLowerCase().includes(term))));
+  }, [all, filter, search]);
+
+  const header = (
+    <View style={s.header}>
+      <Button mode="contained" icon="content-cut" onPress={() => router.push('/slitting-parent')}
+        contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>New slitting</Button>
+      <Searchbar placeholder="Search parent or child coil ID" value={search} onChangeText={setSearch}
+        style={f.search} inputStyle={f.searchInput} autoCapitalize="characters" />
+      <CountBar<Filter> loading={operations.isLoading} selected={filter} onSelect={setFilter} items={[
+        { key: 'all', label: 'All', count: counts.all },
+        { key: 'in_progress', label: 'In progress', count: counts.in_progress },
+        { key: 'completed', label: 'Completed', count: counts.completed },
+      ]} />
+      <View style={[f.grid, f.th]}>
+        <Text style={[f.thText, f.colMain]}>Parent coil · status</Text>
+        <Text style={[f.thText, f.right, s.colCoils]}>Coils</Text>
+        <Text style={[f.thText, f.right, s.colLeft]}>Left kg</Text>
+        <View style={s.colChev} />
+      </View>
+    </View>
+  );
+
+  const empty = operations.isLoading ? (
+    <View style={f.tableBody}>{[0, 1, 2, 3, 4].map((i) => <View key={i} style={[f.grid, s.placeholderRow]}><View style={f.placeholder} /></View>)}</View>
+  ) : operations.isError ? (
+    <View style={[f.tableBody, f.message]}>
+      <Text style={f.messageText}>Couldn&apos;t load operations. Check your connection.</Text>
+      <Button mode="outlined" onPress={() => void operations.refetch()}>Retry</Button>
+    </View>
+  ) : (
+    <View style={[f.tableBody, f.message]}>
+      <Text style={f.messageText}>{all.length === 0
+        ? 'No slitting yet. Tap New slitting to cut the first coil.'
+        : 'No operations match. Clear the search or pick another filter.'}</Text>
+    </View>
+  );
+
+  return (
+    <View style={f.screen}>
+      <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
+        <Appbar.BackAction onPress={() => router.navigate('/dashboard')} />
+        <Appbar.Content title="Big Slitting" titleStyle={f.title} />
+      </Appbar.Header>
+      <FlatList
+        data={shown}
+        keyExtractor={(operation) => operation.id}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        contentContainerStyle={s.content}
+        keyboardShouldPersistTaps="handled"
+        refreshing={operations.isRefetching}
+        onRefresh={() => void operations.refetch()}
+        renderItem={({ item, index }) => {
+          const status = operationStatusDisplay[item.status];
+          const left = weightLeftMilli(item);
+          const coilCount = item.children.filter((child) => child.childType === 'coil').length;
+          return (
+            <Pressable onPress={() => router.push({ pathname: '/big-slitting-operation', params: { id: item.id } })}
+              accessibilityRole="button" accessibilityHint="Opens the operation"
+              accessibilityLabel={`${item.parentCoilCode}, ${status.label}, started ${formatShortDate(item.operationDate)}, ${coilCount} child coils, ${formatMilli(left)} kilograms left`}
+              style={({ pressed }) => [f.grid, f.row, index === shown.length - 1 ? f.rowLast : null, pressed ? f.rowPressed : null]}>
+              <View style={f.colMain}>
+                <Text style={f.id} numberOfLines={1}>{item.parentCoilCode}</Text>
+                <StatusLine dot={status.dot} text={`${status.label} · ${formatShortDate(item.operationDate)}`} />
+              </View>
+              <Text style={[f.nv, f.right, s.colCoils]}>{coilCount}</Text>
+              <Text style={[f.nv, f.right, s.colLeft, item.status === 'in_progress' ? f.nvLeft : null]}>{formatMilli(left)}</Text>
+              <MaterialCommunityIcons name="chevron-right" size={16} color={c.outline} style={s.colChev} />
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  );
 }
-const s=StyleSheet.create({content:{backgroundColor:'#F4F6F8',flexGrow:1,gap:14,padding:16,paddingBottom:32},heading:{gap:5},title:{color:'#17252D',fontWeight:'700'},muted:{color:'#52616B',lineHeight:20},label:{color:'#657780',fontSize:12},stats:{flexDirection:'row',gap:8},stat:{backgroundColor:'#FFF',borderColor:'#D7E0E4',flex:1},search:{backgroundColor:'#FFF'},between:{alignItems:'center',flexDirection:'row',justifyContent:'space-between',gap:8},idRow:{alignItems:'center',flexDirection:'row',gap:8},card:{backgroundColor:'#FFF',borderColor:'#D7E0E4'},cardContent:{gap:9},grid:{flexDirection:'row',flexWrap:'wrap',gap:12},empty:{alignItems:'center',gap:8,paddingVertical:20},childIds:{color:'#455A64',fontSize:12},link:{color:'#155E75',fontWeight:'700'}});
+
+const s = StyleSheet.create({
+  content: { padding: 14, paddingBottom: 32 },
+  header: { gap: 10 },
+  colCoils: { width: 44 },
+  colLeft: { width: 68 },
+  colChev: { width: 16 },
+  placeholderRow: { minHeight: 52, paddingVertical: 6 },
+});

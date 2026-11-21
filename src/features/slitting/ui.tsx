@@ -1,0 +1,147 @@
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from 'react-native-paper';
+import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
+import { formatMilli, type SlittingBalance } from './slitting-math';
+
+/** Shared tokens: Big Slitting follows the approved Receiving layout (docs/26, FR-SLT-009 consistency). */
+export const slittingColors = c;
+export const mono = Platform.select({ android: 'monospace', ios: 'Menlo' });
+
+export const operationStatusDisplay = {
+  in_progress: { label: 'In progress', dot: c.primary },
+  completed: { label: 'Completed', dot: c.outline },
+} as const;
+export const childStatusDisplay = {
+  available: { label: 'Available', dot: c.ok },
+  consumed: { label: 'Used up', dot: c.outline },
+  recorded: { label: 'Waste', dot: c.warnFg },
+} as const;
+
+export function StatusLine({ dot, text }: { dot: string; text: string }) {
+  return (
+    <View style={s.sub}>
+      <View style={[s.dot, { backgroundColor: dot }]} />
+      <Text style={s.subText} numberOfLines={1}>{text}</Text>
+    </View>
+  );
+}
+
+export function CountBar<K extends string>({ items, selected, onSelect, loading }: {
+  items: { key: K; label: string; count: number }[]; selected: K; onSelect: (key: K) => void; loading: boolean;
+}) {
+  return (
+    <View style={s.countBar} accessibilityRole="tablist" accessibilityLabel="Filter by status">
+      {items.map(({ key, label, count }, index) => {
+        const on = key === selected;
+        return (
+          <Pressable key={key} onPress={() => onSelect(key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            accessibilityLabel={`${label}, ${loading ? 'loading' : count}`}
+            style={[s.count, index > 0 ? s.countDivider : null, on ? s.countOn : null]}>
+            <Text style={[s.countNum, on ? s.onTonal : null]}>{loading ? '–' : count}</Text>
+            <Text style={[s.countLabel, on ? s.onTonal : null]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function Meter({ label, used, total, unit, left, over, done }: {
+  label: string; used: number; total: number; unit: string; left: string; over: boolean; done: boolean;
+}) {
+  const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0;
+  return (
+    <View style={s.meter} accessibilityLabel={`${label} ${formatMilli(used)} of ${formatMilli(total)} ${unit}, ${left}`}>
+      <View style={s.meterRow}>
+        <Text style={s.meterLabel}>{label} {formatMilli(used)} of {formatMilli(total)} {unit}</Text>
+        <Text style={[s.meterLeft, over ? s.bad : done ? s.ok : s.leftColor]}>{left}</Text>
+      </View>
+      <View style={s.track}><View style={[s.fill, { width: `${pct}%` }, over ? s.fillBad : done ? s.fillDone : null]} /></View>
+    </View>
+  );
+}
+
+/** Live width and weight balance (FR-SLT-014). Includes records already saved. */
+export function BalancePanel({ balance }: { balance: SlittingBalance }) {
+  const widthOver = balance.widthLeft < 0;
+  const weightOver = balance.weightLeft < 0;
+  const completed = balance.weightLeft === 0;
+  return (
+    <View style={[s.panel, widthOver || weightOver ? s.panelOver : null]}>
+      <Meter label="Width" used={balance.widthUsed} total={balance.parentWidth} unit="mm" over={widthOver} done={completed}
+        left={widthOver ? `${formatMilli(-balance.widthLeft)} mm over` : balance.widthLeft === 0 ? 'Fully used' : `${formatMilli(balance.widthLeft)} mm free`} />
+      <Meter label="Weight" used={balance.weightUsed} total={balance.parentWeight} unit="kg" over={weightOver} done={completed}
+        left={weightOver ? `${formatMilli(-balance.weightLeft)} kg over` : `${formatMilli(balance.weightLeft)} kg left`} />
+    </View>
+  );
+}
+
+export const flowStyles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: c.screen },
+  flex: { flex: 1 },
+  appbar: { backgroundColor: c.surface, borderBottomColor: c.soft, borderBottomWidth: 1 },
+  title: { color: c.fg, fontSize: 20, fontWeight: '700' },
+  btnShape: { borderRadius: 13 },
+  btn: { minHeight: 52 },
+  btnSecondary: { minHeight: 44 },
+  btnLabel: { fontSize: 15, fontWeight: '600' },
+  search: { backgroundColor: c.surface, borderColor: c.line, borderWidth: 1, elevation: 0, height: 44 },
+  searchInput: { fontSize: 14, minHeight: 0 },
+  grid: { alignItems: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 10 },
+  colMain: { flex: 1, minWidth: 0 },
+  th: { backgroundColor: c.screen, borderBottomColor: c.soft, borderColor: c.line, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderWidth: 1, height: 30 },
+  thText: { color: c.muted, fontSize: 10.5, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' },
+  right: { textAlign: 'right' },
+  row: { backgroundColor: c.surface, borderBottomColor: c.soft, borderBottomWidth: 1, borderLeftColor: c.line, borderLeftWidth: 1, borderRightColor: c.line, borderRightWidth: 1, minHeight: 52, paddingVertical: 6 },
+  rowLast: { borderBottomColor: c.line, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
+  rowNew: { backgroundColor: c.newBg },
+  rowPressed: { backgroundColor: c.screen },
+  tableBody: { backgroundColor: c.surface, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, borderColor: c.line, borderTopWidth: 0, borderWidth: 1 },
+  id: { color: c.fg, fontFamily: mono, fontSize: 13, fontWeight: '600' },
+  nv: { color: c.body, fontSize: 13, fontVariant: ['tabular-nums'] },
+  nvBold: { color: c.fg, fontWeight: '700' },
+  nvLeft: { color: c.warnFg, fontWeight: '700' },
+  placeholder: { backgroundColor: c.soft, borderRadius: 6, flex: 1, height: 24 },
+  message: { alignItems: 'center', gap: 10, padding: 20 },
+  messageText: { color: c.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  info: { color: c.muted, fontSize: 13, lineHeight: 19, paddingHorizontal: 2 },
+  note: { backgroundColor: c.warnBg, borderRadius: 10, flexDirection: 'row', gap: 8, padding: 12 },
+  noteText: { color: c.warnFg, flex: 1, fontSize: 13, lineHeight: 18 },
+  card: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  strip: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 10, justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10 },
+  small: { color: c.muted, fontSize: 12 },
+  stripMeta: { color: c.muted, fontSize: 13, fontVariant: ['tabular-nums'], lineHeight: 19, textAlign: 'right' },
+  dl: { alignItems: 'center', borderBottomColor: c.soft, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 42, paddingHorizontal: 12, paddingVertical: 8 },
+  dlLast: { borderBottomWidth: 0 },
+  dt: { color: c.muted, fontSize: 14 },
+  dd: { color: c.fg, flexShrink: 1, fontSize: 14, fontVariant: ['tabular-nums'], fontWeight: '500', marginLeft: 12, textAlign: 'right' },
+  foot: { backgroundColor: c.surface, borderTopColor: c.soft, borderTopWidth: 1, gap: 8, paddingHorizontal: 16, paddingTop: 10 },
+  toastOk: { backgroundColor: c.ok },
+  toastError: { backgroundColor: '#B3261E' },
+});
+
+const s = StyleSheet.create({
+  sub: { alignItems: 'center', flexDirection: 'row', gap: 5, marginTop: 2 },
+  subText: { color: c.muted, flexShrink: 1, fontSize: 12 },
+  dot: { borderRadius: 4, height: 8, width: 8 },
+  countBar: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, flexDirection: 'row', overflow: 'hidden' },
+  count: { alignItems: 'center', flex: 1, justifyContent: 'center', minHeight: 48, paddingHorizontal: 2, paddingVertical: 4 },
+  countDivider: { borderLeftColor: c.soft, borderLeftWidth: 1 },
+  countOn: { backgroundColor: c.tonal },
+  countNum: { color: c.fg, fontSize: 16, fontVariant: ['tabular-nums'], fontWeight: '700' },
+  countLabel: { color: c.muted, fontSize: 11, textAlign: 'center' },
+  onTonal: { color: c.onTonal },
+  panel: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
+  panelOver: { borderColor: c.err, borderWidth: 2 },
+  meter: { gap: 5 },
+  meterRow: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  meterLabel: { color: c.muted, flexShrink: 1, fontSize: 13, fontVariant: ['tabular-nums'] },
+  meterLeft: { fontSize: 13, fontVariant: ['tabular-nums'], fontWeight: '700' },
+  ok: { color: c.ok },
+  bad: { color: c.err },
+  leftColor: { color: c.warnFg },
+  track: { backgroundColor: c.soft, borderRadius: 4, height: 8, overflow: 'hidden' },
+  fill: { backgroundColor: c.primary, borderRadius: 4, height: '100%' },
+  fillBad: { backgroundColor: c.err },
+  fillDone: { backgroundColor: c.ok },
+});

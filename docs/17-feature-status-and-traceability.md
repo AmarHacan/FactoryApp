@@ -47,6 +47,15 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Receive coil form, review step, calendar, tonnes, field errors | FR-REC-014, FR-REC-015, FR-REC-018–020 | Implemented (partly verified) | `app/(app)/receive-coil.tsx`; validation and formatting unit-tested in `src/features/receiving/services/receiving.test.mjs`. 2026-11-21: the product owner ran Receive → Review → Save on Android (Expo Go SDK 54) after the crash and keyboard fix (docs/25 section 11). Full acceptance list still pending. |
 | One-step Save coil | FR-REC-013, FR-REC-022 | In progress — interim app-side save | Save inserts the entry, then calls `post_receiving_draft()`. Not one transaction; an entry left Not finished can be finished from the register. PROP-006 migration pending approval. See docs/25 section 11. |
 
+## Big Slitting redesign — DEC-030
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Operations list with count-bar filter and search | FR-SLT-009 | Implemented (not verified) | `app/(app)/big-slitting.tsx`; RLS select on `big_slitting_operations` and `big_slitting_children`. |
+| Choose parent coil (available, no operation) | FR-SLT-010 | Implemented (not verified) | `app/(app)/slitting-parent.tsx`; `SlittingRepository.listReadyParents`. |
+| Record outputs, live balance, suggested IDs, review, idempotent save | FR-SLT-011–015, 017, 018, 020–022 | Implemented (not verified) | `app/(app)/slitting-record.tsx` → RPC `add_big_slitting_children` (security definer, locks the parent, enforces width/weight ceilings and ID uniqueness, idempotency key). Balance and line rules unit-tested in `src/features/slitting/slitting.test.mjs`. |
+| Automatic completion, no Complete button; operation screen | FR-SLT-016, FR-SLT-019 | Implemented (not verified) | `app/(app)/big-slitting-operation.tsx`; the app no longer calls `complete_big_slitting_operation()`. Existing pgTAP `supabase/tests/big_slitting.test.sql` covers completion at zero. |
+
 ## Important limitation
 
 The authentication client foundation has been exercised by the product owner on an Android device against the configured Supabase project: sign-in, sign-out and session restoration after app restart were reported successful. Database-backed profiles, site memberships, roles, RLS policies and authorization controls are not yet implemented. The Supabase security baseline and receiving-draft migrations have since been applied to the development project. Database-backed profiles, site memberships and role assignments remain unimplemented.

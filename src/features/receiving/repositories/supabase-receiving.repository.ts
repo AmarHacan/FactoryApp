@@ -3,6 +3,7 @@ import type {
   CreateReceivingDraftInput, ParentCoilLink, ReceiptMovement, ReceivingDraft, ReceivingDraftAuditEvent,
 } from '@/src/features/receiving/models/receiving-draft';
 import type { ReceivingRepository } from '@/src/features/receiving/repositories/receiving.repository';
+import { isCoilIdTaken } from '@/src/lib/coil-id-lookup';
 import { supabase } from '@/src/lib/supabase';
 
 type ReceivingDraftRow = {
@@ -28,10 +29,6 @@ async function withRequestTimeout<T>(request: PromiseLike<T>, timeoutMs = 12000)
   } finally {
     if (timer) clearTimeout(timer);
   }
-}
-/** Escape LIKE wildcards so ilike behaves as a case-insensitive equality check. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 const draftColumns = 'id, coil_id, coil_id_source, thickness_mm, width_mm, weight_kg, entry_date, source, bilty_number, certification_reference, created_at, updated_at, created_by, deleted_at';
 function mapReceivingDraft(row: ReceivingDraftRow): ReceivingDraft {
@@ -67,15 +64,8 @@ export class SupabaseReceivingRepository implements ReceivingRepository {
       status: row.status as ParentCoilLink['status'],
     }));
   }
-  async isCoilIdTaken(coilId: string): Promise<boolean> {
-    const pattern = escapeLike(coilId.trim());
-    const [drafts, parents, children] = await withRequestTimeout(Promise.all([
-      supabase.from('receiving_drafts').select('id').ilike('coil_id', pattern).is('deleted_at', null).limit(1),
-      supabase.from('parent_coils').select('id').ilike('coil_code', pattern).eq('is_deleted', false).limit(1),
-      supabase.from('big_slitting_children').select('id').ilike('child_code', pattern).eq('child_type', 'coil').eq('is_deleted', false).limit(1),
-    ]));
-    for (const result of [drafts, parents, children]) if (result.error) throw result.error;
-    return [drafts, parents, children].some((result) => (result.data ?? []).length > 0);
+  isCoilIdTaken(coilId: string): Promise<boolean> {
+    return withRequestTimeout(isCoilIdTaken(coilId));
   }
   async createDraft(input: CreateReceivingDraftInput): Promise<ReceivingDraft> {
     const coilId = input.coilId.trim();
