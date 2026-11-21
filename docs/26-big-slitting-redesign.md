@@ -174,6 +174,7 @@ No database change. Every rule below that touches stored data is enforced by the
   - Switching a line's type re-suggests the ID unless the operator typed their own.
   - Waste lines send their ID as `child_code`, so the database no longer generates `WASTE-…` codes.
 - **Duplicate child IDs:** child coil IDs are checked against receiving entries, parent coils and child coils, ignoring case (`src/lib/coil-id-lookup.ts`, shared with Receiving). The check runs when the ID field is left and again before review. Duplicates within the lines and against this operation's saved records are caught locally.
+- **Fresh start on every visit:** the Record outputs screen starts over each time it is opened. Its starting line is only suggested once the coil's current records have loaded, and lines whose ID wasn't typed over are re-numbered when saved records change. Without this, **Add records** after a save repeated an ID that had just been saved (found in the merge review of PR #33).
 - **Idempotency:** each review gets one idempotency key (FR-SLT-021). Retrying from the review screen reuses it, and going back to edit starts a new attempt.
 - **Save errors:**
   - A duplicate rejected by the database returns to the lines with the message on that line.

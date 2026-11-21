@@ -61,19 +61,41 @@ export default function RecordOutputsScreen() {
     setSaveError(null); setConflict(null); setAttemptKey(null);
   }, []);
 
-  // Tabs keep this screen mounted: start fresh whenever a different parent coil is opened.
-  useEffect(() => { reset(); }, [parentId, reset]);
+  // Tabs keep this screen mounted between visits, so start fresh every time it gains focus
+  // (new parent, or "Add records" after a save). Leaving already asks before discarding unsaved lines.
+  useFocusEffect(useCallback(() => { reset(); }, [reset]));
 
   const usedCodes = useCallback((current: Line[], exceptKey?: string) => [
     ...existing.map((child) => child.childCode),
     ...current.filter((line) => line.key !== exceptKey).map((line) => line.childCode),
   ], [existing]);
 
-  // Start with one suggested coil line once the parent is known (FR-SLT-012).
+  // Start with one suggested coil line once the parent's current data is loaded (FR-SLT-012).
+  // Waiting for !isFetching matters: right after a save the cached context is stale until refetched,
+  // and a suggestion built from it would repeat an ID that was just saved.
   useEffect(() => {
-    if (!parent || lines.length > 0) return;
+    if (!parent || context.isFetching || lines.length > 0) return;
     setLines([{ key: nextKey(), type: 'coil', childCode: suggestChildCode(parent.coilId, 'coil', usedCodes([])), widthMm: '', weightKg: '', auto: true, touched: false }]);
-  }, [lines.length, parent, usedCodes]);
+  }, [context.isFetching, lines.length, parent, usedCodes]);
+
+  // When saved records change (refetch after a save, or someone else saving), re-number lines whose
+  // ID the operator hasn't typed over, so suggestions keep following the highest saved number.
+  useEffect(() => {
+    if (!parent || context.isFetching) return;
+    setLines((current) => {
+      const used = [...existing.map((child) => child.childCode), ...current.filter((line) => !line.auto).map((line) => line.childCode)];
+      let changed = false;
+      const next = current.map((line) => {
+        if (!line.auto) return line;
+        const childCode = suggestChildCode(parent.coilId, line.type, used);
+        used.push(childCode);
+        if (childCode === line.childCode) return line;
+        changed = true;
+        return { ...line, childCode };
+      });
+      return changed ? next : current;
+    });
+  }, [context.isFetching, existing, parent]);
 
   const takenCodes = useMemo(() => new Set([...existing.map((child) => child.childCode.trim().toLowerCase()), ...takenInDb]), [existing, takenInDb]);
   const lineErrors = useMemo(() => validateLines(lines, takenCodes), [lines, takenCodes]);
