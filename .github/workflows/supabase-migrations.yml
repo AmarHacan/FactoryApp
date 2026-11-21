@@ -89,6 +89,14 @@ jobs:
       - name: Link development project
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
 
+      - name: Show local vs remote migration history (read-only)
+        continue-on-error: true
+        run: |
+          supabase migration list --remote
+          echo "--- Remote migration history (version, name) ---"
+          supabase db query --remote "select version, name from supabase_migrations.schema_migrations order by version" \
+            || echo "db query not available in this CLI version; see the list above"
+
       - name: Preview remote migrations
         run: supabase db push --remote --dry-run
 
