@@ -108,7 +108,9 @@ jobs:
 
       - name: Apply migrations
         if: ${{ inputs.apply }}
-        run: supabase db push --remote
+        # --yes: the CLI's interactive confirmation can't be answered in CI. The workflow's `apply`
+        # input is the explicit confirmation, and the dry run above lists exactly what is applied.
+        run: supabase db push --remote --yes
 
       - name: Summarize deployment mode
         shell: bash

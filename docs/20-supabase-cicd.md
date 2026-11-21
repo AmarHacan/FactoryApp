@@ -26,7 +26,7 @@ The workflow links the development project and previews pending migrations with 
 
 1. Run **Supabase migrations** (Actions → Run workflow) on `main` with apply off. Read-only steps first print local vs remote migration history (`supabase migration list --remote`) and the schema difference between the remote database and the repository's migrations (`supabase db diff --linked --schema public`). This shows any history mismatch or drift before anything is pushed.
 2. Read the "Preview remote migrations" step. It lists every migration that would be applied.
-3. If the list is what you expect, run the workflow again with apply on.
+3. If the list is what you expect, run the workflow again with apply on. The apply step passes `--yes`, because newer CLI versions otherwise wait for an interactive confirmation that CI can't give (seen 2026-11-21: nothing was applied). The `apply` input is that confirmation.
 
 No production deployment is configured. The development project is the one the live app currently uses.
 
