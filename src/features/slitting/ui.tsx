@@ -13,7 +13,7 @@ export const operationStatusDisplay = {
 } as const;
 export const childStatusDisplay = {
   available: { label: 'Available', dot: c.ok },
-  consumed: { label: 'Used up', dot: c.outline },
+  consumed: { label: 'Used', dot: c.outline },
   recorded: { label: 'Waste', dot: c.warnFg },
 } as const;
 
@@ -46,31 +46,39 @@ export function CountBar<K extends string>({ items, selected, onSelect, loading 
   );
 }
 
-function Meter({ label, used, total, unit, left, over, done }: {
-  label: string; used: number; total: number; unit: string; left: string; over: boolean; done: boolean;
+type MeterTone = 'normal' | 'over' | 'done' | 'info';
+
+function Meter({ label, used, total, unit, left, tone }: {
+  label: string; used: number; total: number; unit: string; left: string; tone: MeterTone;
 }) {
   const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0;
   return (
     <View style={s.meter} accessibilityLabel={`${label} ${formatMilli(used)} of ${formatMilli(total)} ${unit}, ${left}`}>
       <View style={s.meterRow}>
         <Text style={s.meterLabel}>{label} {formatMilli(used)} of {formatMilli(total)} {unit}</Text>
-        <Text style={[s.meterLeft, over ? s.bad : done ? s.ok : s.leftColor]}>{left}</Text>
+        <Text style={[s.meterLeft, tone === 'over' ? s.bad : tone === 'done' ? s.ok : tone === 'info' ? s.infoColor : s.leftColor]}>{left}</Text>
       </View>
-      <View style={s.track}><View style={[s.fill, { width: `${pct}%` }, over ? s.fillBad : done ? s.fillDone : null]} /></View>
+      <View style={s.track}>
+        <View style={[s.fill, { width: `${pct}%` }, tone === 'over' ? s.fillBad : tone === 'done' ? s.fillDone : tone === 'info' ? s.fillInfo : null]} />
+      </View>
     </View>
   );
 }
 
-/** Live width and weight balance (FR-SLT-014). Includes records already saved. */
+/**
+ * Live balance (FR-SLT-014), including records already saved. V2: only the weight bar validates;
+ * the width bar is information only. Going over shows "{n} mm over" in grey and never blocks (FR-SLT-023).
+ */
 export function BalancePanel({ balance }: { balance: SlittingBalance }) {
   const widthOver = balance.widthLeft < 0;
   const weightOver = balance.weightLeft < 0;
   const completed = balance.weightLeft === 0;
   return (
-    <View style={[s.panel, widthOver || weightOver ? s.panelOver : null]}>
-      <Meter label="Width" used={balance.widthUsed} total={balance.parentWidth} unit="mm" over={widthOver} done={completed}
+    <View style={[s.panel, weightOver ? s.panelOver : null]}>
+      <Meter label="Width" used={balance.widthUsed} total={balance.parentWidth} unit="mm" tone={widthOver ? 'info' : 'normal'}
         left={widthOver ? `${formatMilli(-balance.widthLeft)} mm over` : balance.widthLeft === 0 ? 'Fully used' : `${formatMilli(balance.widthLeft)} mm free`} />
-      <Meter label="Weight" used={balance.weightUsed} total={balance.parentWeight} unit="kg" over={weightOver} done={completed}
+      <Meter label="Weight" used={balance.weightUsed} total={balance.parentWeight} unit="kg"
+        tone={weightOver ? 'over' : completed ? 'done' : 'normal'}
         left={weightOver ? `${formatMilli(-balance.weightLeft)} kg over` : `${formatMilli(balance.weightLeft)} kg left`} />
     </View>
   );
@@ -144,4 +152,6 @@ const s = StyleSheet.create({
   fill: { backgroundColor: c.primary, borderRadius: 4, height: '100%' },
   fillBad: { backgroundColor: c.err },
   fillDone: { backgroundColor: c.ok },
+  fillInfo: { backgroundColor: c.outline },
+  infoColor: { color: c.muted },
 });

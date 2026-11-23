@@ -1,5 +1,5 @@
 /**
- * Big Slitting balance and record-line rules (docs/26, FR-SLT-011–018, FR-SLT-022).
+ * Big Slitting balance and record-line rules (docs/26, FR-SLT-011–018, FR-SLT-023; FR-SLT-022 withdrawn in V2).
  * Quantities are handled as integer thousandths (mm × 1000, kg × 1000 = grams) so the
  * "complete at exactly 0.000 kg" rule (FR-SLT-015) never depends on floating-point rounding.
  */
@@ -113,9 +113,7 @@ export function firstSlittingProblem(lines: readonly SlittingLine[], errors: rea
     if (lineErrors.widthMm) return lineErrors.widthMm === 'Required' ? `Enter width on ${record}` : `Fix width on ${record}`;
     if (lineErrors.weightKg) return lineErrors.weightKg === 'Required' ? `Enter weight on ${record}` : `Fix weight on ${record}`;
   }
-  if (balance.widthLeft < 0) return `Reduce width by ${formatMilli(-balance.widthLeft)} mm to continue`;
+  // V2 (FR-SLT-023): only weight is validated. Widths are informational and may total more than the parent.
   if (balance.weightLeft < 0) return `Reduce weight by ${formatMilli(-balance.weightLeft)} kg to continue`;
-  // FR-SLT-022: every waste/child record needs width > 0, so weight left with no width left can never be recorded.
-  if (balance.widthLeft === 0 && balance.weightLeft > 0) return `Leave width for the waste: ${formatMilli(balance.weightLeft)} kg still to record`;
   return null;
 }

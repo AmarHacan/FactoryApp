@@ -37,7 +37,7 @@ describe('suggested IDs (FR-SLT-012, FR-SLT-013)', () => {
   });
 });
 
-describe('balance and problems (FR-SLT-014, FR-SLT-015, FR-SLT-018, FR-SLT-022)', () => {
+describe('balance and problems (FR-SLT-014, FR-SLT-015, FR-SLT-018, FR-SLT-023)', () => {
   it('reports the exact amount over the parent weight', () => {
     const lines = [line('1', 'coil', 'CCC-1', '620', '3950'), line('2', 'coil', 'CCC-2', '620', '4060')];
     const balance = computeBalance(parent, [], lines);
@@ -59,14 +59,20 @@ describe('balance and problems (FR-SLT-014, FR-SLT-015, FR-SLT-018, FR-SLT-022)'
     assert.equal(balance.widthLeft, 0);
     assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set(['ccc-1', 'ccc-2'])), balance), null);
   });
-  it('blocks using the full width while weight is left (FR-SLT-022)', () => {
+  it('V2: allows the full width while weight is left (FR-SLT-022 withdrawn)', () => {
     const lines = [line('1', 'coil', 'CCC-1', '1250', '7900')];
     const balance = computeBalance(parent, [], lines);
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), balance), 'Leave width for the waste: 80 kg still to record');
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), balance), null);
   });
-  it('blocks width over the parent', () => {
-    const lines = [line('1', 'coil', 'CCC-1', '1260', '100')];
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), computeBalance(parent, [], lines)), 'Reduce width by 10 mm to continue');
+  it('V2: allows widths totalling more than the parent and reports the excess (FR-SLT-023)', () => {
+    const lines = [line('1', 'coil', 'CCC-1', '700', '3950'), line('2', 'coil', 'CCC-2', '700', '3940')];
+    const balance = computeBalance(parent, [], lines);
+    assert.equal(balance.widthLeft, -150000);
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), balance), null);
+  });
+  it('V2: still blocks weight over the parent even when width is over too', () => {
+    const lines = [line('1', 'coil', 'CCC-1', '1300', '8000')];
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), computeBalance(parent, [], lines)), 'Reduce weight by 20 kg to continue');
   });
 });
 

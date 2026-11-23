@@ -228,7 +228,9 @@ export default function RecordOutputsScreen() {
     );
   }
 
-  const afterLeft = `${formatMilli(Math.max(0, balance.widthLeft))} mm · ${formatMilli(balance.weightLeft)} kg`;
+  // V2 (FR-SLT-017): kg left with % of the parent; no mm totals (width is information only, FR-SLT-023).
+  const leftPct = balance.parentWeight > 0 ? (balance.weightLeft / balance.parentWeight) * 100 : 0;
+  const afterLeft = `${formatMilli(balance.weightLeft)} kg (${leftPct.toFixed(2)}%)`;
   const willComplete = balance.weightLeft === 0;
 
   return (
@@ -299,7 +301,11 @@ export default function RecordOutputsScreen() {
               <Text style={f.noteText}>Child records can&apos;t be edited or deleted after saving. Compare IDs, widths and weights with the tags.</Text>
             </View>
             <View style={f.strip}>
-              <View style={f.flex}><Text style={f.small}>Parent coil</Text><Text style={[f.id, s.stripId]}>{parent.coilId}</Text></View>
+              <View style={f.flex}>
+                <Text style={f.small}>Parent coil</Text>
+                <Text style={[f.id, s.stripId]}>{parent.coilId}</Text>
+                <Text style={f.small}>{formatDecimal(parent.thicknessMm)} × {formatDecimal(parent.widthMm, false)} mm · <Text style={s.strong}>{formatDecimal(parent.originalWeightKg)} kg</Text></Text>
+              </View>
               <Text style={f.stripMeta}>{formatLongDate(operation?.operationDate ?? operationDate)}{(operation?.reference ?? reference.trim()) ? `\nRef ${operation?.reference ?? reference.trim()}` : ''}</Text>
             </View>
             <View>
@@ -320,11 +326,13 @@ export default function RecordOutputsScreen() {
               ))}
             </View>
             <View style={f.card}>
-              <View style={f.dl}><Text style={f.dt}>This save</Text><Text style={f.dd}>{formatMilli(balance.saveWidth)} mm · {formatMilli(balance.saveWeight)} kg</Text></View>
+              <View style={f.dl}><Text style={f.dt}>This save</Text><Text style={f.dd}>{lines.length} record{lines.length === 1 ? '' : 's'} · {formatMilli(balance.saveWeight)} kg</Text></View>
               <View style={f.dl}><Text style={f.dt}>Left on {parent.coilId} after saving</Text><Text style={[f.dd, willComplete ? s.okText : s.leftText]}>{afterLeft}</Text></View>
               <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Operation status</Text><Text style={f.dd}>{willComplete ? 'Completed' : 'In progress'}</Text></View>
             </View>
-            {willComplete ? <Text style={f.info}>This save brings the parent to 0 kg, so the operation completes and {parent.coilId} becomes Used up.</Text> : null}
+            <Text style={f.info}>{willComplete
+              ? `This save leaves 0 kg on ${parent.coilId}, so the operation completes and ${parent.coilId} becomes Used up.`
+              : `${formatMilli(balance.weightLeft)} kg is still left on ${parent.coilId}, so it stays in progress. It completes when 0 kg is left.`}</Text>
             {saveError ? <Text style={s.conflict} accessibilityRole="alert">{saveError}</Text> : null}
           </ScrollView>
         )}
