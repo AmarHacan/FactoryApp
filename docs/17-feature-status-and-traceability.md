@@ -56,6 +56,15 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Record outputs, live balance, suggested IDs, review, idempotent save | FR-SLT-011–015, 017, 018, 020–022 | Implemented (not verified) | `app/(app)/slitting-record.tsx` → RPC `add_big_slitting_children` (security definer, locks the parent, enforces width/weight ceilings and ID uniqueness, idempotency key). Balance and line rules unit-tested in `src/features/slitting/slitting.test.mjs`. |
 | Automatic completion, no Complete button; operation screen | FR-SLT-016, FR-SLT-019 | Implemented (not verified) | `app/(app)/big-slitting-operation.tsx`; the app no longer calls `complete_big_slitting_operation()`. Existing pgTAP `supabase/tests/big_slitting.test.sql` covers completion at zero. |
 
+## Big Slitting V2 — DEC-032 / DEC-033
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Base rules (one operation per parent, ID uniqueness, weight ceiling, immutability, idempotency, ledger) | FR-SLT-001–008 | Implemented (CI-verified) | Defined in FRD §6.1. Enforced by `add_big_slitting_children` and triggers; `supabase/tests/big_slitting.test.sql`. |
+| Weight-only validation; informational width bar | FR-SLT-014, FR-SLT-023 (FR-SLT-022 withdrawn) | Implemented (CI-verified, not yet applied remotely) | Migration `20261123170000_big_slitting_width_not_validated.sql`; `supabase/tests/big_slitting_v2.test.sql` passed in CI. App: `slitting-math.ts`, `ui.tsx`. Needs the migrations workflow run. |
+| Available coils / History tabs; grouped history; review fixes | FR-SLT-009, 010, 017, 024 | Implemented (not verified) | `app/(app)/big-slitting.tsx`, `slitting-record.tsx`. Device verification pending. |
+| 1% tolerance and automatic tolerance waste; admin setting | FR-SLT-015 (tolerance), 025, 026 | Not started | PROP-009, next PR. |
+
 ## Acid pickling / washing — DEC-031
 
 | Feature | Requirement IDs | Current status | Evidence / next gate |

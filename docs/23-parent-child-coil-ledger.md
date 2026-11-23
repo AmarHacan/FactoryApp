@@ -27,7 +27,7 @@ The parent coil code is unique case-insensitively across active parent coils, ch
 - Remaining parent weight is derived as original parent weight minus the sum of every non-deleted child record weight, including both `coil` and `waste`.
 - Trim is not deducted from the remaining-weight formula.
 - Child coil records are usable downstream; waste records are not inventory coils.
-- Child width and weight are positive measured values. The submitted set's total width cannot exceed the original parent width.
+- Child width and weight are positive measured values. Since V2 (2026-11-23, `20261123170000`, DEC-032) the total child width is **not** checked against the parent width; only weight is validated.
 - Parent status is `available` before first posting, `reserved` while derived remaining weight is positive, and `consumed` at zero.
 - The operation is completed only when derived remaining weight is exactly zero.
 - Posted child identity and measurements are immutable. Child status may change as it moves through later production stages.

@@ -59,12 +59,12 @@ select throws_ok(
 
 select throws_ok(
  $$ select public.add_big_slitting_children(
-  date '2026-11-13','TEST-SLIT-OVERWIDTH',
+  date '2026-11-13','TEST-SLIT-OVERWEIGHT',
   (select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
-  '[{"child_type":"coil","child_code":"TEST-CHILD-OVERWIDTH","width_mm":200,"weight_kg":10}]'::jsonb,
-  'Must reject cumulative width overflow','f3000000-0000-4000-8000-000000000003'
+  '[{"child_type":"coil","child_code":"TEST-CHILD-OVERWEIGHT","width_mm":50,"weight_kg":600}]'::jsonb,
+  'Must reject cumulative weight overflow','f3000000-0000-4000-8000-000000000003'
  ) $$,
- 'P0001',null,'cumulative child width cannot exceed original parent width'
+ 'P0001',null,'cumulative child weight cannot exceed original parent weight'
 );
 
 select lives_ok(

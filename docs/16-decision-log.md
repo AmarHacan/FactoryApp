@@ -49,6 +49,8 @@ This log records decisions that constrain product behavior or architecture. Do n
 | PROP-003 | Track recoverable scrap as separate inventory; disposal as non-stock loss. | Proposed | Separates recoverable material from process loss. |
 | PROP-004 | Support QC hold/release/reject; partial acceptance only through controlled batch splitting. | Proposed | Preserves quantity traceability. |
 | PROP-005 | Operators record production; authorized managers approve/post critical transactions. | Proposed | Supports separation of duties, subject to factory approval. |
+| PROP-008 | Replace `add_big_slitting_children` without the total-width ceiling (FR-SLT-023). | Approved 2026-11-23 (DEC-032) | Migration `20261123170000_big_slitting_width_not_validated.sql` with pgTAP tests. Applied through the migrations workflow. |
+| PROP-009 | Big Slitting tolerance: a settings row (no client writes), waste without width plus an `is_tolerance_waste` flag, and `add_big_slitting_children` completing within the tolerance and inserting the tolerance waste row. | Proposed | DEC-033. Needs product-owner approval to apply. |
 | PROP-007 | Washing schema: `washing_runs`, `washing_run_coils`, `start_washing()`, `save_washing_weights()`, and a `washing` movement type in `coil_movements`. | Approved 2026-11-21 (DEC-031) | Migration `20261121170000_acid_pickling_washing.sql` with pgTAP tests. Applied through the migrations workflow (preview, then apply). |
 | PROP-006 | Add one `security definer` function that inserts a receiving entry and posts it as a parent coil in one transaction with an idempotency key; Save coil calls only that function. | Proposed | Removes the interim two-call save (DEC-029) and fully meets FR-REC-013/FR-REC-022. Applying the migration needs product-owner approval. See docs/25 section 7. |
 
@@ -56,6 +58,14 @@ This log records decisions that constrain product behavior or architecture. Do n
 
 | ID | Decision | Status | Source |
 |---|---|---|---|
+| DEC-032 | Big Slitting V2 (docs/26):
+<br>• Only weight is validated. Child widths may total more than the parent width; the width bar is information only (FR-SLT-023, FR-SLT-022 withdrawn). PROP-008 migration approved.
+<br>• Tabs: **Available coils** (the work list; replaces New slitting and Choose parent) and **History** (every operation with its slit coils, always open).
+<br>• The review shows the parent's size and weight, kg left with %, and the reason for the status; no mm totals. | Confirmed | Product owner, 2026-11-23: "validation and check only on weight; width mm can be greater as sum of all childs"; "keep the visibility bar just remove that validation only"; "yes approved" (migration); "All → Available Coils; merge in progress and complete as History"; "review it seems wrong". |
+| DEC-033 | Big Slitting tolerance:
+<br>• An operation auto-completes when the weight left is at most 1% of the parent (shortfall only), adding an automatic Tolerance waste record.
+<br>• The tolerance is admin-adjustable. Until roles exist, it is fixed in a database settings table that no app user can write, shown read-only, and changed only by a reviewed migration.
+<br>• Shipped separately from V2 (PROP-009). | Confirmed | Product owner, 2026-11-23: "1% can be set as threshold for error/waste"; only less; auto-complete; automatic waste record; admin adjustable. Interim storage and shipping order chosen 2026-11-23. |
 | DEC-031 | Acid pickling / washing (docs/27):
 <br>• Coils keep their IDs.
 <br>• One wash = one tank load of one or more coils, with one start time and one reference.

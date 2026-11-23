@@ -42,7 +42,6 @@ export default function AppLayout() {
       />
       <Tabs.Screen name="receive-coil" options={{ href: null, title: 'Receive coil', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="big-slitting" options={{ href: null, title: 'Big Slitting', headerShown: false }} />
-      <Tabs.Screen name="slitting-parent" options={{ href: null, title: 'Choose parent coil', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="slitting-record" options={{ href: null, title: 'Record outputs', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="big-slitting-operation" options={{ href: null, title: 'Operation', headerShown: false }} />
       <Tabs.Screen name="washing" options={{ href: null, title: 'Acid pickling / washing', headerShown: false }} />

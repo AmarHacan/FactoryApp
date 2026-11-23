@@ -29,7 +29,7 @@ Requirements:
 - Reject a transaction if cumulative child output weight exceeds original parent weight; remaining weight must not become negative.
 - Do not use parent before/after scale readings in new batch entry, API/RPC inputs, validation or remaining-weight calculations.
 - Historical before/after readings already stored for legacy batches must remain readable as historical data; do not rewrite or delete them as part of this change.
-- The parent’s original width is also immutable. Child widths are captured per batch and validated against the original parent width for that batch; widths do not form a cumulative parent-width balance and do not reduce remaining width.
+- The parent’s original width is also immutable. Child widths are captured per batch and validated against the original parent width for that batch; widths do not form a cumulative parent-width balance and do not reduce remaining width. **Superseded 2026-11-23 (DEC-032):** widths are no longer validated against the parent width at all; only weight is.
 
 ## 3. Batch measurements and reconciliation
 
@@ -63,7 +63,7 @@ A single database transaction must:
 1. Lock the parent inventory row and resolve the unique operation for that parent.
 2. Validate operation state and idempotency key.
 3. Validate all child IDs, widths and positive measured weights.
-4. Validate each batch's child-width total plus recorded trim width against the immutable original parent width, without accumulating width across batches.
+4. ~~Validate each batch's child-width total plus recorded trim width against the immutable original parent width, without accumulating width across batches.~~ Withdrawn 2026-11-23 (DEC-032, FR-SLT-023): width is recorded but not validated.
 5. Calculate the operation's new cumulative child output weight from all existing outputs plus this batch's outputs.
 6. Reject if cumulative child output weight exceeds original parent weight.
 7. Derive remaining parent weight as original parent weight minus cumulative child output weight.
