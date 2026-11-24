@@ -5,11 +5,11 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Searchbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate } from '@/src/features/receiving/services/receiving-format';
-import { useBigSlittingOperations, useReadyParentCoils } from '@/src/features/slitting/hooks';
+import { useBigSlittingOperations, useReadyParentCoils, useSlittingTolerance } from '@/src/features/slitting/hooks';
 import type { BigSlittingChild, BigSlittingOperation, ParentCoil } from '@/src/features/slitting/models';
 import { SlittingRepository } from '@/src/features/slitting/repository';
-import { formatMilli, operationBalance } from '@/src/features/slitting/slitting-math';
-import { childStatusDisplay, CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
+import { completionOutcome, formatMilli, operationBalance, pctToMilli } from '@/src/features/slitting/slitting-math';
+import { childLabel, CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 
 type Tab = 'available' | 'history';
 type Item =
@@ -33,6 +33,14 @@ export default function BigSlittingScreen() {
   const repository = useMemo(() => new SlittingRepository(), []);
   const operations = useBigSlittingOperations(repository);
   const ready = useReadyParentCoils(repository);
+  const tolerance = useSlittingTolerance(repository);
+  const toleranceMilli = tolerance.data === undefined ? null : pctToMilli(tolerance.data);
+  // FR-SLT-027: an operation already within the tolerance is marked ready to complete.
+  const isReadyToComplete = (operation: BigSlittingOperation) => {
+    if (toleranceMilli === null) return false;
+    const balance = operationBalance(operation);
+    return completionOutcome(balance.weightLeft, balance.parentWeight, toleranceMilli) === 'tolerance';
+  };
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<Tab>('available');
 
@@ -110,7 +118,9 @@ export default function BigSlittingScreen() {
       const thickness = isOp ? item.operation.parentThicknessMm : item.parent.thicknessMm;
       const width = isOp ? item.operation.parentWidthMm : item.parent.widthMm;
       const kg = isOp ? formatMilli(weightLeftMilli(item.operation)) : formatDecimal(item.parent.originalWeightKg);
-      const sub = isOp ? 'In progress · kg left' : `Received ${formatShortDate(item.parent.receivedDate)}`;
+      const sub = isOp
+        ? isReadyToComplete(item.operation) ? 'Within tolerance · ready to complete' : 'In progress · kg left'
+        : `Received ${formatShortDate(item.parent.receivedDate)}`;
       const parentId = isOp ? item.operation.parentCoilId : item.parent.id;
       return (
         <Pressable onPress={() => record(parentId)} accessibilityRole="button" accessibilityHint="Opens Record outputs"
@@ -145,16 +155,17 @@ export default function BigSlittingScreen() {
     }
 
     const { child } = item;
-    const childStatus = child.childType === 'waste' ? childStatusDisplay.recorded : childStatusDisplay[child.status];
+    const childStatus = childLabel(child);
+    const size = child.isToleranceWaste ? `${formatDecimal(operation.parentThicknessMm)} × –` : `${formatDecimal(operation.parentThicknessMm)} × ${formatDecimal(child.widthMm, false)}`;
     return (
       <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint="Opens the parent operation"
-        accessibilityLabel={`${child.childCode}, from ${operation.parentCoilCode}, ${childStatus.label}, ${formatDecimal(operation.parentThicknessMm)} by ${formatDecimal(child.widthMm, false)} millimetres, ${formatDecimal(child.weightKg)} kilograms`}
+        accessibilityLabel={`${child.childCode}, from ${operation.parentCoilCode}, ${childStatus.label}, ${child.isToleranceWaste ? 'no width' : `${formatDecimal(operation.parentThicknessMm)} by ${formatDecimal(child.widthMm, false)} millimetres`}, ${formatDecimal(child.weightKg)} kilograms`}
         style={({ pressed }) => [f.grid, f.row, s.child, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
           <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
           <StatusLine dot={childStatus.dot} text={`From ${operation.parentCoilCode} · ${childStatus.label}`} />
         </View>
-        <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(operation.parentThicknessMm)} × {formatDecimal(child.widthMm, false)}</Text>
+        <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{size}</Text>
         <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(child.weightKg)}</Text>
       </Pressable>
     );

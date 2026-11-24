@@ -6,7 +6,8 @@ function escapeLike(value: string): string {
 }
 
 /**
- * True when a coil ID is already used by a receiving entry, a parent coil or a child coil, ignoring case.
+ * True when an ID is already used by a receiving entry, a parent coil or a child coil or waste record, ignoring case
+ * (FR-SLT-005, FR-SLT-028).
  * Mirrors the uniqueness checks in post_receiving_draft() and add_big_slitting_children(), so the app can
  * show the error on the field before the database rejects the save. The database remains the authority.
  */
@@ -16,7 +17,7 @@ export async function isCoilIdTaken(coilId: string): Promise<boolean> {
   const [drafts, parents, children] = await Promise.all([
     supabase.from('receiving_drafts').select('id').ilike('coil_id', pattern).is('deleted_at', null).limit(1),
     supabase.from('parent_coils').select('id').ilike('coil_code', pattern).eq('is_deleted', false).limit(1),
-    supabase.from('big_slitting_children').select('id').ilike('child_code', pattern).eq('child_type', 'coil').eq('is_deleted', false).limit(1),
+    supabase.from('big_slitting_children').select('id').ilike('child_code', pattern).eq('is_deleted', false).limit(1),
   ]);
   for (const result of [drafts, parents, children]) if (result.error) throw result.error;
   return [drafts, parents, children].some((result) => (result.data ?? []).length > 0);

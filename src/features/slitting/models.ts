@@ -34,6 +34,8 @@ export interface BigSlittingChild {
   weightKg: string;
   status: 'available' | 'recorded' | 'consumed';
   createdAt: string;
+  /** Automatic waste for the weight left within the tolerance (FR-SLT-025). It has no width; widthMm is "0". */
+  isToleranceWaste: boolean;
 }
 export interface BigSlittingOperation {
   id: string;
@@ -47,6 +49,8 @@ export interface BigSlittingOperation {
   originalWeightKg: string;
   status: 'in_progress' | 'completed';
   completedAt: string | null;
+  /** Tolerance % the operation completed under (FR-SLT-029); null while in progress. */
+  completionTolerancePct: string | null;
   createdAt: string;
   children: BigSlittingChild[];
 }

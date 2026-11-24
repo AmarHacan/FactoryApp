@@ -4,10 +4,14 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Portal, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDateTime, formatDecimal, formatLongDate, formatShortDate } from '@/src/features/receiving/services/receiving-format';
-import { useBigSlittingOperations } from '@/src/features/slitting/hooks';
+import { useBigSlittingOperations, useCompleteWithinTolerance, useSlittingTolerance } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
-import { formatMilli, operationBalance, storedToMilli } from '@/src/features/slitting/slitting-math';
-import { BalancePanel, childStatusDisplay, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
+import {
+  completionOutcome, formatMilli, formatPctMilli, leftPercent, operationBalance, pctToMilli, storedToMilli, suggestChildCode, toleranceKgMilli,
+} from '@/src/features/slitting/slitting-math';
+import {
+  BalancePanel, childLabel, CompleteToleranceDialog, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine,
+} from '@/src/features/slitting/ui';
 
 function timeOf(timestamp: string): string {
   const date = new Date(timestamp);
@@ -18,15 +22,22 @@ function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** FR-SLT-019: parent, balance and child ledger. No Complete button (FR-SLT-016); completion happens at 0 kg. */
+/**
+ * FR-SLT-019: parent, balance and child ledger. The only Complete button is for an operation already within the
+ * tolerance (FR-SLT-027); otherwise completion happens on the save that reaches 0 kg or the tolerance (FR-SLT-016).
+ */
 export default function OperationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; saved?: string }>();
   const repository = useMemo(() => new SlittingRepository(), []);
   const operations = useBigSlittingOperations(repository);
+  const tolerance = useSlittingTolerance(repository);
+  const complete = useCompleteWithinTolerance(repository);
   const [toast, setToast] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState<number | null>(null);
+  const [confirmComplete, setConfirmComplete] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
 
   const operation = (operations.data ?? []).find((item) => item.id === params.id);
 
@@ -40,8 +51,11 @@ export default function OperationScreen() {
     if (savedCount === null || !operation || operations.isFetching) return;
     const left = operationBalance(operation).weightLeft;
     const coils = operation.children.filter((child) => child.childType === 'coil' && child.status === 'available').map((child) => child.childCode);
+    const toleranceWaste = operation.children.find((child) => child.isToleranceWaste);
     setToast(operation.status === 'completed'
-      ? `${operation.parentCoilCode} completed.${coils.length ? ` ${joinNames(coils)} ${coils.length === 1 ? 'is' : 'are'} available for the next stage.` : ''}`
+      ? toleranceWaste
+        ? `${operation.parentCoilCode} completed within tolerance. ${formatDecimal(toleranceWaste.weightKg)} kg recorded as ${toleranceWaste.childCode}.`
+        : `${operation.parentCoilCode} completed.${coils.length ? ` ${joinNames(coils)} ${coils.length === 1 ? 'is' : 'are'} available for the next stage.` : ''}`
       : `${savedCount} record${savedCount === 1 ? '' : 's'} saved. ${formatMilli(left)} kg left on ${operation.parentCoilCode}.`);
     setSavedCount(null);
   }, [operation, operations.isFetching, savedCount]);
@@ -72,7 +86,33 @@ export default function OperationScreen() {
   const balance = operationBalance(operation);
   const completed = operation.status === 'completed';
   const coils = operation.children.filter((child) => child.childType === 'coil');
-  const waste = operation.children.filter((child) => child.childType === 'waste');
+  const waste = operation.children.filter((child) => child.childType === 'waste' && !child.isToleranceWaste);
+  const toleranceWaste = operation.children.filter((child) => child.isToleranceWaste);
+  // Tolerance (FR-SLT-015, 027). Until it has loaded, nothing offers Complete.
+  const toleranceMilli = tolerance.data === undefined ? null : pctToMilli(tolerance.data);
+  const withinTolerance = !completed && toleranceMilli !== null
+    && completionOutcome(balance.weightLeft, balance.parentWeight, toleranceMilli) === 'tolerance';
+  const tolPct = toleranceMilli === null ? '' : formatPctMilli(toleranceMilli);
+  const tolKg = toleranceMilli === null ? '' : formatMilli(toleranceKgMilli(balance.parentWeight, toleranceMilli));
+  const leftKg = formatMilli(balance.weightLeft);
+  const leftPct = leftPercent(balance.weightLeft, balance.parentWeight);
+  const nextWaste = suggestChildCode(operation.parentCoilCode, 'waste', operation.children.map((child) => child.childCode));
+
+  async function completeNow() {
+    if (!operation) return;
+    setCompleteError(null);
+    try {
+      await complete.mutateAsync(operation.id);
+      setConfirmComplete(false);
+      setSavedCount(0);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
+      if (/more than the/i.test(message)) {
+        setConfirmComplete(false);
+        setToast('More than the tolerance is left now, so it stays in progress. The balance has been refreshed.');
+      } else setCompleteError("Couldn't complete. Check your connection and try again.");
+    }
+  }
   const sumKg = (list: typeof coils) => formatMilli(list.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0));
 
   return (
@@ -96,15 +136,15 @@ export default function OperationScreen() {
           {operation.children.length === 0 ? (
             <View style={[f.tableBody, f.message]}><Text style={f.messageText}>No records yet.</Text></View>
           ) : operation.children.map((child, index) => {
-            const status = child.childType === 'waste' ? childStatusDisplay.recorded : childStatusDisplay[child.status];
+            const status = childLabel(child);
             return (
               <View key={child.id} style={[f.grid, f.row, index === operation.children.length - 1 ? f.rowLast : null]}
-                accessible accessibilityLabel={`${child.childCode}, ${status.label}, ${formatDecimal(child.widthMm, false)} millimetres, ${formatDecimal(child.weightKg)} kilograms`}>
+                accessible accessibilityLabel={`${child.childCode}, ${status.label}${child.isToleranceWaste ? ', automatic, no width' : `, ${formatDecimal(child.widthMm, false)} millimetres`}, ${formatDecimal(child.weightKg)} kilograms`}>
                 <View style={f.colMain}>
                   <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
-                  <StatusLine dot={status.dot} text={`${status.label} · ${timeOf(child.createdAt)}`} />
+                  <StatusLine dot={status.dot} text={`${status.label} · ${child.isToleranceWaste ? 'auto' : timeOf(child.createdAt)}`} />
                 </View>
-                <Text style={[f.nv, f.right, s.colW]}>{formatDecimal(child.widthMm, false)}</Text>
+                <Text style={[f.nv, f.right, s.colW]}>{child.isToleranceWaste ? '–' : formatDecimal(child.widthMm, false)}</Text>
                 <Text style={[f.nv, f.nvBold, f.right, s.colKg]}>{formatDecimal(child.weightKg)}</Text>
               </View>
             );
@@ -115,16 +155,33 @@ export default function OperationScreen() {
           <View style={f.card}>
             <View style={f.dl}><Text style={f.dt}>Usable child coils</Text><Text style={f.dd}>{coils.length} · {sumKg(coils)} kg</Text></View>
             <View style={f.dl}><Text style={f.dt}>Waste</Text><Text style={f.dd}>{waste.length} · {sumKg(waste)} kg</Text></View>
+            {toleranceWaste.length ? (
+              <View style={f.dl}><Text style={f.dt}>Tolerance waste</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0), balance.parentWeight)}%)</Text></View>
+            ) : null}
+            {operation.completionTolerancePct !== null ? (
+              <View style={f.dl}><Text style={f.dt}>Tolerance used</Text><Text style={f.dd}>{formatPctMilli(pctToMilli(operation.completionTolerancePct))}%</Text></View>
+            ) : null}
             <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Completed</Text><Text style={f.dd}>{operation.completedAt ? formatDateTime(operation.completedAt) : formatLongDate(operation.operationDate)}</Text></View>
           </View>
         ) : (
-          <Text style={f.info}>Record the last {formatMilli(balance.weightLeft)} kg as another child coil or as waste. The operation completes automatically when 0 kg is left.</Text>
+          <Text style={f.info}>{withinTolerance
+            ? `${leftKg} kg (${leftPct}%) is within the ${tolPct}% tolerance. Complete ${operation.parentCoilCode} to record it as tolerance waste, or add more records.`
+            : toleranceMilli === null
+              ? `Record the last ${leftKg} kg as another child coil or as waste. The operation completes automatically.`
+              : `Record the last ${leftKg} kg as another child coil or as waste. The operation completes automatically at 0 kg, or when ${tolKg} kg (${tolPct}%) or less is left.`}</Text>
         )}
       </ScrollView>
 
       {!completed ? (
         <View style={[f.foot, { paddingBottom: 14 + insets.bottom }]}>
-          <Button mode="contained" icon="plus" contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}
+          {withinTolerance ? (
+            <Button mode="contained" icon="check" contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}
+              onPress={() => { setCompleteError(null); setConfirmComplete(true); }}>
+              Complete {operation.parentCoilCode}
+            </Button>
+          ) : null}
+          <Button mode={withinTolerance ? 'outlined' : 'contained'} icon="plus" contentStyle={withinTolerance ? f.btnSecondary : f.btn}
+            labelStyle={withinTolerance ? undefined : f.btnLabel} style={f.btnShape}
             onPress={() => router.push({ pathname: '/slitting-record', params: { parentId: operation.parentCoilId } })}>
             Add records
           </Button>
@@ -132,8 +189,11 @@ export default function OperationScreen() {
       ) : null}
 
       <Portal>
+        <CompleteToleranceDialog visible={confirmComplete} parentCode={operation.parentCoilCode} leftKg={leftKg} leftPct={leftPct}
+          wasteCode={nextWaste} busy={complete.isPending} error={completeError}
+          onCancel={() => setConfirmComplete(false)} onConfirm={() => void completeNow()} />
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500} style={f.toastOk}
-          wrapperStyle={{ bottom: (completed ? 8 : 84) + insets.bottom }}>
+          wrapperStyle={{ bottom: (completed ? 8 : withinTolerance ? 140 : 84) + insets.bottom }}>
           {toast ?? ''}
         </Snackbar>
       </Portal>

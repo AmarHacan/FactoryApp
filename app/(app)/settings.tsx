@@ -1,13 +1,22 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Constants from 'expo-constants';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Button, Card, Divider, List, Text } from 'react-native-paper';
 import { useAuth } from '@/src/features/auth/auth-provider';
+import { useSlittingTolerance } from '@/src/features/slitting/hooks';
+import { SlittingRepository } from '@/src/features/slitting/repository';
+import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-math';
 import { supabase } from '@/src/lib/supabase';
 
 export default function SettingsScreen() {
   const { session } = useAuth();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const slitting = useMemo(() => new SlittingRepository(), []);
+  const tolerance = useSlittingTolerance(slitting);
+  // FR-SLT-026 / DEC-033: read-only until roles exist; it changes only through a reviewed database migration.
+  const toleranceText = tolerance.isLoading ? 'Loading…'
+    : tolerance.isError || tolerance.data === undefined ? "Couldn't load. Check your connection."
+    : `${formatPctMilli(pctToMilli(tolerance.data))}% of the parent weight · read-only`;
 
   async function signOut() {
     setIsSigningOut(true);
@@ -31,6 +40,8 @@ export default function SettingsScreen() {
         <List.Item title="Appearance" description="Material Design 3 · Light theme" left={(props) => <List.Icon {...props} icon="palette-outline" />} />
         <Divider />
         <List.Item title="Application" description="FactoryApp · Android preview" left={(props) => <List.Icon {...props} icon="factory" />} />
+        <Divider />
+        <List.Item title="Big Slitting tolerance" description={toleranceText} left={(props) => <List.Icon {...props} icon="scale-balance" />} />
         <Divider />
         <List.Item title="Release version" description={String(Constants.expoConfig?.version ?? 'Unknown') + ' · Build ' + String(Constants.expoConfig?.android?.versionCode ?? 'Unknown')} left={(props) => <List.Icon {...props} icon="tag-outline" />} />
       </Card>
