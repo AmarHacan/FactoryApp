@@ -3,7 +3,7 @@
 **Status:**
 - V2, 2026-11-23, revising V1 (2026-11-20, implemented in PR #33).
 - Implemented in PR #38: weight-only validation (PROP-008 migration), the Available coils / History tabs, and the review screen.
-- The 1% tolerance (FR-SLT-015 tolerance part, FR-SLT-025 to FR-SLT-029) follows in its own PR (PROP-009). Until then, completion stays at exactly 0 kg. See section 10.
+- The 1% tolerance (FR-SLT-015 tolerance part, FR-SLT-025 to FR-SLT-029) is implemented in its own PR with migration `20261124170000` (PROP-009). The migration must be applied before the app update is published. See section 10.
 - 2026-11-24: tolerance details confirmed by the product owner (DEC-034): exact comparison, a Complete button only for a coil already within the tolerance, unique waste IDs, the tolerance % kept on each completed operation, and completion can never be undone.
 
 **Visual reference:** [design/big-slitting-flow.html](design/big-slitting-flow.html) (V2).
@@ -197,6 +197,14 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 **Not in PR #38:** the 1% tolerance (FR-SLT-015 tolerance part, FR-SLT-025, FR-SLT-026) needs its own migration (PROP-009). Until it ships, an operation completes only at exactly 0 kg, and the review and operation hints say so.
 
 **Tolerance setting until roles exist (DEC-033):** it will be stored in a settings table that no app user can write, and shown read-only in Settings. It changes only through a reviewed database migration until the roles work (`roles-and-access`, step 2) adds an admin screen.
+
+### Tolerance (2026-11-24, PROP-009): database
+
+| Part | Requirements | Where |
+|---|---|---|
+| Completion within the tolerance, Tolerance waste, unique waste IDs, completion final, % per operation, Complete within tolerance | FR-SLT-015, 016, 025, 027, 028, 029 | `supabase/migrations/20261124170000_big_slitting_tolerance.sql`; tests `supabase/tests/big_slitting_tolerance.test.sql` (26 assertions). Schema notes: [23-parent-child-coil-ledger.md](23-parent-child-coil-ledger.md). |
+
+**Rollout order:** the database part ships first (no app code, so no OTA update). After it is applied, the app part (review wording, Complete button, Settings) is merged. In the time between the two, the current app keeps working, but a save within the tolerance already completes in the database while the current review still says "stays in progress", and a Tolerance waste row (no width) shows a blank width. Merge the app part straight after applying.
 
 ### V1 behaviour kept (2026-11-21, PR #33)
 
