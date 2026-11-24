@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Coil Receiving Flow</title>
+<title>Coil Receiving Flow V2</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: five phone screens in step order, wrapping left to right, then the heuristics and schema tables. Tokens follow src/theme/app-theme.ts. */
@@ -65,7 +65,7 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 .search svg{width:18px;height:18px}
 
 /* register: count bar + compact grid rows */
-.sumbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.sumbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .sumbar span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:46px;padding:4px 2px;font-size:11px;color:var(--muted);text-align:center;line-height:1.15}
 .sumbar span+span{border-left:1px solid var(--soft)}
 .sumbar b{font-size:16px;color:var(--fg);font-variant-numeric:tabular-nums}
@@ -106,6 +106,13 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 .refs{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:6px 12px;border:1px dashed var(--outline);border-radius:8px;background:var(--surface);color:var(--primary);font-size:14px;font-weight:500}
 .refs small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
 .refs svg{width:18px;height:18px}
+/* V2: received date/time as one line */
+.dline{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dline b{color:var(--fg);font-weight:600}
+.dline span{flex:1;min-width:0}
+.dline a{color:var(--primary);font-weight:600;text-decoration:none;flex:none}
+.ready{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted);padding:0 2px}
+.kept{font-size:12px;color:var(--muted);padding:0 2px}
 
 /* review */
 .note{display:flex;gap:8px;padding:10px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn-fg);font-size:13px;line-height:1.4}
@@ -140,31 +147,28 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 
 <div class="page">
   <header class="top">
-    <h1>Raw coil receiving: complete flow</h1>
+    <h1>Raw coil receiving: complete flow (V2, 23 Nov 2026)</h1>
     <p>Five steps from opening Receiving to a saved coil. It uses only the fields that exist in Supabase today. There is no separate Post step: saving finishes the job. Coil IDs and weights are examples.</p>
   </header>
-  <div class="path" aria-label="Flow summary"><span>Register</span>→<span>Enter coil</span>→<span>Fix mistakes</span>→<span>Check and save</span>→<span>Saved · ready for slitting</span></div>
+  <div class="path" aria-label="Flow summary"><span>Available (operator: only this)</span>→<span>Enter coil</span>→<span>Fix mistakes</span>→<span>Check and save</span>→<span>Save &amp; add next</span>→<span>Save &amp; close</span>→<span>History</span></div>
 
   <div class="flow">
 
   <!-- 1 -->
   <section class="step">
-    <div class="cap"><div class="num">1</div><div><b>Open Receiving</b><span>The counts at the top double as filters. Each coil is one compact row with ID, status, size and weight, so about twice as many fit on screen. Tap a row for its history. Tap <em>Receive new coil</em> to start.</span></div></div>
+    <div class="cap"><div class="num">1</div><div><b>Admin view: Available and History</b><span>V2: two tabs (admin only). <strong>Available</strong> lists only coils still waiting for Big Slitting (not in slitting, not used up), so the screen stays short. <strong>History</strong> has every coil ever received. Receive new coil stays at the top.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Receiving</h2></div>
       <div class="body">
         <div class="btn pri" style="min-height:48px;box-shadow:0 0 0 3px var(--warn-fg)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Receive new coil</div>
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil ID</div>
-        <div class="sumbar" role="group" aria-label="Filter by status"><span class="on"><b>6</b>All</span><span><b>2</b>Available</span><span><b>1</b>In slitting</span><span><b>3</b>Used up</span></div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span class="on"><b>2</b>Available</span><span><b>6</b>History</span></div>
         <div class="list">
           <div class="th"><span>Coil ID · status</span><span>T × W mm</span><span>kg</span><span></span></div>
-          <div class="r"><div><span class="id">COIL-8B21D0E95A4C</span><span class="sub"><i class="dot d-a"></i>Available · 20 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r"><div><span class="id">CCC</span><span class="sub"><i class="dot d-a"></i>Available · 19 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r"><div><span class="id">AAA</span><span class="sub"><i class="dot d-r"></i>In slitting · 18 Nov</span></div><span class="nv">3 × 1210</span><span class="nv w">8,450</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r"><div><span class="id">BBB</span><span class="sub"><i class="dot d-c"></i>Used up · 17 Nov</span></div><span class="nv">3 × 1220</span><span class="nv w">9,120</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r"><div><span class="id">EEE</span><span class="sub"><i class="dot d-c"></i>Used up · 16 Nov</span></div><span class="nv">3 × 1250</span><span class="nv w">9,340</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r"><div><span class="id">DDD</span><span class="sub"><i class="dot d-c"></i>Used up · 15 Nov</span></div><span class="nv">2 × 1220</span><span class="nv w">7,650</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r"><div><span class="id">COIL-8B21D0E95A4C</span><span class="sub"><i class="dot d-a"></i>Received 20 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r"><div><span class="id">CCC</span><span class="sub"><i class="dot d-a"></i>Received 19 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
         </div>
+        <p class="info">Coils in slitting or used up are in History.</p>
       </div>
       <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
     </div>
@@ -172,7 +176,27 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 
   <!-- 2 -->
   <section class="step">
-    <div class="cap"><div class="num">2</div><div><b>Enter the coil and see mistakes straight away</b><span>Coil ID is empty: type the tag ID or leave it blank. Width was skipped, and 81050 kg shows as 81.050 t, so the extra digit stands out. The button says what's missing.</span></div></div>
+    <div class="cap"><div class="num">2</div><div><b>Operator view: Available only</b><span>A receiving operator sees only the coils waiting for slitting and Receive new coil. No tab bar and no History. A one-line count replaces the tabs.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Receiving</h2></div>
+      <div class="body">
+        <div class="btn pri" style="min-height:48px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Receive new coil</div>
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil ID</div>
+        <div class="ready"><span><b style="color:var(--fg)">2</b> coils available</span><span>Newest first</span></div>
+        <div class="list">
+          <div class="th"><span>Coil ID · status</span><span>T × W mm</span><span>kg</span><span></span></div>
+          <div class="r"><div><span class="id">COIL-8B21D0E95A4C</span><span class="sub"><i class="dot d-a"></i>Received 20 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r"><div><span class="id">CCC</span><span class="sub"><i class="dot d-a"></i>Received 19 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+        </div>
+        
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="step">
+    <div class="cap"><div class="num">3</div><div><b>Enter the coil and see mistakes straight away</b><span>Coil ID is empty: type the tag ID or leave it blank. Width was skipped, and 81050 kg shows as 81.050 t, so the extra digit stands out. The button says what's missing.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Receive coil</h2></div>
       <div class="body" style="gap:12px;padding-top:16px">
@@ -183,16 +207,16 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
           <div class="f"><div class="box bad"><span class="l">Width *</span><span class="v"></span><span class="u">mm</span></div><div class="help err">Required</div></div>
         </div>
         <div class="f"><div class="box foc"><span class="l">Coil weight *</span><span class="v">81050</span><span class="u">kg</span></div><div class="help warn">= 81.050 t</div></div>
-        <div class="f"><div class="box"><span class="l">Entry date *</span><span class="v">20 Nov 2026</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="help">Today</div></div>
+        <div class="dline"><span>Received <b>Today, 20 Nov · 10:42</b></span><a>Change</a></div>
         <div class="refs"><span>Add references (optional)<small>Source · Bilty no. · Certificate</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
       </div>
       <div class="foot"><div class="btn dis">Enter width to continue</div></div>
     </div>
   </section>
 
-  <!-- 3 -->
+  <!-- 4 -->
   <section class="step">
-    <div class="cap"><div class="num">3</div><div><b>All fields correct</b><span>Weight is fixed to 8105 kg (8.105 t). Coil ID is still empty, so it will be assigned on save. The bilty number goes under the optional references. <em>Review coil</em> is now enabled.</span></div></div>
+    <div class="cap"><div class="num">4</div><div><b>All fields correct</b><span>Weight is fixed to 8105 kg (8.105 t). Coil ID is still empty, so it will be assigned on save. The bilty number goes under the optional references. <em>Review coil</em> is now enabled.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Receive coil</h2></div>
       <div class="body" style="gap:12px;padding-top:16px">
@@ -203,7 +227,7 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
           <div class="f"><div class="box"><span class="l">Width *</span><span class="v">1210</span><span class="u">mm</span></div><div class="help"></div></div>
         </div>
         <div class="f"><div class="box"><span class="l">Coil weight *</span><span class="v">8105</span><span class="u">kg</span></div><div class="help">= 8.105 t</div></div>
-        <div class="f"><div class="box"><span class="l">Entry date *</span><span class="v">20 Nov 2026</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="help">Today</div></div>
+        <div class="dline"><span>Received <b>Today, 20 Nov · 10:42</b></span><a>Change</a></div>
         <div class="refs" style="border-style:solid"><span>References (optional)<small>Added: Bilty no.</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transform:rotate(180deg)"><path d="M6 9l6 6 6-6"/></svg></div>
         <div class="box"><span class="l">Bilty / delivery document no.</span><span class="v">BL-55187</span></div>
       </div>
@@ -211,9 +235,9 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
     </div>
   </section>
 
-  <!-- 4 -->
+  <!-- 5 -->
   <section class="step">
-    <div class="cap"><div class="num">4</div><div><b>Check and save</b><span>Saved coils can't be edited or deleted, so the operator compares the summary with the coil tag first. <em>Back to edit</em> returns to the form with everything still filled in.</span></div></div>
+    <div class="cap"><div class="num">5</div><div><b>Check and save</b><span>Saved coils can't be edited or deleted, so the operator compares the summary with the coil tag first. <em>Save &amp; add next</em> saves and opens a fresh form for the next coil from the same truck; <em>Save &amp; close</em> saves and returns to Available. <em>Back to edit</em> keeps everything filled in.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Check before saving</h2></div>
       <div class="body">
@@ -221,29 +245,72 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
         <div class="sum"><div class="h"><small>Coil ID</small><span style="font-size:15px;font-weight:600;color:var(--fg)">Assigned automatically when saved</span></div>
           <dl><dt>Thickness</dt><dd>2.8 mm</dd><dt>Width</dt><dd>1210 mm</dd><dt>Weight</dt><dd><span class="big">8,105 kg</span><br><span style="color:var(--muted);font-weight:400">= 8.105 t</span></dd><dt>Entry date</dt><dd>20 Nov 2026</dd><dt>Bilty no.</dt><dd>BL-55187</dd></dl></div>
       </div>
-      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Save coil</div><div class="btn out">Back to edit</div></div>
+      <div class="foot"><div class="two" style="gap:8px"><div class="btn pri" style="flex:1">Save &amp; add next</div><div class="btn out" style="flex:1;min-height:52px;border-radius:13px">Back to edit</div></div><div class="btn pri" style="min-height:42px;border-radius:10px;font-size:14px;background:var(--tonal);color:var(--on-tonal)">Save &amp; close</div></div>
     </div>
   </section>
 
-  <!-- 5 -->
+  <!-- 6 -->
   <section class="step">
-    <div class="cap"><div class="num">5</div><div><b>Saved and ready for slitting</b><span>The database assigned COIL-4F9A2C7E1B03. The coil appears at the top of the register as <em>Available</em>, with a short highlight, and the counts update.</span></div></div>
+    <div class="cap"><div class="num">6</div><div><b>Save &amp; add next: the next coil from the same truck</b><span>COIL-4F9A2C7E1B03 is saved. The form opens again. Only the optional references that were filled in for the last coil are copied (here the bilty no.); if none were entered, the references stay folded and empty. Coil ID, thickness, width and weight are empty, and thickness, width and weight are required again. The received date goes back to today.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Receive coil</h2></div>
+      <div class="body" style="gap:12px;padding-top:16px">
+        <div class="f"><div class="box foc"><span class="l">Coil ID</span><span class="v hint">Enter tag ID</span></div><div class="help">Leave empty to get an automatic COIL-… ID.</div></div>
+        <div class="lbl">Measurements</div>
+        <div class="two">
+          <div class="f"><div class="box"><span class="l">Thickness *</span><span class="v"></span><span class="u">mm</span></div><div class="help"></div></div>
+          <div class="f"><div class="box"><span class="l">Width *</span><span class="v"></span><span class="u">mm</span></div><div class="help"></div></div>
+        </div>
+        <div class="f"><div class="box"><span class="l">Coil weight *</span><span class="v"></span><span class="u">kg</span></div><div class="help"></div></div>
+        <div class="dline"><span>Received <b>Today, 20 Nov · 10:44</b></span><a>Change</a></div>
+        <div class="refs" style="border-style:solid"><span>References (copied from last coil)<small>Bilty no. BL-55187</small></span></div>
+      </div>
+      <div class="toast" role="status" style="bottom:90px"><span>COIL-4F9A2C7E1B03 saved. Enter the next coil.</span></div>
+      <div class="foot"><div class="btn dis">Enter thickness to continue</div></div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section class="step">
+    <div class="cap"><div class="num">7</div><div><b>Save &amp; close: back on Available</b><span>The database assigned COIL-4F9A2C7E1B03. The coil appears at the top of the Available tab with a short highlight, and the counts update.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Receiving</h2></div>
       <div class="body">
         <div class="btn pri" style="min-height:48px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Receive new coil</div>
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil ID</div>
-        <div class="sumbar" role="group" aria-label="Filter by status"><span class="on"><b>7</b>All</span><span><b>3</b>Available</span><span><b>1</b>In slitting</span><span><b>3</b>Used up</span></div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span class="on"><b>3</b>Available</span><span><b>7</b>History</span></div>
         <div class="list">
           <div class="th"><span>Coil ID · status</span><span>T × W mm</span><span>kg</span><span></span></div>
-          <div class="r new"><div><span class="id">COIL-4F9A2C7E1B03</span><span class="sub"><i class="dot d-a"></i>Available · 20 Nov</span></div><span class="nv">2.8 × 1210</span><span class="nv w">8,105</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r new"><div><span class="id">COIL-4F9A2C7E1B03</span><span class="sub"><i class="dot d-a"></i>Received 20 Nov</span></div><span class="nv">2.8 × 1210</span><span class="nv w">8,105</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r"><div><span class="id">COIL-8B21D0E95A4C</span><span class="sub"><i class="dot d-a"></i>Received 20 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r"><div><span class="id">CCC</span><span class="sub"><i class="dot d-a"></i>Received 19 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+        </div>
+      </div>
+      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>COIL-4F9A2C7E1B03 saved. It's ready for Big Slitting.</span></div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+
+<!-- 8 -->
+  <section class="step">
+    <div class="cap"><div class="num">8</div><div><b>History tab (admin only)</b><span>Every coil ever received, newest first, with its status: Available, In slitting or Used up. Tap a row for its read-only history. Counts: Available shows coils still to slit, History shows all coils.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Receiving</h2></div>
+      <div class="body">
+        <div class="btn pri" style="min-height:48px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Receive new coil</div>
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>3</b>Available</span><span class="on"><b>7</b>History</span></div>
+        <div class="list">
+          <div class="th"><span>Coil ID · status</span><span>T × W mm</span><span>kg</span><span></span></div>
+          <div class="r"><div><span class="id">COIL-4F9A2C7E1B03</span><span class="sub"><i class="dot d-a"></i>Available · 20 Nov</span></div><span class="nv">2.8 × 1210</span><span class="nv w">8,105</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
           <div class="r"><div><span class="id">COIL-8B21D0E95A4C</span><span class="sub"><i class="dot d-a"></i>Available · 20 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
           <div class="r"><div><span class="id">CCC</span><span class="sub"><i class="dot d-a"></i>Available · 19 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
           <div class="r"><div><span class="id">AAA</span><span class="sub"><i class="dot d-r"></i>In slitting · 18 Nov</span></div><span class="nv">3 × 1210</span><span class="nv w">8,450</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
           <div class="r"><div><span class="id">BBB</span><span class="sub"><i class="dot d-c"></i>Used up · 17 Nov</span></div><span class="nv">3 × 1220</span><span class="nv w">9,120</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r"><div><span class="id">EEE</span><span class="sub"><i class="dot d-c"></i>Used up · 16 Nov</span></div><span class="nv">3 × 1250</span><span class="nv w">9,340</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
         </div>
       </div>
-      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>COIL-4F9A2C7E1B03 saved. It's ready for Big Slitting.</span></div>
       <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
     </div>
   </section>
@@ -255,13 +322,13 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
     <div class="tbl"><table>
       <thead><tr><th>Heuristic</th><th>In this flow</th></tr></thead>
       <tbody>
-        <tr><td>1 · Visibility of system status</td><td>Count bar on the register, a status dot and word on every row, the live "= 8.105 t" readout, a toast after saving, and a highlight on the new row.</td></tr>
+        <tr><td>1 · Visibility of system status</td><td>Available and History tabs with counts, a status dot and word on every row, the live "= 8.105 t" readout, a toast after saving, and a highlight on the new row.</td></tr>
         <tr><td>2 · Match with the real world</td><td>Shop-floor units (mm, kg, tonnes), the tag ID from the coil, "bilty" for the delivery document, and plain status words (Available, In slitting, Used up) instead of database values.</td></tr>
         <tr><td>3 · User control and freedom</td><td>× closes the form, and "Back to edit" keeps everything typed. Nothing is saved until the last button.</td></tr>
         <tr><td>4 · Consistency and standards</td><td>One row layout for every coil. One main button per screen, always in the same place. The same status words everywhere. Material components, like the rest of the app.</td></tr>
         <tr><td>5 · Error prevention</td><td>A review step before an entry that can't be changed, a number keypad for measurements, a calendar for the date, a duplicate coil ID check, and the button stays off until the form is valid.</td></tr>
-        <tr><td>6 · Recognition rather than recall</td><td>Units sit inside the fields, the review shows every value next to its label, filters show their counts, and folded references say what was added.</td></tr>
-        <tr><td>7 · Flexibility and efficiency</td><td>Search by ID, tap a count to filter, a blank coil ID means automatic, and the date defaults to today. A routine coil is four numbers and two taps.</td></tr>
+        <tr><td>6 · Recognition rather than recall</td><td>Units sit inside the fields, the review shows every value next to its label, the tabs show their counts, and folded references say what was added.</td></tr>
+        <tr><td>7 · Flexibility and efficiency</td><td>Search by ID, Available tab shows only coils still to slit, a blank coil ID means automatic, and the date defaults to today. A routine coil is four numbers and two taps.</td></tr>
         <tr><td>8 · Aesthetic and minimalist design</td><td>Compact rows fit 5–6 coils where cards fit 3. Optional fields are folded away. No duplicate titles and no separate Post step.</td></tr>
         <tr><td>9 · Help users recover from errors</td><td>Messages under the field say what's wrong and how to fix it. The button names the missing field. A duplicate ID gets a plain message, not a database code.</td></tr>
         <tr><td>10 · Help and documentation</td><td>Short helper text where it's needed: blank coil ID, weight in tonnes, and the warning on the review screen. No manual needed.</td></tr>

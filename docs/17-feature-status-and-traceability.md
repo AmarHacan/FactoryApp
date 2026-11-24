@@ -47,6 +47,13 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Receive coil form, review step, calendar, tonnes, field errors | FR-REC-014, FR-REC-015, FR-REC-018–020 | Implemented (partly verified) | `app/(app)/receive-coil.tsx`; validation and formatting unit-tested in `src/features/receiving/services/receiving.test.mjs`. 2026-11-21: the product owner ran Receive → Review → Save on Android (Expo Go SDK 54) after the crash and keyboard fix (docs/25 section 11). Full acceptance list still pending. |
 | One-step Save coil | FR-REC-013, FR-REC-022 | In progress — interim app-side save | Save inserts the entry, then calls `post_receiving_draft()`. Not one transaction; an entry left Not finished can be finished from the register. PROP-006 migration pending approval. See docs/25 section 11. |
 
+## Receiving V2 — DEC-035
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Available / History tabs; operator view behind an access check | FR-REC-016, FR-REC-017, FR-REC-024 | Implemented (not verified) | `app/(app)/receiving.tsx`, `src/lib/access.ts`. Status from `parent_coils.status` (RLS select). Everyone sees both tabs until roles exist. |
+| One-line received date; Save & add next / Save & close | FR-REC-020, FR-REC-023 | Implemented (not verified) | `app/(app)/receive-coil.tsx`; save path unchanged (insert, then `post_receiving_draft()`). Device verification pending. |
+
 ## Big Slitting redesign — DEC-030
 
 | Feature | Requirement IDs | Current status | Evidence / next gate |

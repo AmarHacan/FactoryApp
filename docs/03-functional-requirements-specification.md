@@ -69,13 +69,15 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 | FR-REC-013 | Saving a received coil finishes receiving and makes it available for Big Slitting in the same action, with no separate Post step. Entry, parent coil and receipt movement are created in one transaction (PROP-006). | P0 | DB/E2E |
 | FR-REC-014 | A review screen shows every value, warns that the entry can't be edited or deleted afterwards, and offers Back to edit with values kept. | P0 | UI/E2E |
 | FR-REC-015 | Coil ID is one optional text field, empty by default. Left blank, the database assigns `COIL-` + 12 characters (`system`); typed, the trimmed value is stored (`user`). | P0 | UI/DB |
-| FR-REC-016 | The register shows one compact row per coil (ID, status, date, thickness × width, weight). At least 5 rows fit on a 6-inch phone with no horizontal scrolling. Newest entry date first. | P1 | UI |
-| FR-REC-017 | A count bar (All, Available, In slitting, Used up) shows totals and works as a single-select filter. | P1 | UI |
+| FR-REC-016 | V2: two tabs with counts, **Available** (default: only coils whose parent coil is `available`, sub-line "Received {date}") and **History** (every coil with its status word and dot). One compact row per coil (ID, status or received date, thickness × width, weight). At least 5 rows fit on a 6-inch phone with no horizontal scrolling. Newest entry date first. | P1 | UI |
+| FR-REC-017 | ~~A count bar (All, Available, In slitting, Used up) as a filter.~~ **Replaced in V2** by the Available / History tabs. Counts are register totals and don't change with the search. | P1 | UI |
 | FR-REC-018 | Field errors show as the operator types or leaves a field. The disabled main button names the first missing or invalid field. | P1 | UI |
 | FR-REC-019 | Weight is also displayed in tonnes (3 decimals) while typing and on review. Tonnes are never stored. | P2 | UI |
-| FR-REC-020 | Entry date is chosen from a calendar picker, defaulting to today. | P1 | UI |
+| FR-REC-020 | V2: the received date is one line, "Received Today, 23 Nov · 10:42 · Change", defaulting to today; Change opens a calendar. The time is the save time, shown only (only `entry_date` is stored). | P1 | UI |
 | FR-REC-021 | Tapping a register row opens a read-only history (saved by and when, received into stock when). No edit, delete or post action. | P1 | UI/API |
 | FR-REC-022 | Save is protected against double taps and retries with one idempotency key per attempt. | P0 | DB/E2E |
+| FR-REC-023 | V2: the review offers **Save & add next** (primary) and **Back to edit**, then **Save & close**. Save & add next saves and opens a new form that copies only the optional references entered for the last coil; coil ID, thickness, width and weight are empty and the date is today. Save & close returns to Available with the new coil highlighted. | P1 | UI |
+| FR-REC-024 | V2: a receiving operator sees only Available (a count line instead of the tabs, no History); an admin sees both tabs. Until roles exist everyone sees the admin view, behind one access check (`useAccess().canViewHistory`). | P1 | UI |
 
 Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-receiving-redesign.md](25-raw-coil-receiving-redesign.md).
 

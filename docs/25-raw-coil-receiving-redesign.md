@@ -1,7 +1,7 @@
 # Raw Coil Receiving — Functional Requirements (UI redesign)
 
-**Status:** Approved design by product owner, 2026-11-20. Implemented in the app with an interim two-call save (see section 11); PROP-006 migration pending.
-**Visual reference:** [design/receiving-flow.html](design/receiving-flow.html).
+**Status:** Approved design by product owner, 2026-11-20. Implemented in the app with an interim two-call save (see section 11); PROP-006 migration pending. **V2 (2026-11-23):** Available / History tabs, one-line received date, Save & add next / Save & close, operator view behind an access check; see section 12.
+**Visual reference:** [design/receiving-flow.html](design/receiving-flow.html) (V2).
 **Builds on:** existing FRD IDs FR-REC-005 to FR-REC-012 and NFR-UX-001/002 in [03-functional-requirements-specification.md](03-functional-requirements-specification.md). New IDs below start at FR-REC-013.
 
 ## 1. Product-owner directions (2026-11-20)
@@ -190,3 +190,46 @@ The product owner chose to ship the redesign app-side first and follow with PROP
   - The form keeps the focused field above the keyboard.
   - Receive coil → Review → Save works.
   - The full acceptance list in section 9 is still to be completed.
+
+## 12. V2 (2026-11-23)
+
+Design: `User Flow Design/23-11-2026-V2/receiving-flow.html`, `receiving-frd.md` and `receiving-v2-changes.md` (outside the repo). Owner: "keep process very simple and ui ux minified and simplified; keep Available (the ones which are not used up or in progress) for Receive Raw Material".
+
+### 12.1 Owner directions (2026-11-23)
+
+| Direction (owner wording) | Recorded as |
+|---|---|
+| "keep Available (the ones which are not used up or in progress)" | FR-REC-016, FR-REC-017 |
+| Date as one line, "with time?"; size fields "keep existing"; review as a bottom sheet "no"; "save & close / save & add next" yes; tonnes readout "keep it" | FR-REC-020, FR-REC-023 |
+| "operator can see available only" | FR-REC-024 |
+| "copy over the optional fields only if any entered for previous coil and keep tag id empty, width, thickness, weight empty and required" | FR-REC-023 |
+
+### 12.2 Requirements changed or added
+
+| ID | V2 requirement |
+|---|---|
+| FR-REC-016 | Two tabs with counts: **Available** (default) lists only coils whose parent coil status is `available`, each with "Received {date}". **History** lists every coil with its status dot and word (Available / In slitting / Used up / Not finished) and date. Newest first. |
+| FR-REC-017 | The four-way count bar is replaced by the two tabs. Counts: Available = coils still to slit; History = all coils. Counts don't change with the search text. |
+| FR-REC-020 | The received date is one line: "Received **Today, 23 Nov · 10:42** · Change". Change opens the calendar. The time is the save time, display only; only `entry_date` is stored. A past date shows as "21 Nov 2026" without a time. |
+| FR-REC-023 | Check before saving: top row **Save & add next** (primary) and **Back to edit**; below, full width, **Save & close**. Save & add next saves, shows "{coil ID} saved. Enter the next coil.", and opens a new form with only the optional references that were entered for the last coil ("References (copied from last coil)"). Coil ID, thickness, width and weight are empty (the last three required); the date is today; the cursor is on Coil ID. Save & close saves and returns to Available with the new coil highlighted. Both show "Saving…" and are disabled while saving. |
+| FR-REC-024 | A receiving operator sees only Available: no tab bar and no History; a line "{n} coils available · Newest first" replaces the tabs, and the History hint is hidden. An admin sees both tabs. Until roles exist, everyone sees the admin view. |
+
+### 12.3 Screens and messages
+
+- **Available tab:** hint under the list "Coils in slitting or used up are in History." Empty: "No coils waiting for slitting. Tap Receive new coil to add one."
+- **History tab:** as the V1 All filter. An entry whose posting failed (Not finished) appears only here; its history sheet still offers **Finish**.
+- **After saving:** Save & close lands on Available with the highlight. If posting failed, it lands on History with the Not finished toast, because that coil isn't Available.
+- **Discard prompt:** after Save & add next, the copied references don't count as typed, so closing an untouched next form doesn't ask "Discard this coil?".
+
+### 12.4 Implementation (V2)
+
+| Part | Requirements | Where |
+|---|---|---|
+| Available / History tabs, counts, operator view | FR-REC-016, FR-REC-017, FR-REC-024 | `app/(app)/receiving.tsx`, using the shared `CountBar` from `src/features/slitting/ui.tsx` |
+| Access check (roles step 1) | FR-REC-024 | `src/lib/access.ts`: `useAccess().canViewHistory('receiving')`, true for everyone until roles exist. UI hiding is not authorization; RLS stays the authority. |
+| Received date line with time | FR-REC-020 | `app/(app)/receive-coil.tsx` |
+| Save & add next / Save & close | FR-REC-023 | `app/(app)/receive-coil.tsx`. One save at a time (the existing submit guard and idempotent posting are unchanged). |
+
+No database change. PROP-006 (single-transaction save) is still separate.
+
+**Verification:** typecheck, lint and unit tests (32/32) pass locally. Not yet verified on a device.

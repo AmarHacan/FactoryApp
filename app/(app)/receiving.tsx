@@ -5,17 +5,21 @@ import { FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Modal, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFinishReceiving, useReceivingHistory, useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
-import type { ReceivingCoilStatus, ReceivingRegisterEntry } from '@/src/features/receiving/models/receiving-draft';
+import type { ReceivingRegisterEntry } from '@/src/features/receiving/models/receiving-draft';
 import { receivingColors as c, receivingStatusDisplay } from '@/src/features/receiving/receiving-colors';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
 import { formatDateTime, formatDecimal, formatLongDate, formatShortDate, kgToTonnes } from '@/src/features/receiving/services/receiving-format';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
+import { CountBar } from '@/src/features/slitting/ui';
+import { useAccess } from '@/src/lib/access';
 
-type Filter = 'all' | Exclude<ReceivingCoilStatus, 'unposted'>;
-const filters: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' }, { key: 'available', label: 'Available' },
-  { key: 'reserved', label: 'In slitting' }, { key: 'consumed', label: 'Used up' },
-];
+/**
+ * Receiving V2 (docs/25 section 12): two tabs.
+ * - Available (default, FR-REC-016): only coils whose parent coil is `available` (not in slitting, not used up).
+ * - History (FR-REC-016/017): every coil with its status. An entry whose posting failed (Not finished) is here.
+ * Operators without History access (FR-REC-024) see only Available, with a count line instead of the tabs.
+ */
+type Tab = 'available' | 'history';
 const mono = Platform.select({ android: 'monospace', ios: 'Menlo' });
 
 export default function ReceivingScreen() {
@@ -25,9 +29,11 @@ export default function ReceivingScreen() {
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
   const register = useReceivingRegister(service);
   const finish = useFinishReceiving(service);
+  const showHistory = useAccess().canViewHistory('receiving');
 
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [tabChoice, setTab] = useState<Tab>('available');
+  const tab: Tab = showHistory ? tabChoice : 'available';
   const [selected, setSelected] = useState<ReceivingRegisterEntry | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
@@ -36,7 +42,8 @@ export default function ReceivingScreen() {
   useEffect(() => {
     if (!params.savedId || !params.notice) return;
     setHighlightId(params.savedId);
-    setFilter('all');
+    // A finished coil is Available; one that isn't finished yet is only in History.
+    setTab(params.notice === 'saved' ? 'available' : 'history');
     setSearch('');
     setToast(params.notice === 'saved'
       ? { message: `${params.savedCoil} saved. It's ready for Big Slitting.`, tone: 'success' }
@@ -51,15 +58,12 @@ export default function ReceivingScreen() {
   }, [highlightId]);
 
   const entries = useMemo(() => register.data ?? [], [register.data]);
-  const counts = useMemo(() => {
-    const result: Record<Filter, number> = { all: entries.length, available: 0, reserved: 0, consumed: 0 };
-    for (const entry of entries) if (entry.status !== 'unposted') result[entry.status] += 1;
-    return result;
-  }, [entries]);
+  // Counts are register totals and don't change with the search text (FR-REC-017).
+  const availableCount = useMemo(() => entries.filter((entry) => entry.status === 'available').length, [entries]);
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return entries.filter((entry) => (filter === 'all' || entry.status === filter) && (!term || entry.coilId.toLowerCase().includes(term)));
-  }, [entries, filter, search]);
+    return entries.filter((entry) => (tab === 'history' || entry.status === 'available') && (!term || entry.coilId.toLowerCase().includes(term)));
+  }, [entries, tab, search]);
 
   const header = (
     <View style={s.headerBlock}>
@@ -67,19 +71,17 @@ export default function ReceivingScreen() {
         Receive new coil
       </Button>
       <Searchbar placeholder="Search coil ID" value={search} onChangeText={setSearch} style={s.search} inputStyle={s.searchInput} autoCapitalize="characters" />
-      <View style={s.countBar} accessibilityRole="tablist" accessibilityLabel="Filter by status">
-        {filters.map(({ key, label }, index) => {
-          const on = filter === key;
-          return (
-            <Pressable key={key} onPress={() => setFilter(key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-              accessibilityLabel={`${label}, ${register.isLoading ? 'loading' : counts[key]}`}
-              style={[s.count, index > 0 ? s.countDivider : null, on ? s.countOn : null]}>
-              <Text style={[s.countNum, on ? s.onTonal : null]}>{register.isLoading ? '–' : counts[key]}</Text>
-              <Text style={[s.countLabel, on ? s.onTonal : null]}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {showHistory ? (
+        <CountBar<Tab> loading={register.isLoading} selected={tab} onSelect={setTab} items={[
+          { key: 'available', label: 'Available', count: availableCount },
+          { key: 'history', label: 'History', count: entries.length },
+        ]} />
+      ) : (
+        <View style={s.countLine}>
+          <Text style={s.countLineText}><Text style={s.countLineNum}>{register.isLoading ? '–' : availableCount}</Text> coil{availableCount === 1 ? '' : 's'} available</Text>
+          <Text style={s.subText}>Newest first</Text>
+        </View>
+      )}
       <View style={[s.tableTop, s.grid, s.th]}>
         <Text style={[s.thText, s.colMain]}>Coil ID · status</Text>
         <Text style={[s.thText, s.colSize]}>T × W mm</Text>
@@ -100,7 +102,8 @@ export default function ReceivingScreen() {
     <View style={[s.tableBody, s.message]}>
       <Text style={s.messageText}>{entries.length === 0
         ? 'No coils received yet. Tap Receive new coil to add the first one.'
-        : 'No coils match. Clear the search or pick another filter.'}</Text>
+        : search.trim() ? 'No coils match. Clear the search.'
+        : 'No coils waiting for slitting. Tap Receive new coil to add one.'}</Text>
     </View>
   );
 
@@ -115,12 +118,14 @@ export default function ReceivingScreen() {
         keyExtractor={(entry) => entry.id}
         ListHeaderComponent={header}
         ListEmptyComponent={emptyState}
+        ListFooterComponent={showHistory && tab === 'available' && shown.length > 0
+          ? <Text style={s.hint}>Coils in slitting or used up are in History.</Text> : null}
         contentContainerStyle={s.content}
         keyboardShouldPersistTaps="handled"
         refreshing={register.isRefetching}
         onRefresh={() => void register.refetch()}
         renderItem={({ item, index }) => (
-          <RegisterRow entry={item} highlighted={item.id === highlightId} last={index === shown.length - 1} onPress={() => setSelected(item)} />
+          <RegisterRow entry={item} compact={tab === 'available'} highlighted={item.id === highlightId} last={index === shown.length - 1} onPress={() => setSelected(item)} />
         )}
       />
       <Portal>
@@ -139,7 +144,9 @@ export default function ReceivingScreen() {
   );
 }
 
-function RegisterRow({ entry, highlighted, last, onPress }: { entry: ReceivingRegisterEntry; highlighted: boolean; last: boolean; onPress: () => void }) {
+function RegisterRow({ entry, compact, highlighted, last, onPress }: {
+  entry: ReceivingRegisterEntry; compact: boolean; highlighted: boolean; last: boolean; onPress: () => void;
+}) {
   const status = receivingStatusDisplay[entry.status];
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
@@ -150,7 +157,8 @@ function RegisterRow({ entry, highlighted, last, onPress }: { entry: ReceivingRe
         <Text style={s.id} numberOfLines={1}>{entry.coilId}</Text>
         <View style={s.sub}>
           <View style={[s.dot, { backgroundColor: status.dot }]} />
-          <Text style={s.subText} numberOfLines={1}>{status.label} · {formatShortDate(entry.entryDate)}</Text>
+          {/* Available rows are all Available, so they say only when the coil was received (FR-REC-016). */}
+          <Text style={s.subText} numberOfLines={1}>{compact ? `Received ${formatShortDate(entry.entryDate)}` : `${status.label} · ${formatShortDate(entry.entryDate)}`}</Text>
         </View>
       </View>
       <Text style={[s.nv, s.colSize]} numberOfLines={1}>{formatDecimal(entry.thicknessMm)} × {formatDecimal(entry.widthMm, false)}</Text>
@@ -223,13 +231,10 @@ const s = StyleSheet.create({
   btnLabel: { fontSize: 15, fontWeight: '600' },
   search: { backgroundColor: c.surface, borderColor: c.line, borderWidth: 1, elevation: 0, height: 44 },
   searchInput: { fontSize: 14, minHeight: 0 },
-  countBar: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, flexDirection: 'row', overflow: 'hidden' },
-  count: { alignItems: 'center', flex: 1, justifyContent: 'center', minHeight: 48, paddingHorizontal: 2, paddingVertical: 4 },
-  countDivider: { borderLeftColor: c.soft, borderLeftWidth: 1 },
-  countOn: { backgroundColor: c.tonal },
-  countNum: { color: c.fg, fontSize: 16, fontVariant: ['tabular-nums'], fontWeight: '700' },
-  countLabel: { color: c.muted, fontSize: 11, textAlign: 'center' },
-  onTonal: { color: c.onTonal },
+  countLine: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
+  countLineText: { color: c.body, fontSize: 14 },
+  countLineNum: { color: c.fg, fontWeight: '700' },
+  hint: { color: c.muted, fontSize: 12.5, marginTop: 10, textAlign: 'center' },
   grid: { alignItems: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 10 },
   colMain: { flex: 1, minWidth: 0 },
   colSize: { textAlign: 'right', width: 84 },
