@@ -62,6 +62,11 @@ This log records decisions that constrain product behavior or architecture. Do n
 <br>• Only weight is validated. Child widths may total more than the parent width; the width bar is information only (FR-SLT-023, FR-SLT-022 withdrawn). PROP-008 migration approved.
 <br>• Tabs: **Available coils** (the work list; replaces New slitting and Choose parent) and **History** (every operation with its slit coils, always open).
 <br>• The review shows the parent's size and weight, kg left with %, and the reason for the status; no mm totals. | Confirmed | Product owner, 2026-11-23: "validation and check only on weight; width mm can be greater as sum of all childs"; "keep the visibility bar just remove that validation only"; "yes approved" (migration); "All → Available Coils; merge in progress and complete as History"; "review it seems wrong". |
+| DEC-035 | Receiving V2 (docs/25 section 12):
+<br>• Two tabs: **Available** (default, only coils not in slitting and not used up) and **History** (all coils with status), replacing the four-way count bar.
+<br>• The received date is one line with the save time shown; only the date is stored.
+<br>• The review offers **Save & add next** (copies only the optional references entered for the last coil) and **Save & close**.
+<br>• Operators will see Available only; until roles exist everyone sees both tabs, behind one access check. | Confirmed | Product owner, 2026-11-23: "keep process very simple and ui ux minified and simplified; keep Available (the ones which are not used up or in progress)"; "operator can see available only"; "save & close / save & add next"; "copy over the optional fields only if any entered for previous coil and keep tag id empty, width, thickness, weight empty and required". |
 | DEC-033 | Big Slitting tolerance:
 <br>• An operation auto-completes when the weight left is at most 1% of the parent (shortfall only), adding an automatic Tolerance waste record.
 <br>• The tolerance is admin-adjustable. Until roles exist, it is fixed in a database settings table that no app user can write, shown read-only, and changed only by a reviewed migration.

@@ -1,14 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Appbar, Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput as NativeTextInput } from 'react-native';
+import { Appbar, Button, Dialog, HelperText, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
 import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReceiveCoil } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
-import { formatDecimal, formatLongDate, fromIsoDate, kgToTonnes, toIsoDate } from '@/src/features/receiving/services/receiving-format';
+import { formatDecimal, formatLongDate, formatShortDate, fromIsoDate, kgToTonnes, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { firstProblemLabel, validateReceivingFields, type ReceivingField } from '@/src/features/receiving/services/receiving-validation';
 import { DuplicateCoilIdError, ReceivingPostError, ReceivingService } from '@/src/features/receiving/services/receiving.service';
 
@@ -22,11 +22,18 @@ const emptyForm = (): Form => ({
   coilId: '', thicknessMm: '', widthMm: '', weightKg: '', entryDate: toIsoDate(new Date()),
   source: '', biltyNumber: '', certificationReference: '',
 });
-const referenceLabels: [keyof Form, string, string][] = [
+type ReferenceKey = 'source' | 'biltyNumber' | 'certificationReference';
+const referenceLabels: [ReferenceKey, string, string][] = [
   ['source', 'Source', 'Source'],
   ['biltyNumber', 'Bilty / delivery document no.', 'Bilty no.'],
   ['certificationReference', 'Coil certificate reference', 'Certificate'],
 ];
+/** Save & add next (FR-REC-023): a fresh form that keeps only the optional references entered for the last coil. */
+const nextForm = (last: Form): Form => ({
+  ...emptyForm(),
+  source: last.source.trim(), biltyNumber: last.biltyNumber.trim(), certificationReference: last.certificationReference.trim(),
+});
+const clockTime = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 
 export default function ReceiveCoilScreen() {
   const router = useRouter();
@@ -36,6 +43,18 @@ export default function ReceiveCoilScreen() {
   const submitting = useRef(false);
 
   const [form, setForm] = useState<Form>(emptyForm);
+  // The form the operator started from: empty, or the references copied by Save & add next.
+  const [baseForm, setBaseForm] = useState<Form>(emptyForm);
+  const [copiedRefs, setCopiedRefs] = useState(false);
+  const [savingMode, setSavingMode] = useState<'next' | 'close' | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const coilIdInput = useRef<NativeTextInput>(null);
+  // The received time shown is the save time (FR-REC-020), so it follows the clock.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 15000);
+    return () => clearInterval(timer);
+  }, []);
   const [touched, setTouched] = useState<Partial<Record<ReceivingField, boolean>>>({});
   const [step, setStep] = useState<'form' | 'review'>('form');
   const [refsOpen, setRefsOpen] = useState(false);
@@ -47,8 +66,11 @@ export default function ReceiveCoilScreen() {
   const errors = useMemo(() => validateReceivingFields(form), [form]);
   const problem = coilIdTaken ? 'Fix coil ID to continue' : firstProblemLabel(form, errors);
   const tonnes = kgToTonnes(form.weightKg);
-  const today = toIsoDate(new Date());
-  const dirty = JSON.stringify({ ...form, entryDate: '' }) !== JSON.stringify({ ...emptyForm(), entryDate: '' }) || form.entryDate !== today;
+  const today = toIsoDate(now);
+  const dirty = JSON.stringify({ ...form, entryDate: '' }) !== JSON.stringify({ ...baseForm, entryDate: '' }) || form.entryDate !== today;
+  const receivedText = form.entryDate === today
+    ? `Today, ${formatShortDate(today)} · ${clockTime(now)}`
+    : formatLongDate(form.entryDate);
   const addedRefs = referenceLabels.filter(([key]) => form[key].trim()).map(([, , short]) => short);
 
   const set = (key: keyof Form) => (value: string) => {
@@ -59,11 +81,12 @@ export default function ReceiveCoilScreen() {
   // Errors appear once the field was left, or immediately when a typed value is invalid (FR-REC-018).
   const shownError = (field: ReceivingField) => (touched[field] || form[field].trim() ? errors[field] : undefined);
 
-  const reset = useCallback(() => {
-    setForm(emptyForm()); setTouched({}); setStep('form'); setRefsOpen(false);
+  const reset = useCallback((start: Form = emptyForm()) => {
+    const copied = referenceLabels.some(([key]) => start[key]);
+    setForm(start); setBaseForm(start); setCopiedRefs(copied); setTouched({}); setStep('form'); setRefsOpen(copied);
     setCoilIdTaken(false); setSaveError(null); setConfirmDiscard(false);
   }, []);
-  const leave = useCallback(() => { reset(); router.navigate('/receiving'); }, [reset, router]);
+  const leave = useCallback(() => { reset(); setToast(null); router.navigate('/receiving'); }, [reset, router]);
   const requestClose = useCallback(() => {
     if (step === 'review') { setStep('form'); setSaveError(null); return; }
     if (dirty) setConfirmDiscard(true); else leave();
@@ -86,9 +109,10 @@ export default function ReceiveCoilScreen() {
     } catch { /* checked again on save */ }
   }
 
-  async function save() {
+  async function save(mode: 'next' | 'close') {
     if (submitting.current) return;
     submitting.current = true;
+    setSavingMode(mode);
     setSaveError(null);
     try {
       const result = await mutation.mutateAsync({
@@ -96,8 +120,14 @@ export default function ReceiveCoilScreen() {
         entryDate: form.entryDate, source: form.source.trim() || null, biltyNumber: form.biltyNumber.trim() || null,
         certificationReference: form.certificationReference.trim() || null,
       });
-      reset();
-      router.navigate({ pathname: '/receiving', params: { savedId: result.draft.id, savedCoil: result.draft.coilId, notice: 'saved' } });
+      if (mode === 'next') {
+        reset(nextForm(form));
+        setToast(`${result.draft.coilId} saved. Enter the next coil.`);
+        setTimeout(() => coilIdInput.current?.focus(), 300);
+      } else {
+        reset();
+        router.navigate({ pathname: '/receiving', params: { savedId: result.draft.id, savedCoil: result.draft.coilId, notice: 'saved' } });
+      }
     } catch (error) {
       if (error instanceof DuplicateCoilIdError) { setCoilIdTaken(true); setStep('form'); }
       else if (error instanceof ReceivingPostError) {
@@ -106,6 +136,7 @@ export default function ReceiveCoilScreen() {
       } else setSaveError("Couldn't save. Check your connection and try again.");
     } finally {
       submitting.current = false;
+      setSavingMode(null);
     }
   }
 
@@ -123,7 +154,7 @@ export default function ReceiveCoilScreen() {
   const summary: [string, string][] = [
     ['Thickness', `${formatDecimal(form.thicknessMm, false)} mm`],
     ['Width', `${formatDecimal(form.widthMm, false)} mm`],
-    ['Entry date', formatLongDate(form.entryDate)],
+    ['Received', formatLongDate(form.entryDate)],
     ...referenceLabels.filter(([key]) => form[key].trim()).map(([key, , short]) => [short, form[key].trim()] as [string, string]),
   ];
 
@@ -142,7 +173,7 @@ export default function ReceiveCoilScreen() {
         {step === 'form' ? (
           <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
             <View style={s.field}>
-              <TextInput mode="outlined" label="Coil ID" placeholder="Enter tag ID" value={form.coilId}
+              <TextInput ref={coilIdInput} mode="outlined" label="Coil ID" placeholder="Enter tag ID" value={form.coilId}
                 onChangeText={set('coilId')} onBlur={() => void checkCoilId()} autoCapitalize="characters" autoCorrect={false}
                 error={coilIdTaken} style={[s.input, s.mono]} accessibilityLabel="Coil ID" />
               <HelperText type={coilIdTaken ? 'error' : 'info'}>
@@ -157,20 +188,17 @@ export default function ReceiveCoilScreen() {
             </View>
             {unitField('weightKg', 'Coil weight *', 'kg')}
 
-            <View style={s.field}>
-              <Pressable onPress={() => setDateOpen(true)} accessibilityRole="button" accessibilityLabel={`Entry date, ${formatLongDate(form.entryDate)}. Change`}>
-                <View pointerEvents="none">
-                  <TextInput mode="outlined" label="Entry date *" value={formatLongDate(form.entryDate)} editable={false}
-                    right={<TextInput.Icon icon="calendar-month-outline" color={c.primary} />} style={s.input} />
-                </View>
-              </Pressable>
-              <HelperText type="info">{form.entryDate === today ? 'Today' : 'Pick the date the coil arrived.'}</HelperText>
-            </View>
+            {/* FR-REC-020: one line. The time is the save time, shown for information; only the date is stored. */}
+            <Pressable onPress={() => setDateOpen(true)} accessibilityRole="button" style={s.received}
+              accessibilityLabel={`Received ${receivedText}. Change the date`}>
+              <Text style={s.receivedText}>Received <Text style={s.receivedValue}>{receivedText}</Text></Text>
+              <Text style={s.change}>Change</Text>
+            </Pressable>
 
             <Pressable onPress={() => setRefsOpen((open) => !open)} accessibilityRole="button" accessibilityState={{ expanded: refsOpen }}
               style={[s.refs, refsOpen || addedRefs.length ? s.refsSolid : null]}>
               <View style={s.flex}>
-                <Text style={s.refsTitle}>{refsOpen || addedRefs.length ? 'References (optional)' : 'Add references (optional)'}</Text>
+                <Text style={s.refsTitle}>{copiedRefs ? 'References (copied from last coil)' : refsOpen || addedRefs.length ? 'References (optional)' : 'Add references (optional)'}</Text>
                 <Text style={s.refsSub}>{addedRefs.length ? `Added: ${addedRefs.join(', ')}` : 'Source · Bilty no. · Certificate'}</Text>
               </View>
               <MaterialCommunityIcons name={refsOpen ? 'chevron-up' : 'chevron-down'} size={22} color={c.primary} />
@@ -212,12 +240,19 @@ export default function ReceiveCoilScreen() {
             </Button>
           ) : (
             <>
-              <Button mode="contained" icon="check" loading={mutation.isPending} disabled={mutation.isPending}
-                onPress={() => void save()} contentStyle={s.btn} labelStyle={s.btnLabel} style={s.btnShape}>
-                {mutation.isPending ? 'Saving…' : 'Save coil'}
+              {/* FR-REC-023: Save & add next (primary) and Back to edit, then Save & close full width. */}
+              <View style={s.two}>
+                <Button mode="contained" loading={savingMode === 'next'} disabled={savingMode !== null}
+                  onPress={() => void save('next')} contentStyle={s.btn} labelStyle={s.btnLabel} style={[s.btnShape, s.flex]}>
+                  {savingMode === 'next' ? 'Saving…' : 'Save & add next'}
+                </Button>
+                <Button mode="outlined" disabled={savingMode !== null} onPress={() => { setStep('form'); setSaveError(null); }}
+                  contentStyle={s.btn} style={[s.btnShape, s.flex]}>Back to edit</Button>
+              </View>
+              <Button mode="contained-tonal" loading={savingMode === 'close'} disabled={savingMode !== null}
+                onPress={() => void save('close')} contentStyle={s.btnSecondary} labelStyle={s.btnLabel} style={s.btnShape}>
+                {savingMode === 'close' ? 'Saving…' : 'Save & close'}
               </Button>
-              <Button mode="outlined" disabled={mutation.isPending} onPress={() => { setStep('form'); setSaveError(null); }}
-                contentStyle={s.btnSecondary} style={s.btnShape}>Back to edit</Button>
             </>
           )}
         </View>
@@ -236,6 +271,8 @@ export default function ReceiveCoilScreen() {
             <Button textColor={c.err} onPress={leave}>Discard</Button>
           </Dialog.Actions>
         </Dialog>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={3500}
+          style={s.toast} wrapperStyle={{ bottom: insets.bottom + 80 }}>{toast ?? ''}</Snackbar>
       </Portal>
     </View>
   );
@@ -284,4 +321,9 @@ const s = StyleSheet.create({
   btn: { minHeight: 52 },
   btnSecondary: { minHeight: 44 },
   btnLabel: { fontSize: 15, fontWeight: '600' },
+  received: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.line, borderRadius: 8, borderWidth: 1, flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, minHeight: 48, paddingHorizontal: 12 },
+  receivedText: { color: c.muted, flexShrink: 1, fontSize: 14 },
+  receivedValue: { color: c.fg, fontWeight: '600' },
+  change: { color: c.primary, fontSize: 14, fontWeight: '600', marginLeft: 12 },
+  toast: { backgroundColor: c.ok },
 });
