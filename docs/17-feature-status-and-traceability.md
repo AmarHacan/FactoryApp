@@ -68,15 +68,17 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
 | Base rules (one operation per parent, ID uniqueness, weight ceiling, immutability, idempotency, ledger) | FR-SLT-001–008 | Implemented (CI-verified) | Defined in FRD §6.1. Enforced by `add_big_slitting_children` and triggers; `supabase/tests/big_slitting.test.sql`. |
-| Weight-only validation; informational width bar | FR-SLT-014, FR-SLT-023 (FR-SLT-022 withdrawn) | Implemented (CI-verified, not yet applied remotely) | Migration `20261123170000_big_slitting_width_not_validated.sql`; `supabase/tests/big_slitting_v2.test.sql` passed in CI. App: `slitting-math.ts`, `ui.tsx`. Needs the migrations workflow run. |
+| Weight-only validation; informational width bar | FR-SLT-014, FR-SLT-023 (FR-SLT-022 withdrawn) | Implemented (CI-verified, applied to the remote project 2026-11-24) | Migration `20261123170000_big_slitting_width_not_validated.sql`; `supabase/tests/big_slitting_v2.test.sql` passed in CI. App: `slitting-math.ts`, `ui.tsx`. Device verification pending. |
 | Available coils / History tabs; grouped history; review fixes | FR-SLT-009, 010, 017, 024 | Implemented (not verified) | `app/(app)/big-slitting.tsx`, `slitting-record.tsx`. Device verification pending. |
-| 1% tolerance and automatic tolerance waste; admin setting | FR-SLT-015 (tolerance), 025, 026 | Not started | PROP-009, next PR. |
+| 1% tolerance and automatic tolerance waste; read-only setting | FR-SLT-015 (tolerance), 016, 017, 025, 026 | Database implemented (not yet applied remotely); app in the next PR | Migration `20261124170000_big_slitting_tolerance.sql` (PROP-009, needs approval to apply); `supabase/tests/big_slitting_tolerance.test.sql`. The app screens follow in a separate PR, merged after the migration is applied. |
+| Complete within tolerance on reopen | FR-SLT-027 | Database implemented (not yet applied remotely); app in the next PR | `complete_big_slitting_operation()` (same grant); pgTAP section 6. |
+| Unique waste IDs; completion final; % kept per operation | FR-SLT-028, FR-SLT-029 | Database implemented (not yet applied remotely) | Unique index `big_slitting_children_code_ci_uidx`, trigger `big_slitting_operations_completion_final`, column `completion_tolerance_pct`; pgTAP sections 3, 4 and 7. |
 
 ## Acid pickling / washing — DEC-031
 
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
-| Washing schema, functions, RLS, immutability, ledger | FR-WSH-004–006, 011, 012 | Implemented (CI-verified, not yet applied remotely) | `supabase/migrations/20261121170000_acid_pickling_washing.sql`; `supabase/tests/washing.test.sql` (20 assertions) passed in the Supabase migrations CI on a clean database. The remote project still needs the migrations workflow run (preview, then apply). |
+| Washing schema, functions, RLS, immutability, ledger | FR-WSH-004–006, 011, 012 | Implemented (CI-verified, applied to the remote project) | `supabase/migrations/20261121170000_acid_pickling_washing.sql`; `supabase/tests/washing.test.sql` (20 assertions) passed in the Supabase migrations CI on a clean database, then applied through the migrations workflow. |
 | Washes list, start, wash screen, weigh and review | FR-WSH-001–003, 007–011 | Implemented (not verified) | `app/(app)/washing*.tsx` → `start_washing` / `save_washing_weights`; rules unit-tested in `src/features/washing/washing.test.mjs`. Device verification needs the migration applied. |
 
 ## Important limitation

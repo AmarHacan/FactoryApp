@@ -50,7 +50,7 @@ This log records decisions that constrain product behavior or architecture. Do n
 | PROP-004 | Support QC hold/release/reject; partial acceptance only through controlled batch splitting. | Proposed | Preserves quantity traceability. |
 | PROP-005 | Operators record production; authorized managers approve/post critical transactions. | Proposed | Supports separation of duties, subject to factory approval. |
 | PROP-008 | Replace `add_big_slitting_children` without the total-width ceiling (FR-SLT-023). | Approved 2026-11-23 (DEC-032) | Migration `20261123170000_big_slitting_width_not_validated.sql` with pgTAP tests. Applied through the migrations workflow. |
-| PROP-009 | Big Slitting tolerance: a settings row (no client writes), waste without width plus an `is_tolerance_waste` flag, and `add_big_slitting_children` completing within the tolerance and inserting the tolerance waste row. | Proposed | DEC-033. Needs product-owner approval to apply. |
+| PROP-009 | Big Slitting tolerance: a settings row (no client writes), waste without width plus an `is_tolerance_waste` flag, unique waste IDs, the tolerance % kept on each completed operation, `add_big_slitting_children` completing within the tolerance and inserting the tolerance waste row, and `complete_big_slitting_operation` completing a coil already within the tolerance. | Proposed | DEC-033, DEC-034. Needs product-owner approval to apply. |
 | PROP-007 | Washing schema: `washing_runs`, `washing_run_coils`, `start_washing()`, `save_washing_weights()`, and a `washing` movement type in `coil_movements`. | Approved 2026-11-21 (DEC-031) | Migration `20261121170000_acid_pickling_washing.sql` with pgTAP tests. Applied through the migrations workflow (preview, then apply). |
 | PROP-006 | Add one `security definer` function that inserts a receiving entry and posts it as a parent coil in one transaction with an idempotency key; Save coil calls only that function. | Proposed | Removes the interim two-call save (DEC-029) and fully meets FR-REC-013/FR-REC-022. Applying the migration needs product-owner approval. See docs/25 section 7. |
 
@@ -71,6 +71,13 @@ This log records decisions that constrain product behavior or architecture. Do n
 <br>• An operation auto-completes when the weight left is at most 1% of the parent (shortfall only), adding an automatic Tolerance waste record.
 <br>• The tolerance is admin-adjustable. Until roles exist, it is fixed in a database settings table that no app user can write, shown read-only, and changed only by a reviewed migration.
 <br>• Shipped separately from V2 (PROP-009). | Confirmed | Product owner, 2026-11-23: "1% can be set as threshold for error/waste"; only less; auto-complete; automatic waste record; admin adjustable. Interim storage and shipping order chosen 2026-11-23. |
+| DEC-034 | Big Slitting tolerance details (docs/26, FR-SLT-015, 025–029):
+<br>• Within tolerance means weight left × 100 ≤ parent weight × tolerance %, compared exactly; a save at or under the tolerance always completes.
+<br>• No manual waste record: the database adds the Tolerance waste record (next free `{parent}-W{n}`).
+<br>• An in-progress coil already within the tolerance shows **Complete {parent}** when opened, with a "can't be undone" confirmation. This narrows DEC-030's "no Complete button" to this one case.
+<br>• Waste IDs are unique like coil IDs.
+<br>• Completion can never be undone; a tolerance change never touches completed operations, and each keeps the % it completed under.
+<br>• Until roles exist, the % is fixed in the database and read-only in the app (confirms DEC-033). | Confirmed | Product owner, 2026-11-24: "consider under 1 % as auto complete"; exact comparison "yes"; "no manual waste record required for within tolerance completion logic and can give option to complete for within tolerance % on reopen"; "once completed cannot be reverted"; keep % per operation "yes"; unique waste IDs "recommended"; interim setting "yes". |
 | DEC-031 | Acid pickling / washing (docs/27):
 <br>• Coils keep their IDs.
 <br>• One wash = one tank load of one or more coils, with one start time and one reference.

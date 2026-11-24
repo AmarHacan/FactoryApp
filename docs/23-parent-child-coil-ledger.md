@@ -75,3 +75,17 @@ The first workflow deploy found that the remote `supabase_migrations.schema_migr
 - `20261114024905_remove_duplicate_parent_operation_index` was applied remotely without a file. It is now captured in `supabase/migrations/` with the exact statement from the remote history (`drop index if exists public.big_slitting_operations_parent_coil_uidx`). That index name is not created by any repository migration, which shows the remote schema may have drifted. The workflow's `supabase db diff --linked` step checks this before any history repair.
 
 The history repair touches only `supabase_migrations.schema_migrations` and needs product-owner approval before it runs.
+
+## Big Slitting tolerance extension (2026-11-24, DEC-033, DEC-034, PROP-009)
+
+Migration `20261124170000_big_slitting_tolerance.sql`:
+
+- **`big_slitting_settings`**: one row (`id = true`), `tolerance_pct numeric(6,3)` default 1, 0–100. Signed-in users can read it; no app user can write it (DEC-033).
+- **`big_slitting_children.is_tolerance_waste`** (default false). `width_mm` is now nullable, but only for tolerance waste: the check `big_slitting_children_width_rule` requires tolerance waste to be `waste` with no width, and every other record to have a width. The immutability trigger also covers the new flag.
+- **Unique waste IDs (FR-SLT-028)**: `big_slitting_children_code_ci_uidx` makes every child code (coil and waste) unique, ignoring case. The migration stops with a list if saved IDs already repeat, because saved records can't be changed. `add_big_slitting_children()` checks waste IDs against receiving entries, parent coils and child records, and `post_receiving_draft()` checks receiving IDs against waste IDs too.
+- **`big_slitting_operations.completion_tolerance_pct`**: the % an operation completed under (FR-SLT-029). Operations already completed are set to 0, because they completed at exactly 0 kg. A trigger refuses to reopen a completed operation or change its completion fields.
+- **Completion within the tolerance (FR-SLT-015, 025)**: `add_big_slitting_children()` completes when the weight left is 0, or above 0 with weight left × 100 ≤ parent weight × tolerance %. The rest becomes one Tolerance waste record with the next free `{parent}-W{n}` ID (highest number + 1, skipping IDs used anywhere) and a matching `slitting_consumption` movement, so consumption movements add up to the parent weight. A retry with the same idempotency key returns the operation, even after it completed.
+- **`complete_big_slitting_operation()` (FR-SLT-027)**: completes an operation already within the tolerance, adding the Tolerance waste record. It refuses more than the tolerance, and does nothing if the operation is already completed. It keeps its existing signature and its `authenticated` grant.
+- Internal helpers `big_slitting_next_waste_code()` and `big_slitting_complete_with_tolerance()` have no grant for app users.
+
+Tests: `supabase/tests/big_slitting_tolerance.test.sql`.
