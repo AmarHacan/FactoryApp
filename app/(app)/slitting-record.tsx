@@ -6,13 +6,13 @@ import { ActivityIndicator, Appbar, Button, Dialog, HelperText, Portal, Text, Te
 import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatLongDate, fromIsoDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
-import { useSaveSlittingRecords, useSlittingContext } from '@/src/features/slitting/hooks';
+import { useCompleteWithinTolerance, useSaveSlittingRecords, useSlittingContext, useSlittingTolerance } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import {
-  computeBalance, firstSlittingProblem, formatMilli, suggestChildCode, toMilli, validateLines,
-  type LineErrors, type SlittingLine, type SlittingLineType,
+  completionOutcome, computeBalance, firstSlittingProblem, formatMilli, formatPctMilli, leftPercent, pctToMilli, suggestChildCode,
+  toleranceKgMilli, toMilli, validateLines, type LineErrors, type SlittingLine, type SlittingLineType,
 } from '@/src/features/slitting/slitting-math';
-import { BalancePanel, flowStyles as f, mono, slittingColors as c } from '@/src/features/slitting/ui';
+import { BalancePanel, CompleteToleranceDialog, flowStyles as f, mono, slittingColors as c } from '@/src/features/slitting/ui';
 
 registerTranslation('en', en);
 
@@ -34,7 +34,11 @@ export default function RecordOutputsScreen() {
   const repository = useMemo(() => new SlittingRepository(), []);
   const context = useSlittingContext(repository, parentId);
   const save = useSaveSlittingRecords(repository);
+  const tolerance = useSlittingTolerance(repository);
+  const complete = useCompleteWithinTolerance(repository);
   const submitting = useRef(false);
+  const [confirmComplete, setConfirmComplete] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
 
   const [lines, setLines] = useState<Line[]>([]);
   const [step, setStep] = useState<Step>('form');
@@ -149,7 +153,13 @@ export default function RecordOutputsScreen() {
   async function goToReview() {
     setChecking(true);
     try {
-      const ok = await checkCodes(lines.filter((line) => line.type === 'coil').map((line) => line.childCode));
+      // The review must describe what the database will do, so it needs the tolerance (FR-SLT-017).
+      if (tolerance.data === undefined && (await tolerance.refetch()).data === undefined) {
+        setConflict("Couldn't load the tolerance. Check your connection and try again.");
+        return;
+      }
+      // Coil and waste IDs are both unique (FR-SLT-005, FR-SLT-028).
+      const ok = await checkCodes(lines.map((line) => line.childCode));
       if (!ok) return;
       setAttemptKey(uuid());
       setSaveError(null);
@@ -180,7 +190,7 @@ export default function RecordOutputsScreen() {
       router.navigate({ pathname: '/big-slitting-operation', params: { id: operationId, saved: String(count) } });
     } catch (error) {
       const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
-      const duplicateCode = /Coil ID already exists:\s*(.+)$/i.exec(message)?.[1]?.trim().toLowerCase();
+      const duplicateCode = /(?:Coil|Child) ID already exists:\s*(.+)$/i.exec(message)?.[1]?.trim().toLowerCase();
       if (duplicateCode) {
         setTakenInDb((current) => new Set([...current, duplicateCode]));
         setStep('form'); setAttemptKey(null);
@@ -229,9 +239,39 @@ export default function RecordOutputsScreen() {
   }
 
   // V2 (FR-SLT-017): kg left with % of the parent; no mm totals (width is information only, FR-SLT-023).
-  const leftPct = balance.parentWeight > 0 ? (balance.weightLeft / balance.parentWeight) * 100 : 0;
-  const afterLeft = `${formatMilli(balance.weightLeft)} kg (${leftPct.toFixed(2)}%)`;
-  const willComplete = balance.weightLeft === 0;
+  const afterLeft = `${formatMilli(balance.weightLeft)} kg (${leftPercent(balance.weightLeft, balance.parentWeight)}%)`;
+  // Tolerance (FR-SLT-015, 025). The review is only reachable once it has loaded (goToReview).
+  const toleranceMilli = tolerance.data === undefined ? null : pctToMilli(tolerance.data);
+  const tolPct = toleranceMilli === null ? '' : formatPctMilli(toleranceMilli);
+  const tolKg = toleranceMilli === null ? '' : formatMilli(toleranceKgMilli(balance.parentWeight, toleranceMilli));
+  const outcome = completionOutcome(balance.weightLeft, balance.parentWeight, toleranceMilli ?? 0);
+  const willComplete = outcome === 'complete' || outcome === 'tolerance';
+  const allCodes = [...existing.map((child) => child.childCode), ...lines.map((line) => line.childCode)];
+  const toleranceWasteCode = suggestChildCode(parent.coilId, 'waste', allCodes);
+  // FR-SLT-027: an operation already within the tolerance (before any new line) can be completed from here.
+  const savedBalance = computeBalance({ coilCode: parent.coilId, widthMm: parent.widthMm, originalWeightKg: parent.originalWeightKg }, existing, []);
+  const readyToComplete = operation !== null && toleranceMilli !== null
+    && completionOutcome(savedBalance.weightLeft, savedBalance.parentWeight, toleranceMilli) === 'tolerance';
+  const savedLeftKg = formatMilli(savedBalance.weightLeft);
+  const savedLeftPct = leftPercent(savedBalance.weightLeft, savedBalance.parentWeight);
+
+  async function completeNow() {
+    if (!operation) return;
+    setCompleteError(null);
+    try {
+      await complete.mutateAsync(operation.id);
+      setConfirmComplete(false);
+      reset();
+      router.navigate({ pathname: '/big-slitting-operation', params: { id: operation.id, saved: '0' } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
+      if (/more than the/i.test(message)) {
+        setConfirmComplete(false);
+        setConflict('More than the tolerance is left now. The balance has been refreshed.');
+        void context.refetch();
+      } else setCompleteError("Couldn't complete. Check your connection and try again.");
+    }
+  }
 
   return (
     <View style={f.screen}>
@@ -250,6 +290,14 @@ export default function RecordOutputsScreen() {
               <Text style={f.stripMeta}>{formatDecimal(parent.thicknessMm)} × <Text style={s.strong}>{formatDecimal(parent.widthMm, false)} mm</Text>{'\n'}<Text style={s.strong}>{formatDecimal(parent.originalWeightKg)} kg</Text></Text>
             </View>
             <BalancePanel balance={balance} />
+            {readyToComplete ? (
+              <View style={s.ready}>
+                <Text style={s.readyText}>{savedLeftKg} kg ({savedLeftPct}%) is within the {tolPct}% tolerance. Complete {parent.coilId} to record it as tolerance waste, or add more records below.</Text>
+                <Button mode="contained" icon="check" onPress={() => { setCompleteError(null); setConfirmComplete(true); }} style={f.btnShape}>
+                  Complete {parent.coilId}
+                </Button>
+              </View>
+            ) : null}
             {conflict ? <Text style={s.conflict} accessibilityRole="alert">{conflict}</Text> : null}
 
             <View style={f.card}>
@@ -264,7 +312,7 @@ export default function RecordOutputsScreen() {
                 <RecordLine key={line.key} line={line} index={index} errors={lineErrors[index] ?? {}}
                   onType={(type) => setType(line.key, type)}
                   onChange={(patch) => updateLine(line.key, patch)}
-                  onBlurCode={() => { if (line.type === 'coil' && line.childCode.trim()) void checkCodes([line.childCode]).catch(() => undefined); }}
+                  onBlurCode={() => { if (line.childCode.trim()) void checkCodes([line.childCode]).catch(() => undefined); }}
                   onRemove={lines.length > 1 ? () => removeLine(line.key) : undefined} />
               ))}
               <Pressable onPress={addLine} accessibilityRole="button" style={({ pressed }) => [s.add, pressed ? f.rowPressed : null]}>
@@ -328,11 +376,16 @@ export default function RecordOutputsScreen() {
             <View style={f.card}>
               <View style={f.dl}><Text style={f.dt}>This save</Text><Text style={f.dd}>{lines.length} record{lines.length === 1 ? '' : 's'} · {formatMilli(balance.saveWeight)} kg</Text></View>
               <View style={f.dl}><Text style={f.dt}>Left on {parent.coilId} after saving</Text><Text style={[f.dd, willComplete ? s.okText : s.leftText]}>{afterLeft}</Text></View>
-              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Operation status</Text><Text style={f.dd}>{willComplete ? 'Completed' : 'In progress'}</Text></View>
+              {outcome === 'tolerance' ? (
+                <View style={f.dl}><Text style={f.dt}>Tolerance</Text><Text style={f.dd}>{tolPct}% = {tolKg} kg</Text></View>
+              ) : null}
+              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Operation status</Text><Text style={f.dd}>{willComplete ? 'Completes' : 'In progress'}</Text></View>
             </View>
-            <Text style={f.info}>{willComplete
+            <Text style={f.info}>{outcome === 'complete'
               ? `This save leaves 0 kg on ${parent.coilId}, so the operation completes and ${parent.coilId} becomes Used up.`
-              : `${formatMilli(balance.weightLeft)} kg is still left on ${parent.coilId}, so it stays in progress. It completes when 0 kg is left.`}</Text>
+              : outcome === 'tolerance'
+                ? `${formatMilli(balance.weightLeft)} kg is within the ${tolPct}% tolerance. Saving completes ${parent.coilId} and records it as ${toleranceWasteCode} · Tolerance waste.`
+                : `${formatMilli(balance.weightLeft)} kg is more than the ${tolPct}% tolerance (${tolKg} kg), so ${parent.coilId} stays in progress. Record the rest later as a child coil or waste.`}</Text>
             {saveError ? <Text style={s.conflict} accessibilityRole="alert">{saveError}</Text> : null}
           </ScrollView>
         )}
@@ -346,7 +399,7 @@ export default function RecordOutputsScreen() {
           ) : <>
             <Button mode="contained" icon="check" loading={save.isPending} disabled={save.isPending}
               onPress={() => void saveRecords()} contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>
-              {save.isPending ? 'Saving…' : `Save ${lines.length} record${lines.length === 1 ? '' : 's'}`}
+              {save.isPending ? 'Saving…' : willComplete ? `Save and complete ${parent.coilId}` : `Save ${lines.length} record${lines.length === 1 ? '' : 's'}`}
             </Button>
             <Button mode="outlined" disabled={save.isPending} onPress={() => { setStep('form'); setSaveError(null); setAttemptKey(null); }}
               contentStyle={f.btnSecondary} style={f.btnShape}>Back to edit</Button>
@@ -359,6 +412,10 @@ export default function RecordOutputsScreen() {
         onConfirm={({ date }) => { setDateOpen(false); if (date) setOperationDate(toIsoDate(date)); }} />
 
       <Portal>
+        <CompleteToleranceDialog visible={confirmComplete} parentCode={parent.coilId} leftKg={savedLeftKg} leftPct={savedLeftPct}
+          wasteCode={suggestChildCode(parent.coilId, 'waste', existing.map((child) => child.childCode))}
+          busy={complete.isPending} error={completeError}
+          onCancel={() => setConfirmComplete(false)} onConfirm={() => void completeNow()} />
         <Dialog visible={confirmDiscard} onDismiss={() => setConfirmDiscard(false)}>
           <Dialog.Title>Discard these records?</Dialog.Title>
           <Dialog.Content><Text>The records you entered will be lost.</Text></Dialog.Content>
@@ -444,5 +501,7 @@ const s = StyleSheet.create({
   details: { gap: 8 },
   input: { backgroundColor: c.surface },
   okText: { color: c.ok, fontWeight: '700' },
+  ready: { backgroundColor: c.tonal, borderRadius: 12, gap: 10, padding: 12 },
+  readyText: { color: c.onTonal, fontSize: 13.5, lineHeight: 19 },
   leftText: { color: c.warnFg, fontWeight: '700' },
 });

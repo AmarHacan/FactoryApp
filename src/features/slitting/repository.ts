@@ -6,9 +6,9 @@ type Row = Record<string, unknown>;
 const one = <T>(value: T | T[] | null | undefined): T | undefined => (Array.isArray(value) ? value[0] : value ?? undefined);
 
 const parentColumns = 'id,coil_code,thickness_mm,width_mm,original_weight_kg,status,created_at,receiving_drafts(entry_date)';
-const operationColumns = 'id,operation_date,reference,remarks,parent_coil_id,created_at,status,completed_at,'
+const operationColumns = 'id,operation_date,reference,remarks,parent_coil_id,created_at,status,completed_at,completion_tolerance_pct,'
   + 'parent:parent_coils!big_slitting_operations_parent_coil_id_fkey(coil_code,width_mm,thickness_mm,original_weight_kg),'
-  + 'big_slitting_children(id,child_code,child_type,width_mm,weight_kg,status,created_at,is_deleted)';
+  + 'big_slitting_children(id,child_code,child_type,width_mm,weight_kg,status,created_at,is_deleted,is_tolerance_waste)';
 
 function mapParent(row: Row): ParentCoil {
   const draft = one(row.receiving_drafts as Row | Row[] | null);
@@ -27,8 +27,10 @@ function mapOperation(row: Row): BigSlittingOperation {
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
     .map((child) => ({
       id: String(child.id), childCode: String(child.child_code), childType: child.child_type as 'coil' | 'waste',
-      widthMm: String(child.width_mm), weightKg: String(child.weight_kg),
+      // Tolerance waste has no width (FR-SLT-025); "0" keeps width sums exact and is shown as "–".
+      widthMm: child.width_mm === null || child.width_mm === undefined ? '0' : String(child.width_mm), weightKg: String(child.weight_kg),
       status: child.status as 'available' | 'recorded' | 'consumed', createdAt: String(child.created_at),
+      isToleranceWaste: child.is_tolerance_waste === true,
     }));
   return {
     id: String(row.id), operationDate: String(row.operation_date), reference: (row.reference as string | null) ?? null,
@@ -36,6 +38,7 @@ function mapOperation(row: Row): BigSlittingOperation {
     parentCoilCode: String(parent.coil_code ?? '—'), parentWidthMm: String(parent.width_mm ?? '0'),
     parentThicknessMm: String(parent.thickness_mm ?? '0'), originalWeightKg: String(parent.original_weight_kg ?? '0'),
     status: row.status as 'in_progress' | 'completed', completedAt: (row.completed_at as string | null) ?? null,
+    completionTolerancePct: row.completion_tolerance_pct === null || row.completion_tolerance_pct === undefined ? null : String(row.completion_tolerance_pct),
     createdAt: String(row.created_at), children,
   };
 }
@@ -74,7 +77,23 @@ export class SlittingRepository {
 
   isCoilIdTaken(code: string): Promise<boolean> { return isCoilIdTaken(code); }
 
-  /** Saves records in one transaction; the database completes the operation when 0 kg is left (FR-SLT-016). */
+  /** Tolerance % of the parent weight (FR-SLT-026). Read-only for every app user; "0" if the row is missing. */
+  async getTolerancePct(): Promise<string> {
+    const { data, error } = await supabase.from('big_slitting_settings').select('tolerance_pct').maybeSingle();
+    if (error) throw error;
+    return data ? String((data as Row).tolerance_pct) : '0';
+  }
+
+  /**
+   * Completes an operation already within the tolerance (FR-SLT-027). The database records the rest as
+   * Tolerance waste in the same transaction, refuses more than the tolerance, and does nothing if already completed.
+   */
+  async completeWithinTolerance(operationId: string): Promise<void> {
+    const { error } = await supabase.rpc('complete_big_slitting_operation', { p_operation_id: operationId });
+    if (error) throw error;
+  }
+
+  /** Saves records in one transaction; the database completes the operation at 0 kg or within the tolerance (FR-SLT-015, 016). */
   async saveRecords(input: SaveSlittingRecordsInput): Promise<string> {
     const { data, error } = await supabase.rpc('add_big_slitting_children', {
       p_operation_date: input.operationDate,

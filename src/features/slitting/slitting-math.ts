@@ -117,3 +117,47 @@ export function firstSlittingProblem(lines: readonly SlittingLine[], errors: rea
   if (balance.weightLeft < 0) return `Reduce weight by ${formatMilli(-balance.weightLeft)} kg to continue`;
   return null;
 }
+
+// ---- Tolerance (FR-SLT-015, 025-027; DEC-033, DEC-034) ----------------------------------------------
+
+/** "1.000" → 1000 (percent in thousandths). Same parsing as stored weights. */
+export function pctToMilli(pct: string): number {
+  return storedToMilli(pct);
+}
+
+/** "1" / "1.5" for display. */
+export function formatPctMilli(pctMilli: number): string {
+  return formatMilli(pctMilli);
+}
+
+/**
+ * Within the tolerance, compared exactly like the database: weight left × 100 ≤ parent weight × tolerance %.
+ * Both sides are integers here (milli-kg × milli-%), so no rounding is involved.
+ */
+export function isWithinTolerance(weightLeft: number, parentWeight: number, toleranceMilli: number): boolean {
+  return weightLeft >= 0 && weightLeft * 100 * 1000 <= parentWeight * toleranceMilli;
+}
+
+/** Tolerance in milli-kg for display, rounded down so the shown limit is never more than the real one. */
+export function toleranceKgMilli(parentWeight: number, toleranceMilli: number): number {
+  return Math.floor((parentWeight * toleranceMilli) / 100_000);
+}
+
+/** Weight left as a percentage of the parent, 2 decimals, for display only. */
+export function leftPercent(weightLeft: number, parentWeight: number): string {
+  return parentWeight > 0 ? ((weightLeft / parentWeight) * 100).toFixed(2) : '0.00';
+}
+
+/**
+ * What a save (or the current balance) means for completion:
+ * - `complete`: exactly 0 kg left;
+ * - `tolerance`: above 0 and within the tolerance, so the rest becomes Tolerance waste;
+ * - `open`: more than the tolerance left, so the operation stays in progress;
+ * - `over`: children heavier than the parent (blocked).
+ */
+export type CompletionOutcome = 'complete' | 'tolerance' | 'open' | 'over';
+export function completionOutcome(weightLeft: number, parentWeight: number, toleranceMilli: number): CompletionOutcome {
+  if (weightLeft < 0) return 'over';
+  if (weightLeft === 0) return 'complete';
+  return isWithinTolerance(weightLeft, parentWeight, toleranceMilli) ? 'tolerance' : 'open';
+}

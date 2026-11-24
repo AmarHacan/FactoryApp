@@ -1,5 +1,5 @@
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from 'react-native-paper';
+import { Button, Dialog, Text } from 'react-native-paper';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { formatMilli, type SlittingBalance } from './slitting-math';
 
@@ -16,6 +16,11 @@ export const childStatusDisplay = {
   consumed: { label: 'Used', dot: c.outline },
   recorded: { label: 'Waste', dot: c.warnFg },
 } as const;
+/** Ledger and History label for a child record; tolerance waste is marked as automatic (FR-SLT-024, 025). */
+export function childLabel(child: { childType: 'coil' | 'waste'; status: 'available' | 'recorded' | 'consumed'; isToleranceWaste: boolean }) {
+  if (child.isToleranceWaste) return { label: 'Tolerance waste', dot: c.warnFg };
+  return child.childType === 'waste' ? childStatusDisplay.recorded : childStatusDisplay[child.status];
+}
 
 export function StatusLine({ dot, text }: { dot: string; text: string }) {
   return (
@@ -129,6 +134,8 @@ export const flowStyles = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
+  dialogBody: { gap: 10 },
+  dialogError: { color: c.err },
   sub: { alignItems: 'center', flexDirection: 'row', gap: 5, marginTop: 2 },
   subText: { color: c.muted, flexShrink: 1, fontSize: 12 },
   dot: { borderRadius: 4, height: 8, width: 8 },
@@ -155,3 +162,26 @@ const s = StyleSheet.create({
   fillInfo: { backgroundColor: c.outline },
   infoColor: { color: c.muted },
 });
+
+/**
+ * Confirmation for Complete {parent} (FR-SLT-027). Completing can't be undone (FR-SLT-029), so it always asks.
+ * Render inside a Portal.
+ */
+export function CompleteToleranceDialog({ visible, parentCode, leftKg, leftPct, wasteCode, busy, error, onCancel, onConfirm }: {
+  visible: boolean; parentCode: string; leftKg: string; leftPct: string; wasteCode: string;
+  busy: boolean; error: string | null; onCancel: () => void; onConfirm: () => void;
+}) {
+  return (
+    <Dialog visible={visible} onDismiss={busy ? undefined : onCancel}>
+      <Dialog.Title>Complete {parentCode}?</Dialog.Title>
+      <Dialog.Content style={s.dialogBody}>
+        <Text>{leftKg} kg ({leftPct}%) will be recorded as {wasteCode} · Tolerance waste. This can&apos;t be undone.</Text>
+        {error ? <Text style={s.dialogError} accessibilityRole="alert">{error}</Text> : null}
+      </Dialog.Content>
+      <Dialog.Actions>
+        <Button disabled={busy} onPress={onCancel}>Cancel</Button>
+        <Button loading={busy} disabled={busy} onPress={onConfirm}>{busy ? 'Completing…' : `Complete ${parentCode}`}</Button>
+      </Dialog.Actions>
+    </Dialog>
+  );
+}
