@@ -109,7 +109,7 @@ export default function OperationScreen() {
       const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
       if (/more than the/i.test(message)) {
         setConfirmComplete(false);
-        setToast('More than the tolerance is left now, so it stays in progress. The balance has been refreshed.');
+        setToast('More than the tolerance is left now. Record the rest to finish this coil.');
       } else setCompleteError("Couldn't complete. Check your connection and try again.");
     }
   }
@@ -125,7 +125,7 @@ export default function OperationScreen() {
             <Text style={s.size}>{formatDecimal(operation.parentThicknessMm)} × {formatDecimal(operation.parentWidthMm, false)} mm · {formatDecimal(operation.originalWeightKg)} kg</Text>
           </View>
         </View>
-        <BalancePanel balance={balance} />
+        <BalancePanel balance={balance} withinTolerance={withinTolerance} />
 
         <View>
           <View style={[f.grid, f.th]}>
@@ -167,8 +167,8 @@ export default function OperationScreen() {
           <Text style={f.info}>{withinTolerance
             ? `${leftKg} kg (${leftPct}%) is within the ${tolPct}% tolerance. Complete ${operation.parentCoilCode} to record it as tolerance waste, or add more records.`
             : toleranceMilli === null
-              ? `Record the last ${leftKg} kg as another child coil or as waste. The operation completes automatically.`
-              : `Record the last ${leftKg} kg as another child coil or as waste. The operation completes automatically at 0 kg, or when ${tolKg} kg (${tolPct}%) or less is left.`}</Text>
+              ? `This coil was saved before every save had to finish it. Record the last ${leftKg} kg to finish it.`
+              : `This coil was saved before every save had to finish it. Record the last ${leftKg} kg (or all but ${tolKg} kg, ${tolPct}%) as child coils or waste to finish it.`}</Text>
         )}
       </ScrollView>
 
@@ -183,7 +183,7 @@ export default function OperationScreen() {
           <Button mode={withinTolerance ? 'outlined' : 'contained'} icon="plus" contentStyle={withinTolerance ? f.btnSecondary : f.btn}
             labelStyle={withinTolerance ? undefined : f.btnLabel} style={f.btnShape}
             onPress={() => router.push({ pathname: '/slitting-record', params: { parentId: operation.parentCoilId } })}>
-            Add records
+            Record the rest
           </Button>
         </View>
       ) : null}

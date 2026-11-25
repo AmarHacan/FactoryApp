@@ -89,3 +89,7 @@ Migration `20261124170000_big_slitting_tolerance.sql`:
 - Internal helpers `big_slitting_next_waste_code()` and `big_slitting_complete_with_tolerance()` have no grant for app users.
 
 Tests: `supabase/tests/big_slitting_tolerance.test.sql`.
+
+## Bookkeeping only (2026-11-25, DEC-036, PROP-010)
+
+Migration `20261125170000_big_slitting_every_save_completes.sql` replaces `add_big_slitting_children()` so every save finishes the parent: after the weight ceiling check, the weight left must be 0 or within the tolerance (weight left × 100 ≤ parent weight × tolerance %), otherwise the save is refused before anything is written. A save therefore always completes the operation (with Tolerance waste when something is left). New operations are never `in_progress`; existing unfinished operations can be finished by a save that finishes them, or by `complete_big_slitting_operation()` when within the tolerance.

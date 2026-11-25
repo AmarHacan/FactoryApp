@@ -8,9 +8,9 @@ on conflict(id) do nothing;
 select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
 
--- Setup: receive a parent coil and slit it into two child coils and one waste record (not completing it).
+-- Setup: receive a parent coil and slit it into two child coils and one waste record (one save finishes it, DEC-036).
 insert into public.receiving_drafts(id,coil_id,thickness_mm,width_mm,weight_kg,entry_date,created_by)
-values('a2000000-0000-4000-8000-000000000001','WASH-PARENT-001',2.5,1250,10000,date '2026-11-20',auth.uid());
+values('a2000000-0000-4000-8000-000000000001','WASH-PARENT-001',2.5,1250,7980,date '2026-11-20',auth.uid());
 do $$
 begin
   perform public.post_receiving_draft('a2000000-0000-4000-8000-000000000001');

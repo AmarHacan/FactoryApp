@@ -23,7 +23,7 @@ const byChildCode = (a: BigSlittingChild, b: BigSlittingChild) => a.childCode.lo
 
 /**
  * Big Slitting V2 (docs/26): two tabs.
- * - Available coils (FR-SLT-009/010): work list. In-progress parents first (kg left), then received parents
+ * - Available coils (FR-SLT-009/010): work list. Unfinished parents saved before DEC-036 first (kg left), then received parents
  *   with no operation. Tapping a coil opens Record outputs. No New slitting button, no Choose parent screen.
  * - History (FR-SLT-024): every operation grouped with its slit coils, always open.
  */
@@ -119,12 +119,12 @@ export default function BigSlittingScreen() {
       const width = isOp ? item.operation.parentWidthMm : item.parent.widthMm;
       const kg = isOp ? formatMilli(weightLeftMilli(item.operation)) : formatDecimal(item.parent.originalWeightKg);
       const sub = isOp
-        ? isReadyToComplete(item.operation) ? 'Within tolerance · ready to complete' : 'In progress · kg left'
+        ? isReadyToComplete(item.operation) ? 'Within tolerance · ready to complete' : 'Not finished · kg left'
         : `Received ${formatShortDate(item.parent.receivedDate)}`;
       const parentId = isOp ? item.operation.parentCoilId : item.parent.id;
       return (
         <Pressable onPress={() => record(parentId)} accessibilityRole="button" accessibilityHint="Opens Record outputs"
-          accessibilityLabel={`${code}, ${isOp ? `in progress, ${kg} kilograms left` : `received ${formatShortDate(item.parent.receivedDate)}, ${kg} kilograms`}, ${formatDecimal(thickness)} by ${formatDecimal(width, false)} millimetres`}
+          accessibilityLabel={`${code}, ${isOp ? `not finished, ${kg} kilograms left` : `received ${formatShortDate(item.parent.receivedDate)}, ${kg} kilograms`}, ${formatDecimal(thickness)} by ${formatDecimal(width, false)} millimetres`}
           style={({ pressed }) => [f.grid, f.row, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
           <View style={f.colMain}>
             <Text style={f.id} numberOfLines={1}>{code}</Text>
@@ -144,10 +144,10 @@ export default function BigSlittingScreen() {
       const status = operationStatusDisplay[operation.status];
       return (
         <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint="Opens the operation"
-          accessibilityLabel={`Parent ${operation.parentCoilCode}, ${open ? `in progress, ${formatMilli(left)} kilograms left` : 'completed'}, ${formatShortDate(operation.operationDate)}`}
+          accessibilityLabel={`Parent ${operation.parentCoilCode}, ${open ? `not finished, ${formatMilli(left)} kilograms left` : 'completed'}, ${formatShortDate(operation.operationDate)}`}
           style={({ pressed }) => [s.group, index > 0 ? s.groupGap : null, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
           <Text style={[f.id, s.groupId]} numberOfLines={1}>{operation.parentCoilCode}</Text>
-          <View style={s.groupSub}><StatusLine dot={status.dot} text={open ? `In progress · ${formatShortDate(operation.operationDate)}` : formatShortDate(operation.operationDate)} /></View>
+          <View style={s.groupSub}><StatusLine dot={status.dot} text={open ? `Not finished · ${formatShortDate(operation.operationDate)}` : formatShortDate(operation.operationDate)} /></View>
           <Text style={[s.groupRight, open ? f.nvLeft : null]}>{open ? `${formatMilli(left)} kg left` : 'Completed'}</Text>
           <MaterialCommunityIcons name="chevron-right" size={16} color={c.outline} />
         </Pressable>

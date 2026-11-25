@@ -8,7 +8,8 @@ export const slittingColors = c;
 export const mono = Platform.select({ android: 'monospace', ios: 'Menlo' });
 
 export const operationStatusDisplay = {
-  in_progress: { label: 'In progress', dot: c.primary },
+  // Bookkeeping only (DEC-036): only operations saved before that rule can be unfinished.
+  in_progress: { label: 'Not finished', dot: c.primary },
   completed: { label: 'Completed', dot: c.outline },
 } as const;
 export const childStatusDisplay = {
@@ -71,20 +72,19 @@ function Meter({ label, used, total, unit, left, tone }: {
 }
 
 /**
- * Live balance (FR-SLT-014), including records already saved. V2: only the weight bar validates;
- * the width bar is information only. Going over shows "{n} mm over" in grey and never blocks (FR-SLT-023).
+ * Live weight balance (FR-SLT-014), including records already saved. Weight only: the width bar was removed
+ * on 2026-11-25 (DEC-036). Over the parent is red; 0 kg or within the tolerance is green.
  */
-export function BalancePanel({ balance }: { balance: SlittingBalance }) {
-  const widthOver = balance.widthLeft < 0;
+export function BalancePanel({ balance, withinTolerance = false }: { balance: SlittingBalance; withinTolerance?: boolean }) {
   const weightOver = balance.weightLeft < 0;
-  const completed = balance.weightLeft === 0;
+  const finished = balance.weightLeft === 0 || withinTolerance;
   return (
     <View style={[s.panel, weightOver ? s.panelOver : null]}>
-      <Meter label="Width" used={balance.widthUsed} total={balance.parentWidth} unit="mm" tone={widthOver ? 'info' : 'normal'}
-        left={widthOver ? `${formatMilli(-balance.widthLeft)} mm over` : balance.widthLeft === 0 ? 'Fully used' : `${formatMilli(balance.widthLeft)} mm free`} />
       <Meter label="Weight" used={balance.weightUsed} total={balance.parentWeight} unit="kg"
-        tone={weightOver ? 'over' : completed ? 'done' : 'normal'}
-        left={weightOver ? `${formatMilli(-balance.weightLeft)} kg over` : `${formatMilli(balance.weightLeft)} kg left`} />
+        tone={weightOver ? 'over' : finished ? 'done' : 'normal'}
+        left={weightOver ? `${formatMilli(-balance.weightLeft)} kg over`
+          : withinTolerance && balance.weightLeft > 0 ? `${formatMilli(balance.weightLeft)} kg left · within tolerance`
+          : `${formatMilli(balance.weightLeft)} kg left`} />
     </View>
   );
 }
@@ -126,8 +126,8 @@ export const flowStyles = StyleSheet.create({
   stripMeta: { color: c.muted, fontSize: 13, fontVariant: ['tabular-nums'], lineHeight: 19, textAlign: 'right' },
   dl: { alignItems: 'center', borderBottomColor: c.soft, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 42, paddingHorizontal: 12, paddingVertical: 8 },
   dlLast: { borderBottomWidth: 0 },
-  dt: { color: c.muted, fontSize: 14 },
-  dd: { color: c.fg, flexShrink: 1, fontSize: 14, fontVariant: ['tabular-nums'], fontWeight: '500', marginLeft: 12, textAlign: 'right' },
+  dt: { color: c.muted, flex: 1, fontSize: 14 },
+  dd: { color: c.fg, flexShrink: 0, fontSize: 14, fontVariant: ['tabular-nums'], fontWeight: '500', marginLeft: 12, maxWidth: '58%', textAlign: 'right' },
   foot: { backgroundColor: c.surface, borderTopColor: c.soft, borderTopWidth: 1, gap: 8, paddingHorizontal: 16, paddingTop: 10 },
   toastOk: { backgroundColor: c.ok },
   toastError: { backgroundColor: '#B3261E' },
