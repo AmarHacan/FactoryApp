@@ -103,8 +103,14 @@ export function validateLines(lines: readonly SlittingLine[], takenCodes: Readon
   });
 }
 
-/** The label for a disabled Review button, naming the first problem; null when the lines can be reviewed. */
-export function firstSlittingProblem(lines: readonly SlittingLine[], errors: readonly LineErrors[], balance: SlittingBalance): string | null {
+/**
+ * The label for a disabled Review button, naming the first problem; null when the lines can be reviewed.
+ * With `toleranceMilli` (bookkeeping only, DEC-036, FR-SLT-030), the save must also finish the coil: the weight
+ * left must be 0 kg or within the tolerance, otherwise the label says how much more to record.
+ */
+export function firstSlittingProblem(
+  lines: readonly SlittingLine[], errors: readonly LineErrors[], balance: SlittingBalance, toleranceMilli?: number,
+): string | null {
   if (lines.length === 0) return 'Add a record to continue';
   for (let index = 0; index < lines.length; index += 1) {
     const lineErrors = errors[index] ?? {};
@@ -115,7 +121,15 @@ export function firstSlittingProblem(lines: readonly SlittingLine[], errors: rea
   }
   // V2 (FR-SLT-023): only weight is validated. Widths are informational and may total more than the parent.
   if (balance.weightLeft < 0) return `Reduce weight by ${formatMilli(-balance.weightLeft)} kg to continue`;
+  if (toleranceMilli !== undefined && completionOutcome(balance.weightLeft, balance.parentWeight, toleranceMilli) === 'open') {
+    return `Record ${formatMilli(kgToFinishMilli(balance.weightLeft, balance.parentWeight, toleranceMilli))} kg more to continue`;
+  }
   return null;
+}
+
+/** The least weight (milli-kg) still to record so the weight left is within the tolerance. */
+export function kgToFinishMilli(weightLeft: number, parentWeight: number, toleranceMilli: number): number {
+  return Math.max(0, Math.ceil((weightLeft * 100_000 - parentWeight * toleranceMilli) / 100_000));
 }
 
 // ---- Tolerance (FR-SLT-015, 025-027; DEC-033, DEC-034) ----------------------------------------------

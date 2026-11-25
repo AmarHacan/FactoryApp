@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  completionOutcome, formatPctMilli, isWithinTolerance, leftPercent, pctToMilli, suggestChildCode, toleranceKgMilli,
+  completionOutcome, computeBalance, firstSlittingProblem, formatPctMilli, isWithinTolerance, kgToFinishMilli, leftPercent,
+  pctToMilli, suggestChildCode, toleranceKgMilli, validateLines,
 } from './slitting-math.ts';
 
 // CCC, 7,980 kg; default tolerance 1% = 79.8 kg (FR-SLT-015).
@@ -41,5 +42,30 @@ describe('tolerance (FR-SLT-015, 025, 027)', () => {
   it('names the Tolerance waste the same way the database does (highest W number + 1)', () => {
     assert.equal(suggestChildCode('CCC', 'waste', ['CCC-1', 'CCC-2', 'CCC-W1']), 'CCC-W2');
     assert.equal(suggestChildCode('CCC', 'waste', ['CCC-1']), 'CCC-W1');
+  });
+});
+
+describe('every save finishes the coil (bookkeeping only, FR-SLT-030)', () => {
+  // 25 NOV from the phone test: 1,000 kg parent, 1% = 10 kg.
+  const p = { coilCode: '25 NOV', widthMm: '100', originalWeightKg: '1000' };
+  const lines = (weights) => weights.map((weightKg, index) => ({ key: String(index), type: 'coil', childCode: `25 NOV-${index + 1}`, widthMm: '50', weightKg }));
+  const problemFor = (weights) => {
+    const l = lines(weights);
+    return firstSlittingProblem(l, validateLines(l, new Set()), computeBalance(p, [], l), onePct);
+  };
+
+  it('blocks a save that leaves more than the tolerance and says how much more to record', () => {
+    assert.equal(kgToFinishMilli(20_000, 1_000_000, onePct), 10_000);
+    assert.equal(problemFor(['500', '480']), 'Record 10 kg more to continue');
+  });
+
+  it('allows a save that leaves 0 kg or is within the tolerance', () => {
+    assert.equal(problemFor(['500', '500']), null);
+    assert.equal(problemFor(['500', '490']), null);
+    assert.equal(problemFor(['500', '495']), null);
+  });
+
+  it('still names an over-weight save first', () => {
+    assert.equal(problemFor(['500', '520']), 'Reduce weight by 20 kg to continue');
   });
 });

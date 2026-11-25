@@ -106,7 +106,11 @@ export default function RecordOutputsScreen() {
   const balance = useMemo(() => (parent ? computeBalance(
     { coilCode: parent.coilId, widthMm: parent.widthMm, originalWeightKg: parent.originalWeightKg }, existing, lines,
   ) : null), [existing, lines, parent]);
-  const problem = balance ? firstSlittingProblem(lines, lineErrors, balance) : 'Loading…';
+  // Bookkeeping only (DEC-036): the save must finish the coil, so the tolerance is needed before review.
+  const toleranceForRule = tolerance.data === undefined ? undefined : pctToMilli(tolerance.data);
+  const problem = !balance ? 'Loading…'
+    : toleranceForRule === undefined && tolerance.isLoading ? 'Loading…'
+    : firstSlittingProblem(lines, lineErrors, balance, toleranceForRule);
   const dirty = lines.some((line) => line.widthMm.trim() || line.weightKg.trim() || !line.auto) || lines.length > 1 || reference.trim() !== '' || remarks.trim() !== '';
 
   const leave = useCallback((target: 'list' | 'operation') => {
@@ -194,6 +198,10 @@ export default function RecordOutputsScreen() {
       if (duplicateCode) {
         setTakenInDb((current) => new Set([...current, duplicateCode]));
         setStep('form'); setAttemptKey(null);
+      } else if (/more than the .*tolerance/i.test(message)) {
+        setConflict('The weight left is more than the tolerance. Record the rest to finish this coil.');
+        setStep('form'); setAttemptKey(null);
+        void context.refetch();
       } else if (/exceeds original parent|fully consumed|already completed|Parent coil not found/i.test(message)) {
         // Someone else saved records for this parent; refresh the balance and let the operator adjust.
         setConflict('This coil changed while you were entering records. The balance has been refreshed. Check your records.');
@@ -289,7 +297,7 @@ export default function RecordOutputsScreen() {
               <View style={f.flex}><Text style={f.small}>Parent coil</Text><Text style={[f.id, s.stripId]} numberOfLines={1}>{parent.coilId}</Text></View>
               <Text style={f.stripMeta}>{formatDecimal(parent.thicknessMm)} × <Text style={s.strong}>{formatDecimal(parent.widthMm, false)} mm</Text>{'\n'}<Text style={s.strong}>{formatDecimal(parent.originalWeightKg)} kg</Text></Text>
             </View>
-            <BalancePanel balance={balance} />
+            <BalancePanel balance={balance} withinTolerance={outcome === 'tolerance'} />
             {readyToComplete ? (
               <View style={s.ready}>
                 <Text style={s.readyText}>{savedLeftKg} kg ({savedLeftPct}%) is within the {tolPct}% tolerance. Complete {parent.coilId} to record it as tolerance waste, or add more records below.</Text>
@@ -340,7 +348,7 @@ export default function RecordOutputsScreen() {
                 <TextInput mode="outlined" label="Reference (optional)" value={reference} onChangeText={setReference} style={s.input} autoCapitalize="characters" />
                 <TextInput mode="outlined" label="Remarks (optional)" value={remarks} onChangeText={setRemarks} style={s.input} multiline />
               </View> : null}
-            </> : <Text style={f.info}>Started {formatLongDate(operation.operationDate)}{operation.reference ? ` · Ref ${operation.reference}` : ''}. These records are added to the same operation.</Text>}
+            </> : <Text style={f.info}>Started {formatLongDate(operation.operationDate)}{operation.reference ? ` · Ref ${operation.reference}` : ''}, before every save had to finish the coil. Record the rest to finish it.</Text>}
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={s.body}>
@@ -379,13 +387,13 @@ export default function RecordOutputsScreen() {
               {outcome === 'tolerance' ? (
                 <View style={f.dl}><Text style={f.dt}>Tolerance</Text><Text style={f.dd}>{tolPct}% = {tolKg} kg</Text></View>
               ) : null}
-              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Operation status</Text><Text style={f.dd}>{willComplete ? 'Completes' : 'In progress'}</Text></View>
+              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Operation status</Text><Text style={f.dd}>{willComplete ? 'Completes' : 'Not finished'}</Text></View>
             </View>
             <Text style={f.info}>{outcome === 'complete'
               ? `This save leaves 0 kg on ${parent.coilId}, so the operation completes and ${parent.coilId} becomes Used up.`
               : outcome === 'tolerance'
                 ? `${formatMilli(balance.weightLeft)} kg is within the ${tolPct}% tolerance. Saving completes ${parent.coilId} and records it as ${toleranceWasteCode} · Tolerance waste.`
-                : `${formatMilli(balance.weightLeft)} kg is more than the ${tolPct}% tolerance (${tolKg} kg), so ${parent.coilId} stays in progress. Record the rest later as a child coil or waste.`}</Text>
+                : `${formatMilli(balance.weightLeft)} kg is more than the ${tolPct}% tolerance (${tolKg} kg). Go back and record the rest.`}</Text>
             {saveError ? <Text style={s.conflict} accessibilityRole="alert">{saveError}</Text> : null}
           </ScrollView>
         )}

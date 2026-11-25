@@ -140,7 +140,7 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 | FR-SLT-011 | One line per record (type, child ID, width > 0, weight > 0). Lines can be added and removed before saving. | P1 | UI |
 | FR-SLT-012 | A new coil line suggests `{parent}-{n}`, continuing after the highest existing number. | P1 | UI |
 | FR-SLT-013 | A new waste line suggests `{parent}-W{n}`, sent as `child_code`. | P1 | UI/DB |
-| FR-SLT-014 | Live balance including saved records. The weight bar turns red when over. The width bar is information only ("{n} mm over" in grey), never red and never blocking. | P0 | UI |
+| FR-SLT-014 | Live weight balance including saved records: red when over, green at 0 kg or within the tolerance. No width bar (removed 2026-11-25, DEC-036). | P0 | UI |
 | FR-SLT-015 | Completion when the weight left is 0 kg, or (once PROP-009 ships) at most the tolerance, by default 1% of the parent weight. Compared exactly: weight left × 100 ≤ parent weight × tolerance %. Only a shortfall counts; heavier children are blocked. | P0 | DB/E2E |
 | FR-SLT-016 | No Complete button while more than the tolerance is left (the only exception is FR-SLT-027). The save that completes the operation consumes the parent in the same transaction. | P0 | DB/UI |
 | FR-SLT-017 | The review shows a parent card (ID, date, reference, size, weight), the records, "This save" (count and kg), kg left with % of the parent, the resulting status and a one-line reason. No mm totals. | P0 | UI |
@@ -155,6 +155,7 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 | FR-SLT-026 | The tolerance is an admin setting (percent, default 1%). Until roles exist it is fixed in the database and read-only in the app (DEC-033). Pending PROP-009. | P1 | DB/UI |
 | FR-SLT-027 | An in-progress operation already within the tolerance (saved before the tolerance existed, or after the % changed) shows **Complete {parent}** when opened. After a "can't be undone" confirmation it completes the operation and adds the Tolerance waste record in one transaction (DEC-034). Pending PROP-009. | P0 | DB/UI |
 | FR-SLT-028 | Waste IDs are unique like coil IDs, ignoring case, across receiving entries, parent coils and child records (DEC-034). Pending PROP-009. | P0 | DB/UI |
+| FR-SLT-030 | Bookkeeping only: every save finishes the coil. A save that leaves more than the tolerance is refused (database) and blocked ("Record {n} kg more to continue"). No In progress state; operations left unfinished before this rule show as Not finished until finished (DEC-036). Pending PROP-010. | P0 | DB/UI |
 | FR-SLT-029 | A completed operation can never be reopened or undone; a tolerance change never affects it. Each completed operation keeps the tolerance % that applied (DEC-034). Pending PROP-009. | P0 | DB |
 
 ### 6.2 Acid pickling / washing (2026-11-21)
