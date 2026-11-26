@@ -93,3 +93,7 @@ Tests: `supabase/tests/big_slitting_tolerance.test.sql`.
 ## Bookkeeping only (2026-11-25, DEC-036, PROP-010)
 
 Migration `20261125170000_big_slitting_every_save_completes.sql` replaces `add_big_slitting_children()` so every save finishes the parent: after the weight ceiling check, the weight left must be 0 or within the tolerance (weight left × 100 ≤ parent weight × tolerance %), otherwise the save is refused before anything is written. A save therefore always completes the operation (with Tolerance waste when something is left). New operations are never `in_progress`; existing unfinished operations can be finished by a save that finishes them, or by `complete_big_slitting_operation()` when within the tolerance.
+
+## Factory data reset (2026-11-27, DEC-039)
+
+Migration `20261127090000_reset_factory_data.sql` empties, in one `truncate` statement, `receiving_drafts`, `receiving_draft_audit`, `receiving_edit_requests`, `parent_coils`, `big_slitting_operations`, `big_slitting_children`, `coil_movements`, `washing_runs` and `washing_run_coils`. User accounts and `big_slitting_settings` are kept. No backup was taken (product-owner choice). `truncate` does not fire the row-level immutability triggers, which guard `update` and `delete` only; the ledger rule that posted records are never deleted still applies to the app and every function. On a fresh database the migration has no effect.
