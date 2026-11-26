@@ -81,7 +81,9 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
 | Washing schema, functions, RLS, immutability, ledger | FR-WSH-004–006, 011, 012 | Implemented (CI-verified, applied to the remote project) | `supabase/migrations/20261121170000_acid_pickling_washing.sql`; `supabase/tests/washing.test.sql` (20 assertions) passed in the Supabase migrations CI on a clean database, then applied through the migrations workflow. |
-| Washes list, start, wash screen, weigh and review | FR-WSH-001–003, 007–011 | Implemented (not verified) | `app/(app)/washing*.tsx` → `start_washing` / `save_washing_weights`; rules unit-tested in `src/features/washing/washing.test.mjs`. Device verification needs the migration applied. |
+| V1 washes list, start, wash screen, weigh and review (replaced by V2) | V1 IDs FR-WSH-001–003, 007–011 | Replaced 2026-11-26 | `app/(app)/washing*.tsx` → `start_washing` / `save_washing_weights`; rules unit-tested in `src/features/washing/washing.test.mjs`. Device verification needs the migration applied. |
+| V2: Ready to wash / In washing / Inventory tabs; one coil per wash; weigh one coil; heavier warning with kg | FR-WSH-001–009, 013, 015, 017–020 | Implemented (not verified on a device) | `app/(app)/washing.tsx`, `washing-start.tsx`, `washing-weigh.tsx`; `checkWeigh` unit tests in `washing.test.mjs`; reads under existing RLS select grants. |
+| V2: a coil is washed only once | FR-WSH-004, 014, 016 | Implemented (not yet applied remotely) | Migration `20261126170000_washing_once.sql` (DEC-038, approved 2026-11-23, needs go-ahead to apply); pgTAP `washing.test.sql` 17–18. |
 
 ## Important limitation
 

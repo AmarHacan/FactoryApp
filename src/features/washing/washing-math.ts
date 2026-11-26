@@ -6,9 +6,15 @@ import { formatMilli, storedToMilli, toMilli } from '../slitting/slitting-math.t
 
 export { formatMilli, storedToMilli, toMilli };
 
-export interface WeighLine { childId: string; childCode: string; weightBeforeKg: string; weightAfterKg: string; outAt: Date | null }
-export interface WeighLineCheck { error?: string; warning?: string; diffMilli: number | null }
-
+/** One coil out of the tank (V2: one coil per wash, FR-WSH-006). */
+export interface WeighCheck {
+  /** The first problem, used as the Review button label; undefined when the coil can be reviewed. */
+  error?: string;
+  /** Heavier after washing: allowed, shown in amber (FR-WSH-017). */
+  warning?: string;
+  /** Weight after − weight before in milli-kg; null until a valid weight is typed. */
+  diffMilli: number | null;
+}
 /** "1 h 25 min", "45 min", "2 d 3 h". */
 export function formatDuration(ms: number): string {
   const minutes = Math.max(0, Math.floor(ms / 60000));
@@ -37,26 +43,17 @@ export function hhmm(date: Date): string {
 }
 
 /**
- * Validate one weigh line. An empty weight means "still in the tank" and is skipped, not an error (FR-WSH-008).
- * A heavier coil is allowed with a warning (DEC-031).
+ * Check the weight after washing and the out time of one coil (FR-WSH-006, 007, 017). Messages follow the
+ * design FRD §4. A heavier coil is allowed with a warning that never blocks.
  */
-export function checkWeighLine(line: WeighLine, startedAt: Date, now: Date): WeighLineCheck {
-  if (!line.weightAfterKg.trim()) return { diffMilli: null };
-  const after = toMilli(line.weightAfterKg);
-  if (after === null) return { error: `Use a number above 0 for ${line.childCode}`, diffMilli: null };
-  const diffMilli = after - storedToMilli(line.weightBeforeKg);
-  if (!line.outAt) return { error: `Enter the out time for ${line.childCode}`, diffMilli };
-  if (line.outAt.getTime() < startedAt.getTime()) return { error: `Out time for ${line.childCode} must be after ${hhmm(startedAt)}`, diffMilli };
-  if (line.outAt.getTime() > now.getTime() + 60_000) return { error: `Out time for ${line.childCode} can't be in the future`, diffMilli };
+export function checkWeigh(weightBeforeKg: string, weightAfterKg: string, outAt: Date, startedAt: Date, now: Date): WeighCheck {
+  if (!weightAfterKg.trim()) return { error: 'Enter the weight after washing', diffMilli: null };
+  const after = toMilli(weightAfterKg);
+  if (after === null) return { error: 'Use a number above 0, e.g. 3931', diffMilli: null };
+  const diffMilli = after - storedToMilli(weightBeforeKg);
+  if (outAt.getTime() < startedAt.getTime()) return { error: `Out time must be after ${hhmm(startedAt)}`, diffMilli };
+  if (outAt.getTime() > now.getTime() + 60_000) return { error: "Time can't be later than now", diffMilli };
   return diffMilli > 0
-    ? { warning: 'Heavier than before washing. Check the scale reading.', diffMilli }
+    ? { warning: `Heavier than before washing (+${formatMilli(diffMilli)} kg). Check the scale reading.`, diffMilli }
     : { diffMilli };
-}
-
-/** Button label naming the first problem, or null when at least one coil is ready to save. */
-export function firstWeighProblem(lines: readonly WeighLine[], checks: readonly WeighLineCheck[]): string | null {
-  const firstError = checks.find((check) => check.error)?.error;
-  if (firstError) return firstError;
-  if (!lines.some((line) => line.weightAfterKg.trim())) return 'Enter the weight of a coil that is out';
-  return null;
 }

@@ -118,16 +118,15 @@ select is(
   2,'each weighed coil adds one washing movement'
 );
 
--- 17-18: a coil can be washed again; its weight before is the weight after the last wash.
-select lives_ok(
+-- 17-18: a coil is washed only once (FR-WSH-016, 20261126170000_washing_once.sql).
+select throws_ok(
   $$ select public.start_washing(array[(select id from public.big_slitting_children where child_code='WASH-C1')],
      now(),'WSH-TEST-002',null,'a4000000-0000-4000-8000-000000000005') $$,
-  'a washed coil can be washed again'
+  'P0001','Coil WASH-C1 has already been washed','a washed coil cannot be washed again'
 );
 select is(
-  (select weight_before_kg from public.washing_run_coils
-    where run_id=(select id from public.washing_runs where reference='WSH-TEST-002')),
-  3931.000::numeric,'a rewash starts from the weight after the previous wash'
+  (select count(*)::integer from public.washing_runs where reference='WSH-TEST-002'),
+  0,'the refused start writes nothing'
 );
 
 -- 19-20: clients cannot write directly.

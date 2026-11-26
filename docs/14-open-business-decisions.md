@@ -18,7 +18,7 @@ The six-stage route and field requirements in `docs/19-coil-to-pipe-production-w
 
 1. **Big-slitting trim disposition — open:** Edge trim is recorded by width and independently measured weight. Its disposition (recoverable stock, scrap or loss) is not decided. Trim weight is not deducted in the approved remaining-parent-weight formula.
 2. **Process loss methodology — open:** The approved remaining-parent-weight calculation is original parent weight minus all child coil weights. Do not silently treat the difference or trim as scrap/process loss; the factory-wide measurement and disposition policy remains unresolved.
-3. **Washing repetition and measurements:** Can a coil be washed more than once? Is pre-wash weight mandatory? How is washing duration measured?
+3. **Washing repetition and measurements — answered:** A coil is washed only once (2026-11-23, DEC-038). The weight before washing is the slitting weight, not re-weighed; duration is the out time minus the start time (DEC-031, docs/27).
 4. **Cold-rolling outputs:** Can one input produce multiple output coils or different target thicknesses? Which output dimensions must be measured?
 5. **Small-slitting remnant:** Is the remaining width always scrap, reusable remnant, or determined by operator/manager? How is its weight established?
 6. **Pipe specification and identity:** Which pipe attributes are mandatory, and is each pipe individually serialised or tracked by batch/quantity?
