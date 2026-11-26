@@ -8,6 +8,8 @@ export const slittingQueryKeys = {
   operations: () => [...slittingQueryKeys.all, 'operations'] as const,
   context: (parentCoilId: string) => [...slittingQueryKeys.all, 'context', parentCoilId] as const,
   tolerance: () => [...slittingQueryKeys.all, 'tolerance'] as const,
+  // Under `all`, so Washing's mutations (which invalidate slittingQueryKeys.all) refresh it too.
+  inventory: () => [...slittingQueryKeys.all, 'inventory'] as const,
 };
 
 export function useBigSlittingOperations(repository: SlittingRepository) {
@@ -15,6 +17,10 @@ export function useBigSlittingOperations(repository: SlittingRepository) {
 }
 export function useReadyParentCoils(repository: SlittingRepository) {
   return useQuery({ queryKey: [...slittingQueryKeys.coils(), 'ready'], queryFn: () => repository.listReadyParents() });
+}
+/** Slit coils waiting for washing (FR-SLT-031). */
+export function useSlittingInventory(repository: SlittingRepository) {
+  return useQuery({ queryKey: slittingQueryKeys.inventory(), queryFn: () => repository.listInventory() });
 }
 export function useSlittingContext(repository: SlittingRepository, parentCoilId: string | undefined) {
   return useQuery({

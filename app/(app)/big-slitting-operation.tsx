@@ -7,7 +7,7 @@ import { formatDateTime, formatDecimal, formatLongDate, formatShortDate } from '
 import { useBigSlittingOperations, useCompleteWithinTolerance, useSlittingTolerance } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import {
-  completionOutcome, formatMilli, formatPctMilli, leftPercent, operationBalance, pctToMilli, storedToMilli, suggestChildCode, toleranceKgMilli,
+  completionOutcome, formatMilli, formatPctMilli, leftPercent, operationBalance, pctToMilli, storedToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel,
 } from '@/src/features/slitting/slitting-math';
 import {
   BalancePanel, childLabel, CompleteToleranceDialog, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine,
@@ -158,9 +158,7 @@ export default function OperationScreen() {
             {toleranceWaste.length ? (
               <View style={f.dl}><Text style={f.dt}>Tolerance waste</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0), balance.parentWeight)}%)</Text></View>
             ) : null}
-            {operation.completionTolerancePct !== null ? (
-              <View style={f.dl}><Text style={f.dt}>Tolerance used</Text><Text style={f.dd}>{formatPctMilli(pctToMilli(operation.completionTolerancePct))}%</Text></View>
-            ) : null}
+            <View style={f.dl}><Text style={f.dt}>Tolerance used</Text><Text style={f.dd}>{toleranceUsedLabel(operation.completionTolerancePct, operation.completedAt)}</Text></View>
             <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Completed</Text><Text style={f.dd}>{operation.completedAt ? formatDateTime(operation.completedAt) : formatLongDate(operation.operationDate)}</Text></View>
           </View>
         ) : (

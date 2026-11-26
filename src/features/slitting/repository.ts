@@ -1,6 +1,6 @@
 import { isCoilIdTaken } from '@/src/lib/coil-id-lookup';
 import { supabase } from '@/src/lib/supabase';
-import type { BigSlittingOperation, ParentCoil, SaveSlittingRecordsInput, SlittingContext } from './models';
+import type { BigSlittingOperation, InventoryCoil, ParentCoil, SaveSlittingRecordsInput, SlittingContext } from './models';
 
 type Row = Record<string, unknown>;
 const one = <T>(value: T | T[] | null | undefined): T | undefined => (Array.isArray(value) ? value[0] : value ?? undefined);
@@ -62,6 +62,32 @@ export class SlittingRepository {
       .filter((row) => ((row as Row).big_slitting_operations as unknown[] | null ?? []).length === 0)
       .map((row) => mapParent(row as Row))
       .sort((a, b) => b.receivedDate.localeCompare(a.receivedDate) || b.createdAt.localeCompare(a.createdAt));
+  }
+
+  /**
+   * Inventory (FR-SLT-031): slit child coils that aren't acid washed yet. Coil, Available, not deleted and with no
+   * washing record at all (not in the tank, never washed). Waste never appears. Newest slit first.
+   */
+  async listInventory(): Promise<InventoryCoil[]> {
+    const { data, error } = await supabase.from('big_slitting_children')
+      .select('id,child_code,width_mm,weight_kg,created_at,'
+        + 'big_slitting_operations(operation_date,parent_coils!big_slitting_operations_parent_coil_id_fkey(coil_code,thickness_mm)),'
+        + 'washing_run_coils(id)')
+      .eq('child_type', 'coil').eq('status', 'available').eq('is_deleted', false);
+    if (error) throw error;
+    return (data ?? []).flatMap((raw) => {
+      const row = raw as unknown as Row;
+      if (((row.washing_run_coils ?? []) as Row[]).length > 0) return [];
+      const operation = one(row.big_slitting_operations as Row | Row[] | null);
+      const parent = one(operation?.parent_coils as Row | Row[] | null);
+      return [{
+        id: String(row.id), childCode: String(row.child_code), parentCode: String(parent?.coil_code ?? '—'),
+        thicknessMm: String(parent?.thickness_mm ?? '0'), widthMm: String(row.width_mm), weightKg: String(row.weight_kg),
+        slitDate: operation?.operation_date ? String(operation.operation_date) : String(row.created_at).slice(0, 10),
+        createdAt: String(row.created_at),
+      }];
+    }).sort((a, b) => b.slitDate.localeCompare(a.slitDate) || b.createdAt.localeCompare(a.createdAt)
+      || a.childCode.localeCompare(b.childCode, undefined, { numeric: true }));
   }
 
   async getContext(parentCoilId: string): Promise<SlittingContext> {

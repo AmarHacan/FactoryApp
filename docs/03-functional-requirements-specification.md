@@ -135,28 +135,29 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 
 | ID | Requirement | Priority | Verify by |
 |---|---|---|---|
-| FR-SLT-009 | Two tabs with counts, **Available coils** (default) and **History**, and a search on both. No New slitting button. | P1 | UI |
-| FR-SLT-010 | Available coils lists in-progress parents first (kg left in amber), then `available` parents with no operation (received date), newest first. Tapping a coil opens Record outputs. | P0 | UI/API |
+| FR-SLT-009 | Three tabs with counts, **Available coils** (default), **Inventory** and **History**, and a search on all three. No New slitting button. | P1 | UI |
+| FR-SLT-010 | Available coils lists Not finished parents (from before FR-SLT-030) first (kg left in amber), then `available` parents with no operation (received date), newest first. Tapping a coil opens Record outputs. | P0 | UI/API |
 | FR-SLT-011 | One line per record (type, child ID, width > 0, weight > 0). Lines can be added and removed before saving. | P1 | UI |
 | FR-SLT-012 | A new coil line suggests `{parent}-{n}`, continuing after the highest existing number. | P1 | UI |
 | FR-SLT-013 | A new waste line suggests `{parent}-W{n}`, sent as `child_code`. | P1 | UI/DB |
 | FR-SLT-014 | Live weight balance including saved records: red when over, green at 0 kg or within the tolerance. No width bar (removed 2026-11-25, DEC-036). | P0 | UI |
-| FR-SLT-015 | Completion when the weight left is 0 kg, or (once PROP-009 ships) at most the tolerance, by default 1% of the parent weight. Compared exactly: weight left × 100 ≤ parent weight × tolerance %. Only a shortfall counts; heavier children are blocked. | P0 | DB/E2E |
+| FR-SLT-015 | Completion when the weight left is 0 kg, or at most the tolerance (PROP-009), by default 1% of the parent weight. Compared exactly: weight left × 100 ≤ parent weight × tolerance %. Only a shortfall counts; heavier children are blocked. | P0 | DB/E2E |
 | FR-SLT-016 | No Complete button while more than the tolerance is left (the only exception is FR-SLT-027). The save that completes the operation consumes the parent in the same transaction. | P0 | DB/UI |
 | FR-SLT-017 | The review shows a parent card (ID, date, reference, size, weight), the records, "This save" (count and kg), kg left with % of the parent, the resulting status and a one-line reason. No mm totals. | P0 | UI |
 | FR-SLT-018 | Save is disabled until every line is valid; the label names the first problem. | P1 | UI |
-| FR-SLT-019 | The operation screen shows parent, balance and ledger; Add records while in progress; read-only when completed. | P1 | UI |
+| FR-SLT-019 | The operation screen shows parent, weight bar, ledger and (when completed) a summary with tolerance used; read-only when completed. Only a Not finished operation (from before FR-SLT-030) shows **Record the rest**, and **Complete {parent}** within the tolerance. | P1 | UI |
 | FR-SLT-020 | Operation date, reference and remarks are collected with the first records only. | P2 | UI |
 | FR-SLT-021 | One idempotency key per save attempt. | P0 | DB/E2E |
 | FR-SLT-022 | ~~Block a save that uses the full parent width while weight is left.~~ **Withdrawn in V2.** | — | — |
 | FR-SLT-023 | Child widths are not checked against the parent width (PROP-008, approved 2026-11-23). | P0 | DB/UI |
-| FR-SLT-024 | History lists every operation, newest first, grouped with its slit coils and always open: parent header row, then child rows with thickness × width and kg. | P1 | UI |
-| FR-SLT-025 | Completing within the tolerance adds one automatic **Tolerance waste** record (next free `{parent}-W{n}`, weight = weight left, no width) in the same transaction; no manual waste record is needed. Pending PROP-009. | P0 | DB/UI |
-| FR-SLT-026 | The tolerance is an admin setting (percent, default 1%). Until roles exist it is fixed in the database and read-only in the app (DEC-033). Pending PROP-009. | P1 | DB/UI |
-| FR-SLT-027 | An in-progress operation already within the tolerance (saved before the tolerance existed, or after the % changed) shows **Complete {parent}** when opened. After a "can't be undone" confirmation it completes the operation and adds the Tolerance waste record in one transaction (DEC-034). Pending PROP-009. | P0 | DB/UI |
-| FR-SLT-028 | Waste IDs are unique like coil IDs, ignoring case, across receiving entries, parent coils and child records (DEC-034). Pending PROP-009. | P0 | DB/UI |
+| FR-SLT-024 | History lists every operation, newest first, grouped with its slit coils and always open: parent header row (status, date, kg left or Completed; opens the operation), then child rows with the status only (no parent), thickness × width ("–" for tolerance waste) and kg. | P1 | UI |
+| FR-SLT-025 | Completing within the tolerance adds one automatic **Tolerance waste** record (next free `{parent}-W{n}`, weight = weight left, no width) in the same transaction; no manual waste record is needed. PROP-009, applied 2026-11-24. | P0 | DB/UI |
+| FR-SLT-026 | The tolerance is an admin setting (percent, default 1%). Until roles exist it is fixed in the database and read-only in the app (DEC-033). PROP-009, applied 2026-11-24. | P1 | DB/UI |
+| FR-SLT-027 | A Not finished operation (partly saved before FR-SLT-030) already within the tolerance shows **Complete {parent}** when opened. After a "can't be undone" confirmation it completes the operation and adds the Tolerance waste record in one transaction (DEC-034). PROP-009, applied 2026-11-24. | P0 | DB/UI |
+| FR-SLT-028 | Waste IDs are unique like coil IDs, ignoring case, across receiving entries, parent coils and child records (DEC-034). PROP-009, applied 2026-11-24. | P0 | DB/UI |
 | FR-SLT-030 | Bookkeeping only: every save finishes the coil. A save that leaves more than the tolerance is refused (database) and blocked ("Record {n} kg more to continue"). No In progress state; operations left unfinished before this rule show as Not finished until finished (DEC-036). Pending PROP-010. | P0 | DB/UI |
-| FR-SLT-029 | A completed operation can never be reopened or undone; a tolerance change never affects it. Each completed operation keeps the tolerance % that applied (DEC-034). Pending PROP-009. | P0 | DB |
+| FR-SLT-029 | A completed operation can never be reopened or undone; a tolerance change never affects it. Each completed operation keeps the tolerance % that applied (DEC-034). PROP-009, applied 2026-11-24. Operations completed before PROP-009 show "Tolerance used –". | P0 | DB/UI |
+| FR-SLT-031 | **Inventory** lists slit child coils not yet acid washed (`child_type = 'coil'`, `available`, no washing record), newest slit first: child ID, "Slit {date}", thickness × width, kg, and "{n} coils · {kg} kg waiting for washing". Waste never appears; read-only (DEC-037). | P1 | UI/API |
 
 ### 6.2 Acid pickling / washing (2026-11-21)
 
