@@ -159,22 +159,32 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 | FR-SLT-029 | A completed operation can never be reopened or undone; a tolerance change never affects it. Each completed operation keeps the tolerance % that applied (DEC-034). PROP-009, applied 2026-11-24. Operations completed before PROP-009 show "Tolerance used –". | P0 | DB/UI |
 | FR-SLT-031 | **Inventory** lists slit child coils not yet acid washed (`child_type = 'coil'`, `available`, no washing record), newest slit first: child ID, "Slit {date}", thickness × width, kg, and "{n} coils · {kg} kg waiting for washing". Waste never appears; read-only (DEC-037). | P1 | UI/API |
 
-### 6.2 Acid pickling / washing (2026-11-21)
+### 6.2 Acid pickling / washing (V2, 2026-11-26)
+
+V2 (DEC-038) replaces the V1 list of 2026-11-21 and follows the numbering of the V2 design FRD; canonical detail and the V1 → V2 changes are in [27-acid-pickling-washing.md](27-acid-pickling-washing.md).
 
 | ID | Requirement | Priority | Verify by |
 |---|---|---|---|
-| FR-WSH-001 | Compact list of washes (tank loads) with a count bar (All, In washing, Finished) and search by coil ID or reference; coils keep their IDs. | P1 | UI |
-| FR-WSH-002 | Start washing lists available child coils (not waste, not in an unfinished wash), including washed coils for a rewash; several coils per load. | P0 | UI/DB |
-| FR-WSH-003 | Check-and-start screen: start time defaults to now, can be earlier, never future; reference and remarks optional; no weights at start. | P1 | UI/DB |
-| FR-WSH-004 | Weight before washing = slitting weight, or the weight after the last wash for a rewash; captured at start; slitting weight never changes. | P0 | DB |
-| FR-WSH-005 | A coil can be in only one unfinished wash; starting locks the coils. | P0 | DB |
-| FR-WSH-006 | Starting is idempotent per request key. | P0 | DB |
-| FR-WSH-007 | Wash screen with start time, live time in tank, per-coil before/after/difference; Weigh coils while in washing; finished is read-only. | P1 | UI |
-| FR-WSH-008 | Weigh coils: only coils with a weight are saved; empty means still in the tank. | P0 | UI/DB |
-| FR-WSH-009 | Out time defaults to now when a weight is typed, can be changed, must be after start and not future. | P1 | UI/DB |
-| FR-WSH-010 | Difference shown only; a heavier coil is allowed with the warning "Heavier than before washing. Check the scale reading." | P1 | UI |
-| FR-WSH-011 | Review, then one-transaction idempotent save with a `washing` movement per coil; the wash finishes automatically when no coil is left. No Finish button. | P0 | DB/E2E |
-| FR-WSH-012 | Saved washing data is immutable; clients read only; writes only through `start_washing` / `save_washing_weights`. | P0 | DB |
+| FR-WSH-001 | Three tabs counted in coils: **Ready to wash** (default), **In washing**, **Inventory**; flat coil rows (ID, sub-line, thickness × width, kg); search by coil ID or reference. | P1 | UI |
+| FR-WSH-002 | A wash is one coil with its own start time, out time, reference and remarks; several coils can be in washing at once. | P0 | DB/UI |
+| FR-WSH-003 | Ready to wash lists available child coils (not waste) never washed; tapping one opens Start washing {coil}. No tick boxes. | P0 | UI/API |
+| FR-WSH-004 | Weight before washing is the slitting weight; the slitting weight never changes. | P0 | DB |
+| FR-WSH-005 | Start washing {coil}: coil, start time (defaults to now, not in the future), optional reference and remarks; returns to In washing. | P0 | DB/UI |
+| FR-WSH-006 | Weigh {coil}: start time, time in the tank, kg before, out time (defaults to now; after the start, not in the future), weight after; "Review {coil}" names the first problem. | P0 | UI |
+| FR-WSH-007 | Difference (kg and %) and time in the tank shown while typing; display only. | P1 | UI |
+| FR-WSH-008 | A washed coil keeps its ID; its current weight is the weight after washing. | P0 | DB/UI |
+| FR-WSH-009 | Check before saving shows before, after, difference, out time, time in the tank, reference and "Washed · ready for Cold rolling"; Save {coil} / Back to edit. | P0 | DB/UI |
+| FR-WSH-010 | ~~A washed coil can be picked for another wash.~~ **Withdrawn 2026-11-23** (FR-WSH-016). | — | — |
+| FR-WSH-011 | Cold rolling accepts only washed coils. | P0 | DB |
+| FR-WSH-012 | The operator is the signed-in user; no operator field. | P1 | DB |
+| FR-WSH-013 | Start and save are idempotent per attempt key. | P0 | DB/E2E |
+| FR-WSH-014 | Washed coils are read-only; a coil can't be in two washes; starting locks the coil. | P0 | DB |
+| FR-WSH-015 | Saving the weight finishes the wash in the same transaction (shown as Washed); no Finish button, no part-washed state. | P0 | DB/UI |
+| FR-WSH-016 | A coil is washed only once: `start_washing` rejects a coil with any washing record ("Coil {code} has already been washed"). | P0 | DB/UI |
+| FR-WSH-017 | Heavier after washing is allowed with "Heavier than before washing (+{n} kg). Check the scale reading." | P1 | UI |
+| FR-WSH-018 | One coil per wash, app-side only (the database still accepts several). | P0 | UI |
+| FR-WSH-019 | Any number of coils can be in washing at the same time. | P0 | DB/UI |
+| FR-WSH-020 | Inventory lists washed coils waiting for Cold rolling, newest wash first: "Washed {date} · {change} kg", kg after, and "{n} coils · {kg} kg waiting for Cold rolling". Read-only. | P1 | UI/API |
 
 Full detail: [27-acid-pickling-washing.md](27-acid-pickling-washing.md).
 

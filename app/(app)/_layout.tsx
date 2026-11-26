@@ -46,8 +46,7 @@ export default function AppLayout() {
       <Tabs.Screen name="big-slitting-operation" options={{ href: null, title: 'Operation', headerShown: false }} />
       <Tabs.Screen name="washing" options={{ href: null, title: 'Acid pickling / washing', headerShown: false }} />
       <Tabs.Screen name="washing-start" options={{ href: null, title: 'Start washing', headerShown: false, tabBarStyle: { display: 'none' } }} />
-      <Tabs.Screen name="washing-run" options={{ href: null, title: 'Wash', headerShown: false }} />
-      <Tabs.Screen name="washing-weigh" options={{ href: null, title: 'Weigh coils', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="washing-weigh" options={{ href: null, title: 'Weigh coil', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{

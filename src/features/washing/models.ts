@@ -1,15 +1,16 @@
 export type WashingRunStatus = 'in_washing' | 'finished';
 
-/** A child coil that can go into the tank: available, a coil (not waste), and not in an unfinished wash. */
+/** Ready to wash (FR-WSH-003, 016): an available child coil (not waste) that has never been washed. */
 export interface WashCandidate {
   childId: string;
   childCode: string;
   parentCode: string;
+  /** From the parent coil. */
+  thicknessMm: string;
   widthMm: string;
-  /** Slitting weight, or the weight after the coil's last wash (FR-WSH-004). */
+  /** The slitting weight (FR-WSH-004). */
   weightBeforeKg: string;
-  washCount: number;
-  lastWashedAt: string | null;
+  createdAt: string;
 }
 
 export interface WashingRunCoil {
@@ -17,7 +18,11 @@ export interface WashingRunCoil {
   childId: string;
   childCode: string;
   parentCode: string;
+  /** From the parent coil. */
+  thicknessMm: string;
   widthMm: string;
+  /** Child coil status: `available` until a later stage (Cold rolling) uses it. */
+  childStatus: string;
   weightBeforeKg: string;
   weightAfterKg: string | null;
   outAt: string | null;

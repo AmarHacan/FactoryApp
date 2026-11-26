@@ -63,6 +63,11 @@ This log records decisions that constrain product behavior or architecture. Do n
 <br>• Only weight is validated. Child widths may total more than the parent width; the width bar is information only (FR-SLT-023, FR-SLT-022 withdrawn). PROP-008 migration approved.
 <br>• Tabs: **Available coils** (the work list; replaces New slitting and Choose parent) and **History** (every operation with its slit coils, always open).
 <br>• The review shows the parent's size and weight, kg left with %, and the reason for the status; no mm totals. | Confirmed | Product owner, 2026-11-23: "validation and check only on weight; width mm can be greater as sum of all childs"; "keep the visibility bar just remove that validation only"; "yes approved" (migration); "All → Available Coils; merge in progress and complete as History"; "review it seems wrong". |
+| DEC-038 | Acid pickling / washing V2 (docs/27, FR-WSH-001–020):
+<br>• A coil is washed only once; `start_washing` refuses a coil with any washing record (replaces DEC-031's rewash answer).
+<br>• One coil per wash, app-side only for now; several coils can be in washing at once.
+<br>• Tabs Ready to wash (first) / In washing / Inventory (washed coils waiting for Cold rolling); counts in coils.
+<br>• Heavier after washing stays allowed, with the extra kg in the warning.<br>• Migration `20261126170000_washing_once.sql` (approved 2026-11-23; applying it to the remote project needs the product owner's go-ahead). | Confirmed | Product owner, 2026-11-23: "already washed should not appear again in list for washing again", migration "approved", design "perfect"; 2026-11-24: "one coil single select washing only", "keep in app for now", more than one "can be in washing"; 2026-11-25: "move ready to wash at start", "washed to inventory"; 2026-11-26: "YES" to building it. |
 | DEC-037 | Big Slitting Inventory tab and 25 Nov design fixes (docs/26, FR-SLT-009, 019, 024, 029, 031):
 <br>• A third tab, **Inventory**, lists slit coils not yet acid washed (no washing record), read-only, with the coil count and total kg.
 <br>• History child rows show the status only; the parent is the header row.

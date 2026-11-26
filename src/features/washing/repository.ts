@@ -4,12 +4,19 @@ import type { SaveWashingWeightsInput, StartWashingInput, WashCandidate, Washing
 type Row = Record<string, unknown>;
 const one = <T>(value: T | T[] | null | undefined): T | undefined => (Array.isArray(value) ? value[0] : value ?? undefined);
 
-/** child → operation → parent coil code, as embedded by PostgREST. */
-const childEmbed = 'child_code,width_mm,big_slitting_operations(parent_coils!big_slitting_operations_parent_coil_id_fkey(coil_code))';
-function parentCodeOf(child: Row | undefined): string {
+/** child → operation → parent coil (code and thickness), as embedded by PostgREST. */
+const childEmbed = 'child_code,width_mm,status,created_at,big_slitting_operations(parent_coils!big_slitting_operations_parent_coil_id_fkey(coil_code,thickness_mm))';
+function parentOf(child: Row | undefined): Row | undefined {
   const operation = one(child?.big_slitting_operations as Row | Row[] | null);
-  const parent = one(operation?.parent_coils as Row | Row[] | null);
+  return one(operation?.parent_coils as Row | Row[] | null);
+}
+function parentCodeOf(child: Row | undefined): string {
+  const parent = parentOf(child);
   return parent?.coil_code ? String(parent.coil_code) : '—';
+}
+function thicknessOf(child: Row | undefined): string {
+  const parent = parentOf(child);
+  return parent?.thickness_mm === null || parent?.thickness_mm === undefined ? '0' : String(parent.thickness_mm);
 }
 
 function mapRun(row: Row): WashingRun {
@@ -17,7 +24,8 @@ function mapRun(row: Row): WashingRun {
     const child = one(coil.big_slitting_children as Row | Row[] | null);
     return {
       id: String(coil.id), childId: String(coil.child_id), childCode: String(child?.child_code ?? '—'),
-      parentCode: parentCodeOf(child), widthMm: String(child?.width_mm ?? '0'),
+      parentCode: parentCodeOf(child), thicknessMm: thicknessOf(child), widthMm: String(child?.width_mm ?? '0'),
+      childStatus: String(child?.status ?? ''),
       weightBeforeKg: String(coil.weight_before_kg),
       weightAfterKg: coil.weight_after_kg === null || coil.weight_after_kg === undefined ? null : String(coil.weight_after_kg),
       outAt: (coil.out_at as string | null) ?? null,
@@ -40,23 +48,19 @@ export class WashingRepository {
     return (data ?? []).map((row) => mapRun(row as unknown as Row));
   }
 
+  /** Ready to wash (FR-WSH-003, 016): available child coils with no washing record at all, newest first. */
   async listCandidates(): Promise<WashCandidate[]> {
     const { data, error } = await supabase.from('big_slitting_children')
-      .select(`id,weight_kg,${childEmbed},washing_run_coils(weight_after_kg,out_at)`)
+      .select(`id,weight_kg,${childEmbed},washing_run_coils(id)`)
       .eq('child_type', 'coil').eq('status', 'available').eq('is_deleted', false)
       .order('created_at', { ascending: false });
     if (error) throw error;
     return (data ?? []).flatMap((raw) => {
       const row = raw as unknown as Row;
-      const washes = (row.washing_run_coils ?? []) as Row[];
-      if (washes.some((wash) => wash.out_at === null)) return []; // in the tank now (FR-WSH-002)
-      const done = washes.filter((wash) => wash.out_at !== null)
-        .sort((a, b) => String(b.out_at).localeCompare(String(a.out_at)));
-      const last = done[0];
+      if (((row.washing_run_coils ?? []) as Row[]).length > 0) return []; // in the tank or washed: washed once only
       return [{
-        childId: String(row.id), childCode: String(row.child_code), parentCode: parentCodeOf(row),
-        widthMm: String(row.width_mm), weightBeforeKg: String(last ? last.weight_after_kg : row.weight_kg),
-        washCount: done.length, lastWashedAt: last ? String(last.out_at) : null,
+        childId: String(row.id), childCode: String(row.child_code), parentCode: parentCodeOf(row), thicknessMm: thicknessOf(row),
+        widthMm: String(row.width_mm), weightBeforeKg: String(row.weight_kg), createdAt: String(row.created_at),
       }];
     });
   }
