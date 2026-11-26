@@ -2,7 +2,7 @@
 
 **Status:**
 - V1 approved 2026-11-21 (DEC-031, PROP-007), implemented in PR #34 with migration `20261121170000_acid_pickling_washing.sql`.
-- V2 approved by the product owner 2026-11-23 ("perfect"), updated 2026-11-24 (one coil per wash, several in washing at once) and 2026-11-25 (Ready to wash first, Washed renamed Inventory). Implemented 2026-11-26 (DEC-038); the wash-once migration `20261126170000_washing_once.sql` needs product-owner approval to apply.
+- V2 approved by the product owner 2026-11-23 ("perfect"), updated 2026-11-24 (one coil per wash, several in washing at once) and 2026-11-25 (Ready to wash first, Washed renamed Inventory). Implemented 2026-11-26 (DEC-038); the wash-once migration `20261126170000_washing_once.sql` was applied to the remote project 2026-11-27 00:16 PKT.
 - This document mirrors the design FRD (`User Flow Design/23-11-2026-V2/acid-pickling-frd.md`); section 9 is the implementation.
 - **Requirement IDs:** V2 uses the design FRD's numbering FR-WSH-001–020, which replaces the V1 numbering of 2026-11-21 (some V1 IDs had other meanings, e.g. V1 FR-WSH-010 was the heavier warning, now FR-WSH-017). References to FR-WSH IDs dated before 2026-11-26 use the V1 numbering.
 
