@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   completionOutcome, computeBalance, firstSlittingProblem, formatPctMilli, isWithinTolerance, kgToFinishMilli, leftPercent,
-  pctToMilli, suggestChildCode, toleranceKgMilli, validateLines,
+  pctToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel, validateLines,
 } from './slitting-math.ts';
 
 // CCC, 7,980 kg; default tolerance 1% = 79.8 kg (FR-SLT-015).
@@ -67,5 +67,19 @@ describe('every save finishes the coil (bookkeeping only, FR-SLT-030)', () => {
 
   it('still names an over-weight save first', () => {
     assert.equal(problemFor(['500', '520']), 'Reduce weight by 20 kg to continue');
+  });
+});
+
+describe('Tolerance used (FR-SLT-029)', () => {
+  it('shows the stored %', () => {
+    assert.equal(toleranceUsedLabel('1.000', '2026-11-25T08:00:00+00:00'), '1%');
+  });
+  it('shows "–" for operations completed before the tolerance existed (stored as 0)', () => {
+    assert.equal(toleranceUsedLabel('0.000', '2026-11-20T05:12:00.123+00:00'), '–');
+    assert.equal(toleranceUsedLabel('0.000', null), '–');
+    assert.equal(toleranceUsedLabel(null, null), '–');
+  });
+  it('keeps a real 0% chosen after the tolerance existed', () => {
+    assert.equal(toleranceUsedLabel('0.000', '2026-11-26T08:00:00+00:00'), '0%');
   });
 });

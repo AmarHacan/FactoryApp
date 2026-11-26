@@ -54,5 +54,18 @@ export interface BigSlittingOperation {
   createdAt: string;
   children: BigSlittingChild[];
 }
+/** A slit child coil not yet acid washed: the Inventory tab (FR-SLT-031). */
+export interface InventoryCoil {
+  id: string;
+  childCode: string;
+  parentCode: string;
+  /** Thickness comes from the parent coil. */
+  thicknessMm: string;
+  widthMm: string;
+  weightKg: string;
+  /** Operation date (YYYY-MM-DD), shown as "Slit {date}". */
+  slitDate: string;
+  createdAt: string;
+}
 /** Everything the Record outputs screen needs for one parent coil. */
 export interface SlittingContext { parent: ParentCoil; operation: BigSlittingOperation | null }

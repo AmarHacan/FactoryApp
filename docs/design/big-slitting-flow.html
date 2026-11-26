@@ -170,34 +170,42 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 .r.kid .id{font-weight:500}
 .m .row b.info{color:var(--muted);font-weight:600}
 .fill.info{background:var(--outline)}
+.scrim{position:absolute;inset:0;z-index:4;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:22px}
+.dlg{width:100%;background:var(--surface);border-radius:22px;padding:20px 20px 12px;box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
+.dlg h3{margin:0 0 10px;font-size:18px;font-weight:600;color:var(--fg)}
+.dlg p{margin:0 0 8px;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.dlg p strong{color:var(--fg)}
+.dlg .act{display:flex;justify-content:flex-end;gap:4px;margin-top:10px}
+.dlg .act span{padding:10px 12px;font-size:14px;font-weight:600;color:var(--primary)}
 </style>
 </head>
 <body>
 <div class="page">
   <header class="top">
-    <h1>Big Slitting: complete flow (V2, 23 Nov 2026)</h1>
-    <p>Nine steps (V2, 23 Nov 2026): a received parent coil is cut into child coils and waste until nothing is left, or until the weight left is within the 1% tolerance. The screen opens on <strong>Available coils</strong>; past work is in <strong>History</strong>. Only weight is checked; width is shown for information. Coil IDs and weights are examples and continue from the Receiving flow (coil CCC, 2.5 × 1250 mm, 7,980 kg). V2 needs two database changes (see the last table).</p>
+    <h1>Big Slitting: complete flow (V2, updated 25 Nov 2026)</h1>
+    <p>Ten steps. Bookkeeping only (25 Nov): a received parent coil is recorded in <strong>one save</strong> as child coils and waste, until nothing is left or the weight left is within the 1% tolerance; a save that leaves more is blocked. No In progress state, no width bar. The screen opens on <strong>Available coils</strong>; slit coils waiting for washing are in <strong>Inventory</strong>; past work is in <strong>History</strong>. Only weight is checked. Coil IDs and weights are examples and continue from the Receiving flow (coil CCC, 2.5 × 1250 mm, 7,980 kg). The three V2 database changes are applied (PROP-008, 009, 010; see the last table).</p>
   </header>
-  <div class="path" aria-label="Flow summary"><span>Available coils: tap a coil</span>→<span>Record outputs</span>→<span>Fix mistakes</span>→<span>Check and save</span>→<span>In progress</span>→<span>Completes at 0 kg or within 1%</span>→<span>History</span></div>
+  <div class="path" aria-label="Flow summary"><span>Available coils: tap a coil</span>→<span>Record outputs</span>→<span>Fix mistakes</span>→<span>Record the whole coil (0 kg or within 1%)</span>→<span>Check and save</span>→<span>Completed</span>→<span>Inventory / History</span></div>
 
   <div class="flow">
 
   <!-- 1 -->
   <section class="step">
-    <div class="cap"><div class="num">1</div><div><b>Opens on Available coils</b><span>V2: two tabs, <strong>Available coils</strong> and <strong>History</strong>. Available coils is the work list: coils being slit first (with the kg still to record), then received coils not yet started. Tapping a coil opens Record outputs. No New slitting button and no separate Choose parent screen.</span></div></div>
+    <div class="cap"><div class="num">1</div><div><b>Opens on Available coils</b><span>V2: three tabs, <strong>Available coils</strong>, <strong>Inventory</strong> and <strong>History</strong>. Available coils is the work list: coils left unfinished before the bookkeeping rule first (kg still to record), then received coils not yet started. A coil already within the tolerance (DDD, see step 9) says "Within tolerance · ready to complete". Tapping a coil opens Record outputs. No New slitting button and no separate Choose parent screen.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Big Slitting</h2></div>
       <div class="body">
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search parent or child coil ID</div>
-        <div class="sumbar two" role="group" aria-label="Tabs"><span class="on"><b>4</b>Available coils</span><span><b>4</b>History</span></div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span class="on"><b>5</b>Available coils</span><span><b>5</b>Inventory</span><span><b>5</b>History</span></div>
         <div class="list">
           <div class="th g-par"><span>Coil · status</span><span>T × W mm</span><span>kg</span><span></span></div>
-          <div class="r g-par"><div><span class="id">AAA</span><span class="sub"><i class="dot d-r"></i>In progress · kg left</span></div><span class="nv">2.8 × 1210</span><span class="nv left">120</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-par"><div><span class="id">AAA</span><span class="sub"><i class="dot d-r"></i>Not finished · kg left</span></div><span class="nv">2.8 × 1210</span><span class="nv left">120</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-par"><div><span class="id">DDD</span><span class="sub"><i class="dot d-r"></i>Within tolerance · ready to complete</span></div><span class="nv">2.8 × 1210</span><span class="nv left">50</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
           <div class="r g-par new"><div><span class="id">CCC</span><span class="sub"><i class="dot d-a"></i>Received 19 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
           <div class="r g-par"><div><span class="id">COIL-8B21D0E95A4C</span><span class="sub"><i class="dot d-a"></i>Received 20 Nov</span></div><span class="nv">2.5 × 1250</span><span class="nv w">7,980</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
           <div class="r g-par"><div><span class="id">COIL-4F9A2C7E1B03</span><span class="sub"><i class="dot d-a"></i>Received 20 Nov</span></div><span class="nv">2.8 × 1210</span><span class="nv w">8,105</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
         </div>
-        <p class="info">Tap a coil to slit it. For a coil in progress, kg is the weight still to record; otherwise it's the received weight.</p>
+        <p class="info">Tap a coil to slit it. For a coil not finished, kg is the weight still to record; otherwise it's the received weight.</p>
       </div>
       <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
     </div>
@@ -205,23 +213,24 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 
   <!-- 2 -->
   <section class="step">
-    <div class="cap"><div class="num">2</div><div><b>History tab</b><span>History merges In progress and Completed: every operation with its slit coils, always open. The grey header is the parent (status, date, kg left or Completed; it opens the operation). Each slit coil shows its ID, parent, thickness × width and weight.</span></div></div>
+    <div class="cap"><div class="num">2</div><div><b>History tab</b><span>Every operation with its slit coils, always open. The grey header is the parent (status, date, kg left or Completed; it opens the operation). Each slit coil shows its ID, status, thickness × width and weight; the parent is the grey header above it.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Big Slitting</h2></div>
       <div class="body">
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search parent or child coil ID</div>
-        <div class="sumbar two" role="group" aria-label="Tabs"><span><b>4</b>Available coils</span><span class="on"><b>4</b>History</span></div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>5</b>Available coils</span><span><b>5</b>Inventory</span><span class="on"><b>5</b>History</span></div>
         <div class="list">
-          <div class="th g-kid"><span>Slit coil · parent</span><span>T × W mm</span><span>kg</span></div>
-          <div class="grp"><span class="id">AAA</span><span class="sub"><i class="dot d-r"></i>In progress · 19 Nov</span><span class="nv left">120 kg left</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r g-kid kid"><div><span class="id">AAA-1</span><span class="sub"><i class="dot d-a"></i>From AAA · Available</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,995</span></div>
-          <div class="r g-kid kid"><div><span class="id">AAA-2</span><span class="sub"><i class="dot d-a"></i>From AAA · Available</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,990</span></div>
+          <div class="th g-kid"><span>Slit coil · status</span><span>T × W mm</span><span>kg</span></div>
+          <div class="grp"><span class="id">AAA</span><span class="sub"><i class="dot d-r"></i>Not finished · 19 Nov</span><span class="nv left">120 kg left</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-kid kid"><div><span class="id">AAA-1</span><span class="sub"><i class="dot d-a"></i>Available</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,995</span></div>
+          <div class="r g-kid kid"><div><span class="id">AAA-2</span><span class="sub"><i class="dot d-a"></i>Available</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,990</span></div>
+          <div class="grp"><span class="id">DDD</span><span class="sub"><i class="dot d-r"></i>Not finished · 16 Nov</span><span class="nv left">50 kg left</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-1</span><span class="sub"><i class="dot d-a"></i>Available</span></div><span class="nv">2.8 × 605</span><span class="nv w">4,030</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2</span><span class="sub"><i class="dot d-a"></i>Available</span></div><span class="nv">2.8 × 600</span><span class="nv w">4,025</span></div>
           <div class="grp"><span class="id">BBB</span><span class="sub"><i class="dot d-c"></i>18 Nov</span><span class="nv">Completed</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r g-kid kid"><div><span class="id">BBB-1</span><span class="sub"><i class="dot d-a"></i>From BBB · Available</span></div><span class="nv">2.5 × 600</span><span class="nv w">3,975</span></div>
-          <div class="r g-kid kid"><div><span class="id">BBB-2</span><span class="sub"><i class="dot d-a"></i>From BBB · Available</span></div><span class="nv">2.5 × 600</span><span class="nv w">3,968</span></div>
-          <div class="r g-kid kid"><div><span class="id">BBB-W1</span><span class="sub"><i class="dot d-w"></i>From BBB · Waste</span></div><span class="nv">2.5 × 12</span><span class="nv w">57</span></div>
-          <div class="grp"><span class="id">EEE</span><span class="sub"><i class="dot d-c"></i>17 Nov</span><span class="nv">Completed</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r g-kid kid"><div><span class="id">EEE-1</span><span class="sub"><i class="dot d-a"></i>From EEE · Available</span></div><span class="nv">2.8 × 605</span><span class="nv w">4,010</span></div>
+          <div class="r g-kid kid"><div><span class="id">BBB-1</span><span class="sub"><i class="dot d-a"></i>Available</span></div><span class="nv">2.5 × 600</span><span class="nv w">3,975</span></div>
+          <div class="r g-kid kid"><div><span class="id">BBB-2</span><span class="sub"><i class="dot d-a"></i>Available</span></div><span class="nv">2.5 × 600</span><span class="nv w">3,968</span></div>
+          <div class="r g-kid kid"><div><span class="id">BBB-W1</span><span class="sub"><i class="dot d-w"></i>Waste</span></div><span class="nv">2.5 × 12</span><span class="nv w">57</span></div>
         </div>
       </div>
       <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
@@ -230,13 +239,34 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 
   <!-- 3 -->
   <section class="step">
-    <div class="cap"><div class="num">3</div><div><b>Record outputs and see mistakes straight away</b><span>Child IDs are suggested from the parent (CCC-1, CCC-2). Both bars update as numbers are typed. Only weight is checked; the width bar is for information. A typo in CCC-2's weight puts the total 30 kg over the parent, so the bar turns red and the button says exactly what to fix.</span></div></div>
+    <div class="cap"><div class="num">3</div><div><b>Inventory tab</b><span>V2 (25 Nov): slit coils that <strong>aren't acid washed yet</strong>, the stock waiting for Acid pickling / washing. One row per coil: ID and slit date, thickness × width, kg; newest first. A coil leaves Inventory when it goes into washing. Waste is never listed. Read-only: nothing to tap.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Big Slitting</h2></div>
+      <div class="body">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search parent or child coil ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>5</b>Available coils</span><span class="on"><b>5</b>Inventory</span><span><b>5</b>History</span></div>
+        <div class="list">
+          <div class="th g-kid"><span>Coil · slit</span><span>T × W mm</span><span>kg</span></div>
+          <div class="r g-kid"><div><span class="id">AAA-1</span><span class="sub"><i class="dot d-a"></i>Slit 19 Nov</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,995</span></div>
+          <div class="r g-kid"><div><span class="id">AAA-2</span><span class="sub"><i class="dot d-a"></i>Slit 19 Nov</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,990</span></div>
+          <div class="r g-kid"><div><span class="id">EEE-1</span><span class="sub"><i class="dot d-a"></i>Slit 17 Nov</span></div><span class="nv">2.8 × 605</span><span class="nv w">4,010</span></div>
+          <div class="r g-kid"><div><span class="id">DDD-1</span><span class="sub"><i class="dot d-a"></i>Slit 16 Nov</span></div><span class="nv">2.8 × 605</span><span class="nv w">4,030</span></div>
+          <div class="r g-kid"><div><span class="id">DDD-2</span><span class="sub"><i class="dot d-a"></i>Slit 16 Nov</span></div><span class="nv">2.8 × 600</span><span class="nv w">4,025</span></div>
+        </div>
+        <p class="info"><strong class="stat" style="display:inline">5 coils · 20,050 kg</strong> waiting for washing. BBB-1 and BBB-2 are already washed, so they aren't listed.</p>
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="step">
+    <div class="cap"><div class="num">4</div><div><b>Record outputs and see mistakes straight away</b><span>Child IDs are suggested from the parent (CCC-1, CCC-2). The weight bar updates as numbers are typed; there is no width bar (25 Nov). A typo in CCC-2 puts the total 30 kg over the parent, so the bar turns red and the button says exactly what to fix.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Slit CCC</h2></div>
       <div class="body">
         <div class="strip"><div><small>Parent coil</small><span class="id" style="font-size:14px">CCC</span></div><div class="meta">2.5 × <b>1250 mm</b><br><b>7,980 kg</b></div></div>
         <div class="bal over">
-          <div class="m"><div class="row"><span>Width 1,240 of 1,250 mm</span><b class="ok">10 mm free</b></div><div class="track"><div class="fill" style="width:99.2%"></div></div></div>
           <div class="m"><div class="row"><span>Weight 8,010 of 7,980 kg</span><b class="bad">30 kg over</b></div><div class="track"><div class="fill bad" style="width:100%"></div></div></div>
         </div>
         <div class="recs">
@@ -252,21 +282,47 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
     </div>
   </section>
 
-  <!-- 4 -->
+  <!-- 5 -->
   <section class="step">
-    <div class="cap"><div class="num">4</div><div><b>All records correct</b><span>CCC-2 is corrected to 3,940 kg. 90 kg is still left on the parent, which is fine: more records can be added later. Operation details are open, showing today's date and an optional reference.</span></div></div>
+    <div class="cap"><div class="num">5</div><div><b>Not finished yet: save is blocked</b><span>V2 (25 Nov), bookkeeping only: every save must record the whole coil. With CCC-1 and CCC-2, 90 kg is left (1.13%), more than the 1% tolerance (79.8 kg), so the save is blocked and the button says how much more to record. No In progress state, no partial save.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Slit CCC</h2></div>
       <div class="body">
         <div class="strip"><div><small>Parent coil</small><span class="id" style="font-size:14px">CCC</span></div><div class="meta">2.5 × <b>1250 mm</b><br><b>7,980 kg</b></div></div>
         <div class="bal">
-          <div class="m"><div class="row"><span>Width 1,240 of 1,250 mm</span><b class="ok">10 mm free</b></div><div class="track"><div class="fill" style="width:99.2%"></div></div></div>
-          <div class="m"><div class="row"><span>Weight 7,890 of 7,980 kg</span><b class="lft">90 kg left</b></div><div class="track"><div class="fill" style="width:98.9%"></div></div></div>
+          <div class="m"><div class="row"><span>Weight 7,890 of 7,980 kg</span><b class="lft">90 kg left · 1.13%</b></div><div class="track"><div class="fill" style="width:98.9%"></div></div></div>
         </div>
         <div class="recs">
           <div class="rh"><span>Type</span><span>Child ID</span><span style="text-align:right">W mm</span><span style="text-align:right">kg</span><span></span></div>
           <div class="rec"><span class="type">Coil</span><span class="in mono">CCC-1</span><span class="in ra">620</span><span class="in ra">3950</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
           <div class="rec"><span class="type">Coil</span><span class="in mono">CCC-2</span><span class="in ra">620</span><span class="in ra">3940</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="add" style="background:var(--new-bg)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Add child coil or waste</div>
+        </div>
+        <div class="fold" style="border-style:solid"><span>Operation details<small>Added: reference</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transform:rotate(180deg)"><path d="M6 9l6 6 6-6"/></svg></div>
+        <div class="two" style="display:flex;gap:8px">
+          <div class="in" style="flex:1;height:44px">20 Nov 2026</div>
+          <div class="in" style="flex:1;height:44px">BS-2026-015</div>
+        </div>
+      </div>
+      <div class="foot"><div class="btn dis">Record 10.2 kg more to continue</div></div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section class="step">
+    <div class="cap"><div class="num">6</div><div><b>Within 1%: ready to review</b><span>The operator adds the edge trim as waste CCC-W1 (8 mm, 25 kg). 65 kg is left, 0.81% of 7,980 kg: within the tolerance, so the weight bar turns green and Review opens. (Recording all 7,980 kg, 0 kg left, works the same way.)</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Slit CCC</h2></div>
+      <div class="body">
+        <div class="strip"><div><small>Parent coil</small><span class="id" style="font-size:14px">CCC</span></div><div class="meta">2.5 × <b>1250 mm</b><br><b>7,980 kg</b></div></div>
+        <div class="bal">
+          <div class="m"><div class="row"><span>Weight 7,915 of 7,980 kg</span><b class="ok">65 kg left · within tolerance</b></div><div class="track"><div class="fill done" style="width:99.2%"></div></div></div>
+        </div>
+        <div class="recs">
+          <div class="rh"><span>Type</span><span>Child ID</span><span style="text-align:right">W mm</span><span style="text-align:right">kg</span><span></span></div>
+          <div class="rec"><span class="type">Coil</span><span class="in mono">CCC-1</span><span class="in ra">620</span><span class="in ra">3950</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="rec"><span class="type">Coil</span><span class="in mono">CCC-2</span><span class="in ra">620</span><span class="in ra">3940</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="rec"><span class="type w">Waste</span><span class="in mono">CCC-W1</span><span class="in ra">8</span><span class="in ra">25</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
           <div class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Add child coil or waste</div>
         </div>
         <div class="fold" style="border-style:solid"><span>Operation details<small>Added: reference</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transform:rotate(180deg)"><path d="M6 9l6 6 6-6"/></svg></div>
@@ -275,13 +331,13 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
           <div class="in" style="flex:1;height:44px">BS-2026-015</div>
         </div>
       </div>
-      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>Review 2 records</div></div>
+      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>Review 3 records</div></div>
     </div>
   </section>
 
-  <!-- 5 -->
+  <!-- 7 -->
   <section class="step">
-    <div class="cap"><div class="num">5</div><div><b>Check and save</b><span>Saved records can't be changed, so the operator checks them against the tags first. The screen shows the parent's size and weight, the kg left after saving with its percentage, and whether the operation stays in progress or completes.</span></div></div>
+    <div class="cap"><div class="num">7</div><div><b>Check and save: completes</b><span>The review lists all three records and says the save completes CCC: the 65 kg left is within the 1% tolerance and is recorded automatically as CCC-W2 · Tolerance waste. Saved records can't be changed.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Check before saving</h2></div>
       <div class="body">
@@ -291,101 +347,85 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
           <div class="th g-led"><span>Child · type</span><span>W mm</span><span>kg</span></div>
           <div class="r g-led"><div><span class="id">CCC-1</span><span class="sub"><i class="dot d-a"></i>Child coil</span></div><span class="nv">620</span><span class="nv w">3,950</span></div>
           <div class="r g-led"><div><span class="id">CCC-2</span><span class="sub"><i class="dot d-a"></i>Child coil</span></div><span class="nv">620</span><span class="nv w">3,940</span></div>
-        </div>
-        <div class="sum"><dl><dt>This save</dt><dd>2 records · 7,890 kg</dd><dt>Left on CCC after saving</dt><dd style="color:var(--warn-fg);font-weight:700">90 kg (1.13%)</dd><dt>Operation status</dt><dd>In progress</dd></dl></div>
-        <p class="info">90 kg is more than the 1% tolerance (79.8 kg), so CCC stays in progress. Record the rest later as a child coil or waste.</p>
-      </div>
-      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Save 2 records</div><div class="btn out">Back to edit</div></div>
-    </div>
-  </section>
-
-  <!-- 6 -->
-  <section class="step">
-    <div class="cap"><div class="num">6</div><div><b>Operation in progress</b><span>The operation screen shows the balance and the child ledger. Since 90 kg is still left, <em>Add records</em> stays at the bottom. There's no Complete button: the operation completes by itself at 0 kg, or when 1% or less is left.</span></div></div>
-    <div class="ph">
-      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>CCC</h2><span class="pill" style="margin-right:6px"><i class="dot d-r"></i>In progress</span></div>
-      <div class="body">
-        <div class="strip"><div><small>Started 20 Nov · Ref BS-2026-015</small><span style="font-size:13px;color:var(--fg)">2.5 × 1250 mm · 7,980 kg</span></div></div>
-        <div class="bal">
-          <div class="m"><div class="row"><span>Width 1,240 of 1,250 mm</span><b class="ok">10 mm free</b></div><div class="track"><div class="fill" style="width:99.2%"></div></div></div>
-          <div class="m"><div class="row"><span>Weight 7,890 of 7,980 kg</span><b class="lft">90 kg left</b></div><div class="track"><div class="fill" style="width:98.9%"></div></div></div>
-        </div>
-        <div class="list">
-          <div class="th g-led"><span>Child · status</span><span>W mm</span><span>kg</span></div>
-          <div class="r g-led new"><div><span class="id">CCC-1</span><span class="sub"><i class="dot d-a"></i>Available · 09:58</span></div><span class="nv">620</span><span class="nv w">3,950</span></div>
-          <div class="r g-led new"><div><span class="id">CCC-2</span><span class="sub"><i class="dot d-a"></i>Available · 09:58</span></div><span class="nv">620</span><span class="nv w">3,940</span></div>
-        </div>
-        <p class="info">Record the last 90 kg as another child coil or as waste. The operation completes automatically at 0 kg, or when 79.8 kg (1%) or less is left; that rest is recorded as tolerance waste.</p>
-      </div>
-      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>2 records saved. 90 kg left on CCC.</span></div>
-      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Add records</div></div>
-    </div>
-  </section>
-
-  <!-- 7 -->
-  <section class="step">
-    <div class="cap"><div class="num">7</div><div><b>Last record saved: completed</b><span>The operator adds the edge trim as waste (10 mm, 90 kg). The weight reaches 0 kg left, so the database completes the operation and CCC becomes Used up. The ledger is now read-only.</span></div></div>
-    <div class="ph">
-      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>CCC</h2><span class="pill" style="margin-right:6px"><i class="dot d-c"></i>Completed</span></div>
-      <div class="body">
-        <div class="strip"><div><small>Started 20 Nov · Ref BS-2026-015</small><span style="font-size:13px;color:var(--fg)">2.5 × 1250 mm · 7,980 kg</span></div></div>
-        <div class="bal">
-          <div class="m"><div class="row"><span>Width 1,250 of 1,250 mm</span><b class="ok">Fully used</b></div><div class="track"><div class="fill done" style="width:100%"></div></div></div>
-          <div class="m"><div class="row"><span>Weight 7,980 of 7,980 kg</span><b class="ok">0 kg left</b></div><div class="track"><div class="fill done" style="width:100%"></div></div></div>
-        </div>
-        <div class="list">
-          <div class="th g-led"><span>Child · status</span><span>W mm</span><span>kg</span></div>
-          <div class="r g-led"><div><span class="id">CCC-1</span><span class="sub"><i class="dot d-a"></i>Available · 09:58</span></div><span class="nv">620</span><span class="nv w">3,950</span></div>
-          <div class="r g-led"><div><span class="id">CCC-2</span><span class="sub"><i class="dot d-a"></i>Available · 09:58</span></div><span class="nv">620</span><span class="nv w">3,940</span></div>
-          <div class="r g-led new"><div><span class="id">CCC-W1</span><span class="sub"><i class="dot d-w"></i>Waste · 10:12</span></div><span class="nv">10</span><span class="nv w">90</span></div>
-        </div>
-        <div class="sum"><dl><dt>Usable child coils</dt><dd>2 · 7,890 kg</dd><dt>Waste</dt><dd>1 · 90 kg</dd><dt>Completed</dt><dd>20 Nov 2026, 10:12</dd></dl></div>
-      </div>
-      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>CCC completed. CCC-1 and CCC-2 are available for the next stage.</span></div>
-      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
-    </div>
-  </section>
-
-  <!-- 8 -->
-  <section class="step">
-    <div class="cap"><div class="num">8</div><div><b>Within 1%: the review says it will complete</b><span>Other ending (V2 tolerance). From step 6 (90 kg left), the operator records the edge trim as CCC-W1, 8 mm, 25 kg. That leaves 65 kg, which is 0.81% of 7,980 kg: within the 1% tolerance. The review says saving will complete CCC and record the 65 kg as tolerance waste. Back to edit is still possible.</span></div></div>
-    <div class="ph">
-      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Check before saving</h2></div>
-      <div class="body">
-        <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg><span>Child records can't be edited or deleted after saving. Compare IDs, widths and weights with the tags.</span></div>
-        <div class="strip"><div><small>Parent coil · 20 Nov · Ref BS-2026-015</small><span class="id" style="font-size:14px">CCC</span></div><div class="meta">2.5 × <b>1250 mm</b><br><b>7,980 kg</b></div></div>
-        <div class="list">
-          <div class="th g-led"><span>Child · type</span><span>W mm</span><span>kg</span></div>
           <div class="r g-led"><div><span class="id">CCC-W1</span><span class="sub"><i class="dot d-w"></i>Waste</span></div><span class="nv">8</span><span class="nv w">25</span></div>
         </div>
-        <div class="sum"><dl><dt>This save</dt><dd>1 record · 25 kg</dd><dt>Left on CCC after saving</dt><dd>65 kg (0.81%)</dd><dt>Tolerance</dt><dd>1% = 79.8 kg</dd><dt>Operation status</dt><dd style="color:var(--ok-fg);font-weight:700">Completes</dd></dl></div>
+        <div class="sum"><dl><dt>This save</dt><dd>3 records · 7,915 kg</dd><dt>Left on CCC after saving</dt><dd>65 kg (0.81%)</dd><dt>Tolerance</dt><dd>1% = 79.8 kg</dd><dt>Operation status</dt><dd style="color:var(--ok-fg);font-weight:700">Completes</dd></dl></div>
         <div class="info" style="background:var(--new-bg);border-radius:10px;padding:10px 12px;color:var(--fg)">65 kg is within the 1% tolerance. Saving completes CCC and records it as <strong>CCC-W2 · Tolerance waste</strong>.</div>
       </div>
       <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Save and complete CCC</div><div class="btn out">Back to edit</div></div>
     </div>
   </section>
 
-  <!-- 9 -->
+  <!-- 8 -->
   <section class="step">
-    <div class="cap"><div class="num">9</div><div><b>Completed within tolerance</b><span>The database completes the operation in the same save and adds CCC-W2 for the 65 kg left, marked Tolerance waste (automatic, no width measured). CCC becomes Used up; the ledger is read-only.</span></div></div>
+    <div class="cap"><div class="num">8</div><div><b>Completed in one save</b><span>The database completes the operation in the same save and adds CCC-W2 for the 65 kg left, marked Tolerance waste (automatic, no width). CCC becomes Used up; its coils go to Inventory; the ledger is read-only.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>CCC</h2><span class="pill" style="margin-right:6px"><i class="dot d-c"></i>Completed</span></div>
       <div class="body">
-        <div class="strip"><div><small>Started 20 Nov · Ref BS-2026-015</small><span style="font-size:13px;color:var(--fg)">2.5 × 1250 mm · 7,980 kg</span></div></div>
+        <div class="strip"><div><small>Slit 20 Nov · Ref BS-2026-015</small><span style="font-size:13px;color:var(--fg)">2.5 × 1250 mm · 7,980 kg</span></div></div>
         <div class="bal">
-          <div class="m"><div class="row"><span>Width 1,248 of 1,250 mm</span><b class="ok">2 mm free</b></div><div class="track"><div class="fill done" style="width:99.8%"></div></div></div>
           <div class="m"><div class="row"><span>Weight 7,980 of 7,980 kg</span><b class="ok">0 kg left</b></div><div class="track"><div class="fill done" style="width:100%"></div></div></div>
         </div>
         <div class="list">
           <div class="th g-led"><span>Child · status</span><span>W mm</span><span>kg</span></div>
-          <div class="r g-led"><div><span class="id">CCC-1</span><span class="sub"><i class="dot d-a"></i>Available · 09:58</span></div><span class="nv">620</span><span class="nv w">3,950</span></div>
-          <div class="r g-led"><div><span class="id">CCC-2</span><span class="sub"><i class="dot d-a"></i>Available · 09:58</span></div><span class="nv">620</span><span class="nv w">3,940</span></div>
+          <div class="r g-led"><div><span class="id">CCC-1</span><span class="sub"><i class="dot d-a"></i>Available · 10:12</span></div><span class="nv">620</span><span class="nv w">3,950</span></div>
+          <div class="r g-led"><div><span class="id">CCC-2</span><span class="sub"><i class="dot d-a"></i>Available · 10:12</span></div><span class="nv">620</span><span class="nv w">3,940</span></div>
           <div class="r g-led"><div><span class="id">CCC-W1</span><span class="sub"><i class="dot d-w"></i>Waste · 10:12</span></div><span class="nv">8</span><span class="nv w">25</span></div>
           <div class="r g-led new"><div><span class="id">CCC-W2</span><span class="sub"><i class="dot d-w"></i>Tolerance waste · auto</span></div><span class="nv">–</span><span class="nv w">65</span></div>
         </div>
-        <div class="sum"><dl><dt>Usable child coils</dt><dd>2 · 7,890 kg</dd><dt>Waste</dt><dd>1 · 25 kg</dd><dt>Tolerance waste</dt><dd>1 · 65 kg (0.81%)</dd></dl></div>
+        <div class="sum"><dl><dt>Usable child coils</dt><dd>2 · 7,890 kg</dd><dt>Waste</dt><dd>1 · 25 kg</dd><dt>Tolerance waste</dt><dd>1 · 65 kg (0.81%)</dd><dt>Completed</dt><dd>20 Nov 2026, 10:12</dd><dt>Tolerance used</dt><dd>1%</dd></dl></div>
       </div>
       <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>CCC completed within tolerance. 65 kg recorded as CCC-W2.</span></div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+  <!-- 9 -->
+  <section class="step">
+    <div class="cap"><div class="num">9</div><div><b>Already within 1%: Complete DDD</b><span>DDD was left unfinished before the bookkeeping rule, with 50 kg left (0.62% of 8,105 kg). Opening it shows <strong>Complete DDD</strong> next to Record the rest. No manual waste record is needed. The button asks first, because completion can't be undone.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>DDD</h2><span class="pill" style="margin-right:6px"><i class="dot d-r"></i>Not finished</span></div>
+      <div class="body">
+        <div class="strip"><div><small>Started 16 Nov · Ref BS-2026-011</small><span style="font-size:13px;color:var(--fg)">2.8 × 1210 mm · 8,105 kg</span></div></div>
+        <div class="bal">
+          <div class="m"><div class="row"><span>Weight 8,055 of 8,105 kg</span><b class="lft">50 kg left</b></div><div class="track"><div class="fill" style="width:99.4%"></div></div></div>
+        </div>
+        <div class="list">
+          <div class="th g-led"><span>Child · status</span><span>W mm</span><span>kg</span></div>
+          <div class="r g-led"><div><span class="id">DDD-1</span><span class="sub"><i class="dot d-a"></i>Available · 16 Nov</span></div><span class="nv">605</span><span class="nv w">4,030</span></div>
+          <div class="r g-led"><div><span class="id">DDD-2</span><span class="sub"><i class="dot d-a"></i>Available · 16 Nov</span></div><span class="nv">600</span><span class="nv w">4,025</span></div>
+        </div>
+        <p class="info">50 kg (0.62%) is within the 1% tolerance. Complete DDD to record it as tolerance waste, or add more records.</p>
+      </div>
+      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Complete DDD</div><div class="btn out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Record the rest</div></div>
+      <div class="scrim"><div class="dlg" role="dialog" aria-label="Complete DDD?">
+        <h3>Complete DDD?</h3>
+        <p>50 kg (0.62%) will be recorded as <strong>DDD-W1 · Tolerance waste</strong>.</p>
+        <p>This can't be undone.</p>
+        <div class="act"><span>Cancel</span><span>Complete</span></div>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section class="step">
+    <div class="cap"><div class="num">10</div><div><b>Completed, with the tolerance it used</b><span>One transaction completes DDD and adds DDD-W1 (Tolerance waste, no width). The summary keeps the tolerance % that applied; a later change of the setting never touches it. A completed operation can't be reopened.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>DDD</h2><span class="pill" style="margin-right:6px"><i class="dot d-c"></i>Completed</span></div>
+      <div class="body">
+        <div class="strip"><div><small>Started 16 Nov · Ref BS-2026-011</small><span style="font-size:13px;color:var(--fg)">2.8 × 1210 mm · 8,105 kg</span></div></div>
+        <div class="bal">
+          <div class="m"><div class="row"><span>Weight 8,105 of 8,105 kg</span><b class="ok">0 kg left</b></div><div class="track"><div class="fill done" style="width:100%"></div></div></div>
+        </div>
+        <div class="list">
+          <div class="th g-led"><span>Child · status</span><span>W mm</span><span>kg</span></div>
+          <div class="r g-led"><div><span class="id">DDD-1</span><span class="sub"><i class="dot d-a"></i>Available · 16 Nov</span></div><span class="nv">605</span><span class="nv w">4,030</span></div>
+          <div class="r g-led"><div><span class="id">DDD-2</span><span class="sub"><i class="dot d-a"></i>Available · 16 Nov</span></div><span class="nv">600</span><span class="nv w">4,025</span></div>
+          <div class="r g-led new"><div><span class="id">DDD-W1</span><span class="sub"><i class="dot d-w"></i>Tolerance waste · auto</span></div><span class="nv">–</span><span class="nv w">50</span></div>
+        </div>
+        <div class="sum"><dl><dt>Usable child coils</dt><dd>2 · 8,055 kg</dd><dt>Tolerance waste</dt><dd>1 · 50 kg (0.62%)</dd><dt>Completed</dt><dd>24 Nov 2026, 08:40</dd><dt>Tolerance used</dt><dd>1%</dd></dl></div>
+      </div>
+      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>DDD completed within tolerance. 50 kg recorded as DDD-W1.</span></div>
       <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
     </div>
   </section>
@@ -398,14 +438,23 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
     <ol>
       <li><strong>Child IDs come from the parent</strong> (CCC-1, CCC-2); the operator can type over them.</li>
       <li><strong>Waste IDs are CCC-W1, CCC-W2</strong>, not the database's <code>WASTE-</code> + 32-character code.</li>
-      <li><strong>No Complete button.</strong> The operation completes by itself.</li>
+      <li><strong>No Complete button.</strong> The operation completes by itself. (V2: the one exception is a Not finished coil already within the tolerance, step 9.)</li>
     </ol>
     <p><strong>V2 (23 Nov 2026)</strong></p>
     <ol>
-      <li><strong>Tabs: Available coils and History.</strong> Available coils is the work list (in progress first, then received coils); tapping a coil starts or continues slitting. History shows every operation with its slit coils, always open.</li>
-      <li><strong>Only weight is checked.</strong> Each record needs a width above 0, but child widths may add up to more than the parent; the width bar is information only. <em>Migration approved 23 Nov.</em></li>
-      <li><strong>1% tolerance, shortfall only.</strong> When the weight left is at or below 1% of the parent weight, the save completes the operation and adds the rest as an automatic <strong>Tolerance waste</strong> record. Children heavier than the parent are still blocked. The percentage is an admin setting. <em>Migration not yet approved.</em></li>
+      <li><strong>Tabs: Available coils, Inventory and History.</strong> Available coils is the work list (Not finished coils from before 25 Nov first, then received coils); tapping a coil opens Record outputs. Inventory lists slit coils not yet washed. History shows every operation with its slit coils, always open.</li>
+      <li><strong>Only weight is checked.</strong> Each record needs a width above 0, but child widths may add up to more than the parent; widths are entered per record but not shown as a bar (removed 25 Nov). <em>Migration approved 23 Nov; shipped in PR #38.</em></li>
+      <li><strong>1% tolerance, shortfall only.</strong> When the weight left is at or below 1% of the parent weight, the save completes the operation and adds the rest as an automatic <strong>Tolerance waste</strong> record. Children heavier than the parent are still blocked. The percentage is an admin setting; until roles exist it is fixed in the database and read-only in the app. <em>Migration PROP-009 approved and applied 24 Nov.</em></li>
       <li><strong>Replaced V1 rules:</strong> "no tolerance, exactly 0.000 kg" and "leave width for the waste".</li>
+    </ol>
+    <p><strong>V2 (25 Nov 2026): bookkeeping only.</strong> "dont allow save if difference tolerance is greater than 1% and remove in-progress status": every save records the whole coil and finishes it (0 kg left, or within the 1% tolerance). More left blocks the save ("Record {n} kg more to continue"). No In progress state, no width bar ("remove this bar too"). Coils left unfinished before this rule show as <em>Not finished</em> and are finished the same way.</p>
+    <p><strong>V2 (25 Nov 2026):</strong> <strong>Inventory tab</strong> ("add Inventory section where it shows coil which arent yet acid washed"): slit coils not yet in washing, read-only.</p>
+    <p><strong>V2 tolerance details (24 Nov 2026)</strong></p>
+    <ol>
+      <li><strong>Exact comparison:</strong> within tolerance means weight left × 100 ≤ parent weight × %. Exactly 1% completes; anything over doesn't. % shown to 2 decimals.</li>
+      <li><strong>Coil already within the tolerance:</strong> "no manual waste record required … can give option to complete for within tolerance % on reopen". It shows <strong>Complete {parent}</strong> with a confirmation (steps 9–10).</li>
+      <li><strong>Waste IDs are unique</strong> like coil IDs; the automatic tolerance waste takes the next free number.</li>
+      <li><strong>Completion is permanent</strong> ("once completed cannot be reverted"), and each completed operation keeps the tolerance % it used.</li>
     </ol>
   </section>
 
@@ -414,14 +463,14 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
     <div class="tbl"><table>
       <thead><tr><th>Heuristic</th><th>In this flow</th></tr></thead>
       <tbody>
-        <tr><td>1 · Visibility of system status</td><td>Live weight bar ("90 kg left", "30 kg over") and width bar for information, status pill on the operation, "Left kg" column on the list, toast after saving.</td></tr>
+        <tr><td>1 · Visibility of system status</td><td>Live weight bar ("90 kg left · 1.13%", "30 kg over", "within tolerance"), status pill on the operation, "Left kg" column on the list, toast after saving.</td></tr>
         <tr><td>2 · Match with the real world</td><td>Parent and child coils, mm and kg, edge trim recorded as waste, child IDs that read like the tags (CCC-1).</td></tr>
-        <tr><td>3 · User control and freedom</td><td>Remove a record row before saving, × to leave, "Back to edit" keeps everything, records can be added in several sittings.</td></tr>
+        <tr><td>3 · User control and freedom</td><td>Remove a record row before saving, × to leave, "Back to edit" keeps everything, nothing is saved until the whole coil is recorded.</td></tr>
         <tr><td>4 · Consistency and standards</td><td>Same work-list and History tabs, row layout, review step and button placement as Receiving and Washing.</td></tr>
-        <tr><td>5 · Error prevention</td><td>The balance blocks saving when weight goes over the parent, the review says whether the save will complete, duplicate child IDs are caught, and a review comes before saves that can't be changed.</td></tr>
-        <tr><td>6 · Recognition rather than recall</td><td>The parent's size and weight stay at the top of every screen. Available coils shows size and weight, and the kg still to record for coils in progress. The review shows the balance after saving.</td></tr>
+        <tr><td>5 · Error prevention</td><td>The balance blocks saving when weight goes over the parent, a save that leaves more than 1% is blocked with the exact kg to add, duplicate child and waste IDs are caught, Complete asks before an action that can't be undone, and a review comes before saves that can't be changed.</td></tr>
+        <tr><td>6 · Recognition rather than recall</td><td>The parent's size and weight stay at the top of every screen. Available coils shows size and weight, and the kg still to record for Not finished coils. The review shows the balance after saving.</td></tr>
         <tr><td>7 · Flexibility and efficiency</td><td>Tap a coil to start, suggested child IDs, the date defaults to today, automatic completion within 1%, search across parent and child IDs.</td></tr>
-        <tr><td>8 · Aesthetic and minimalist design</td><td>Each record is one line (type, ID, width, weight). Operation details are folded away. No Complete button.</td></tr>
+        <tr><td>8 · Aesthetic and minimalist design</td><td>Each record is one line (type, ID, width, weight). Operation details are folded away. A Complete button appears only for a coil already within the tolerance.</td></tr>
         <tr><td>9 · Help users recover from errors</td><td>The over-limit message gives the exact amount ("Reduce weight by 30 kg") and highlights the field to check.</td></tr>
         <tr><td>10 · Help and documentation</td><td>One-line guidance where needed: what kg means on Available coils, how the operation completes.</td></tr>
       </tbody>
@@ -430,20 +479,23 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 
   <section class="panel" aria-labelledby="sTitle">
     <h2 id="sTitle">Every value comes from the current Supabase schema</h2>
-    <p>Checked against <code>supabase/migrations/20261114024840_parent_child_coil_schema.sql</code>. V2 needs two migrations: removing the width check (approved 23 Nov) and the tolerance (not yet approved).</p>
+    <p>Checked against <code>supabase/migrations/20261114024840_parent_child_coil_schema.sql</code>. V2 added three migrations, all applied: removing the width check (PROP-008, 23 Nov), the tolerance (PROP-009, 24 Nov) and every save finishing the coil (PROP-010, 25 Nov).</p>
     <div class="tbl"><table>
       <thead><tr><th>On screen</th><th>Supabase</th><th>Rule in the database</th></tr></thead>
       <tbody>
-        <tr><td>Available coils</td><td>Operations with <code>status = 'in_progress'</code> (kg left), then <code>parent_coils</code> where <code>status = 'available'</code> and no operation</td><td>Status becomes <code>reserved</code> after the first records, then <code>consumed</code> at 0 kg</td></tr>
+        <tr><td>Available coils</td><td>Not finished operations (<code>status = 'in_progress'</code>, from before 25 Nov), then <code>parent_coils</code> where <code>status = 'available'</code> and no operation</td><td>Becomes <code>consumed</code> in the one save that records the whole coil</td></tr>
         <tr><td>Parent size and weight</td><td><code>parent_coils.thickness_mm</code>, <code>width_mm</code>, <code>original_weight_kg</code></td><td>Can't be changed (immutability trigger)</td></tr>
         <tr><td>Operation status, date, reference, remarks</td><td><code>big_slitting_operations.status</code>, <code>operation_date</code>, <code>reference</code>, <code>remarks</code>, <code>completed_at</code></td><td>One operation per parent. Date, reference and remarks are saved with the first records only.</td></tr>
-        <tr><td>Child ID, type, width, weight</td><td><code>big_slitting_children.child_code</code>, <code>child_type</code>, <code>width_mm</code>, <code>weight_kg</code></td><td>Child coil IDs are unique across parents, children and receiving entries. Width and weight must be above 0.</td></tr>
-        <tr><td>Child width</td><td><code>big_slitting_children.width_mm</code></td><td>Above 0. V2: the width bar (sum of child widths vs parent width) is shown for information only; going over is allowed. The database check must be removed by migration</td></tr>
-        <tr><td>Weight bar, "Left kg"</td><td><code>original_weight_kg</code> − sum of <code>weight_kg</code> (coil + waste)</td><td>Can't exceed the parent weight. At 0 kg, or (V2) at or below the tolerance, the operation is completed automatically.</td></tr>
+        <tr><td>Child ID, type, width, weight</td><td><code>big_slitting_children.child_code</code>, <code>child_type</code>, <code>width_mm</code>, <code>weight_kg</code></td><td>Child coil IDs are unique across parents, children and receiving entries; waste IDs too. Width and weight must be above 0 (except tolerance waste: no width). Waste IDs unique since PROP-009.</td></tr>
+        <tr><td>Child width</td><td><code>big_slitting_children.width_mm</code></td><td>Above 0. Child widths may total more than the parent; no width bar (removed 25 Nov). Database check removed (PROP-008).</td></tr>
+        <tr><td>Weight bar, "Left kg"</td><td><code>original_weight_kg</code> − sum of <code>weight_kg</code> (coil + waste)</td><td>Can't exceed the parent weight. A save must leave 0 kg or at most the tolerance (refused otherwise, PROP-010); that save completes the operation.</td></tr>
+        <tr><td>Inventory</td><td><code>big_slitting_children</code> with <code>child_type = 'coil'</code>, <code>status = 'available'</code> and no <code>washing_run_coils</code> row</td><td>Same rule as Washing's Ready to wash; no new data</td></tr>
         <tr><td>Child status</td><td><code>big_slitting_children.status</code></td><td>Coil: <code>available</code> / <code>consumed</code>. Waste: <code>recorded</code>.</td></tr>
-        <tr><td>Save records</td><td><code>add_big_slitting_children(date, reference, parent, children, remarks, idempotency_key)</code></td><td>One transaction. Locks the parent. Retrying with the same key doesn't duplicate.</td></tr>
-        <tr><td>Tolerance (1%)</td><td><em>new</em> admin setting, percent of parent weight</td><td>Admin only; default 1%. Needs migration (not yet approved)</td></tr>
-        <tr><td>Tolerance waste</td><td><code>big_slitting_children</code> waste row with <em>new</em> tolerance flag and no width</td><td>Added by the save that completes within tolerance. Needs migration (not yet approved)</td></tr>
+        <tr><td>Save records</td><td><code>add_big_slitting_children(date, reference, parent, children, remarks, idempotency_key)</code></td><td>One transaction. Locks the parent. Retrying with the same key doesn't duplicate. Refuses a save leaving more than the tolerance (PROP-010).</td></tr>
+        <tr><td>Tolerance (1%)</td><td><em>new</em> <code>big_slitting_settings.tolerance_pct</code> (one row)</td><td>Default 1%. Readable by everyone signed in; no app user can write it. PROP-009</td></tr>
+        <tr><td>Tolerance used</td><td><em>new</em> <code>big_slitting_operations.completion_tolerance_pct</code></td><td>Set when the operation completes; never changes. Shown "–" for operations completed before PROP-009. PROP-009</td></tr>
+        <tr><td>Complete DDD (step 9)</td><td><em>changed</em> <code>complete_big_slitting_operation(operation_id)</code></td><td>Locks the parent; completes only at 0 kg or within the tolerance and adds the tolerance waste row; doing it twice has no extra effect. PROP-009</td></tr>
+        <tr><td>Tolerance waste</td><td><code>big_slitting_children</code> waste row, <em>new</em> <code>is_tolerance_waste</code>, <code>width_mm</code> empty</td><td>Added by the save (or Complete) that completes within tolerance. PROP-009</td></tr>
         <tr><td>Times in the ledger</td><td><code>big_slitting_children.created_at</code></td><td>Set by the database</td></tr>
       </tbody>
     </table></div>

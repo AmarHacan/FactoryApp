@@ -390,7 +390,7 @@ export default function RecordOutputsScreen() {
               <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Operation status</Text><Text style={f.dd}>{willComplete ? 'Completes' : 'Not finished'}</Text></View>
             </View>
             <Text style={f.info}>{outcome === 'complete'
-              ? `This save leaves 0 kg on ${parent.coilId}, so the operation completes and ${parent.coilId} becomes Used up.`
+              ? `All ${formatMilli(balance.parentWeight)} kg recorded. Saving completes ${parent.coilId}.`
               : outcome === 'tolerance'
                 ? `${formatMilli(balance.weightLeft)} kg is within the ${tolPct}% tolerance. Saving completes ${parent.coilId} and records it as ${toleranceWasteCode} · Tolerance waste.`
                 : `${formatMilli(balance.weightLeft)} kg is more than the ${tolPct}% tolerance (${tolKg} kg). Go back and record the rest.`}</Text>

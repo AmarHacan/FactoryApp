@@ -5,16 +5,17 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Searchbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate } from '@/src/features/receiving/services/receiving-format';
-import { useBigSlittingOperations, useReadyParentCoils, useSlittingTolerance } from '@/src/features/slitting/hooks';
-import type { BigSlittingChild, BigSlittingOperation, ParentCoil } from '@/src/features/slitting/models';
+import { useBigSlittingOperations, useReadyParentCoils, useSlittingInventory, useSlittingTolerance } from '@/src/features/slitting/hooks';
+import type { BigSlittingChild, BigSlittingOperation, InventoryCoil, ParentCoil } from '@/src/features/slitting/models';
 import { SlittingRepository } from '@/src/features/slitting/repository';
-import { completionOutcome, formatMilli, operationBalance, pctToMilli } from '@/src/features/slitting/slitting-math';
+import { completionOutcome, formatMilli, operationBalance, pctToMilli, storedToMilli } from '@/src/features/slitting/slitting-math';
 import { childLabel, CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 
-type Tab = 'available' | 'history';
+type Tab = 'available' | 'inventory' | 'history';
 type Item =
   | { kind: 'inProgress'; key: string; operation: BigSlittingOperation }
   | { kind: 'ready'; key: string; parent: ParentCoil }
+  | { kind: 'stock'; key: string; coil: InventoryCoil }
   | { kind: 'group'; key: string; operation: BigSlittingOperation }
   | { kind: 'child'; key: string; operation: BigSlittingOperation; child: BigSlittingChild };
 
@@ -22,10 +23,11 @@ const weightLeftMilli = (operation: BigSlittingOperation) => operationBalance(op
 const byChildCode = (a: BigSlittingChild, b: BigSlittingChild) => a.childCode.localeCompare(b.childCode, undefined, { numeric: true });
 
 /**
- * Big Slitting V2 (docs/26): two tabs.
+ * Big Slitting V2 (docs/26): three tabs.
  * - Available coils (FR-SLT-009/010): work list. Unfinished parents saved before DEC-036 first (kg left), then received parents
  *   with no operation. Tapping a coil opens Record outputs. No New slitting button, no Choose parent screen.
- * - History (FR-SLT-024): every operation grouped with its slit coils, always open.
+ * - Inventory (FR-SLT-031): slit coils not yet acid washed, newest slit first. Read-only.
+ * - History (FR-SLT-024): every operation grouped with its slit coils, always open. Child rows show the status only.
  */
 export default function BigSlittingScreen() {
   const router = useRouter();
@@ -33,6 +35,7 @@ export default function BigSlittingScreen() {
   const repository = useMemo(() => new SlittingRepository(), []);
   const operations = useBigSlittingOperations(repository);
   const ready = useReadyParentCoils(repository);
+  const inventory = useSlittingInventory(repository);
   const tolerance = useSlittingTolerance(repository);
   const toleranceMilli = tolerance.data === undefined ? null : pctToMilli(tolerance.data);
   // FR-SLT-027: an operation already within the tolerance is marked ready to complete.
@@ -47,8 +50,10 @@ export default function BigSlittingScreen() {
   const allOps = useMemo(() => operations.data ?? [], [operations.data]);
   const inProgress = useMemo(() => allOps.filter((operation) => operation.status === 'in_progress'), [allOps]);
   const readyParents = useMemo(() => ready.data ?? [], [ready.data]);
-  const loading = operations.isLoading || (tab === 'available' && ready.isLoading);
-  const failed = operations.isError || (tab === 'available' && ready.isError);
+  const stock = useMemo(() => inventory.data ?? [], [inventory.data]);
+  const loading = tab === 'inventory' ? inventory.isLoading : operations.isLoading || (tab === 'available' && ready.isLoading);
+  const failed = tab === 'inventory' ? inventory.isError : operations.isError || (tab === 'available' && ready.isError);
+  const stockKg = useMemo(() => stock.reduce((sum, coil) => sum + storedToMilli(coil.weightKg), 0), [stock]);
 
   const items = useMemo<Item[]>(() => {
     const term = search.trim().toLowerCase();
@@ -61,6 +66,10 @@ export default function BigSlittingScreen() {
         ...readyParents.filter((parent) => matches(parent.coilId)).map((parent) => ({ kind: 'ready' as const, key: `p-${parent.id}`, parent })),
       ];
     }
+    if (tab === 'inventory') {
+      return stock.filter((coil) => matches(coil.childCode) || matches(coil.parentCode))
+        .map((coil) => ({ kind: 'stock' as const, key: `s-${coil.id}`, coil }));
+    }
     // History: parent header then its slit coils. A search on a child ID shows only the matching children.
     return allOps.flatMap((operation) => {
       const parentMatches = matches(operation.parentCoilCode);
@@ -71,22 +80,23 @@ export default function BigSlittingScreen() {
         ...children.map((child) => ({ kind: 'child' as const, key: child.id, operation, child })),
       ];
     });
-  }, [allOps, inProgress, readyParents, search, tab]);
+  }, [allOps, inProgress, readyParents, search, stock, tab]);
 
   const record = (parentId: string) => router.push({ pathname: '/slitting-record', params: { parentId } });
   const openOperation = (operation: BigSlittingOperation) => router.push({ pathname: '/big-slitting-operation', params: { id: operation.id } });
-  const refetch = () => { void operations.refetch(); void ready.refetch(); };
+  const refetch = () => { void operations.refetch(); void ready.refetch(); void inventory.refetch(); };
 
   const header = (
     <View style={s.header}>
-      <CountBar<Tab> loading={operations.isLoading || ready.isLoading} selected={tab} onSelect={setTab} items={[
+      <CountBar<Tab> loading={operations.isLoading || ready.isLoading || inventory.isLoading} selected={tab} onSelect={setTab} items={[
         { key: 'available', label: 'Available coils', count: inProgress.length + readyParents.length },
+        { key: 'inventory', label: 'Inventory', count: stock.length },
         { key: 'history', label: 'History', count: allOps.length },
       ]} />
       <Searchbar placeholder="Search parent or child coil ID" value={search} onChangeText={setSearch}
         style={f.search} inputStyle={f.searchInput} autoCapitalize="characters" />
       <View style={[f.grid, f.th]}>
-        <Text style={[f.thText, f.colMain]}>{tab === 'available' ? 'Coil · status' : 'Slit coil · parent'}</Text>
+        <Text style={[f.thText, f.colMain]}>{tab === 'available' ? 'Coil · status' : tab === 'inventory' ? 'Coil · slit' : 'Slit coil · status'}</Text>
         <Text style={[f.thText, f.right, s.colSize]}>T × W mm</Text>
         <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
         {tab === 'available' ? <View style={s.colChev} /> : null}
@@ -104,10 +114,17 @@ export default function BigSlittingScreen() {
   ) : (
     <View style={[f.tableBody, f.message]}>
       <Text style={f.messageText}>{search.trim()
-        ? 'No coils match. Clear the search.'
-        : tab === 'available' ? 'No coils are ready to slit. Receive a coil first.' : 'No slitting yet. Slit a coil from Available coils.'}</Text>
+        ? 'Nothing matches. Clear the search.'
+        : tab === 'available' ? 'No coils are ready to slit. Receive a coil first.'
+          : tab === 'inventory' ? 'No slit coils waiting for washing.' : 'No slitting yet.'}</Text>
     </View>
   );
+
+  // FR-SLT-010 hint and FR-SLT-031 total, shown under a non-empty list.
+  const footer = items.length === 0 || loading || failed ? null
+    : tab === 'available' ? <Text style={[f.info, s.footer]}>Tap a coil to slit it. For a coil not finished, kg is the weight still to record; otherwise it&apos;s the received weight.</Text>
+    : tab === 'inventory' ? <Text style={[f.info, s.footer]}><Text style={s.footerStrong}>{stock.length} coil{stock.length === 1 ? '' : 's'} · {formatMilli(stockKg)} kg</Text> waiting for washing.</Text>
+    : null;
 
   const renderItem = ({ item, index }: { item: Item; index: number }) => {
     const isLastRow = index === items.length - 1;
@@ -137,6 +154,21 @@ export default function BigSlittingScreen() {
       );
     }
 
+    if (item.kind === 'stock') {
+      const { coil } = item;
+      return (
+        <View accessible style={[f.grid, f.row, isLastRow ? f.rowLast : null]}
+          accessibilityLabel={`${coil.childCode}, slit ${formatShortDate(coil.slitDate)}, ${formatDecimal(coil.thicknessMm)} by ${formatDecimal(coil.widthMm, false)} millimetres, ${formatDecimal(coil.weightKg)} kilograms`}>
+          <View style={f.colMain}>
+            <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
+            <StatusLine dot={c.ok} text={`Slit ${formatShortDate(coil.slitDate)}`} />
+          </View>
+          <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)}</Text>
+          <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(coil.weightKg)}</Text>
+        </View>
+      );
+    }
+
     const { operation } = item;
     if (item.kind === 'group') {
       const left = weightLeftMilli(operation);
@@ -159,11 +191,11 @@ export default function BigSlittingScreen() {
     const size = child.isToleranceWaste ? `${formatDecimal(operation.parentThicknessMm)} × –` : `${formatDecimal(operation.parentThicknessMm)} × ${formatDecimal(child.widthMm, false)}`;
     return (
       <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint="Opens the parent operation"
-        accessibilityLabel={`${child.childCode}, from ${operation.parentCoilCode}, ${childStatus.label}, ${child.isToleranceWaste ? 'no width' : `${formatDecimal(operation.parentThicknessMm)} by ${formatDecimal(child.widthMm, false)} millimetres`}, ${formatDecimal(child.weightKg)} kilograms`}
+        accessibilityLabel={`${child.childCode}, ${childStatus.label}, ${child.isToleranceWaste ? 'no width' : `${formatDecimal(operation.parentThicknessMm)} by ${formatDecimal(child.widthMm, false)} millimetres`}, ${formatDecimal(child.weightKg)} kilograms`}
         style={({ pressed }) => [f.grid, f.row, s.child, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
           <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
-          <StatusLine dot={childStatus.dot} text={`From ${operation.parentCoilCode} · ${childStatus.label}`} />
+          <StatusLine dot={childStatus.dot} text={childStatus.label} />
         </View>
         <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{size}</Text>
         <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(child.weightKg)}</Text>
@@ -182,9 +214,10 @@ export default function BigSlittingScreen() {
         keyExtractor={(item) => item.key}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
+        ListFooterComponent={footer}
         contentContainerStyle={s.content}
         keyboardShouldPersistTaps="handled"
-        refreshing={operations.isRefetching || ready.isRefetching}
+        refreshing={operations.isRefetching || ready.isRefetching || inventory.isRefetching}
         onRefresh={refetch}
         renderItem={renderItem}
       />
@@ -194,6 +227,8 @@ export default function BigSlittingScreen() {
 
 const s = StyleSheet.create({
   content: { padding: 14, paddingBottom: 32 },
+  footer: { marginTop: 10 },
+  footerStrong: { color: c.fg, fontWeight: '700' },
   header: { gap: 10 },
   colSize: { width: 84 },
   colKg: { width: 60 },

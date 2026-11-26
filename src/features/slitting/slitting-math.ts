@@ -135,6 +135,24 @@ export function kgToFinishMilli(weightLeft: number, parentWeight: number, tolera
 // ---- Tolerance (FR-SLT-015, 025-027; DEC-033, DEC-034) ----------------------------------------------
 
 /** "1.000" → 1000 (percent in thousandths). Same parsing as stored weights. */
+/**
+ * When the tolerance migration (PROP-009) was applied to the database: 2026-11-24 23:13 PKT. It stored 0 for
+ * operations completed before it, which had no tolerance.
+ */
+export const TOLERANCE_APPLIED_AT = '2026-11-24T18:13:00Z';
+
+/**
+ * "Tolerance used" on a completed operation (FR-SLT-029): the stored %, or "–" when none applied (nothing stored,
+ * or the 0 the tolerance migration stored for operations completed before it).
+ */
+export function toleranceUsedLabel(completionTolerancePct: string | null, completedAt: string | null): string {
+  if (completionTolerancePct === null) return '–';
+  const pctMilli = pctToMilli(completionTolerancePct);
+  const completedTime = completedAt === null ? Number.NaN : Date.parse(completedAt);
+  if (pctMilli === 0 && (Number.isNaN(completedTime) || completedTime < Date.parse(TOLERANCE_APPLIED_AT))) return '–';
+  return `${formatPctMilli(pctMilli)}%`;
+}
+
 export function pctToMilli(pct: string): number {
   return storedToMilli(pct);
 }
