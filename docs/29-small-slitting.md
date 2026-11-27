@@ -41,10 +41,10 @@
 | FR-SSL-002 | **Available coils** lists rolled coils (finished rolling, status `available`, no operation) as "Rolled {date}" with thickness × width and kg (weight after washing), newest first. Tapping a coil opens Record outputs. There is no in-progress or Not finished row. Empty: "No rolled coils are ready to slit. Roll a coil first." | FR-SLT-010 | P0 |
 | FR-SSL-003 | **History** lists every operation, newest first, grouped with its strips, always open. Header: coil ID, date, "Completed"; tapping opens the operation. Rows: code, status only: Available / Used / Waste / Tolerance waste (no coil; the header row is the coil), thickness × width (width "–" for tolerance waste), kg. | FR-SLT-024 | P1 |
 | FR-SSL-004 | **Record outputs:** one line per record: type (**Strip** / **Waste**), ID, width (mm, > 0; **strips only**), weight (kg, > 0), at most 3 decimals. Lines can be added and removed before saving. Strips may have different widths. | FR-SLT-011 | P1 |
-| FR-SSL-005 | A new strip line suggests `{coil}-{n}` continuing after the highest existing number (CCC-1-1, CCC-1-2 …); a waste line suggests `{coil}-W{n}` (CCC-1-W1 …). Suggestions skip any code already used anywhere. The operator can type over them. | FR-SLT-012, 013 | P1 |
+| FR-SSL-005 | A new strip line suggests `{coil}{letter}`: the coil ID followed by a letter, continuing after the highest letter already used (CCC-1A, CCC-1B … CCC-1Z, then CCC-1AA). Strips use letters, not numbers (DEC-042, 27 Nov); a waste line suggests `{coil}-W{n}` (CCC-1-W1 …). Suggestions skip any code already used anywhere. The operator can type over them. | FR-SLT-012, 013 | P1 |
 | FR-SSL-006 | Strip and waste thickness = the rolled coil's actual thickness (`rolling_runs.actual_thickness_mm`), copied; not asked for. | — | P0 |
 | FR-SSL-007 | **Weight bar**, live: weight recorded of the coil weight with kg left and %; over → red with the amount; 0 kg or within the tolerance → green ("{n} kg left · within tolerance"). **No width bar**; widths are entered per record. | FR-SLT-014 | P0 |
-| FR-SSL-008 | Save is disabled until every line is valid; the label names the first problem ("Enter width on record 2", "Strip ID CCC-1-2 already exists", "Reduce weight by 30 kg to continue", "Record 90.69 kg more to continue"). Children heavier than the coil are blocked; so is a save leaving more than the tolerance. | FR-SLT-018 | P1 |
+| FR-SSL-008 | Save is disabled until every line is valid; the label names the first problem ("Enter width on record 2", "Strip ID CCC-1B already exists", "Reduce weight by 30 kg to continue", "Record 90.69 kg more to continue"). Children heavier than the coil are blocked; so is a save leaving more than the tolerance. | FR-SLT-018 | P1 |
 | FR-SSL-009 | **Bookkeeping only; completion in the same save:** every save records the whole coil and completes the operation; the database refuses a save that leaves more than the tolerance. It completes when weight left (coil weight − all strip and waste weights) is 0 kg or within the tolerance (`left × 100 ≤ coil weight × pct`, exact; % shown to 2 decimals). Within tolerance with weight left, the same save adds one **Tolerance waste** record (next free `{coil}-W{n}`, weight = left, no width, automatic). Review line: "{kg} kg is within the {pct}% tolerance. Saving completes {coil} and records it as {waste ID} · Tolerance waste."; button **Save and complete {coil}** (always). The tolerance % is the Big Slitting setting. | FR-SLT-015, 016, 025, 026, 030 | P0 |
 | FR-SSL-010 | **Check before saving:** warning; coil card (ID, date, reference, size, weight); the records; "This save" (count, kg); "Left on {coil} after saving" in kg and %; resulting status; one line why (the FR-SSL-009 line, or "All 3,931 kg recorded. Saving completes CCC-1."). **Back to edit** keeps every line. | FR-SLT-017 | P0 |
 | FR-SSL-011 | **Operation screen** (always completed): coil (size, weight, date, reference), weight bar, ledger (ID, type or status, width, weight, time), summary (usable strips, waste, tolerance waste, completed time, tolerance used). Read-only; no Add records. | FR-SLT-019 | P1 |
@@ -69,7 +69,7 @@
 | History empty | "No small slitting yet." |
 | No match | "Nothing matches. Clear the search." |
 | ID empty | "Enter a strip ID" |
-| Duplicate | "Strip ID CCC-1-2 already exists" |
+| Duplicate | "Strip ID CCC-1B already exists" |
 | Number invalid | "Use a number above 0" |
 | Width / weight missing | "Enter width on record N" / "Enter weight on record N" |
 | Over weight | "Reduce weight by 30 kg to continue" |
@@ -77,7 +77,7 @@
 | Network | "Couldn't save. Check your connection and try again." |
 | Not enough recorded | Button: "Record 90.69 kg more to continue" (only possible when weights are typed over) |
 | Waste not weighed | Button: "Enter the waste weight to continue" |
-| Completed | Toast: "CCC-1 completed. CCC-1-1 to CCC-1-3 are available for Pipe making." |
+| Completed | Toast: "CCC-1 completed. CCC-1A to CCC-1C are available for Pipe making." |
 | Completed within tolerance | Toast: "CCC-1 completed within tolerance. 30 kg recorded as CCC-1-W2." |
 
 ## 4. Data (PROP-013, migration `20261127150000_small_slitting.sql`)
@@ -97,9 +97,9 @@ Mirror of the Big Slitting tables and functions after PROP-009.
 
 1. Opens on Available coils (rolled coils, newest first); tapping one opens Record outputs. Tabs: Available coils, Inventory, History. Inventory lists only available strips.
 2. History shows every operation with its strips, always open; search finds coil, strip and waste IDs.
-3. New lines suggest CCC-1-1, CCC-1-2 …; waste CCC-1-W1 …; numbers continue after earlier saves and skip used codes.
+3. New lines suggest CCC-1A, CCC-1B …; waste CCC-1-W1 …; letters (and waste numbers) continue after earlier lines and skip used codes.
 4. Strips carry the rolled thickness (1.52 mm).
-5. Ratios show as soon as widths are typed (200 / 250 / 150 mm → 33.33 / 41.67 / 25.00%); strip weights stay empty until the waste is weighed; with waste 127 kg on 3,931 kg the strips are prefilled 1,268 / 1,585 / 951 kg (dashed); typing 1,260 on CCC-1-1 prefills the others 1,590 and 954 kg; strips + waste always equal the coil weight while untyped. A waste line has no width field.
+5. Ratios show as soon as widths are typed (200 / 250 / 150 mm → 33.33 / 41.67 / 25.00%); strip weights stay empty until the waste is weighed; with waste 127 kg on 3,931 kg the strips are prefilled 1,268 / 1,585 / 951 kg (dashed); typing 1,260 on CCC-1A prefills the others 1,590 and 954 kg; strips + waste always equal the coil weight while untyped. A waste line has no width field.
 6. Weight over the coil blocks with the exact amount; widths totalling more than the coil are accepted; there is no width bar.
 7. A duplicate code (any case, any table) is rejected.
 8. Leaving 130 kg of 3,931 (3.31%) is blocked ("Record 90.69 kg more to continue") and refused by the database; leaving 30 kg (0.76%) completes and adds CCC-1-W2 · Tolerance waste 30 kg; exactly 1% (39.31 kg) completes, 39.311 kg doesn't; 0 kg completes.
@@ -109,7 +109,7 @@ Mirror of the Big Slitting tables and functions after PROP-009.
 12. A double tap on Save creates each record once.
 13. Inventory has a Width dropdown listing "All widths (6) · 150 mm (1) · 200 mm (4) · 250 mm (1)"; choosing 200 mm lists only the four 200 mm strips with "5,246 kg"; "All widths" shows all six.
 14. Inventory groups strips by width: "150 mm · 1 strip · 951 kg", "200 mm · 4 strips · 5,246 kg", "250 mm · 1 strip · 1,585 kg", and shows "Inventory: 6 strips · 7,782 kg in 3 widths".
-15. Sort defaults to "Width, then thickness": in the 200 mm group DDD-2-1…3 (1.49 mm) come before CCC-1-1 (1.52 mm); "Newest first" shows one list without width headers, CCC-1 strips first.
+15. Sort defaults to "Width, then thickness": in the 200 mm group DDD-2A…C (1.49 mm) come before CCC-1A (1.52 mm); "Newest first" shows one list without width headers, CCC-1 strips first.
 16. Lint, typecheck, `npm test` and `supabase test db` (pgTAP for both functions, RLS and immutability) pass.
 
 ## 6. Gates
