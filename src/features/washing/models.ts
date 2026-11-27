@@ -23,6 +23,8 @@ export interface WashingRunCoil {
   widthMm: string;
   /** Child coil status: `available` until a later stage (Cold rolling) uses it. */
   childStatus: string;
+  /** Has a Cold rolling record (in rolling or rolled): no longer in Washing's Inventory (FR-WSH-020). */
+  rolled: boolean;
   weightBeforeKg: string;
   weightAfterKg: string | null;
   outAt: string | null;

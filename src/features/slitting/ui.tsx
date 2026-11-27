@@ -20,13 +20,15 @@ export const childStatusDisplay = {
 /** Ledger and History label for a child record; tolerance waste is marked as automatic (FR-SLT-024, 025). */
 export function childLabel(child: {
   childType: 'coil' | 'waste'; status: 'available' | 'recorded' | 'consumed'; isToleranceWaste: boolean;
-  washState?: 'none' | 'in_washing' | 'washed';
+  washState?: 'none' | 'in_washing' | 'washed' | 'in_rolling' | 'rolled';
 }) {
   if (child.isToleranceWaste) return { label: 'Tolerance waste', dot: c.warnFg };
   if (child.childType === 'waste') return childStatusDisplay.recorded;
   // An available coil in or after Acid pickling isn't stock waiting for washing (matches Inventory, FR-SLT-031).
   if (child.status === 'available' && child.washState === 'in_washing') return { label: 'In washing', dot: c.primary };
   if (child.status === 'available' && child.washState === 'washed') return { label: 'Washed', dot: c.outline };
+  if (child.status === 'available' && child.washState === 'in_rolling') return { label: 'In rolling', dot: c.primary };
+  if (child.status === 'available' && child.washState === 'rolled') return { label: 'Rolled', dot: c.outline };
   return childStatusDisplay[child.status];
 }
 

@@ -58,7 +58,7 @@ export default function WashingScreen() {
     const latest = new Map<string, { run: WashingRun; coil: WashingRunCoil }>();
     for (const run of runs.data ?? []) {
       for (const coil of run.coils) {
-        if (coil.outAt === null || coil.childStatus !== 'available') continue;
+        if (coil.outAt === null || coil.childStatus !== 'available' || coil.rolled) continue;
         const seen = latest.get(coil.childId);
         if (!seen || (seen.coil.outAt ?? '') < coil.outAt) latest.set(coil.childId, { run, coil });
       }

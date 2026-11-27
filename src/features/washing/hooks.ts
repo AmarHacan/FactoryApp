@@ -22,6 +22,8 @@ function useInvalidateWashing() {
     await Promise.all([
       client.invalidateQueries({ queryKey: washingQueryKeys.all }),
       client.invalidateQueries({ queryKey: slittingQueryKeys.all }),
+      // Cold rolling's Ready to roll lists washed coils (literal key: the rolling hooks import this module).
+      client.invalidateQueries({ queryKey: ['rolling'] }),
     ]);
   };
 }

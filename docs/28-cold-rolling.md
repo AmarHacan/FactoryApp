@@ -2,8 +2,8 @@
 
 **Status:**
 - V1 designed 2026-11-21 (not built). V2 from the product owner 2026-11-24 (Washing V2 pattern, rolled once) and 2026-11-26 (Ready to roll first, Rolled renamed Inventory, no target thickness). Recorded as DEC-040.
-- Database: migration `20261127120000_cold_rolling.sql` (PROP-012) with pgTAP `supabase/tests/rolling.test.sql`. Needs the product owner's go-ahead to apply.
-- App screens: built after the migration is applied (section 9).
+- Database: migration `20261127120000_cold_rolling.sql` (PROP-012) with pgTAP `supabase/tests/rolling.test.sql`. Applied to the remote project 2026-11-27 14:54 PKT.
+- App screens: implemented 2026-11-27 (section 9).
 - This document mirrors the design FRD (`User Flow Design/23-11-2026-V2/cold-rolling-frd.md`).
 
 **Visual reference:** [design/cold-rolling-flow.html](design/cold-rolling-flow.html) (V2, 6 steps).
@@ -130,7 +130,6 @@ Thickness in = the parent's thickness; width in = the slitting width. After roll
 
 ## 8. Open items
 
-- Applying migration `20261127120000_cold_rolling.sql` (PROP-012) to the remote project needs the product owner's go-ahead. The app screens ship after it is applied.
 - Large lists: paging once rollings pass a few hundred.
 
 ## 9. Implementation
@@ -143,3 +142,14 @@ Thickness in = the parent's thickness; width in = the slitting width. After roll
 | `start_rolling(child, started_at, reference, remarks, key)`: locks the coil; needs a finished wash and no open wash; refuses "Coil {code} is already in rolling" / "has already been rolled" | FR-ROL-003, 004, 012, 014, 016 | same; pgTAP 1–7, 18 |
 | `finish_rolling(run, finished_at, actual_thickness, width, key)`: end after start and not in the future; values above 0 with at most 3 decimals; "Actual thickness must be thinner than {in} mm"; adds a `rolling` movement with the weight after washing | FR-ROL-006, 008, 010, 012, 013 | same; pgTAP 8–17 |
 | Immutability trigger (no delete; start details fixed; finished is final); RLS select only; writes only through the two functions | FR-ROL-012 | same; pgTAP 20–21 |
+
+### App (2026-11-27)
+
+| Part | Requirements | Where |
+|---|---|---|
+| Tabs Ready to roll (default) / In rolling / Inventory, counted in coils; flat rows; search by coil ID, parent or reference; toasts after start and finish; Dashboard card | FR-ROL-001, 003, 014, 017 | `app/(app)/rolling.tsx`, `app/(app)/dashboard.tsx` |
+| Ready to roll: available coils with a finished wash, no open wash, no rolling; weight after the latest wash | FR-ROL-003, 013, 016 | `RollingRepository.listCandidates()` (`src/features/rolling/repository.ts`) |
+| Inventory: finished rollings whose child coil is still `available`, "Rolled {date} · {in} → {out}", "{n} coils · {kg} kg waiting for Small slitting" | FR-ROL-017 | `app/(app)/rolling.tsx` (from `listRuns()`) |
+| Start rolling one coil: start date and time, reference, remarks; no target thickness | FR-ROL-004, 012 | `app/(app)/rolling-start.tsx` |
+| Finish: thickness in at the top; end date and time (defaults to now); actual thickness with "0.98 mm thinner (−39.2%)"; width after rolling prefilled; Check before finishing (before / after / change, weight from washing, time, reference) | FR-ROL-005, 006, 007, 010 | `app/(app)/rolling-finish.tsx`; `firstFinishProblem`, `reductionText` in `src/features/rolling/rolling-math.ts` (unit tests `rolling.test.mjs`) |
+| Other stages follow: Washing's Inventory drops coils with a rolling record (FR-WSH-020); Big Slitting History shows In rolling / Rolled (FR-SLT-024); start and finish refresh Washing and Big Slitting | FR-WSH-020, FR-SLT-024 | `src/features/washing/repository.ts`, `app/(app)/washing.tsx`; `coilStageOf` in `src/features/slitting/slitting-math.ts`; `src/features/rolling/hooks.ts` |

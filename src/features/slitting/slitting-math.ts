@@ -162,6 +162,14 @@ export function washStateOf(washes: readonly { outAt: string | null }[]): 'none'
   return washes.some((wash) => wash.outAt === null) ? 'in_washing' : 'washed';
 }
 
+/** Stage after slitting (FR-SLT-024): Cold rolling, when it has a record, comes after washing. */
+export function coilStageOf(
+  washes: readonly { outAt: string | null }[], rollings: readonly { status: string }[],
+): 'none' | 'in_washing' | 'washed' | 'in_rolling' | 'rolled' {
+  if (rollings.length > 0) return rollings.some((rolling) => rolling.status === 'rolling') ? 'in_rolling' : 'rolled';
+  return washStateOf(washes);
+}
+
 export function pctToMilli(pct: string): number {
   return storedToMilli(pct);
 }
