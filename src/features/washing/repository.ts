@@ -5,7 +5,7 @@ type Row = Record<string, unknown>;
 const one = <T>(value: T | T[] | null | undefined): T | undefined => (Array.isArray(value) ? value[0] : value ?? undefined);
 
 /** child → operation → parent coil (code and thickness), as embedded by PostgREST. */
-const childEmbed = 'child_code,width_mm,status,created_at,big_slitting_operations(parent_coils!big_slitting_operations_parent_coil_id_fkey(coil_code,thickness_mm))';
+const childEmbed = 'child_code,width_mm,status,created_at,rolling_runs(id),big_slitting_operations(parent_coils!big_slitting_operations_parent_coil_id_fkey(coil_code,thickness_mm))';
 function parentOf(child: Row | undefined): Row | undefined {
   const operation = one(child?.big_slitting_operations as Row | Row[] | null);
   return one(operation?.parent_coils as Row | Row[] | null);
@@ -26,6 +26,8 @@ function mapRun(row: Row): WashingRun {
       id: String(coil.id), childId: String(coil.child_id), childCode: String(child?.child_code ?? '—'),
       parentCode: parentCodeOf(child), thicknessMm: thicknessOf(child), widthMm: String(child?.width_mm ?? '0'),
       childStatus: String(child?.status ?? ''),
+      // One-to-one embed (unique child_id): an object, a one-item list, or null.
+      rolled: Array.isArray(child?.rolling_runs) ? (child.rolling_runs as unknown[]).length > 0 : Boolean(child?.rolling_runs),
       weightBeforeKg: String(coil.weight_before_kg),
       weightAfterKg: coil.weight_after_kg === null || coil.weight_after_kg === undefined ? null : String(coil.weight_after_kg),
       outAt: (coil.out_at as string | null) ?? null,

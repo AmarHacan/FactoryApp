@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   completionOutcome, computeBalance, firstSlittingProblem, formatPctMilli, isWithinTolerance, kgToFinishMilli, leftPercent,
-  pctToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel, validateLines, washStateOf,
+  pctToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel, validateLines, washStateOf, coilStageOf,
 } from './slitting-math.ts';
 
 // CCC, 7,980 kg; default tolerance 1% = 79.8 kg (FR-SLT-015).
@@ -90,4 +90,11 @@ describe('wash state of a slit coil (FR-SLT-024)', () => {
   it('is washed once weighed out', () => assert.equal(washStateOf([{ outAt: '2026-11-27T05:00:00Z' }]), 'washed'));
   it('is in washing for a legacy rewash still in the tank', () =>
     assert.equal(washStateOf([{ outAt: '2026-11-21T05:00:00Z' }, { outAt: null }]), 'in_washing'));
+});
+
+describe('stage after slitting (FR-SLT-024, Cold rolling)', () => {
+  const washed = [{ outAt: '2026-11-27T05:00:00Z' }];
+  it('falls back to the wash state without a rolling', () => assert.equal(coilStageOf(washed, []), 'washed'));
+  it('is in rolling while the rolling is open', () => assert.equal(coilStageOf(washed, [{ status: 'rolling' }]), 'in_rolling'));
+  it('is rolled once finished', () => assert.equal(coilStageOf(washed, [{ status: 'finished' }]), 'rolled'));
 });

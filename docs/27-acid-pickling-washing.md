@@ -162,7 +162,7 @@ No new columns. Tabs and counts come from these tables, plus `parent_coils.thick
 Notes:
 - Washes started before V2 with several coils still work: In washing lists each unweighed coil, and saving one coil leaves the wash open until its last coil is saved (the database behaviour is unchanged).
 - The out time can now be on another day (date and time pickers), which closes the V1 open item.
-- Until Cold rolling exists, "waiting for Cold rolling" means every washed coil whose child coil is still `available`.
+- Since Cold rolling (2026-11-27, docs/28), Inventory also leaves out coils with a rolling record, in rolling or rolled (FR-WSH-020).
 
 ### V1 (2026-11-21, PR #34)
 

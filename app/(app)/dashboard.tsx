@@ -74,6 +74,19 @@ export default function DashboardScreen() {
         </Card.Actions>
       </Card>
 
+      <Card mode="outlined" style={styles.actionCard}>
+        <Card.Content style={styles.actionContent}>
+          <View style={styles.actionIcon}><MaterialCommunityIcons name="cog-outline" size={26} color="#155E75" /></View>
+          <View style={styles.actionText}>
+            <Text variant="titleSmall">Cold rolling</Text>
+            <Text variant="bodySmall" style={styles.subtitle}>Roll washed coils thinner and record the measured thickness and width.</Text>
+          </View>
+        </Card.Content>
+        <Card.Actions>
+          <Button mode="contained-tonal" icon="arrow-right" contentStyle={styles.buttonContent} onPress={() => router.push('/rolling')}>Open Cold rolling</Button>
+        </Card.Actions>
+      </Card>
+
     </ScrollView>
   );
 }
