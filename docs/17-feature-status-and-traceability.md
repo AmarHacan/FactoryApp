@@ -83,6 +83,7 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 |---|---|---|---|
 | Small slitting schema, `add_small_slitting_outputs`, one code space, tolerance waste, RLS, immutability, movements | FR-SSL-002–020 | Implemented (applied to the remote project 2026-11-27 16:09 PKT) | `supabase/migrations/20261127150000_small_slitting.sql`; pgTAP `supabase/tests/small_slitting.test.sql` (22). |
 | Available coils / Inventory / History screens, Record outputs with strip weights from widths, review, operation screen | FR-SSL-001–023 | Implemented (not verified on a device) | `app/(app)/small-slitting*.tsx`, `src/features/small-slitting/*`; unit tests `small-slitting.test.mjs` (13). |
+| Strip ID suggestion with letters (CCC-1A, CCC-1B … CCC-1AA); waste keeps CCC-1-W{n} | FR-SSL-005 (DEC-042) | Implemented (not verified on a device) | `suggestOutputCode` and `stripLetters` in `src/features/small-slitting/small-slitting-math.ts`; unit tests in `small-slitting.test.mjs` (codes) |
 
 ## Cold rolling — DEC-040, PROP-012
 

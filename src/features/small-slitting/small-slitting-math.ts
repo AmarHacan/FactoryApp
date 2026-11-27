@@ -20,9 +20,33 @@ export interface SmallLine {
   typed: boolean;
 }
 
-/** {coil}-{n} for strips, {coil}-W{n} for waste, continuing after the highest used number (FR-SSL-005). */
+/** 1 → A, 26 → Z, 27 → AA (like spreadsheet columns). */
+export function stripLetters(n: number): string {
+  let text = '';
+  for (let rest = n; rest > 0; rest = Math.floor((rest - 1) / 26)) text = String.fromCharCode(65 + ((rest - 1) % 26)) + text;
+  return text;
+}
+
+function lettersToNumber(letters: string): number {
+  return [...letters.toUpperCase()].reduce((sum, letter) => sum * 26 + (letter.charCodeAt(0) - 64), 0);
+}
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Strips: {coil}{letter} (CCC-1A, CCC-1B … CCC-1Z, CCC-1AA), after the highest letter used (DEC-042).
+ * Waste: {coil}-W{n} (CCC-1-W1), as in Big Slitting (FR-SSL-005).
+ */
 export function suggestOutputCode(coilCode: string, type: SmallLineType, usedCodes: readonly string[]): string {
-  return suggestChildCode(coilCode, type === 'strip' ? 'coil' : 'waste', usedCodes);
+  if (type === 'waste') return suggestChildCode(coilCode, 'waste', usedCodes);
+  const coil = coilCode.trim();
+  const pattern = new RegExp(`^${escapeRegExp(coil)}([A-Z]+)$`, 'i');
+  let highest = 0;
+  for (const code of usedCodes) {
+    const match = pattern.exec(code.trim());
+    if (match?.[1]) highest = Math.max(highest, lettersToNumber(match[1]));
+  }
+  return `${coil}${stripLetters(highest + 1)}`;
 }
 
 /** "33.33%": width ÷ total width, 2 decimals (FR-SSL-019). */
