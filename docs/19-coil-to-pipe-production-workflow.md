@@ -65,6 +65,8 @@ Washed material is cold rolled to a required target thickness. Example: input th
 
 Record input dimensions/weight, target thickness, actual achieved thickness, output dimensions/weight, rolling time (start/end or duration), process/run reference and operator/machine where captured. The example is not a universal reduction rule or tolerance. Whether one input may produce multiple output coils or different target thicknesses remains open.
 
+**Decided for Cold rolling V2 (DEC-040, 2026-11-21 to 2026-11-26, [28-cold-rolling.md](28-cold-rolling.md)):** one coil in, one coil out, keeping its ID; each coil is rolled once; no target thickness (only the actual thickness, which must be thinner than the thickness in); width after rolling measured; **no weighing at rolling**: the weight after washing carries forward. This overrides the target thickness and output weight above for this stage.
+
 ## 7. Process 5 — Small slitting
 
 Rolled material is slit into narrower strips according to the required pipe specification.
@@ -88,7 +90,7 @@ Exact pipe specification fields, quantity/yield calculations, pipe-level versus 
 ## 9. Cross-stage integrity requirements
 
 - Store weights in kilograms using the project's established precision; tonnes are a display conversion.
-- Record input and output weights separately at every process.
+- Record input and output weights separately at every process. Exception: Cold rolling records no weight; the weight after washing carries forward (DEC-040).
 - Do not assume a universal loss percentage or classify unexplained variance as scrap.
 - Distinguish measured scrap, process loss, dimensional trim and unexplained variance.
 - Production posting consumes eligible inputs, creates outputs, records genealogy and posts approved waste movements atomically.

@@ -97,3 +97,7 @@ Migration `20261125170000_big_slitting_every_save_completes.sql` replaces `add_b
 ## Factory data reset (2026-11-27, DEC-039)
 
 Migration `20261127090000_reset_factory_data.sql` empties, in one `truncate` statement, `receiving_drafts`, `receiving_draft_audit`, `receiving_edit_requests`, `parent_coils`, `big_slitting_operations`, `big_slitting_children`, `coil_movements`, `washing_runs` and `washing_run_coils`. User accounts and `big_slitting_settings` are kept. No backup was taken (product-owner choice). `truncate` does not fire the row-level immutability triggers, which guard `update` and `delete` only; the ledger rule that posted records are never deleted still applies to the app and every function. On a fresh database the migration has no effect.
+
+## Cold rolling extension (2026-11-27, DEC-040, PROP-012)
+
+Migration `20261127120000_cold_rolling.sql` adds `rolling_runs` (one row per child coil, ever; thickness and width in, actual thickness and width out; no target, no weight), `start_rolling` and `finish_rolling` (security definer, `search_path=''`, idempotency keys, the coil row locked at start), an immutability trigger, and the `rolling` movement type on `coil_movements` (`rolling_run_id`; quantity = the weight after washing, since rolling doesn't weigh). The child coil keeps its ID and `available` status; its current thickness and width are the rolling's values.

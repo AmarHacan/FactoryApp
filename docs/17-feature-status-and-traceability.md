@@ -73,9 +73,16 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Bookkeeping only: every save finishes the coil; no width bar | FR-SLT-014, 018, 030 | Implemented (applied to the remote project 2026-11-25; not verified on a device) | Migration `20261125170000_big_slitting_every_save_completes.sql` (PROP-010, applied 2026-11-25); pgTAP `big_slitting_tolerance.test.sql` sections 2, 5, 6; app `slitting-record.tsx`, `ui.tsx`; unit tests `tolerance.test.mjs`. |
 | 1% tolerance and automatic tolerance waste; read-only setting | FR-SLT-015 (tolerance), 016, 017, 025, 026 | Implemented (applied to the remote project 2026-11-24) | Migration `20261124170000_big_slitting_tolerance.sql` (PROP-009); `supabase/tests/big_slitting_tolerance.test.sql`; app `slitting-record.tsx`, `big-slitting-operation.tsx`, `settings.tsx`; unit tests `tolerance.test.mjs`. |
 | Inventory tab (slit coils not yet washed); History child rows without the parent; Tolerance used "–" | FR-SLT-009, 024, 029, 031 | Implemented (not verified on a device) | `app/(app)/big-slitting.tsx`, `SlittingRepository.listInventory()` (RLS select only, no new grants), `toleranceUsedLabel` in `slitting-math.ts`; unit tests `tolerance.test.mjs`; DEC-037. |
-| History and ledger show In washing / Washed for slit coils with a washing record (fix 2026-11-27: History said Available while Inventory left the coil out) | FR-SLT-019, 024 | Implemented (not verified on a device) | `washing_run_coils(out_at)` embedded in `operationColumns`; `washStateOf` in `slitting-math.ts` (unit tests `tolerance.test.mjs`); `childLabel` in `ui.tsx`. |
+| History and ledger show In washing / Washed for slit coils with a washing record (fix 2026-11-27: History said Available while Inventory left the coil out) | FR-SLT-019, 024 | Implemented; verified on a device by the product owner 2026-11-27 ("working fine") | `washing_run_coils(out_at)` embedded in `operationColumns`; `washStateOf` in `slitting-math.ts` (unit tests `tolerance.test.mjs`); `childLabel` in `ui.tsx`. |
 | Complete within tolerance on reopen | FR-SLT-027 | Implemented (applied 2026-11-24) | `complete_big_slitting_operation()` (same grant); Complete buttons in `big-slitting-operation.tsx` and `slitting-record.tsx`; pgTAP section 6. |
 | Unique waste IDs; completion final; % kept per operation | FR-SLT-028, FR-SLT-029 | Implemented (applied 2026-11-24) | Unique index `big_slitting_children_code_ci_uidx`, trigger `big_slitting_operations_completion_final`, column `completion_tolerance_pct`; pgTAP sections 3, 4 and 7. |
+
+## Cold rolling — DEC-040, PROP-012
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Rolling schema, `start_rolling`, `finish_rolling`, RLS, immutability, `rolling` movement | FR-ROL-002–016 | Migration written (not yet applied remotely) | `supabase/migrations/20261127120000_cold_rolling.sql`; pgTAP `supabase/tests/rolling.test.sql` (21). Needs the product owner's go-ahead to apply. |
+| Ready to roll / In rolling / Inventory screens, Start, Finish, review | FR-ROL-001, 003–007, 010, 017 | Not built | Built after the migration is applied (docs/28 §9). |
 
 ## Acid pickling / washing — DEC-031
 
