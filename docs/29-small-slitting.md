@@ -2,8 +2,8 @@
 
 **Status:**
 - V1 designed 2026-11-21 (not built). V2 from the product owner 2026-11-24 ("small slit will be exactly like big slitting"), 2026-11-25 (bookkeeping only, no width bar, Inventory) and 2026-11-26 (strip weights from widths, waste without width, ratios, width dropdown, grouping and sort). Recorded as DEC-041.
-- Database: migration `20261127150000_small_slitting.sql` (PROP-013) with pgTAP `supabase/tests/small_slitting.test.sql`. Needs the product owner's go-ahead to apply.
-- App screens: implemented 2026-11-27 (section 7); they ship after the migration is applied.
+- Database: migration `20261127150000_small_slitting.sql` (PROP-013) with pgTAP `supabase/tests/small_slitting.test.sql`. Applied to the remote project 2026-11-27 16:09 PKT.
+- App screens: implemented 2026-11-27 (section 7).
 - This document mirrors the design FRD (`User Flow Design/23-11-2026-V2/small-slitting-frd.md`). Two design rows (FR-SSL-019, FR-SSL-021) and three decision rows carried an older copy of their text in extra cells; only the first, newer text is kept here (waste without width; a width dropdown, not chips).
 
 **Visual reference:** [design/small-slitting-flow.html](design/small-slitting-flow.html) (V2, 12 steps).
@@ -114,7 +114,7 @@ Mirror of the Big Slitting tables and functions after PROP-009.
 
 ## 6. Gates
 
-- Applying migration `20261127150000_small_slitting.sql` (PROP-013) to the remote project needs the product owner's go-ahead. The app screens are merged only after it is applied.
+- None: migration `20261127150000_small_slitting.sql` (PROP-013) was applied 2026-11-27 16:09 PKT.
 
 ## 7. Implementation
 
