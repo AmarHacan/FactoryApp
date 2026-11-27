@@ -36,7 +36,10 @@ export interface BigSlittingChild {
   createdAt: string;
   /** Automatic waste for the weight left within the tolerance (FR-SLT-025). It has no width; widthMm is "0". */
   isToleranceWaste: boolean;
+  /** Where a slit coil is in Acid pickling: not washed, in the tank, or washed (status stays `available`). */
+  washState: WashState;
 }
+export type WashState = 'none' | 'in_washing' | 'washed';
 export interface BigSlittingOperation {
   id: string;
   operationDate: string;

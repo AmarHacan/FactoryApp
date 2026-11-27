@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   completionOutcome, computeBalance, firstSlittingProblem, formatPctMilli, isWithinTolerance, kgToFinishMilli, leftPercent,
-  pctToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel, validateLines,
+  pctToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel, validateLines, washStateOf,
 } from './slitting-math.ts';
 
 // CCC, 7,980 kg; default tolerance 1% = 79.8 kg (FR-SLT-015).
@@ -82,4 +82,12 @@ describe('Tolerance used (FR-SLT-029)', () => {
   it('keeps a real 0% chosen after the tolerance existed', () => {
     assert.equal(toleranceUsedLabel('0.000', '2026-11-26T08:00:00+00:00'), '0%');
   });
+});
+
+describe('wash state of a slit coil (FR-SLT-024)', () => {
+  it('is none without washing records', () => assert.equal(washStateOf([]), 'none'));
+  it('is in washing while a record has no out time', () => assert.equal(washStateOf([{ outAt: null }]), 'in_washing'));
+  it('is washed once weighed out', () => assert.equal(washStateOf([{ outAt: '2026-11-27T05:00:00Z' }]), 'washed'));
+  it('is in washing for a legacy rewash still in the tank', () =>
+    assert.equal(washStateOf([{ outAt: '2026-11-21T05:00:00Z' }, { outAt: null }]), 'in_washing'));
 });
