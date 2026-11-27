@@ -25,6 +25,7 @@ function useInvalidateRolling() {
       client.invalidateQueries({ queryKey: rollingQueryKeys.all }),
       client.invalidateQueries({ queryKey: washingQueryKeys.all }),
       client.invalidateQueries({ queryKey: slittingQueryKeys.all }),
+      client.invalidateQueries({ queryKey: ['small-slitting'] }),
     ]);
   };
 }

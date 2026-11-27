@@ -1,0 +1,59 @@
+/** Available coils (FR-SSL-002): a rolled coil, status available, not yet small slit. */
+export interface SmallCandidate {
+  childId: string;
+  coilCode: string;
+  /** Actual thickness after rolling. */
+  thicknessMm: string;
+  /** Width after rolling. */
+  widthMm: string;
+  /** Weight after washing (rolling doesn't weigh). */
+  weightKg: string;
+  rolledAt: string;
+}
+
+export interface SmallOutput {
+  id: string;
+  code: string;
+  outputType: 'strip' | 'waste';
+  /** Null for waste (FR-SSL-020). */
+  widthMm: string | null;
+  thicknessMm: string;
+  weightKg: string;
+  isToleranceWaste: boolean;
+  weightSource: 'width' | 'typed' | null;
+  status: 'available' | 'consumed' | 'recorded';
+  createdAt: string;
+}
+
+export interface SmallOperation {
+  id: string;
+  childId: string;
+  coilCode: string;
+  thicknessMm: string;
+  widthMm: string;
+  weightInKg: string;
+  operationDate: string;
+  reference: string | null;
+  remarks: string | null;
+  completedAt: string;
+  completionTolerancePct: string;
+  createdAt: string;
+  outputs: SmallOutput[];
+}
+
+export interface SmallOutputInput {
+  outputType: 'strip' | 'waste';
+  code: string;
+  widthMm: string | null;
+  weightKg: string;
+  weightSource: 'width' | 'typed' | null;
+}
+
+export interface SaveSmallSlittingInput {
+  operationDate: string;
+  reference: string | null;
+  childId: string;
+  outputs: SmallOutputInput[];
+  remarks: string | null;
+  idempotencyKey: string;
+}

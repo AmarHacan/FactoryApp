@@ -2,8 +2,8 @@
 
 **Status:**
 - V1 designed 2026-11-21 (not built). V2 from the product owner 2026-11-24 ("small slit will be exactly like big slitting"), 2026-11-25 (bookkeeping only, no width bar, Inventory) and 2026-11-26 (strip weights from widths, waste without width, ratios, width dropdown, grouping and sort). Recorded as DEC-041.
-- Database: migration `20261127150000_small_slitting.sql` (PROP-013) with pgTAP `supabase/tests/small_slitting.test.sql`. Needs the product owner's go-ahead to apply.
-- App screens: section 7.
+- Database: migration `20261127150000_small_slitting.sql` (PROP-013) with pgTAP `supabase/tests/small_slitting.test.sql`. Applied to the remote project 2026-11-27 16:09 PKT.
+- App screens: implemented 2026-11-27 (section 7).
 - This document mirrors the design FRD (`User Flow Design/23-11-2026-V2/small-slitting-frd.md`). Two design rows (FR-SSL-019, FR-SSL-021) and three decision rows carried an older copy of their text in extra cells; only the first, newer text is kept here (waste without width; a width dropdown, not chips).
 
 **Visual reference:** [design/small-slitting-flow.html](design/small-slitting-flow.html) (V2, 12 steps).
@@ -114,7 +114,7 @@ Mirror of the Big Slitting tables and functions after PROP-009.
 
 ## 6. Gates
 
-- Applying migration `20261127150000_small_slitting.sql` (PROP-013) to the remote project needs the product owner's go-ahead. The app screens are merged only after it is applied.
+- None: migration `20261127150000_small_slitting.sql` (PROP-013) was applied 2026-11-27 16:09 PKT.
 
 ## 7. Implementation
 
@@ -127,3 +127,13 @@ Mirror of the Big Slitting tables and functions after PROP-009.
 | One code space: `coil_code_in_use()`; insert triggers stop receiving entries and Big Slitting records taking a Small slitting code; both automatic waste codes skip every table | FR-SSL-005, 014; FR-SLT-028 | same; pgTAP 5, 6, 20 |
 | Movements `small_slitting_consumption` (the coil, weight after washing) and `small_slitting_output` (each strip) | FR-SSL-017 | same; pgTAP 12, 13 |
 | Immutability (operations fixed; outputs fixed except strip available → consumed for Pipe making); RLS select only | FR-SSL-016 | same; pgTAP 21, 22 |
+
+### App (2026-11-27)
+
+| Part | Requirements | Where |
+|---|---|---|
+| Tabs Available coils / Inventory / History with counts; search on coil, strip and waste IDs; Home card | FR-SSL-001, 002, 003 | `app/(app)/small-slitting.tsx`, `app/(app)/dashboard.tsx`; `SmallSlittingRepository` (`src/features/small-slitting/repository.ts`) |
+| Inventory: available strips grouped by width with counts and kg; Width dropdown with counts; Sort dropdown (width then thickness, or newest first); totals line | FR-SSL-018, 021, 022, 023 | `app/(app)/small-slitting.tsx` |
+| Record outputs: waste first (no width), strips with widths; ratios shown at once; strip weights from widths with the remainder on the last strip; typed weights kept; ratio box; weight bar; first-problem button ("Enter the waste weight to continue", "Record {n} kg more to continue") | FR-SSL-004–008, 019, 020 | `app/(app)/small-slitting-record.tsx`; `allocateStripWeights`, `firstSmallProblem` in `src/features/small-slitting/small-slitting-math.ts` (unit tests `small-slitting.test.mjs`) |
+| Check before saving (from width / typed / weighed, ratios, left after saving, tolerance line) → Save and complete; operation screen (ledger, summary, tolerance used) and toasts | FR-SSL-009, 010, 011, 016 | `app/(app)/small-slitting-record.tsx`, `app/(app)/small-slitting-operation.tsx` |
+| Other stages: the app's code check includes Small slitting outputs; a save refreshes Cold rolling (the coil leaves its Inventory) and Big Slitting (History shows Used); finishing a rolling refreshes Available coils | FR-SSL-014, 017; FR-ROL-017 | `src/lib/coil-id-lookup.ts`, `src/features/small-slitting/hooks.ts`, `src/features/rolling/hooks.ts` |
