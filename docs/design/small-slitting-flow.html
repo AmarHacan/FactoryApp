@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Small Slitting Flow V2</title>
+<style>
+/* Layout: seven phone screens in step order, then decisions, heuristics and schema tables. Tokens follow src/theme/app-theme.ts. */
+:root{
+  --bg:#E9EEF1; --screen:#F4F6F8; --surface:#FFFFFF; --fg:#17252D; --body:#1D1B20; --muted:#52616B;
+  --line:#D7E0E4; --soft:#E1E7EA; --outline:#77858D;
+  --primary:#155E75; --on-primary:#FFFFFF; --tonal:#D8E4E8; --on-tonal:#083344;
+  --ok-fg:#18794E; --warn-bg:#FCE8C3; --warn-fg:#6B4500; --new-bg:#E5F1F4;
+  --err:#BA1A1A; --err-bg:#FDECEA; --toast:#18794E; --toast-fg:#FFFFFF; --step:#155E75; --track:#E1E7EA;
+  --font:"Roboto","Segoe UI",system-ui,-apple-system,sans-serif; --mono:"Roboto Mono",Consolas,ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0B1418; --screen:#111C21; --surface:#18252B; --fg:#E3ECEF; --body:#DCE4E7; --muted:#9DB0B8;
+  --line:#2A3A41; --soft:#22323A; --outline:#6F8189;
+  --primary:#7CC7DB; --on-primary:#062A35; --tonal:#25404A; --on-tonal:#CDEBF3;
+  --ok-fg:#6FD1A0; --warn-bg:#46340F; --warn-fg:#F7D58F; --new-bg:#1A3640;
+  --err:#FFB4AB; --err-bg:#3B1A17; --toast:#2E8B5E; --toast-fg:#FFFFFF; --step:#7CC7DB; --track:#2A3A41; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0B1418; --screen:#111C21; --surface:#18252B; --fg:#E3ECEF; --body:#DCE4E7; --muted:#9DB0B8;
+  --line:#2A3A41; --soft:#22323A; --outline:#6F8189;
+  --primary:#7CC7DB; --on-primary:#062A35; --tonal:#25404A; --on-tonal:#CDEBF3;
+  --ok-fg:#6FD1A0; --warn-bg:#46340F; --warn-fg:#F7D58F; --new-bg:#1A3640;
+  --err:#FFB4AB; --err-bg:#3B1A17; --toast:#2E8B5E; --toast-fg:#FFFFFF; --step:#7CC7DB; --track:#2A3A41; color-scheme:dark }
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 48px}
+.page{max-width:1600px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+.top h1{margin:0 0 6px;font-size:26px;color:var(--fg);text-wrap:balance}
+.top p{margin:0;color:var(--muted);max-width:80ch;line-height:1.5}
+.path{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+.path span{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:5px 12px;color:var(--fg)}
+.flow{display:flex;flex-wrap:wrap;gap:36px 28px}
+.step{width:340px;max-width:100%;display:flex;flex-direction:column;gap:10px}
+.cap{display:flex;gap:10px;align-items:flex-start;min-height:96px}
+.num{flex:none;width:28px;height:28px;border-radius:14px;background:var(--step);color:var(--on-primary);display:grid;place-items:center;font-weight:700;font-size:14px}
+.cap b{display:block;color:var(--fg);font-size:15px;margin-bottom:2px}
+.cap span{color:var(--muted);line-height:1.45;font-size:13px}
+
+/* phone */
+.ph{position:relative;width:340px;max-width:100%;height:720px;background:var(--screen);border:1px solid var(--line);border-radius:26px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 40px -26px rgba(8,51,68,.45)}
+.bar{height:54px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--surface);border-bottom:1px solid var(--soft)}
+.bar svg{width:22px;height:22px;color:var(--fg);flex:none;margin:0 6px}
+.bar h2{margin:0;font-size:19px;color:var(--fg);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.body{flex:1;min-height:0;overflow:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.body>*{flex-shrink:0}
+.foot{flex:none;background:var(--surface);border-top:1px solid var(--soft);padding:10px 14px 14px;display:flex;flex-direction:column;gap:8px}
+.tabs{height:58px;flex:none;display:flex;background:var(--surface);border-top:1px solid var(--soft)}
+.tabs span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--muted)}
+.tabs span.on{color:var(--primary)}
+.tabs svg{width:22px;height:22px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:13px;font-size:15px;font-weight:600;border:0;width:100%;text-align:center}
+.btn svg{width:20px;height:20px;flex:none}
+.btn small{display:block;font-size:11.5px;font-weight:500;opacity:.85}
+.pri{background:var(--primary);color:var(--on-primary)}
+.out{background:transparent;color:var(--primary);border:1px solid var(--outline);min-height:42px;border-radius:10px;font-size:14px}
+.dis{background:var(--soft);color:var(--muted)}
+.search{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;background:var(--surface);border:1px solid var(--line);border-radius:20px;color:var(--muted)}
+.search svg{width:18px;height:18px}
+
+/* count bar + compact rows */
+.sumbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.sumbar span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:46px;padding:4px 2px;font-size:11px;color:var(--muted);text-align:center;line-height:1.15}
+.sumbar span+span{border-left:1px solid var(--soft)}
+.sumbar.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sumbar b{font-size:16px;color:var(--fg);font-variant-numeric:tabular-nums}
+.sumbar .on{background:var(--tonal);color:var(--on-tonal)}
+.sumbar .on b{color:var(--on-tonal)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.th,.r{display:grid;gap:8px;align-items:center;padding:0 10px}
+.g-ops{grid-template-columns:minmax(0,1fr) 44px 64px 14px}
+.g-par{grid-template-columns:minmax(0,1fr) 76px 52px 14px}
+.g-led{grid-template-columns:minmax(0,1fr) 54px 64px}
+.th{height:28px;font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--soft);background:var(--screen)}
+.th span:not(:first-child){text-align:right}
+.r{min-height:50px;border-bottom:1px solid var(--soft)}
+.r:last-child{border-bottom:0}
+.r.new{background:var(--new-bg)}
+.id{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--fg);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);margin-top:2px}
+.dot{width:8px;height:8px;border-radius:4px;flex:none;display:inline-block}
+.d-a{background:var(--ok-fg)} .d-r{background:var(--primary)} .d-c{background:var(--outline)} .d-w{background:var(--warn-fg)}
+.nv{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;color:var(--body);white-space:nowrap}
+.nv.w{font-weight:700;color:var(--fg)}
+.nv.left{font-weight:700;color:var(--warn-fg)}
+.chev{width:14px;height:14px;color:var(--outline)}
+.ready{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted);padding:0 2px}
+
+/* parent strip + balance */
+.strip{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.strip small{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+.strip .meta{font-size:12.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;line-height:1.4}
+.strip .meta b{color:var(--fg)}
+.pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:600;background:var(--tonal);color:var(--on-tonal);white-space:nowrap}
+.bal{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:9px}
+.bal.over{border:2px solid var(--err)}
+.m{display:flex;flex-direction:column;gap:4px}
+.m .row{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;font-variant-numeric:tabular-nums}
+.m .row span{color:var(--muted)}
+.m .row b{color:var(--fg)}
+.m .row b.ok{color:var(--ok-fg)} .m .row b.bad{color:var(--err)} .m .row b.lft{color:var(--warn-fg)}
+.track{height:8px;border-radius:4px;background:var(--track);overflow:hidden}
+.fill{height:100%;border-radius:4px;background:var(--primary)}
+.fill.bad{background:var(--err)} .fill.done{background:var(--ok-fg)}
+
+/* record entry rows */
+.recs{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rh,.rec{display:grid;grid-template-columns:58px minmax(0,1fr) 58px 70px 18px;gap:6px;align-items:center;padding:0 8px}
+.rh{height:26px;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--screen);border-bottom:1px solid var(--soft)}
+.rec{min-height:54px;border-bottom:1px solid var(--soft)}
+.rec:last-of-type{border-bottom:0}
+.type{height:30px;border-radius:15px;font-size:11.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:3px;background:var(--tonal);color:var(--on-tonal)}
+.type.w{background:var(--warn-bg);color:var(--warn-fg)}
+.type svg{width:10px;height:10px}
+.in{height:38px;border:1px solid var(--outline);border-radius:7px;background:var(--surface);display:flex;align-items:center;padding:0 8px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--body);overflow:hidden;white-space:nowrap}
+.in.ra{justify-content:flex-end}
+.in.mono{font-family:var(--mono);font-size:12.5px}
+.in.bad{border:2px solid var(--err);color:var(--err)}
+.in.hint{color:var(--muted);font-size:12px}
+.x{width:18px;height:18px;color:var(--outline)}
+.add{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;color:var(--primary);font-weight:600;font-size:13.5px;border-top:1px dashed var(--outline)}
+.add svg{width:16px;height:16px}
+.err-line{font-size:12px;color:var(--err);padding:0 3px;line-height:1.4}
+.fold{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:6px 12px;border:1px dashed var(--outline);border-radius:8px;background:var(--surface);color:var(--primary);font-size:13.5px;font-weight:500}
+.fold small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
+.fold svg{width:18px;height:18px}
+
+/* review */
+.note{display:flex;gap:8px;padding:10px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn-fg);font-size:12.5px;line-height:1.4}
+.note svg{width:18px;height:18px;flex:none}
+.info{font-size:12.5px;color:var(--muted);line-height:1.45;padding:0 2px}
+.sum{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sum dl{margin:0;display:grid;grid-template-columns:auto 1fr}
+.sum dt,.sum dd{margin:0;padding:8px 12px;border-bottom:1px solid var(--soft);font-size:13px}
+.sum dt{color:var(--muted)}
+.sum dd{text-align:right;color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
+.sum dl>*:nth-last-child(-n+2){border-bottom:0}
+.toast{position:absolute;left:12px;right:12px;bottom:84px;z-index:3;background:var(--toast);color:var(--toast-fg);border-radius:11px;padding:11px 13px;font-size:12.5px;line-height:1.4;display:flex;gap:8px;align-items:flex-start;box-shadow:0 8px 22px -8px rgba(0,0,0,.45)}
+.toast svg{width:17px;height:17px;flex:none;margin-top:1px}
+
+/* reference panels */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;max-width:1100px}
+.panel h2{margin:0;font-size:19px;color:var(--fg);text-wrap:balance}
+.panel p{margin:0;color:var(--muted);line-height:1.5;max-width:80ch}
+.panel.decide{background:var(--warn-bg);border-color:var(--warn-bg)}
+.panel.decide h2,.panel.decide li,.panel.decide p{color:var(--warn-fg)}
+.panel ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.5;max-width:90ch}
+.tbl{overflow-x:auto}
+.tbl table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--soft);vertical-align:top;line-height:1.45}
+.tbl th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.tbl td:first-child{color:var(--fg);font-weight:600;white-space:nowrap}
+.tbl code,.panel code{font-family:var(--mono);font-size:12px}
+@media (max-width:420px){.ph{height:690px}}
+/* V2: All tab groups slit coils under their parent */
+.grp{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;background:var(--screen);border-bottom:1px solid var(--soft);border-top:1px solid var(--line)}
+.grp:first-of-type{border-top:0}
+.grp .id{flex:none}
+.grp .sub{margin:0;flex:1;min-width:0}
+.grp .nv{font-size:12.5px}
+.g-kid{grid-template-columns:minmax(0,1fr) 76px 52px}
+.r.kid{min-height:42px;padding-left:20px}
+.r.kid .id{font-weight:500}
+.m .row b.info{color:var(--muted);font-weight:600}
+.fill.info{background:var(--outline)}
+.scrim{position:absolute;inset:0;z-index:4;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:22px}
+.dlg{width:100%;background:var(--surface);border-radius:22px;padding:20px 20px 12px;box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
+.dlg h3{margin:0 0 10px;font-size:18px;font-weight:600;color:var(--fg)}
+.dlg p{margin:0 0 8px;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.dlg p strong{color:var(--fg)}
+.dlg .act{display:flex;justify-content:flex-end;gap:4px;margin-top:10px}
+.dlg .act span{padding:10px 12px;font-size:14px;font-weight:600;color:var(--primary)}
+.in.auto{background:var(--new-bg);border-style:dashed}
+.rh2{font-size:11px;color:var(--muted);padding:6px 10px 0}
+.ratio{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ratio .h{font-size:11px;font-weight:600;color:var(--fg);margin-bottom:4px}
+.ratio .rw{display:grid;grid-template-columns:minmax(0,1fr) 92px 62px;gap:6px;padding:3px 0;border-top:1px solid var(--soft)}
+.ratio .rw:first-of-type{border-top:0}
+.ratio .rw span:nth-child(n+2){text-align:right}
+.ratio .rw b{color:var(--fg)}
+.ratio .net{margin-top:4px;padding-top:4px;border-top:1px solid var(--line);color:var(--fg)}
+.wchips{display:flex;gap:6px;overflow-x:auto;padding:1px 0 2px}
+.wchip{flex:none;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--outline);display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--body);background:var(--surface);font-variant-numeric:tabular-nums}
+.wchip small{font-size:11px;color:var(--muted)}
+.wchip.on{background:var(--tonal);border-color:var(--primary);color:var(--on-tonal);font-weight:600}
+.wchip.on small{color:var(--on-tonal)}
+.ddw{position:relative}
+.dd{display:flex;align-items:center;justify-content:space-between;gap:8px;height:42px;padding:0 12px;border:1px solid var(--outline);border-radius:10px;background:var(--surface);font-size:13.5px;color:var(--fg)}
+.dd small{color:var(--muted);font-size:11.5px;margin-right:4px}
+.dd svg{width:18px;height:18px;color:var(--muted);flex:none}
+.dd.open{border:2px solid var(--primary)}
+.menu{position:absolute;left:0;right:0;top:46px;z-index:5;background:var(--surface);border-radius:12px;box-shadow:0 12px 28px -10px rgba(0,0,0,.45);padding:4px 0;max-height:230px;overflow:auto}
+.menu div{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;font-size:13.5px;color:var(--body);font-variant-numeric:tabular-nums}
+.menu div small{color:var(--muted);font-size:12px}
+.menu div.on{background:var(--tonal);color:var(--on-tonal);font-weight:600}
+.ddrow{display:flex;gap:8px}
+.ddrow>.ddw{flex:1;min-width:0}
+.ddrow .dd{font-size:12.5px;padding:0 10px}
+.ddrow .dd span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <h1>Small Slitting: complete flow (V2, updated 25 Nov 2026) — exactly like Big Slitting</h1>
+    <p>Twelve steps. Owner, 24 Nov: <strong>"small slit will be exactly like big slitting"</strong>; 25 Nov Big Slitting rules apply here too: <strong>bookkeeping only</strong> (every save records the whole coil, 0 kg or within the 1% tolerance; no In progress), <strong>no width bar</strong>, and an <strong>Inventory</strong> tab (strips not yet used in Pipe making). The rolled coil is the parent, strips are its children. Figures continue from Cold rolling (CCC-1, 1.52 × 620 mm, 3,931 kg).</p>
+  </header>
+  <div class="path" aria-label="Flow summary"><span>Available coils: tap a coil</span>→<span>Width dropdown open</span>→<span>Sort dropdown open</span>→<span>Record outputs: weigh the waste</span>→<span>Strip weights from widths</span>→<span>Check and save</span>→<span>Completed</span>→<span>Inventory / History</span>→<span>Inventory: grouped by width</span>→<span>Sort dropdown</span>→<span>Width dropdown</span></div>
+
+  <div class="flow">
+
+  <!-- 1 -->
+  <section class="step">
+    <div class="cap"><div class="num">1</div><div><b>Opens on Available coils</b><span>Exactly like Big Slitting V2. Three tabs: <strong>Available coils</strong>, <strong>Inventory</strong> and <strong>History</strong>. Available coils is the work list: rolled coils not yet slit, newest first. Tapping a coil opens Record outputs. There is never a Not finished coil here: every save records the whole coil.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Small slitting</h2></div>
+      <div class="body">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil or strip ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span class="on"><b>2</b>Available coils</span><span><b>3</b>Inventory</span><span><b>2</b>History</span></div>
+        <div class="list">
+          <div class="th g-par"><span>Coil · status</span><span>T × W mm</span><span>kg</span><span></span></div>
+          <div class="r g-par new"><div><span class="id">CCC-1</span><span class="sub"><i class="dot d-a"></i>Rolled 21 Nov</span></div><span class="nv">1.52 × 620</span><span class="nv w">3,931</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-par"><div><span class="id">AAA-2</span><span class="sub"><i class="dot d-a"></i>Rolled 20 Nov</span></div><span class="nv">2.0 × 606</span><span class="nv w">3,970</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+        </div>
+        <p class="info">Tap a coil to slit it. kg is the weight after washing (rolling doesn't re-weigh).</p>
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="step">
+    <div class="cap"><div class="num">2</div><div><b>History tab</b><span>Every operation with its strips, always open, as in Big Slitting. The grey header is the rolled coil (status, date, kg left or Completed; it opens the operation). Each strip shows its ID, status, thickness × width and weight; the coil is the grey header above it.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Small slitting</h2></div>
+      <div class="body">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil or strip ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>2</b>Available coils</span><span><b>3</b>Inventory</span><span class="on"><b>2</b>History</span></div>
+        <div class="list">
+          <div class="th g-kid"><span>Strip · status</span><span>T × W mm</span><span>kg</span></div>
+          <div class="grp"><span class="id">DDD-2</span><span class="sub"><i class="dot d-c"></i>20 Nov</span><span class="nv">Completed</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-1</span><span class="sub"><i class="dot d-a"></i>Available</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-2</span><span class="sub"><i class="dot d-a"></i>Available</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-3</span><span class="sub"><i class="dot d-a"></i>Available</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-W1</span><span class="sub"><i class="dot d-w"></i>Tolerance waste</span></div><span class="nv">–</span><span class="nv w">30</span></div>
+          <div class="grp"><span class="id">HHH-2</span><span class="sub"><i class="dot d-c"></i>19 Nov</span><span class="nv">Completed</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-kid kid"><div><span class="id">HHH-2-1</span><span class="sub"><i class="dot d-c"></i>Used</span></div><span class="nv">1.5 × 120</span><span class="nv w">762</span></div>
+          <div class="r g-kid kid"><div><span class="id">HHH-2-2</span><span class="sub"><i class="dot d-c"></i>Used</span></div><span class="nv">1.5 × 120</span><span class="nv w">760</span></div>
+          <div class="r g-kid kid"><div><span class="id">HHH-2-W1</span><span class="sub"><i class="dot d-w"></i>Waste</span></div><span class="nv">–</span><span class="nv w">38</span></div>
+        </div>
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="step">
+    <div class="cap"><div class="num">3</div><div><b>Inventory tab</b><span>Same as Big Slitting's Inventory: strips that <strong>haven't gone to Pipe making yet</strong>, newest first, with the slit date, thickness × width and kg. A strip leaves Inventory when it is used in Pipe making. Waste is never listed. Read-only.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Small slitting</h2></div>
+      <div class="body">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil or strip ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>2</b>Available coils</span><span class="on"><b>3</b>Inventory</span><span><b>2</b>History</span></div>
+        <div class="ddrow"><div class="ddw"><div class="dd"><span><small>Width</small>All widths · 3</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div></div><div class="ddw"><div class="dd"><span><small>Sort</small>Width, thickness</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div></div></div>
+        <div class="list">
+          <div class="th g-kid"><span>Strip · slit</span><span>T × W mm</span><span>kg</span></div>
+          <div class="grp"><span class="id">200 mm</span><span class="sub">3 strips</span><span class="nv w">3,978 kg</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-1</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-2</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-3</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+        </div>
+        <p class="info"><strong class="stat" style="display:inline">3 strips · 3,978 kg</strong> waiting for Pipe making. HHH-2's strips are already used, so they aren't listed.</p>
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="step">
+    <div class="cap"><div class="num">4</div><div><b>Width dropdown open</b><span>Tapping the Width field opens the list: <strong>All widths</strong> (selected) and every width in Inventory, narrowest first, with its strip count. With 14–15 widths the list scrolls (about 6 rows visible). Choosing a width filters the groups below.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Small slitting</h2></div>
+      <div class="body">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil or strip ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>2</b>Available coils</span><span class="on"><b>3</b>Inventory</span><span><b>2</b>History</span></div>
+        <div class="ddrow"><div class="ddw"><div class="dd open"><span><small>Width</small>All widths · 3</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div><div class="menu" role="listbox"><div class="on">All widths<small>3 strips</small></div><div>200 mm<small>3 strips</small></div></div></div><div class="ddw"><div class="dd"><span><small>Sort</small>Width, thickness</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div></div></div>
+        <div class="list">
+          <div class="th g-kid"><span>Strip · slit</span><span>T × W mm</span><span>kg</span></div>
+          <div class="grp"><span class="id">200 mm</span><span class="sub">3 strips</span><span class="nv w">3,978 kg</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-1</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-2</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-3</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+        </div>
+        <p class="info"><strong class="stat" style="display:inline">3 strips · 3,978 kg</strong> waiting for Pipe making. HHH-2's strips are already used, so they aren't listed.</p>
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="step">
+    <div class="cap"><div class="num">5</div><div><b>Sort dropdown open</b><span>Tapping the Sort field opens its list: <strong>Width, then thickness</strong> (default, selected: width groups narrowest first, thinnest strips first inside each group) or <strong>Newest first</strong> (one list by slit date, no width headers).</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Small slitting</h2></div>
+      <div class="body">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil or strip ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>2</b>Available coils</span><span class="on"><b>3</b>Inventory</span><span><b>2</b>History</span></div>
+        <div class="ddrow"><div class="ddw"><div class="dd"><span><small>Width</small>All widths · 3</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div></div><div class="ddw"><div class="dd open"><span><small>Sort</small>Width, thickness</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div><div class="menu" role="listbox"><div class="on">Width, then thickness<small>default</small></div><div>Newest first<small>no groups</small></div></div></div></div>
+        <div class="list">
+          <div class="th g-kid"><span>Strip · slit</span><span>T × W mm</span><span>kg</span></div>
+          <div class="grp"><span class="id">200 mm</span><span class="sub">3 strips</span><span class="nv w">3,978 kg</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-1</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-2</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-3</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+        </div>
+        <p class="info"><strong class="stat" style="display:inline">3 strips · 3,978 kg</strong> waiting for Pipe making. HHH-2's strips are already used, so they aren't listed.</p>
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section class="step">
+    <div class="cap"><div class="num">6</div><div><b>Record outputs: waste weight first</b><span>V2 (26 Nov): strip weights are <strong>worked out from the widths</strong>. The operator types the strips' widths and the waste <strong>weight from the scale</strong>; waste has no width (26 Nov). The ratios (strip width ÷ total strip width) show at once, in the weight fields and in the ratio box; the weights stay empty until the waste is weighed, and the button says so.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Slit CCC-1</h2></div>
+      <div class="body">
+        <div class="strip"><div><small>Rolled coil</small><span class="id" style="font-size:14px">CCC-1</span></div><div class="meta">1.52 × <b>620 mm</b><br><b>3,931 kg</b></div></div>
+        <div class="bal">
+          <div class="m"><div class="row"><span>Weight 0 of 3,931 kg</span><b class="lft">Weigh the waste first</b></div><div class="track"><div class="fill" style="width:0%"></div></div></div>
+        </div>
+        <div class="recs">
+          <div class="rh"><span>Type</span><span>ID</span><span style="text-align:right">W mm</span><span style="text-align:right">kg</span><span></span></div>
+          <div class="rec"><span class="type w">Waste</span><span class="in mono">CCC-1-W1</span><span class="in ra hint" style="background:var(--screen)">–</span><span class="in ra bad hint">kg</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="rec"><span class="type">Strip</span><span class="in mono">CCC-1-1</span><span class="in ra">200</span><span class="in ra hint">33.33%</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="rec"><span class="type">Strip</span><span class="in mono">CCC-1-2</span><span class="in ra">250</span><span class="in ra hint">41.67%</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="rec"><span class="type">Strip</span><span class="in mono">CCC-1-3</span><span class="in ra">150</span><span class="in ra hint">25.00%</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Add strip or waste</div>
+        </div>
+        <div class="ratio"><div class="h">Ratio by width (strips 600 mm)</div>
+          <div class="rw"><span>CCC-1-1</span><span>200 ÷ 600</span><span><b>33.33%</b></span></div>
+          <div class="rw"><span>CCC-1-2</span><span>250 ÷ 600</span><span><b>41.67%</b></span></div>
+          <div class="rw"><span>CCC-1-3</span><span>150 ÷ 600</span><span><b>25.00%</b></span></div>
+          <div class="net">Weight to share = 3,931 − waste (not weighed yet)</div></div>
+        <div class="fold"><span>Operation details<small>Date: today · Reference and remarks optional</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+      </div>
+      <div class="foot"><div class="btn dis">Enter the waste weight to continue</div></div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section class="step">
+    <div class="cap"><div class="num">7</div><div><b>Strip weights filled from the widths</b><span>The waste weighs 127 kg, so 3,931 − 127 = 3,804 kg is shared by width: ratio = strip width ÷ total strip width (600 mm), strip kg = ratio × 3,804 → <strong>1,268 / 1,585 / 951 kg</strong>. The ratio box shows the working. Prefilled weights (dashed) can be typed over; the untyped ones then share what is left. The total always matches the coil, so the bar is green.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Slit CCC-1</h2></div>
+      <div class="body">
+        <div class="strip"><div><small>Rolled coil</small><span class="id" style="font-size:14px">CCC-1</span></div><div class="meta">1.52 × <b>620 mm</b><br><b>3,931 kg</b></div></div>
+        <div class="bal">
+          <div class="m"><div class="row"><span>Weight 3,931 of 3,931 kg</span><b class="ok">0 kg left</b></div><div class="track"><div class="fill done" style="width:100%"></div></div></div>
+        </div>
+        <div class="recs">
+          <div class="rh"><span>Type</span><span>ID</span><span style="text-align:right">W mm</span><span style="text-align:right">kg</span><span></span></div>
+          <div class="rec"><span class="type w">Waste</span><span class="in mono">CCC-1-W1</span><span class="in ra hint" style="background:var(--screen)">–</span><span class="in ra">127</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="rec"><span class="type">Strip</span><span class="in mono">CCC-1-1</span><span class="in ra">200</span><span class="in ra auto">1268</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="rec"><span class="type">Strip</span><span class="in mono">CCC-1-2</span><span class="in ra">250</span><span class="in ra auto">1585</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="rec"><span class="type">Strip</span><span class="in mono">CCC-1-3</span><span class="in ra">150</span><span class="in ra auto">951</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Add strip or waste</div>
+        </div>
+        <div class="ratio"><div class="h">Weight to share: 3,931 − 127 = <b>3,804 kg</b></div>
+          <div class="rw"><span>CCC-1-1 · 33.33%</span><span>× 3,804</span><span><b>1,268 kg</b></span></div>
+          <div class="rw"><span>CCC-1-2 · 41.67%</span><span>× 3,804</span><span><b>1,585 kg</b></span></div>
+          <div class="rw"><span>CCC-1-3 · 25.00%</span><span>× 3,804</span><span><b>951 kg</b></span></div>
+          <div class="net">Strips 3,804 + waste 127 = 3,931 kg</div></div>
+        <p class="info">Dashed = worked out; type over a weight if the scale says otherwise.</p>
+        <div class="fold"><span>Operation details<small>Date: today · Reference and remarks optional</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+      </div>
+      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>Review 4 records</div></div>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section class="step">
+    <div class="cap"><div class="num">8</div><div><b>Check and save: completes</b><span>The review lists the waste and the three strips, marks the worked-out weights, and shows 0 kg left. Saving completes CCC-1 in one save.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Check before saving</h2></div>
+      <div class="body">
+        <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg><span>Strip records can't be edited or deleted after saving. Compare IDs, widths and weights with the tags.</span></div>
+        <div class="strip"><div><small>Rolled coil · 21 Nov</small><span class="id" style="font-size:14px">CCC-1</span></div><div class="meta">1.52 × <b>620 mm</b><br><b>3,931 kg</b></div></div>
+        <div class="list">
+          <div class="th g-led"><span>ID · type</span><span>W mm</span><span>kg</span></div>
+          <div class="r g-led"><div><span class="id">CCC-1-W1</span><span class="sub"><i class="dot d-w"></i>Waste · weighed</span></div><span class="nv">–</span><span class="nv w">127</span></div>
+          <div class="r g-led"><div><span class="id">CCC-1-1</span><span class="sub"><i class="dot d-a"></i>Strip · from width</span></div><span class="nv">200</span><span class="nv w">1,268</span></div>
+          <div class="r g-led"><div><span class="id">CCC-1-2</span><span class="sub"><i class="dot d-a"></i>Strip · from width</span></div><span class="nv">250</span><span class="nv w">1,585</span></div>
+          <div class="r g-led"><div><span class="id">CCC-1-3</span><span class="sub"><i class="dot d-a"></i>Strip · from width</span></div><span class="nv">150</span><span class="nv w">951</span></div>
+        </div>
+        <div class="sum"><dl><dt>This save</dt><dd>4 records · 3,931 kg</dd><dt>Strips</dt><dd>3 · 3,804 kg (by width: 33.33 / 41.67 / 25.00%)</dd><dt>Left on CCC-1 after saving</dt><dd>0 kg</dd><dt>Operation status</dt><dd style="color:var(--ok-fg);font-weight:700">Completes</dd></dl></div>
+      </div>
+      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Save and complete CCC-1</div><div class="btn out">Back to edit</div></div>
+    </div>
+  </section>
+
+  <!-- 9 -->
+  <section class="step">
+    <div class="cap"><div class="num">9</div><div><b>Completed in one save</b><span>CCC-1 is Used up; its three strips (1,268, 1,585 and 951 kg) go to Inventory and on to Pipe making. The ledger is read-only.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>CCC-1</h2><span class="pill" style="margin-right:6px"><i class="dot d-c"></i>Completed</span></div>
+      <div class="body">
+        <div class="strip"><div><small>Slit 21 Nov · Ref SS-2026-007</small><span style="font-size:13px;color:var(--fg)">1.52 × 620 mm · 3,931 kg</span></div></div>
+        <div class="bal">
+          <div class="m"><div class="row"><span>Weight 3,931 of 3,931 kg</span><b class="ok">0 kg left</b></div><div class="track"><div class="fill done" style="width:100%"></div></div></div>
+        </div>
+        <div class="list">
+          <div class="th g-led"><span>ID · status</span><span>W mm</span><span>kg</span></div>
+          <div class="r g-led"><div><span class="id">CCC-1-W1</span><span class="sub"><i class="dot d-w"></i>Waste · 15:20</span></div><span class="nv">–</span><span class="nv w">127</span></div>
+          <div class="r g-led new"><div><span class="id">CCC-1-1</span><span class="sub"><i class="dot d-a"></i>Available · 15:20</span></div><span class="nv">200</span><span class="nv w">1,268</span></div>
+          <div class="r g-led new"><div><span class="id">CCC-1-2</span><span class="sub"><i class="dot d-a"></i>Available · 15:20</span></div><span class="nv">250</span><span class="nv w">1,585</span></div>
+          <div class="r g-led new"><div><span class="id">CCC-1-3</span><span class="sub"><i class="dot d-a"></i>Available · 15:20</span></div><span class="nv">150</span><span class="nv w">951</span></div>
+        </div>
+        <div class="sum"><dl><dt>Usable strips</dt><dd>3 · 3,804 kg</dd><dt>Waste</dt><dd>1 · 127 kg</dd><dt>Completed</dt><dd>21 Nov 2026, 15:20</dd><dt>Tolerance used</dt><dd>1%</dd></dl></div>
+      </div>
+      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>CCC-1 completed. CCC-1-1 to CCC-1-3 are available for Pipe making.</span></div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+  <!-- 10 -->
+  <section class="step">
+    <div class="cap"><div class="num">10</div><div><b>Inventory grouped by width</b><span>V2 (26 Nov): after CCC-1 is slit, Inventory holds strips of three widths. Strips of the <strong>same width are grouped</strong>: a grey header per width with the number of strips and their total kg, narrowest first; the line under the list gives the <strong>total Inventory</strong>. The Width dropdown filters it; the Sort dropdown orders it (width, then thickness by default).</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Small slitting</h2></div>
+      <div class="body">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil or strip ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>1</b>Available coils</span><span class="on"><b>6</b>Inventory</span><span><b>3</b>History</span></div>
+        <div class="ddrow"><div class="ddw"><div class="dd"><span><small>Width</small>All widths · 6</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div></div><div class="ddw"><div class="dd"><span><small>Sort</small>Width, thickness</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div></div></div>
+        <div class="list">
+          <div class="th g-kid"><span>Strip · slit</span><span>T × W mm</span><span>kg</span></div>
+          <div class="grp"><span class="id">150 mm</span><span class="sub">1 strip</span><span class="nv w">951 kg</span></div>
+          <div class="r g-kid kid new"><div><span class="id">CCC-1-3</span><span class="sub"><i class="dot d-a"></i>Slit 21 Nov</span></div><span class="nv">1.52 × 150</span><span class="nv w">951</span></div>
+          <div class="grp"><span class="id">200 mm</span><span class="sub">4 strips</span><span class="nv w">5,246 kg</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-1</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-2</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-3</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid new"><div><span class="id">CCC-1-1</span><span class="sub"><i class="dot d-a"></i>Slit 21 Nov</span></div><span class="nv">1.52 × 200</span><span class="nv w">1,268</span></div>
+          <div class="grp"><span class="id">250 mm</span><span class="sub">1 strip</span><span class="nv w">1,585 kg</span></div>
+          <div class="r g-kid kid new"><div><span class="id">CCC-1-2</span><span class="sub"><i class="dot d-a"></i>Slit 21 Nov</span></div><span class="nv">1.52 × 250</span><span class="nv w">1,585</span></div>
+        </div>
+        <p class="info"><strong class="stat" style="display:inline">Inventory: 6 strips · 7,782 kg</strong> in 3 widths, waiting for Pipe making.</p>
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+  <!-- 11 -->
+  <section class="step">
+    <div class="cap"><div class="num">11</div><div><b>Sort dropdown open</b><span>V2 (26 Nov): next to Width, a <strong>Sort</strong> dropdown: <strong>Width, then thickness</strong> (default: width groups narrowest first, thinnest strips first inside each group, then newest) or <strong>Newest first</strong> (one list by slit date, no groups). In the 200 mm group the 1.49 mm DDD-2 strips come before the 1.52 mm CCC-1-1.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Small slitting</h2></div>
+      <div class="body">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil or strip ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>1</b>Available coils</span><span class="on"><b>6</b>Inventory</span><span><b>3</b>History</span></div>
+        <div class="ddrow"><div class="ddw"><div class="dd"><span><small>Width</small>All widths · 6</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div></div><div class="ddw"><div class="dd open"><span><small>Sort</small>Width, thickness</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div><div class="menu" role="listbox"><div class="on">Width, then thickness<small>default</small></div><div>Newest first<small>no groups</small></div></div></div></div>
+        <div class="list">
+          <div class="th g-kid"><span>Strip · slit</span><span>T × W mm</span><span>kg</span></div>
+          <div class="grp"><span class="id">150 mm</span><span class="sub">1 strip</span><span class="nv w">951 kg</span></div>
+          <div class="r g-kid kid new"><div><span class="id">CCC-1-3</span><span class="sub"><i class="dot d-a"></i>Slit 21 Nov</span></div><span class="nv">1.52 × 150</span><span class="nv w">951</span></div>
+          <div class="grp"><span class="id">200 mm</span><span class="sub">4 strips</span><span class="nv w">5,246 kg</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-1</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-2</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-3</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid new"><div><span class="id">CCC-1-1</span><span class="sub"><i class="dot d-a"></i>Slit 21 Nov</span></div><span class="nv">1.52 × 200</span><span class="nv w">1,268</span></div>
+          <div class="grp"><span class="id">250 mm</span><span class="sub">1 strip</span><span class="nv w">1,585 kg</span></div>
+          <div class="r g-kid kid new"><div><span class="id">CCC-1-2</span><span class="sub"><i class="dot d-a"></i>Slit 21 Nov</span></div><span class="nv">1.52 × 250</span><span class="nv w">1,585</span></div>
+        </div>
+        <p class="info"><strong class="stat" style="display:inline">Inventory: 6 strips · 7,782 kg</strong> in 3 widths, waiting for Pipe making.</p>
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+  <!-- 12 -->
+  <section class="step">
+    <div class="cap"><div class="num">12</div><div><b>Filter: Width dropdown</b><span>The <strong>Width dropdown</strong> (26 Nov: a dropdown, not chips, because there can be 14–15 widths) lists "All widths" then every width in Inventory, narrowest first, with its strip count; the list scrolls. Choosing 200 mm shows only that group (4 strips · 5,246 kg); "All widths" clears it.</span></div></div>
+    <div class="ph">
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Small slitting</h2></div>
+      <div class="body">
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search coil or strip ID</div>
+        <div class="sumbar" role="group" aria-label="Tabs"><span><b>1</b>Available coils</span><span class="on"><b>6</b>Inventory</span><span><b>3</b>History</span></div>
+        <div class="ddrow"><div class="ddw"><div class="dd open"><span><small>Width</small>200 mm · 4</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div><div class="menu" role="listbox"><div>All widths<small>6 strips</small></div><div>150 mm<small>1 strip</small></div><div class="on">200 mm<small>4 strips</small></div><div>250 mm<small>1 strip</small></div></div></div><div class="ddw"><div class="dd"><span><small>Sort</small>Width, thickness</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div></div></div>
+        <div class="list">
+          <div class="th g-kid"><span>Strip · slit</span><span>T × W mm</span><span>kg</span></div>
+          <div class="grp"><span class="id">200 mm</span><span class="sub">4 strips</span><span class="nv w">5,246 kg</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-1</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-2</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid"><div><span class="id">DDD-2-3</span><span class="sub"><i class="dot d-a"></i>Slit 20 Nov</span></div><span class="nv">1.49 × 200</span><span class="nv w">1,326</span></div>
+          <div class="r g-kid kid new"><div><span class="id">CCC-1-1</span><span class="sub"><i class="dot d-a"></i>Slit 21 Nov</span></div><span class="nv">1.52 × 200</span><span class="nv w">1,268</span></div>
+        </div>
+        <p class="info"><strong class="stat" style="display:inline">200 mm: 4 strips · 5,246 kg</strong> · Inventory 6 strips · 7,782 kg.</p>
+      </div>
+      <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
+    </div>
+  </section>
+
+  </div>
+
+  <section class="panel decide" aria-labelledby="dTitle">
+    <h2 id="dTitle">Decisions</h2>
+    <p><strong>24 Nov 2026: "small slit will be exactly like big slitting"</strong>. Small slitting uses every Big Slitting V2 rule, with the rolled coil as the parent and strips as children:</p>
+    <ol>
+      <li>Tabs <strong>Available coils / Inventory / History</strong>; tap a coil to start or continue; no New button or chooser.</li>
+      <li>Records one line each (Strip / Waste, ID, width, weight), saved in <strong>one save that records the whole coil</strong> (25 Nov). Strip weights are prefilled from the widths (26 Nov).</li>
+      <li>IDs suggested <code>{coil}-{n}</code> (CCC-1-1) and <code>{coil}-W{n}</code> (CCC-1-W1), unique everywhere.</li>
+      <li><strong>Only weight is checked</strong>: strips + waste can't exceed the coil weight, and must reach 0 kg left or within the tolerance (25 Nov). With worked-out weights the total always matches; the check matters only when weights are typed over. No width bar.</li>
+      <li><strong>Completes in the same save</strong> at 0 kg or within the tolerance (1%), adding a Tolerance waste record for what is left. No In progress, Not finished or Complete button: nothing is ever left part-recorded. Completion is permanent and keeps its %.</li>
+      <li>Strip thickness = the rolled coil's actual thickness; coil weight = weight after washing.</li>
+          <li><strong>26 Nov: strip weights from widths</strong> ("calculate ratio of weight from width … waste weight is required to reduce from total … keep the existing design with prefilled weight"). The waste is weighed first; (coil weight − waste) is shared between the strips in proportion to their widths and prefilled; a typed weight is kept and the other strips share the rest. Differs from Big Slitting, where every weight is typed.</li>
+          <li><strong>26 Nov: waste has no width</strong> ("WASTE DOES NOT REQUIRE WIDTH"): a waste line is ID and weight only; width shows "–". The ratio uses the strip widths only.</li>
+          <li><strong>26 Nov: width filter on Inventory</strong> ("a filter to select from available width of small slits"): one choice per width present in Inventory, with counts; "All widths" by default (shown as a dropdown since 26 Nov).</li>
+          <li><strong>26 Nov: Inventory grouped by width</strong> ("so same width record can be seen and total number of inventory"): a header per width with strip count and kg; Inventory total under the list.</li>
+          <li><strong>26 Nov: width filter is a dropdown</strong> ("14 15 options as a dropdown?"): one "Width" field listing all widths with counts, scrollable; replaces the chip row.</li>
+          <li><strong>26 Nov: Sort on Inventory</strong> ("option to sort by width and then by thickness"): Sort dropdown next to Width; default "Width, then thickness", or "Newest first".</li>
+    </ol>
+    <p><strong>Replaces the V1 answers</strong> "one go", "one save with start and end time", "strip width typed once, the app fills the lines" and "weight total shown only".</p>
+    <p><strong>Tolerance:</strong> the same tolerance setting as Big Slitting (one slitting tolerance, default 1%).</p>
+  </section>
+
+  <section class="panel" aria-labelledby="hTitle">
+    <h2 id="hTitle">Nielsen's 10 usability heuristics: where each one shows up</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Heuristic</th><th>In this flow</th></tr></thead>
+      <tbody>
+        <tr><td>1 · Visibility of system status</td><td>Weight bar with kg left and %, "Record {n} kg more", status pill, toasts.</td></tr>
+        <tr><td>2 · Match with the real world</td><td>Coil and strips, mm and kg, edge trim as waste, tag-like IDs.</td></tr>
+        <tr><td>3 · User control and freedom</td><td>Remove a line, discard prompt, Back to edit, one save per coil.</td></tr>
+        <tr><td>4 · Consistency and standards</td><td>Identical to Big Slitting: an operator who knows one knows the other.</td></tr>
+        <tr><td>5 · Error prevention</td><td>Over-weight and under-recording blocked; duplicate IDs caught; review before an irreversible save.</td></tr>
+        <tr><td>6 · Recognition rather than recall</td><td>Coil size and weight on every screen including the review.</td></tr>
+        <tr><td>7 · Flexibility and efficiency</td><td>Tap a coil to start, suggested IDs, auto-completion within 1%.</td></tr>
+        <tr><td>8 · Aesthetic and minimalist design</td><td>One line per record; details folded; no Complete button.</td></tr>
+        <tr><td>9 · Help users recover from errors</td><td>Exact amounts in messages ("Reduce weight by 30 kg").</td></tr>
+        <tr><td>10 · Help and documentation</td><td>One-line hints on kg meaning and how completion works.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="sTitle">
+    <h2 id="sTitle">Data: mirror of the Big Slitting tables (PROP-013)</h2>
+    <p>Parent size comes from the rolling (PROP-012), weight from washing (built). Rows marked <em>new</em> are PROP-013, mirroring Big Slitting after PROP-009.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>On screen</th><th>Supabase</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td>Available coils</td><td>child coils with a finished <code>rolling_runs</code> row, status <code>available</code>, no operation</td><td>Coil becomes <code>consumed</code> on the (single) save</td></tr>
+        <tr><td>Coil size and weight</td><td><code>rolling_runs.actual_thickness_mm</code>, <code>width_out_mm</code>; <code>washing_run_coils.weight_after_kg</code></td><td>Copied into the operation at the first save; immutable</td></tr>
+        <tr><td>Operation</td><td><em>new</em> <code>small_slitting_operations</code>: child_id (unique), thickness_mm, width_mm, weight_in_kg, operation_date, reference, remarks, status, completed_at, completion_tolerance_pct</td><td>One per coil; completion permanent</td></tr>
+        <tr><td>Record line</td><td><em>new</em> <code>small_slitting_outputs</code>: operation_id, code, output_type (strip / waste), width_mm, thickness_mm, weight_kg, is_tolerance_waste, status, created_at</td><td>Codes unique everywhere (any case); width empty only for tolerance waste</td></tr>
+        <tr><td>Save</td><td><em>new</em> <code>add_small_slitting_outputs(...)</code></td><td>Same rules as <code>add_big_slitting_children</code> after PROP-009</td></tr>
+        <tr><td>Tolerance %</td><td><code>big_slitting_settings.tolerance_pct</code> (PROP-009), shared</td><td>One slitting tolerance for both stages</td></tr>
+        <tr><td>Movement ledger</td><td><code>coil_movements</code>, types <code>small_slitting_consumption</code>, <code>small_slitting_output</code></td><td>Widen the type check</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+</body>
+</html>
