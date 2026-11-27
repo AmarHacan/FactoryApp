@@ -77,6 +77,13 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 | Complete within tolerance on reopen | FR-SLT-027 | Implemented (applied 2026-11-24) | `complete_big_slitting_operation()` (same grant); Complete buttons in `big-slitting-operation.tsx` and `slitting-record.tsx`; pgTAP section 6. |
 | Unique waste IDs; completion final; % kept per operation | FR-SLT-028, FR-SLT-029 | Implemented (applied 2026-11-24) | Unique index `big_slitting_children_code_ci_uidx`, trigger `big_slitting_operations_completion_final`, column `completion_tolerance_pct`; pgTAP sections 3, 4 and 7. |
 
+## Small slitting — DEC-041, PROP-013
+
+| Feature | Requirement IDs | Current status | Evidence / next gate |
+|---|---|---|---|
+| Small slitting schema, `add_small_slitting_outputs`, one code space, tolerance waste, RLS, immutability, movements | FR-SSL-002–020 | Migration written (not yet applied remotely) | `supabase/migrations/20261127150000_small_slitting.sql`; pgTAP `supabase/tests/small_slitting.test.sql` (22). Needs the product owner's go-ahead to apply. |
+| Available coils / Inventory / History screens, Record outputs with strip weights from widths, review, operation screen | FR-SSL-001–023 | Not built | Built after the migration (docs/29 §7). |
+
 ## Cold rolling — DEC-040, PROP-012
 
 | Feature | Requirement IDs | Current status | Evidence / next gate |

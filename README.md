@@ -41,6 +41,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Big Slitting redesign](docs/26-big-slitting-redesign.md)
 - [Acid pickling / washing](docs/27-acid-pickling-washing.md)
 - [Cold rolling](docs/28-cold-rolling.md)
+- [Small slitting](docs/29-small-slitting.md)
 
 ## Current status
 

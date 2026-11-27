@@ -20,7 +20,7 @@ The six-stage route and field requirements in `docs/19-coil-to-pipe-production-w
 2. **Process loss methodology — open:** The approved remaining-parent-weight calculation is original parent weight minus all child coil weights. Do not silently treat the difference or trim as scrap/process loss; the factory-wide measurement and disposition policy remains unresolved.
 3. **Washing repetition and measurements — answered:** A coil is washed only once (2026-11-23, DEC-038). The weight before washing is the slitting weight, not re-weighed; duration is the out time minus the start time (DEC-031, docs/27).
 4. **Cold-rolling outputs — answered (DEC-040):** always one coil out, keeping its ID; no target thickness; actual thickness and width after rolling are measured; no weight is recorded at rolling.
-5. **Small-slitting remnant:** Is the remaining width always scrap, reusable remnant, or determined by operator/manager? How is its weight established?
+5. **Small-slitting remnant — answered for recording (DEC-041):** the remainder is recorded as Small slitting waste, weighed on the scale, with no width; there is no disposition choice. Whether that waste is scrap or reusable stock is still not decided.
 6. **Pipe specification and identity:** Which pipe attributes are mandatory, and is each pipe individually serialised or tracked by batch/quantity?
 7. **Pipe-making yield and QC:** How are input strips allocated to output pipes? Which checks, rejection reasons and release approvals apply?
 8. **Process timing:** Are start/end timestamps required at every stage, or is duration sufficient?
