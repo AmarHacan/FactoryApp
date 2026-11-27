@@ -1,5 +1,6 @@
 import { isCoilIdTaken } from '@/src/lib/coil-id-lookup';
 import { supabase } from '@/src/lib/supabase';
+import { washStateOf } from './slitting-math';
 import type { BigSlittingOperation, InventoryCoil, ParentCoil, SaveSlittingRecordsInput, SlittingContext } from './models';
 
 type Row = Record<string, unknown>;
@@ -8,7 +9,7 @@ const one = <T>(value: T | T[] | null | undefined): T | undefined => (Array.isAr
 const parentColumns = 'id,coil_code,thickness_mm,width_mm,original_weight_kg,status,created_at,receiving_drafts(entry_date)';
 const operationColumns = 'id,operation_date,reference,remarks,parent_coil_id,created_at,status,completed_at,completion_tolerance_pct,'
   + 'parent:parent_coils!big_slitting_operations_parent_coil_id_fkey(coil_code,width_mm,thickness_mm,original_weight_kg),'
-  + 'big_slitting_children(id,child_code,child_type,width_mm,weight_kg,status,created_at,is_deleted,is_tolerance_waste)';
+  + 'big_slitting_children(id,child_code,child_type,width_mm,weight_kg,status,created_at,is_deleted,is_tolerance_waste,washing_run_coils(out_at))';
 
 function mapParent(row: Row): ParentCoil {
   const draft = one(row.receiving_drafts as Row | Row[] | null);
@@ -31,6 +32,8 @@ function mapOperation(row: Row): BigSlittingOperation {
       widthMm: child.width_mm === null || child.width_mm === undefined ? '0' : String(child.width_mm), weightKg: String(child.weight_kg),
       status: child.status as 'available' | 'recorded' | 'consumed', createdAt: String(child.created_at),
       isToleranceWaste: child.is_tolerance_waste === true,
+      // Washing doesn't change the child status, so History reads the wash state from the washing records.
+      washState: washStateOf(((child.washing_run_coils ?? []) as Row[]).map((wash) => ({ outAt: (wash.out_at as string | null) ?? null }))),
     }));
   return {
     id: String(row.id), operationDate: String(row.operation_date), reference: (row.reference as string | null) ?? null,

@@ -153,6 +153,15 @@ export function toleranceUsedLabel(completionTolerancePct: string | null, comple
   return `${formatPctMilli(pctMilli)}%`;
 }
 
+/**
+ * Wash state of a slit coil from its washing records (FR-SLT-024): in the tank while a record has no out time,
+ * washed once every record has one, none without records. Washing never changes `big_slitting_children.status`.
+ */
+export function washStateOf(washes: readonly { outAt: string | null }[]): 'none' | 'in_washing' | 'washed' {
+  if (washes.length === 0) return 'none';
+  return washes.some((wash) => wash.outAt === null) ? 'in_washing' : 'washed';
+}
+
 export function pctToMilli(pct: string): number {
   return storedToMilli(pct);
 }
