@@ -2,8 +2,8 @@
 
 **Status:**
 - V1 designed 2026-11-21 (not built). V2 from the product owner 2026-11-24 (Washing V2 pattern, rolled once) and 2026-11-26 (Ready to roll first, Rolled renamed Inventory, no target thickness). Recorded as DEC-040.
-- Database: migration `20261127120000_cold_rolling.sql` (PROP-012) with pgTAP `supabase/tests/rolling.test.sql`. Needs the product owner's go-ahead to apply.
-- App screens: implemented 2026-11-27 (section 9); they ship after the migration is applied.
+- Database: migration `20261127120000_cold_rolling.sql` (PROP-012) with pgTAP `supabase/tests/rolling.test.sql`. Applied to the remote project 2026-11-27 14:54 PKT.
+- App screens: implemented 2026-11-27 (section 9).
 - This document mirrors the design FRD (`User Flow Design/23-11-2026-V2/cold-rolling-frd.md`).
 
 **Visual reference:** [design/cold-rolling-flow.html](design/cold-rolling-flow.html) (V2, 6 steps).
@@ -130,7 +130,6 @@ Thickness in = the parent's thickness; width in = the slitting width. After roll
 
 ## 8. Open items
 
-- Applying migration `20261127120000_cold_rolling.sql` (PROP-012) to the remote project needs the product owner's go-ahead. The app screens are merged only after it is applied, because they read `rolling_runs`.
 - Large lists: paging once rollings pass a few hundred.
 
 ## 9. Implementation

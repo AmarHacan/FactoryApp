@@ -81,8 +81,8 @@ Proposed · Needs clarification · Approved · In progress · Implemented · Ver
 
 | Feature | Requirement IDs | Current status | Evidence / next gate |
 |---|---|---|---|
-| Rolling schema, `start_rolling`, `finish_rolling`, RLS, immutability, `rolling` movement | FR-ROL-002–016 | Migration written (not yet applied remotely) | `supabase/migrations/20261127120000_cold_rolling.sql`; pgTAP `supabase/tests/rolling.test.sql` (21). Needs the product owner's go-ahead to apply. |
-| Ready to roll / In rolling / Inventory screens, Start, Finish, review; Washing Inventory and Big Slitting History follow the rolling | FR-ROL-001, 003–007, 010, 013, 017; FR-WSH-020; FR-SLT-024 | Implemented (not verified on a device; ships after the migration is applied) | `app/(app)/rolling*.tsx`, `src/features/rolling/*`; unit tests `rolling.test.mjs` and `tolerance.test.mjs` (`coilStageOf`). |
+| Rolling schema, `start_rolling`, `finish_rolling`, RLS, immutability, `rolling` movement | FR-ROL-002–016 | Implemented (applied to the remote project 2026-11-27 14:54 PKT) | `supabase/migrations/20261127120000_cold_rolling.sql`; pgTAP `supabase/tests/rolling.test.sql` (21). |
+| Ready to roll / In rolling / Inventory screens, Start, Finish, review; Washing Inventory and Big Slitting History follow the rolling | FR-ROL-001, 003–007, 010, 013, 017; FR-WSH-020; FR-SLT-024 | Implemented (not verified on a device) | `app/(app)/rolling*.tsx`, `src/features/rolling/*`; unit tests `rolling.test.mjs` and `tolerance.test.mjs` (`coilStageOf`). |
 
 ## Acid pickling / washing — DEC-031
 
