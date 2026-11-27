@@ -63,6 +63,14 @@ This log records decisions that constrain product behavior or architecture. Do n
 <br>• Only weight is validated. Child widths may total more than the parent width; the width bar is information only (FR-SLT-023, FR-SLT-022 withdrawn). PROP-008 migration approved.
 <br>• Tabs: **Available coils** (the work list; replaces New slitting and Choose parent) and **History** (every operation with its slit coils, always open).
 <br>• The review shows the parent's size and weight, kg left with %, and the reason for the status; no mm totals. | Confirmed | Product owner, 2026-11-23: "validation and check only on weight; width mm can be greater as sum of all childs"; "keep the visibility bar just remove that validation only"; "yes approved" (migration); "All → Available Coils; merge in progress and complete as History"; "review it seems wrong". |
+| DEC-040 | Cold rolling V2 (docs/28, FR-ROL-001–017):
+<br>• One coil per rolling; the coil keeps its ID; one coil in, one coil out.
+<br>• Each coil is rolled once (reverses the 2026-11-21 "can be rolled again").
+<br>• No target thickness: only the actual thickness (thinner than the thickness in) and the width after rolling (prefilled) are recorded.
+<br>• No weighing at rolling: the weight after washing carries forward (overrides FR-PROD-015 and `docs/19` §6/§9 for this stage).
+<br>• No machine, passes, length, QC status or scrap weight.
+<br>• Tabs Ready to roll (first) / In rolling / Inventory (rolled coils waiting for Small slitting), counted in coils; tap to start, tap to finish. | Confirmed | Product owner, 2026-11-21: "keep", "always one", "one at a time", "two steps", "once", width "keep it prefilled with its original", "no weight record for this", machine/passes "no", "just record rolling for the coil and rolled values"; 2026-11-24: Washing V2 pattern "yes", "roll onced to target thickness no need of roll again"; 2026-11-26: "move ready to roll at first and rename rolled to Inventory", Inventory "ONLY THE ONES WHICH ARE NOT SMALL SLITTED YET AND AVAILABLE FOR SMALL SLITTING", "REMOVE TARGET THICKNESS FIELD"; 2026-11-27: "start building". |
+| PROP-012 | Cold rolling migration: `rolling_runs`, `start_rolling`, `finish_rolling`, `rolling` movement type (FR-ROL-002–016). | Proposed | DEC-040. Migration `20261127120000_cold_rolling.sql`. Needs product-owner approval to apply. (PROP-011 is unused: it was set aside for the wash-once migration, recorded under DEC-038.) |
 | DEC-039 | One-time reset of all factory data on the remote database (docs/23):
 <br>• Deletes every receiving entry (with its audit history and correction requests), parent coil, Big Slitting operation and child record, washing record and movement-ledger entry.
 <br>• Keeps user accounts, the Big Slitting tolerance setting, the schema, functions, policies and grants.

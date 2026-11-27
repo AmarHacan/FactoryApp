@@ -110,10 +110,10 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 | FR-PROD-009 | The baseline coil-to-pipe route shall support receiving, big slitting, acid pickling/washing, cold rolling, small slitting and pipe making as distinct recorded stages. | P0 | DB/API/UI/E2E |
 | FR-PROD-010 | Big slitting shall support one input coil producing one or more uniquely identified child coils, with parent and root genealogy. | P0 | DB/API/UI |
 | FR-PROD-011 | Washing records shall include a completion flag/status, post-wash weight and washing time. | P1 | DB/UI |
-| FR-PROD-012 | Cold rolling records shall preserve input thickness, required target thickness, actual achieved thickness and rolling time. | P0 | DB/UI |
+| FR-PROD-012 | Cold rolling records shall preserve input thickness, required target thickness, actual achieved thickness and rolling time. **Cold rolling V2 (DEC-040, 2026-11-26): no target thickness is asked or stored; see FR-ROL-004.** | P0 | DB/UI |
 | FR-PROD-013 | Small slitting shall record input width, target/actual strip width, output strip identities and remaining width. | P0 | DB/UI |
 | FR-PROD-014 | Pipe-making runs shall identify their input strip material and link produced pipe output to the strip genealogy. | P0 | DB/API/E2E |
-| FR-PROD-015 | Each process run shall preserve its input and output dimensions/weights as separate historical measurements. | P0 | DB |
+| FR-PROD-015 | Each process run shall preserve its input and output dimensions/weights as separate historical measurements. **Exception (DEC-040): Cold rolling records no weight; the weight after washing carries forward (FR-ROL-013).** | P0 | DB |
 | FR-PROD-016 | Production records shall capture process start/end time or the stage-specific duration required by the approved workflow. | P1 | DB/UI |
 
 ### 6.1 Big Slitting (V1 2026-11-20, V2 2026-11-23)
@@ -187,6 +187,30 @@ V2 (DEC-038) replaces the V1 list of 2026-11-21 and follows the numbering of the
 | FR-WSH-020 | Inventory lists washed coils waiting for Cold rolling, newest wash first: "Washed {date} · {change} kg", kg after, and "{n} coils · {kg} kg waiting for Cold rolling". Read-only. | P1 | UI/API |
 
 Full detail: [27-acid-pickling-washing.md](27-acid-pickling-washing.md).
+
+### 6.3 Cold rolling (V2, 2026-11-27)
+
+Canonical detail: [28-cold-rolling.md](28-cold-rolling.md) (DEC-040, PROP-012).
+
+| ID | Requirement | Priority | Verify by |
+|---|---|---|---|
+| FR-ROL-001 | The Cold rolling screen shall have three tabs, in this order, each with a count **in coils**: **Ready to roll** (first, opens by default), **In rolling**, **Inventory**. Every tab is a flat list of coil rows. Ready to roll: "From {parent} · {washed date}", thickness × width, kg; newest first. In rolling: "From {parent} · since {time}", thickness × width in, kg; oldest first. Inventory: FR-ROL-017. kg is always the weight after washing. Search matches coil IDs and references. | P1 | UI |
+| FR-ROL-002 | A rolling record covers exactly one coil. | P0 | DB |
+| FR-ROL-003 | **Ready to roll** shall list child coils with a finished wash, not in an open wash, and with no rolling record. Tapping a coil opens **Start rolling** for it. No Start button at the top and no Choose coil screen. | P0 | UI / API |
+| FR-ROL-004 | Start rolling shall show the coil (ID, parent, thickness × width in, weight after washing) and ask only for the start time (defaults to now, not in the future) and optional reference and remarks. **No target thickness.** **Start rolling {coil}** returns to In rolling; **Back to Ready to roll** cancels. | P0 | UI / DB |
+| FR-ROL-005 | Tapping a coil in **In rolling** opens **Finish {coil}**, with the thickness in large at the top and the width in and weight below it. There is no separate "On the mill" screen. | P1 | UI |
+| FR-ROL-006 | Finish shall ask for end time (defaults to now, after the start, not in the future), actual thickness (once; above 0 and **below the thickness in**), width after rolling (prefilled with the width in, editable). No weight field. Numbers at most 3 decimals. The button reads "Review {coil}", is disabled until all are valid, and names the first problem. × closes without saving. | P0 | UI / DB |
+| FR-ROL-007 | The thickness reduction is shown as the actual thickness is typed ("0.98 mm thinner (−39.2%)"), and before vs after for thickness and width in the review. Shown only; no approval, limit or loss classification. | P1 | UI |
+| FR-ROL-008 | The coil keeps its child coil ID; one coil in is one coil out. After finishing, its latest thickness and width are the values after rolling, its weight stays the weight after washing, and it's ready for Small slitting. | P0 | DB / UI |
+| FR-ROL-009 | ~~A rolled coil can be rolled again.~~ **Withdrawn 24 Nov (V2)**; see FR-ROL-016. | — | — |
+| FR-ROL-010 | Check before finishing shall show before / after / change for thickness and width, the carried weight, the time, the reference and "After finishing: Rolled · ready for Small slitting", with the warning "Measurements and times can't be edited after finishing." **Finish {coil}** / **Back to edit**. After finishing, the screen returns to In rolling. | P0 | UI |
+| FR-ROL-011 | The operator is the signed-in user. No machine number, passes, length, QC status or scrap weight is recorded. | P1 | DB |
+| FR-ROL-012 | Start and Finish each send one idempotency key per attempt. A coil can't be in a wash and a rolling at once. A finished rolling is read-only. | P0 | DB / E2E |
+| FR-ROL-013 | The coil is not weighed at rolling. Its weight after washing carries forward unchanged and is the weight Small slitting starts from. | P0 | DB / UI |
+| FR-ROL-014 | Any number of coils can be in rolling at the same time, each its own rolling. | P0 | DB / UI |
+| FR-ROL-015 | ~~Roll again from the rolled coil's screen.~~ **Withdrawn 24 Nov (V2)**; see FR-ROL-016. | — | — |
+| FR-ROL-016 | **A coil is rolled once.** A coil with any rolling record (in rolling or rolled) never appears in Ready to roll, and `start_rolling` rejects it with "Coil {code} has already been rolled". | P0 | DB / UI |
+| FR-ROL-017 | **Inventory** (renamed from Rolled, 26 Nov) lists **only** rolled coils **not yet small slit and available for Small slitting**: finished rolling, coil status `available`, and no small slitting operation (a slit coil is `consumed` and never listed). Newest first. Row: coil ID, "Rolled {date} · {thickness before} → {after}" (no parent), thickness × width now, kg (weight after washing); line "{n} coils · {kg} kg waiting for Small slitting". Read-only. A coil leaves Inventory when it is slit. Until Small slitting (PROP-013) is built, Inventory shows every rolled coil whose child coil is still `available`. Same list as Small slitting's Available coils. Empty: "No rolled coils waiting for Small slitting." | P1 | UI / API |
 
 ## 7. Batch genealogy
 
