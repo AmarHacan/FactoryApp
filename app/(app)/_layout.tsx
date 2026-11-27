@@ -50,6 +50,9 @@ export default function AppLayout() {
       <Tabs.Screen name="rolling" options={{ href: null, title: 'Cold rolling', headerShown: false }} />
       <Tabs.Screen name="rolling-start" options={{ href: null, title: 'Start rolling', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="rolling-finish" options={{ href: null, title: 'Finish rolling', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="small-slitting" options={{ href: null, title: 'Small slitting', headerShown: false }} />
+      <Tabs.Screen name="small-slitting-record" options={{ href: null, title: 'Record outputs', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="small-slitting-operation" options={{ href: null, title: 'Small slitting operation', headerShown: false }} />
       <Tabs.Screen
         name="settings"
         options={{

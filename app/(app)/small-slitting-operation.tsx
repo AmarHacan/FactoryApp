@@ -1,0 +1,130 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Appbar, Button, Portal, Snackbar, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { formatDateTime, formatDecimal, formatShortDate } from '@/src/features/receiving/services/receiving-format';
+import { formatPctMilli, leftPercent, pctToMilli, type SlittingBalance } from '@/src/features/slitting/slitting-math';
+import { BalancePanel, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
+import { useSmallOperations } from '@/src/features/small-slitting/hooks';
+import type { SmallOutput } from '@/src/features/small-slitting/models';
+import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
+import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
+
+const hhmm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const sumKg = (outputs: SmallOutput[]) => formatMilli(outputs.reduce((sum, output) => sum + storedToMilli(output.weightKg), 0));
+function outputLabel(output: SmallOutput) {
+  if (output.isToleranceWaste) return { label: 'Tolerance waste', dot: c.warnFg };
+  if (output.outputType === 'waste') return { label: 'Waste', dot: c.warnFg };
+  return output.status === 'consumed' ? { label: 'Used', dot: c.outline } : { label: 'Available', dot: c.ok };
+}
+
+/** FR-SSL-011: a completed Small slitting operation, read-only (coil, weight bar, ledger, summary). */
+export default function SmallSlittingOperationScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ id?: string; saved?: string }>();
+  const repository = useMemo(() => new SmallSlittingRepository(), []);
+  const operations = useSmallOperations(repository);
+  const [toast, setToast] = useState<string | null>(null);
+  const operation = (operations.data ?? []).find((item) => item.id === params.id);
+
+  // After a save: "CCC-1 completed. CCC-1-1 to CCC-1-3 are available for Pipe making." (FR-SSL, messages).
+  useEffect(() => {
+    if (!params.saved || !operation) return;
+    const strips = operation.outputs.filter((output) => output.outputType === 'strip');
+    const toleranceWaste = operation.outputs.find((output) => output.isToleranceWaste);
+    setToast(toleranceWaste
+      ? `${operation.coilCode} completed within tolerance. ${formatDecimal(toleranceWaste.weightKg)} kg recorded as ${toleranceWaste.code}.`
+      : `${operation.coilCode} completed. ${strips.length === 1 ? strips[0]?.code ?? '' : `${strips[0]?.code ?? ''} to ${strips[strips.length - 1]?.code ?? ''}`} ${strips.length === 1 ? 'is' : 'are'} available for Pipe making.`);
+    router.setParams({ saved: undefined });
+  }, [operation, params.saved, router]);
+
+  const header = (
+    <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
+      <Appbar.BackAction onPress={() => router.navigate('/small-slitting')} />
+      <Appbar.Content title={operation?.coilCode ?? 'Small slitting'} titleStyle={f.title} />
+    </Appbar.Header>
+  );
+  if (!operation) {
+    return (
+      <View style={f.screen}>
+        {header}
+        <View style={[f.message, s.center]}>
+          {operations.isLoading ? <ActivityIndicator /> : <>
+            <Text style={f.messageText}>Couldn&apos;t load this operation. Check your connection.</Text>
+            <Button mode="outlined" onPress={() => void operations.refetch()}>Retry</Button>
+          </>}
+        </View>
+      </View>
+    );
+  }
+
+  const weightIn = storedToMilli(operation.weightInKg);
+  const recorded = operation.outputs.reduce((sum, output) => sum + storedToMilli(output.weightKg), 0);
+  const balance: SlittingBalance = { parentWidth: 0, parentWeight: weightIn, widthUsed: 0, weightUsed: recorded, saveWidth: 0, saveWeight: 0, widthLeft: 0, weightLeft: weightIn - recorded };
+  const strips = operation.outputs.filter((output) => output.outputType === 'strip');
+  const waste = operation.outputs.filter((output) => output.outputType === 'waste' && !output.isToleranceWaste);
+  const toleranceWaste = operation.outputs.filter((output) => output.isToleranceWaste);
+
+  return (
+    <View style={f.screen}>
+      {header}
+      <ScrollView contentContainerStyle={[s.body, { paddingBottom: 24 + insets.bottom }]}>
+        <View style={f.strip}>
+          <View style={f.flex}>
+            <Text style={f.small}>Slit {formatShortDate(operation.operationDate)}{operation.reference ? ` · Ref ${operation.reference}` : ''}</Text>
+            <Text style={s.size}>{formatDecimal(operation.thicknessMm)} × {formatDecimal(operation.widthMm, false)} mm · {formatDecimal(operation.weightInKg)} kg</Text>
+          </View>
+          <View style={s.pill}><Text style={s.pillText}>Completed</Text></View>
+        </View>
+        <BalancePanel balance={balance} />
+
+        <View>
+          <View style={[f.grid, f.th]}>
+            <Text style={[f.thText, f.colMain]}>ID · status</Text>
+            <Text style={[f.thText, f.right, s.colW]}>W mm</Text>
+            <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
+          </View>
+          {operation.outputs.map((output, index) => {
+            const status = outputLabel(output);
+            return (
+              <View key={output.id} style={[f.grid, f.row, index === operation.outputs.length - 1 ? f.rowLast : null]} accessible
+                accessibilityLabel={`${output.code}, ${status.label}, ${output.widthMm ? `${formatDecimal(output.widthMm, false)} millimetres` : 'no width'}, ${formatDecimal(output.weightKg)} kilograms${output.weightSource === 'width' ? ', weight from width' : ''}`}>
+                <View style={f.colMain}>
+                  <Text style={f.id} numberOfLines={1}>{output.code}</Text>
+                  <StatusLine dot={status.dot} text={`${status.label} · ${output.isToleranceWaste ? 'auto' : output.weightSource === 'width' ? `from width · ${hhmm(output.createdAt)}` : hhmm(output.createdAt)}`} />
+                </View>
+                <Text style={[f.nv, f.right, s.colW]}>{output.widthMm ? formatDecimal(output.widthMm, false) : '–'}</Text>
+                <Text style={[f.nv, f.nvBold, f.right, s.colKg]}>{formatDecimal(output.weightKg)}</Text>
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={f.card}>
+          <View style={f.dl}><Text style={f.dt}>Usable strips</Text><Text style={f.dd}>{strips.length} · {sumKg(strips)} kg</Text></View>
+          {waste.length ? <View style={f.dl}><Text style={f.dt}>Waste</Text><Text style={f.dd}>{waste.length} · {sumKg(waste)} kg</Text></View> : null}
+          {toleranceWaste.length ? (
+            <View style={f.dl}><Text style={f.dt}>Tolerance waste</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, output) => sum + storedToMilli(output.weightKg), 0), weightIn)}%)</Text></View>
+          ) : null}
+          <View style={f.dl}><Text style={f.dt}>Completed</Text><Text style={f.dd}>{formatDateTime(operation.completedAt)}</Text></View>
+          <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Tolerance used</Text><Text style={f.dd}>{formatPctMilli(pctToMilli(operation.completionTolerancePct))}%</Text></View>
+        </View>
+      </ScrollView>
+      <Portal>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500} style={f.toastOk}>{toast ?? ''}</Snackbar>
+      </Portal>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  center: { flex: 1, justifyContent: 'center' },
+  body: { gap: 10, padding: 14 },
+  size: { color: c.fg, fontSize: 13 },
+  pill: { backgroundColor: c.tonal, borderRadius: 12, height: 24, justifyContent: 'center', paddingHorizontal: 10 },
+  pillText: { color: c.onTonal, fontSize: 12, fontWeight: '600' },
+  colW: { width: 60 },
+  colKg: { width: 70 },
+});

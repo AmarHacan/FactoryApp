@@ -87,6 +87,19 @@ export default function DashboardScreen() {
         </Card.Actions>
       </Card>
 
+      <Card mode="outlined" style={styles.actionCard}>
+        <Card.Content style={styles.actionContent}>
+          <View style={styles.actionIcon}><MaterialCommunityIcons name="content-cut" size={26} color="#155E75" /></View>
+          <View style={styles.actionText}>
+            <Text variant="titleSmall">Small slitting</Text>
+            <Text variant="bodySmall" style={styles.subtitle}>Slit rolled coils into strips for Pipe making.</Text>
+          </View>
+        </Card.Content>
+        <Card.Actions>
+          <Button mode="contained-tonal" icon="arrow-right" contentStyle={styles.buttonContent} onPress={() => router.push('/small-slitting')}>Open Small slitting</Button>
+        </Card.Actions>
+      </Card>
+
     </ScrollView>
   );
 }

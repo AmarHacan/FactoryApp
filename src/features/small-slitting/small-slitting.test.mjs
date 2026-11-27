@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { allocateStripWeights, firstSmallProblem, ratioText, suggestOutputCode } from './small-slitting-math.ts';
+
+const coil = '3931.000';
+const strip = (key, width, weight = '', typed = false) => ({ key, type: 'strip', code: `CCC-1-${key}`, widthMm: width, weightKg: weight, typed });
+const waste = (weight) => ({ key: 'w', type: 'waste', code: 'CCC-1-W1', widthMm: '', weightKg: weight, typed: false });
+
+describe('strip weights from widths (FR-SSL-019)', () => {
+  it('shows ratios before the waste is weighed and leaves weights empty', () => {
+    const result = allocateStripWeights(coil, [waste(''), strip('1', '200'), strip('2', '250'), strip('3', '150')]);
+    assert.deepEqual(result.ratios, [null, '33.33%', '41.67%', '25.00%']);
+    assert.equal(result.wasteWeighed, false);
+    assert.deepEqual(result.weights.slice(1), [null, null, null]);
+  });
+  it('shares coil − waste by width (design example)', () => {
+    const result = allocateStripWeights(coil, [waste('127'), strip('1', '200'), strip('2', '250'), strip('3', '150')]);
+    assert.equal(result.shareMilli, 3_804_000);
+    assert.deepEqual(result.weights, [127_000, 1_268_000, 1_585_000, 951_000]);
+    assert.deepEqual(result.prefilled, [false, true, true, true]);
+  });
+  it('keeps a typed weight and shares the rest between the others', () => {
+    const result = allocateStripWeights(coil, [waste('127'), strip('1', '200', '1260', true), strip('2', '250'), strip('3', '150')]);
+    assert.deepEqual(result.weights, [127_000, 1_260_000, 1_590_000, 954_000]);
+    assert.deepEqual(result.prefilled, [false, false, true, true]);
+  });
+  it('puts the rounding remainder on the last untyped strip so the total is exact', () => {
+    const result = allocateStripWeights('1000', [waste('0.5'), strip('1', '100'), strip('2', '100'), strip('3', '100')]);
+    assert.deepEqual(result.weights, [500, 333_167, 333_167, 333_166]);
+    assert.equal(result.weights.reduce((a, b) => a + b, 0), 1_000_000);
+  });
+  it('recalculates when the waste changes', () => {
+    const result = allocateStripWeights(coil, [waste('131'), strip('1', '200'), strip('2', '200')]);
+    assert.deepEqual(result.weights, [131_000, 1_900_000, 1_900_000]);
+  });
+  it('formats ratios', () => assert.equal(ratioText(1, 3), '33.33%'));
+});
+
+describe('first problem (FR-SSL-008, 019)', () => {
+  const problem = (lines, taken = new Set()) => firstSmallProblem(lines, allocateStripWeights(coil, lines), taken, coil, 1000);
+  it('asks for the waste weight first', () => {
+    assert.equal(problem([waste(''), strip('1', '200')]), 'Enter the waste weight to continue');
+  });
+  it('names a missing strip width', () => {
+    assert.equal(problem([waste('127'), strip('1', '')]), 'Enter width on record 2');
+  });
+  it('names duplicate codes', () => {
+    assert.equal(problem([waste('127'), strip('1', '200')], new Set(['ccc-1-1'])), 'Strip ID CCC-1-1 already exists');
+  });
+  it('accepts worked-out weights', () => {
+    assert.equal(problem([waste('127'), strip('1', '200'), strip('2', '250'), strip('3', '150')]), null);
+  });
+  it('blocks typed weights that leave more than the tolerance (design: 130 kg of 3,931)', () => {
+    const lines = [waste('127'), strip('1', '200', '1268', true), strip('2', '250', '1500', true), strip('3', '150', '906', true)];
+    assert.equal(problem(lines), 'Record 90.69 kg more to continue');
+  });
+  it('blocks typed weights over the coil', () => {
+    const lines = [waste('127'), strip('1', '200', '2000', true), strip('2', '250', '1834', true)];
+    assert.equal(problem(lines), 'Reduce weight by 30 kg to continue');
+  });
+});
+
+describe('codes (FR-SSL-005)', () => {
+  it('suggests strip and waste codes from the coil', () => {
+    assert.equal(suggestOutputCode('CCC-1', 'strip', ['CCC-1-1', 'CCC-1-2']), 'CCC-1-3');
+    assert.equal(suggestOutputCode('CCC-1', 'waste', ['CCC-1-1']), 'CCC-1-W1');
+  });
+});
