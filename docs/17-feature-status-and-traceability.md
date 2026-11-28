@@ -72,6 +72,19 @@
 | Complete within tolerance on reopen | FR-SLT-027 | `complete_big_slitting_operation()` (same grant); Complete buttons in `big-slitting-operation.tsx` and `slitting-record.tsx`; pgTAP section 6. |
 | Unique waste IDs; completion final; % kept per operation | FR-SLT-028, FR-SLT-029 | Unique index `big_slitting_children_code_ci_uidx`, trigger `big_slitting_operations_completion_final`, column `completion_tolerance_pct`; pgTAP sections 3, 4 and 7. |
 
+## Pipe making — DEC-044, PROP-014
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| Machines (seed M1–M5), molds, gauges per mold (no overlap among active gauges, optional standard weight and tolerance), settings log | FR-PIP-020–022, 030–034, 040 | `supabase/migrations/20261128120000_pipe_making.sql`: `pipe_machines`, `pipe_molds`, `pipe_gauges`, `pipe_settings_log`, `save_pipe_machine`, `save_pipe_mold`, `save_pipe_gauge`; pgTAP `supabase/tests/pipe_making.test.sql` (4–9, 12) |
+| Mold and gauge per machine, operators (several machines per operator), roles admin / DGM / operator / viewer | FR-PIP-016c, 020, 023–026 | `set_machine_setup`, `pipe_machine_mold_log`, `assign_pipe_operator`, `unassign_pipe_operator`, `pipe_machine_operator_log`, `list_pipe_operator_candidates`, `my_pipe_access`, `private.pipe_admins` / `pipe_dgms`; pgTAP `supabase/tests/pipe_making.test.sql` (10–16, 44) |
+| Load strip (width and gauge rules, caller rule, starts the process), Undo / Remove until the next bundle, one running process per machine | FR-PIP-002–005, 004a, 008, 018 | `load_pipe_strip`, `remove_pipe_strip`, `pipe_runs` (copies mold and gauge, FR-PIP-032), `pipe_run_strips`, `small_slitting_outputs.remaining_kg` and status `in_process`; pgTAP `supabase/tests/pipe_making.test.sql` (17–25, 29, 51, 57) |
+| Add bundle: DDMMYY-n per factory day (Asia/Karachi), allocation in load order, consumed at 0, refused over the weight left, tolerance state | FR-PIP-007, 014, 027, 028 | `add_pipe_bundle`, `pipe_bundles`, `pipe_bundle_day_counters`, `pipe_bundle_allocations`, `pipe_factory_date`; pgTAP `supabase/tests/pipe_making.test.sql` (2, 26–36, 53, 56) |
+| End & complete (rejects with reason, waste from the latest strips), carry-over on the machine, next process starts from it; Cancel only without bundles | FR-PIP-008, 009, 011–015, 029 | `finish_pipe_run`, `cancel_pipe_run`, `pipe_machine_carryover`; pgTAP `supabase/tests/pipe_making.test.sql` (37–43, 50, 58) |
+| Bundle corrections with reason and history; booked to the weight left or, after completion, to waste | FR-PIP-016a, 016b | `correct_pipe_bundle`, `pipe_bundle_corrections`; pgTAP `supabase/tests/pipe_making.test.sql` (45–49, 52, 54) |
+| Movement ledger: `pipe_making`, `pipe_making_waste`, `pipe_making_correction_in` / `_out`; read-only tables (RLS select, no direct writes), guard triggers | FR-PIP-015, 016b; NFR-SEC-001 | `coil_movements` (`pipe_run_id`, `pipe_bundle_id`, `pipe_bundle_correction_id`), `private.pipe_guard`; pgTAP `supabase/tests/pipe_making.test.sql` (55, 59) |
+| Screens (operator, DGM / admin, settings, Home) | FR-PIP-001, 006, 010, 013, 016, 016c, 017, 019, 021, 024 | Not built: WorkLog PIP-020–026. |
+
 ## Small slitting — DEC-041, PROP-013
 
 | Feature | Requirement IDs | Code, migration and tests |
