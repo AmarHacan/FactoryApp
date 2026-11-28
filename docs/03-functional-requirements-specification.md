@@ -26,6 +26,26 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 |---|---|---:|---|
 | FR-APP-001 | Settings shall display the installed application release version and Android build number so users can identify the exact installed release when reporting issues. | P1 | UI |
 
+## 2a. Home (V2)
+
+Design page: `User Flow Design/23-11-2026-V2/home-flow.html` (outside the repo). Home is the first screen for admin and DGM users. Machine Operators skip it and land on Pipe making (FR-PIP-016c, when Pipe making is built).
+
+| ID | Requirement | Priority | Verification |
+|---|---|---:|---|
+| FR-APP-002 | Home shall list all six processes in route order (1 Raw coil receiving, 2 Big slitting, 3 Washing, 4 Cold rolling, 5 Small slitting, 6 Pipe making). Each row shows the number, name, now line and today figures, and every row can be tapped. Home shall show no welcome text, account card or explanatory text under the list. | P1 | UI |
+| FR-APP-003 | The now line of each row shall equal the count on that process screen's first tab (plus its in-process tab where one exists): Receiving "{n} coils available"; Big slitting "{n} coils to slit", and "{n} to slit · {k} not finished" with the second part in amber when a legacy in-progress operation exists; Washing "{a} ready · {b} in washing"; Cold rolling "{a} ready · {b} in rolling"; Small slitting "{n} coils to slit"; Pipe making "{a} ready · {b} running". A part with 0 is left out; when everything is 0 the line reads "Nothing waiting", with no dot. | P1 | UI / API |
+| FR-APP-004 | The today column shall show the output saved today: Receiving coils and kg received; Big slitting child coils and kg (waste not counted); Washing coils weighed out and their washed kg; Cold rolling coils finished and their kg; Small slitting strips and kg (waste not counted); Pipe making pipes and kg of bundles saved today (rejected pipes not counted). With nothing today it shows "–" over "none yet". Singular forms: "1 coil", "1 strip", "1 pipe". | P1 | UI / API |
+| FR-APP-005 | Tapping a row shall open that process screen on its first tab. | P1 | UI |
+| FR-APP-006 | Withdrawn in V2: each process row shows its own waiting work, so no separate "waiting for the next process" line is shown. | – | – |
+| FR-APP-007 | Home shall show "Today, {d MMM}" and "Updated {HH:mm}". Figures refresh when Home opens, on pull-down, and after any save in a process. | P1 | UI |
+| FR-APP-008 | If figures can't be loaded, every figure shall show "–" (never 0), the banner "Couldn't load today's figures. Check your connection." with Retry shall appear, and every row shall stay tappable. | P1 | UI |
+| FR-APP-009 | The app bar shall show the Forest Steel header logo with no title text; its accessible label is "Forest Steel" (branding, BRD-001). Until BRD-001 ships, the app bar shows the title "Home". | P1 | UI |
+| FR-APP-010 | A process whose tables are not yet available (Pipe making until PROP-014) shall show "–" in both columns and still open its screen (or its current placeholder). One failing figure shall not blank the other rows. | P1 | UI |
+| FR-APP-011 | Home counts and the process tab counts shall come from the same query functions, so they cannot differ. | P1 | Unit |
+| FR-APP-012 | With roles (future), a worker sees only the rows of their assigned processes, keeping route numbers; admins see all six. Until roles exist, everyone sees all six. | P2 | UI |
+
+Data (read-only, no migration): Receiving now = `parent_coils` with `status = 'available'`, not deleted; today = `receiving_drafts` with `entry_date` = today, not deleted (count, sum `weight_kg`). Big slitting now = Available coils tab count; not finished = `big_slitting_operations` with `status = 'in_progress'`; today = `big_slitting_children` with `child_type = 'coil'` and `created_at` today. Washing = Ready to wash and In washing counts; today = `washing_run_coils` with `weighed_at` today (count, sum `weight_after_kg`). Cold rolling = Ready to roll and In rolling counts; today = `rolling_runs` with `status = 'finished'` and `finished_at` today (kg = washed weight). Small slitting = Available coils count; today = `small_slitting_outputs` with `output_type = 'strip'` and `created_at` today. Pipe making = "–" until PROP-014 (then `pipe_bundles` with `created_at` today: sum `pipes_qty`, sum `weight_kg`). "Today" is the phone's local date, converted to a UTC range.
+
 ## 3. Authentication and identity
 
 | ID | Requirement | Priority | Verification |
