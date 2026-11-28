@@ -221,7 +221,7 @@ Canonical detail: [29-small-slitting.md](29-small-slitting.md) (DEC-041, PROP-01
 |---|---|
 | [FR-SSL-001](29-small-slitting.md) | Three tabs with counts: Available coils (default), Inventory and History |
 | [FR-SSL-002](29-small-slitting.md) | Available coils lists rolled coils (finished rolling, status `available`, no operation) as "Rolled {date}" … |
-| [FR-SSL-003](29-small-slitting.md) | History lists every operation, newest first, grouped with its strips, always open |
+| [FR-SSL-003](29-small-slitting.md) | History lists every operation with its strips and their status (Available, In pipe making, Used, Waste) |
 | [FR-SSL-004](29-small-slitting.md) | Record outputs: one line per record: type (Strip / Waste), ID, width (mm, > 0; strips only), weight (kg, > … |
 | [FR-SSL-005](29-small-slitting.md) | A new strip line suggests `{coil}{n}`: the coil ID followed by a number, continuing after the highest number … |
 | [FR-SSL-006](29-small-slitting.md) | Strip and waste thickness = the rolled coil's actual thickness (`rolling_runs.actual_thickness_mm`), copied; … |
