@@ -84,9 +84,9 @@ Opens on Ready to roll → tap a coil → Start rolling (time only) → In rolli
 | Thickness missing | Button: "Enter actual thickness" |
 | End before start | "End time must be after 12:30" |
 | Coil already rolled | "Coil {code} has already been rolled" |
-| Coil taken meanwhile | "CCC-1 was just started by someone else." (back to Ready to roll) |
-| Started | Toast: "Rolling started for CCC-1." |
-| Finished | Toast: "CCC-1 rolled to 1.52 mm. Ready for Small slitting." |
+| Coil taken meanwhile | "CCC-A was just started by someone else." (back to Ready to roll) |
+| Started | Toast: "Rolling started for CCC-A." |
+| Finished | Toast: "CCC-A rolled to 1.52 mm. Ready for Small slitting." |
 
 ## 5. Data (PROP-012, migration `20261127120000_cold_rolling.sql`)
 
@@ -124,7 +124,7 @@ Thickness in = the parent's thickness; width in = the slitting width. After roll
 6. Finish is blocked until actual thickness and width are entered, the actual thickness is below the thickness in, and the end time is after the start. No weight is asked for.
 7. The reduction is shown and never blocks.
 8. Finishing returns to In rolling; the coil keeps its ID and appears in Inventory with the new measurements and the weight after washing.
-9. Inventory lists only rolled coils not yet small slit and available (e.g. BBB-1 and DDD-2, already slit, are not listed), with "Rolled {date} · {before} → {after}" and no parent.
+9. Inventory lists only rolled coils not yet small slit and available (e.g. BBB-A and DDD-B, already slit, are not listed), with "Rolled {date} · {before} → {after}" and no parent.
 10. A rolled coil never appears in Ready to roll again; `start_rolling` rejects it with "Coil {code} has already been rolled".
 11. A double tap on Start or Finish creates one record. A finished rolling offers no edits.
 

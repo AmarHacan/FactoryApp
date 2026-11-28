@@ -42,7 +42,7 @@ The received coil is the root material record. The exact meaning of “source”
 
 ## 4. Process 2 — Big slitting
 
-One input coil may be slit into multiple sub-coils. Example: `AAA`, 1210 mm wide, becomes two 605 mm child coils, `AAA-1` and `AAA-2`. `AAA-3` and `AAA-4` were also supplied as illustrative child-ID examples; the number of outputs depends on the actual cut plan.
+One input coil may be slit into multiple sub-coils. Example: `AAA`, 1210 mm wide, becomes two 605 mm child coils, `AAA-A` and `AAA-B`. `AAA-C` and `AAA-D` were also supplied as illustrative child-ID examples; the number of outputs depends on the actual cut plan.
 
 Each child records its unique ID, parent ID, root ID, actual thickness, width, measured weight, production-run reference and processing date/time. Operator, machine and remarks may be captured.
 
@@ -123,7 +123,7 @@ Exact pipe specification fields, quantity/yield calculations, pipe-level versus 
 
 ## 11. Examples are illustrative
 
-`AAA`, `AAA-1`, `AAA-2`, 1210/605/100 mm and 3.0/1.5 mm are examples, not fixed serial formats, master data, limits or tolerances.
+`AAA`, `AAA-A`, `AAA-B`, 1210/605/100 mm and 3.0/1.5 mm are examples, not fixed serial formats, master data, limits or tolerances.
 
 ## 12. Implementation gate
 
