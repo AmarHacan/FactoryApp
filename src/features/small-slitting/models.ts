@@ -21,7 +21,10 @@ export interface SmallOutput {
   weightKg: string;
   isToleranceWaste: boolean;
   weightSource: 'width' | 'typed' | null;
-  status: 'available' | 'consumed' | 'recorded';
+  /** `in_process`: loaded on a pipe machine, or still loaded from an earlier day (PROP-014, DEC-046). */
+  status: 'available' | 'in_process' | 'consumed' | 'recorded';
+  /** Weight left on a strip (PROP-014); null for waste, or before PROP-014 is applied. */
+  remainingKg: string | null;
   createdAt: string;
 }
 

@@ -8,16 +8,12 @@ import { formatPctMilli, leftPercent, pctToMilli, type SlittingBalance } from '@
 import { BalancePanel, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { useSmallOperations } from '@/src/features/small-slitting/hooks';
 import type { SmallOutput } from '@/src/features/small-slitting/models';
+import { outputLabel } from '@/src/features/small-slitting/output-label';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
 
 const hhmm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const sumKg = (outputs: SmallOutput[]) => formatMilli(outputs.reduce((sum, output) => sum + storedToMilli(output.weightKg), 0));
-function outputLabel(output: SmallOutput) {
-  if (output.isToleranceWaste) return { label: 'Tolerance waste', dot: c.warnFg };
-  if (output.outputType === 'waste') return { label: 'Waste', dot: c.warnFg };
-  return output.status === 'consumed' ? { label: 'Used', dot: c.outline } : { label: 'Available', dot: c.ok };
-}
 
 /** FR-SSL-011: a completed Small slitting operation, read-only (coil, weight bar, ledger, summary). */
 export default function SmallSlittingOperationScreen() {

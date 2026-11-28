@@ -13,7 +13,7 @@ function mapOutput(row: Row): SmallOutput {
     id: String(row.id), code: String(row.code), outputType: row.output_type as SmallOutput['outputType'],
     widthMm: text(row.width_mm), thicknessMm: String(row.thickness_mm), weightKg: String(row.weight_kg),
     isToleranceWaste: row.is_tolerance_waste === true, weightSource: (text(row.weight_source) as SmallOutput['weightSource']),
-    status: row.status as SmallOutput['status'], createdAt: String(row.created_at),
+    status: row.status as SmallOutput['status'], remainingKg: text(row.remaining_kg), createdAt: String(row.created_at),
   };
 }
 
@@ -45,7 +45,9 @@ export class SmallSlittingRepository {
     const { data, error } = await supabase.from('small_slitting_operations')
       .select('id,child_id,thickness_mm,width_mm,weight_in_kg,operation_date,reference,remarks,completed_at,completion_tolerance_pct,created_at,'
         + 'big_slitting_children(child_code),'
-        + 'small_slitting_outputs(id,code,output_type,width_mm,thickness_mm,weight_kg,is_tolerance_waste,weight_source,status,created_at)')
+        // `*` rather than a column list: remaining_kg exists only once PROP-014 is applied, and naming it would fail
+        // before that (DEC-046: the app works before and after).
+        + 'small_slitting_outputs(*)')
       .order('operation_date', { ascending: false }).order('created_at', { ascending: false });
     if (error) throw error;
     return (data ?? []).map((raw) => {
