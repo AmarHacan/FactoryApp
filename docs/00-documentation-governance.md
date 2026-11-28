@@ -22,7 +22,25 @@ When sources conflict, apply this order:
 6. Original supplied guide and other reference material.
 7. Developer assumptions or general industry practice.
 
-A lower-level source cannot silently override a higher-level one. If the conversation confirms a decision that is not yet in Git, record it in the product-owner requirements register and decision log, then update affected canonical docs before implementation.
+A lower-level source cannot silently override a higher-level one. If the conversation confirms a decision that is not yet in Git, record it in the decision log (owner wording in its Source column), then update affected canonical docs before implementation.
+
+## 2a. One home per fact (owner-approved 2026-11-28)
+
+Each fact is written once, in its home. Other files link to it; they never copy it.
+
+| Fact | Home | Never also in |
+|---|---|---|
+| Requirement text, before the stage ships | Design FRD `User Flow Design/23-11-2026-V2/<process>-frd.md` (decisions and owner answers in its decisions table) | data.md (merged into the FRD), the page's decisions panel (links to the FRD), v2-changes (developer deltas only) |
+| Requirement text, after the stage ships | Stage doc `docs/25`–`29` | `docs/03` (index: ID + one-line summary + link); the design FRD (marked "Shipped") |
+| Requirements with no stage doc (auth, inventory, QC …) | `docs/03` | — |
+| Decisions and owner wording | `docs/16` (Source column) | The frozen register `archive/21-…`, WorkLog logs (link the DEC ID) |
+| Task status, next task, PR link, check results, OTA state | `WorkLog/global-task.xml` (outside the repo) | `docs/17`, PR bodies and feedback logs (they link to the task) |
+| Requirement → code → migration → test mapping | `docs/17` (no status words) | — |
+| Open questions | `docs/14` | — |
+| Flow pages | `User Flow Design/23-11-2026-V2/*-flow.html` | No copies in the repo (`docs/design/README.md` points there) |
+| Example IDs | The stage doc's (or design FRD's) examples section | Pages and other docs reference it |
+
+Superseded documents move to `docs/archive/` with a banner and are never a requirement source. Each number prefix is used by one document only; new documents take the next free number.
 
 ## 3. Required documentation set
 
@@ -31,26 +49,26 @@ A lower-level source cannot silently override a higher-level one. If the convers
 | `00-documentation-governance.md` | Rules, authority and change process | Governance changes |
 | `01-project-overview.md` | Product scope, users and constraints | Scope/vision changes |
 | `02-product-requirements-document.md` | Product goals, outcomes, boundaries and success measures (PRD) | Product-level change |
-| `03-functional-requirements-specification.md` | Detailed functional behavior and stable requirement IDs (FRD) | Feature/workflow change |
-| `03-system-architecture.md` | Runtime architecture and technology choices (legacy numbering retained) | Architecture change |
-| `04-database-design.md` and `16-database-schema-specification.md` | High-level domain inventory and detailed proposed schema | Data model change |
+| `03-functional-requirements-specification.md` | Stable requirement IDs: full text for non-stage areas, an index for stages 25–29 (FRD) | New ID or non-stage change |
+| `25`–`29` stage docs | Full requirement text, screens, messages and acceptance for each shipped production stage | Stage change |
+| `30-system-architecture.md` | Runtime architecture and technology choices | Architecture change |
+| `04-database-design.md` and `23-parent-child-coil-ledger.md` | Domain inventory; authoritative coil ledger schema | Data model change |
 | `05-inventory-and-stock-ledger.md` | Stock rules and posting contracts | Inventory behavior change |
 | `06-production-workflows.md` | Production stages and transitions | Production workflow change |
 | `07-batch-genealogy.md` | Traceability rules | Genealogy change |
 | `08-quality-and-wastage.md` | QC, scrap and loss behavior | QC/wastage change |
 | `09-sales-and-dispatch.md` | Order, approval and dispatch behavior | Sales/dispatch change |
 | `10-roles-and-permissions.md` | Authorization matrix | Role/permission change |
-| `11-security-and-data-integrity.md` and `17-supabase-security-review.md` | Security requirements and current project assessment | Security change |
+| `11-security-and-data-integrity.md` | Security requirements and current controls | Security change |
 | `12-testing-and-acceptance-criteria.md` | Verification and release gates | Test/acceptance change |
 | `13-development-roadmap.md` | Milestones and dependencies | Delivery plan change |
 | `14-open-business-decisions.md` | Unresolved business/technical questions | Decision resolved/new question |
-| `16-decision-log.md` | Decision history and rationale | Every approved decision |
-| `21-product-owner-requirements-register.md` | Chronological register of every direct product-owner requirement and clarification | Every direct requirement or change of direction |
-| `17-feature-status-and-traceability.md` | Feature status, requirement-to-code-to-test links | Every implementation change |
+| `16-decision-log.md` | Decision history, rationale and the owner's wording (Source column) | Every approved decision or direct owner requirement |
+| `17-feature-status-and-traceability.md` | Requirement → code → migration → test mapping (no status) | Every implementation change |
 | `18-release-notes.md` | User-visible changes by release | Each release |
-| `15-deployment-and-environments.md` | Environment and deployment procedure | Deployment change |
+| `15-deployment-and-environments.md`, `24`, `31`, `32`, `34` | Environments, OTA, APK builds, migrations workflow, invite links | Deployment change |
 
-Legacy documents may be retained for history, but the index and README must point to the canonical current document. Do not maintain two competing documents for the same subject. If a canonical document replaces a legacy one, mark the legacy file as superseded and link to the replacement.
+Legacy documents may be retained for history in `docs/archive/` (see §2a). Do not maintain two competing documents for the same subject.
 
 ## 4. Requirement IDs and traceability
 
@@ -109,14 +127,14 @@ During coding:
 5. Do not use fabricated factory rules or demo data as if they were real.
 
 Before commit:
-1. Record every direct product-owner requirement or clarification in `21-product-owner-requirements-register.md`.
-2. Update FRD/domain docs if behavior changed.
-2. Update feature traceability and status.
-3. Update architecture/schema/security docs if affected.
-4. Record approved decisions.
-5. Record actual test commands and results.
-6. Update release notes only for a release, not merely a commit.
-7. Review the diff for secrets, undocumented behavior and scope creep.
+1. Record every direct product-owner requirement or clarification in `16-decision-log.md`, with the owner's wording in the Source column.
+2. Update the fact's one home (§2a): the stage doc for a shipped stage, `docs/03` only for a new ID or a non-stage requirement.
+3. Update the traceability mapping in `docs/17`. Status goes only in `WorkLog/global-task.xml`.
+4. Update architecture/schema/security docs if affected.
+5. Record approved decisions.
+6. Record actual test commands and results.
+7. Update release notes only for a release, not merely a commit.
+8. Review the diff for secrets, undocumented behavior and scope creep.
 
 ## 7. Documentation is mandatory for every code change
 
@@ -125,8 +143,8 @@ Before commit:
 Required practice:
 1. Identify the requirement ID(s) or approved technical change that justify the code change.
 2. Update the relevant canonical documentation in the same commit/PR. Document behavior and contracts for code changes; schema/security docs for migrations and authorization changes; architecture/configuration/deployment docs for infrastructure and configuration changes; testing docs for test strategy or acceptance changes.
-3. Update `17-feature-status-and-traceability.md` so the requirement, implementation paths, migration/API, authorization, tests and status remain traceable.
-4. Add or update tests and record the exact checks run and their observed outcomes. Do not write planned checks as passed.
+3. Update `17-feature-status-and-traceability.md` so the requirement, implementation paths, migration/API, authorization and tests remain traceable.
+4. Add or update tests and record the exact checks run and their observed outcomes once, in the task log (`WorkLog/global-task.xml`); the PR body links to it. Do not write planned checks as passed.
 5. Include a documentation section in the PR description listing the docs updated, or explain why no existing canonical document needs a content change. A README-only or commit-message-only note does not replace substantive documentation.
 6. Keep documentation and code changes together: do not defer required documentation to a later PR or follow-up commit after the code has already been merged.
 

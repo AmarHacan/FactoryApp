@@ -7,9 +7,11 @@ Build an Android-first mobile ERP for a steel/pipe manufacturing operation. iOS 
 - GitHub `main` is the shared source of truth. The product owner reviews committed code/docs with `git pull`.
 - Read `docs/00-documentation-governance.md`, `docs/01-project-overview.md`, the PRD, FRD and all relevant domain documents before implementation.
 - PRD: `docs/02-product-requirements-document.md`.
-- FRD: `docs/03-functional-requirements-specification.md`. Use stable requirement IDs.
-- Decision history: `docs/16-decision-log.md`.
-- Feature status and requirement traceability: `docs/17-feature-status-and-traceability.md`.
+- **One home per fact:** `docs/00-documentation-governance.md` §2a says where each fact lives. Write it there once and link elsewhere; never copy requirement rows, status or check output.
+- FRD: `docs/03-functional-requirements-specification.md`. Use stable requirement IDs. For stages 25–29 it is an index; the full text is in the stage doc.
+- Decision history and owner wording: `docs/16-decision-log.md` (`docs/archive/21-…` is frozen).
+- Requirement → code → test mapping: `docs/17-feature-status-and-traceability.md`. Task status lives only in `WorkLog/global-task.xml`.
+- Read only what the task needs: grep large docs for the IDs you touch instead of reading them whole; never read `docs/archive/`.
 - Open business questions: `docs/14-open-business-decisions.md`.
 - Follow the canonical documentation index and precedence rules in `docs/00-documentation-governance.md`.
 - Do not silently invent, reconcile, infer or change business rules. Mark information as confirmed, proposed, assumed for technical design, or unknown.
@@ -48,7 +50,7 @@ Build an Android-first mobile ERP for a steel/pipe manufacturing operation. iOS 
 7. Run TypeScript checks, lint, tests and relevant migration checks when the environment permits. Report exact commands and actual results; never claim checks passed if not run.
 8. Keep secrets out of source control. Maintain `.env.example` with placeholders only.
 9. Avoid unnecessary dependencies and architectural complexity.
-10. Before committing, update PRD/FRD/domain docs, feature traceability and decision log when affected. Update release notes only for a named release.
+10. Before committing, update each affected fact in its one home (stage doc, docs/03 for new IDs, docs/16, docs/17 mapping) when affected. Update release notes only for a named release.
 11. Review the diff for secrets, undocumented behavior, fabricated requirements and scope creep.
 12. Commit focused changes to GitHub and report commit SHA, changed paths, tests and remaining work.
 

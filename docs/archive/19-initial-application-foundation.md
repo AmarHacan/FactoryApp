@@ -1,3 +1,5 @@
+> **Archived 2026-11-28.** Initial scaffold notes. Current architecture: [30-system-architecture.md](../30-system-architecture.md). Do not use as a requirement source.
+
 # Initial Application Foundation
 
 ## Core business modules

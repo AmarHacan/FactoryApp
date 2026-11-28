@@ -6,7 +6,7 @@
 - This document mirrors the design FRD (`User Flow Design/23-11-2026-V2/acid-pickling-frd.md`); section 9 is the implementation.
 - **Requirement IDs:** V2 uses the design FRD's numbering FR-WSH-001–020, which replaces the V1 numbering of 2026-11-21 (some V1 IDs had other meanings, e.g. V1 FR-WSH-010 was the heavier warning, now FR-WSH-017). References to FR-WSH IDs dated before 2026-11-26 use the V1 numbering.
 
-**Visual reference:** [design/acid-pickling-flow.html](design/acid-pickling-flow.html) (V2, 6 steps).
+**Visual reference:** `User Flow Design/23-11-2026-V2/acid-pickling-flow.html` (V2, 6 steps).
 
 **Builds on:** [23-parent-child-coil-ledger.md](23-parent-child-coil-ledger.md) (child coils) and [26-big-slitting-redesign.md](26-big-slitting-redesign.md) (layout, Inventory and review pattern); FR-PROD-009, 011, 015, 016 in [03-functional-requirements-specification.md](03-functional-requirements-specification.md).
 

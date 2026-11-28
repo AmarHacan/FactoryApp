@@ -1,3 +1,5 @@
+> **Archived 2026-11-28.** Frozen 2026-11-28 (owner-approved). New owner wording goes only in the Source column of [16-decision-log.md](../16-decision-log.md). Kept for history. Do not use as a requirement source.
+
 # FactoryApp Product-Owner Requirements Register
 
 **Purpose:** Chronological record of requirements and business rules stated directly by the product owner in the FactoryApp project conversation. This is not a backlog of developer suggestions. Canonical requirement details remain in the FRD; approved decisions are mirrored in the decision log and feature traceability register.

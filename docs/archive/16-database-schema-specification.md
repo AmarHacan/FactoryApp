@@ -1,3 +1,5 @@
+> **Archived 2026-11-28.** This proposed schema was not adopted. Current schema: [23-parent-child-coil-ledger.md](../23-parent-child-coil-ledger.md) and the stage docs 25–29. Do not use as a requirement source.
+
 # FactoryApp Database Schema Specification
 
 **Status:** Partially implemented — receiving drafts migrated to development; remaining domain schema is proposed for review  

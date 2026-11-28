@@ -6,7 +6,7 @@ Use a dedicated Supabase development project and local environment variables. Ke
 
 ## Automated Android preview builds
 
-The GitHub Actions workflow at `.github/workflows/android-preview.yml` runs lint, TypeScript checks, Node tests and assembles an installable Android debug APK for pull requests to `main` and pushes to `main`. Artifacts are retained for 14 days. See [Android preview builds](20-android-preview-builds.md).
+The GitHub Actions workflow at `.github/workflows/android-preview.yml` runs lint, TypeScript checks, Node tests and assembles an installable Android debug APK for pull requests to `main` and pushes to `main`. Artifacts are retained for 14 days. See [Android preview builds](31-android-preview-builds.md).
 
 The preview workflow can build without credentials by using non-functional Supabase placeholders. Configure the repository Actions secrets `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` to enable real development-project authentication in the APK. Never use a service-role key.
 

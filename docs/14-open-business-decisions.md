@@ -14,7 +14,7 @@ The following matters remain unresolved and must not be embedded as assumptions 
 
 ## 2. Coil-to-pipe workflow decisions
 
-The six-stage route and field requirements in `docs/19-coil-to-pipe-production-workflow.md` are the confirmed baseline. Big Slitting supports one operation per parent with multiple batches; see `docs/22-cumulative-big-slitting-operations.md`. Receiving-to-inventory posting and the available/consumed stock register are implemented in the feature branch; deployment remains subject to review and release validation.
+The six-stage route and field requirements in `docs/19-coil-to-pipe-production-workflow.md` are the confirmed baseline. Big Slitting supports one operation per parent with multiple batches; see `docs/archive/22-cumulative-big-slitting-operations.md` (archived; current rules in docs/23 and docs/26). Receiving-to-inventory posting and the available/consumed stock register are implemented in the feature branch; deployment remains subject to review and release validation.
 
 1. **Big-slitting trim disposition — open:** Edge trim is recorded by width and independently measured weight. Its disposition (recoverable stock, scrap or loss) is not decided. Trim weight is not deducted in the approved remaining-parent-weight formula.
 2. **Process loss methodology — open:** The approved remaining-parent-weight calculation is original parent weight minus all child coil weights. Do not silently treat the difference or trim as scrap/process loss; the factory-wide measurement and disposition policy remains unresolved.

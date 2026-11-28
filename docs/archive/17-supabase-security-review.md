@@ -1,3 +1,5 @@
+> **Archived 2026-11-28.** Point-in-time review taken when the project had no tables. Current rules: [11-security-and-data-integrity.md](../11-security-and-data-integrity.md). Do not use as a requirement source.
+
 # Supabase Security Review — FactoryApp Development Project
 
 **Status:** Initial security baseline applied to development; remaining recommendations are not yet applied  

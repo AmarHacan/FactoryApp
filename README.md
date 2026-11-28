@@ -4,14 +4,14 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 
 ## Project documentation
 
-**Start here:** [Documentation governance and source-of-truth rules](docs/00-documentation-governance.md)
+**Start here:** [Documentation governance](docs/00-documentation-governance.md) — §2a lists the one home for each kind of fact. Task status and next tasks are tracked outside the repo in `WorkLog/global-task.xml`.
 
 ### Product definition
 
 - [Product Requirements Document (PRD)](docs/02-product-requirements-document.md)
-- [Functional Requirements Specification (FRD)](docs/03-functional-requirements-specification.md)
-- [Feature status and requirement traceability](docs/17-feature-status-and-traceability.md)
-- [Decision log](docs/16-decision-log.md)
+- [Functional Requirements Specification (FRD)](docs/03-functional-requirements-specification.md) — index for stages 25–29
+- [Requirement traceability](docs/17-feature-status-and-traceability.md) — requirement → code → test
+- [Decision log](docs/16-decision-log.md) — decisions and owner wording
 - [Open business decisions](docs/14-open-business-decisions.md)
 - [Release notes](docs/18-release-notes.md)
 
@@ -19,8 +19,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 
 - [Agent instructions](AGENTS.md)
 - [Project overview](docs/01-project-overview.md)
-- [Functional requirements](docs/02-functional-requirements.md)
-- [System architecture](docs/03-system-architecture.md)
+- [System architecture](docs/30-system-architecture.md)
 - [Database design](docs/04-database-design.md)
 - [Inventory and stock ledger](docs/05-inventory-and-stock-ledger.md)
 - [Production workflows](docs/06-production-workflows.md)
@@ -31,21 +30,24 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Security and data integrity](docs/11-security-and-data-integrity.md)
 - [Testing and acceptance criteria](docs/12-testing-and-acceptance-criteria.md)
 - [Development roadmap](docs/13-development-roadmap.md)
-- [Detailed database schema specification](docs/16-database-schema-specification.md)
-- [Supabase security review](docs/17-supabase-security-review.md)
 - [Deployment and environments](docs/15-deployment-and-environments.md)
-- [Initial application foundation](docs/19-initial-application-foundation.md)
 - [Coil-to-pipe production workflow](docs/19-coil-to-pipe-production-workflow.md)
-- [Android preview build guide](docs/20-android-preview-builds.md)
+- [Parent–child coil ledger (current schema)](docs/23-parent-child-coil-ledger.md)
+- [Expo OTA release](docs/24-expo-ota-release.md)
+- [Android preview build guide](docs/31-android-preview-builds.md)
+- [Supabase migrations CI/CD](docs/32-supabase-cicd.md)
+- [UI design system](docs/33-ui-design-system.md)
+- [Supabase invitation deep link](docs/34-supabase-invitation-deep-link.md)
 - [Raw coil receiving redesign](docs/25-raw-coil-receiving-redesign.md)
 - [Big Slitting redesign](docs/26-big-slitting-redesign.md)
 - [Acid pickling / washing](docs/27-acid-pickling-washing.md)
 - [Cold rolling](docs/28-cold-rolling.md)
 - [Small slitting](docs/29-small-slitting.md)
+- [Archive](docs/archive/) — superseded documents, history only
 
 ## Current status
 
-Product governance, PRD, FRD, requirement IDs, traceability, decision history and domain specifications are maintained in this repository. The Supabase security baseline and owner-scoped receiving-drafts schema have been applied to the development project and are versioned in GitHub migrations. Receiving drafts now persist through Supabase; they do not post stock. Broader site/role authorization, inventory ledger and production schema remain pending. Android runtime verification and migration CI are still outstanding.
+Receiving, Big Slitting, Acid pickling/washing, Cold rolling and Small slitting are built on the parent/child coil ledger in Supabase. Pipe making, roles, QC and sales are not built. Live task status: `WorkLog/global-task.xml`.
 
 ## Setup
 
@@ -73,7 +75,7 @@ Product governance, PRD, FRD, requirement IDs, traceability, decision history an
 
 ## Automated Android preview APK
 
-GitHub Actions runs lint, type checks, tests, and an Android debug APK build for pull requests to `main` and pushes to `main`. Download the APK from the successful workflow run's Artifacts section. See [Android preview builds](docs/20-android-preview-builds.md) for setup and limitations.
+GitHub Actions runs lint, type checks, tests, and an Android debug APK build for pull requests to `main` and pushes to `main`. Download the APK from the successful workflow run's Artifacts section. See [Android preview builds](docs/31-android-preview-builds.md) for setup and limitations.
 
 For working Supabase authentication in the APK, configure the two repository Actions secrets documented there. Without them, the workflow uses placeholders and produces a UI/build smoke APK only.
 

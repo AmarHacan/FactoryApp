@@ -1,3 +1,5 @@
+> **Archived 2026-11-28.** Plan from the retired inventory_coils model. Current: [23](../23-parent-child-coil-ledger.md) and [26](../26-big-slitting-redesign.md). Do not use as a requirement source.
+
 # 20. Big Slitting — UI and Implementation Plan
 
 **Status:** UI/UX approved; implementation not yet started  

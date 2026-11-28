@@ -1,3 +1,5 @@
+> **Archived 2026-11-28.** Replaced by the FRD with stable IDs: [03-functional-requirements-specification.md](../03-functional-requirements-specification.md). Do not use as a requirement source.
+
 # 2. Functional Requirements
 
 ## Manufacturing flow
