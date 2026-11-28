@@ -44,6 +44,7 @@
 | 2026-11-21 to 2026-11-27 | Small slitting: strip IDs "yes"; widths "yes can be"; "yes strip weight"; "just record as small slit waste"; 24 Nov "small slit will be exactly like big slitting"; 25 Nov Big Slitting bookkeeping, no width bar and Inventory apply; 26 Nov strip weights from widths after the waste weight, "WASTE DOES NOT REQUIRE WIDTH", ratios, width filter "AS A DROPDOWN", same-width groups and totals, sort by width then thickness; 27 Nov "yes proceed". | FR-SSL-001–023; DEC-041; PROP-013 | Small slitting = Big Slitting V2 on a rolled coil, strips weighed from widths. Canonical detail: docs/29. | Confirmed; migration applied 2026-11-27 16:09 PKT; screens implemented |
 | 2026-11-27 | Small slitting strip IDs: "use alphabets instead" (of Big Slitting's number suffix). | FR-SSL-005 | DEC-042. Strips suggest CCC-1A, CCC-1B …; waste stays CCC-1-W1. App and design docs updated. |
 | 2026-11-28 | Coil IDs: Big Slitting children "here it should add alphabet instead of number"; Small slitting strips "CCC-A1, CCC-A2". | FR-SLT-012, FR-SSL-005 | DEC-043, replaces DEC-042. Children suggest CCC-A, CCC-B …; strips CCC-A1, CCC-A2 …; waste unchanged. App and docs in one PR (SLT-001, SSL-001). |
+| 2026-11-28 | Review follow-ups on coil IDs: skip W in child letters "Yes, skip W"; strips of old numeric coils "CCC-1-1, CCC-1-2". | FR-SLT-012, FR-SSL-005 | Note under DEC-043. Children never use W; W IDs do not move the suggestion. Coil IDs ending in a digit get `{coil}-{n}` strips. App only (SLT-002, SSL-002). |
 
 ## Open clarification / scope boundaries
 

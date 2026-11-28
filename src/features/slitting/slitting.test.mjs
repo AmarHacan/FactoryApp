@@ -38,9 +38,28 @@ describe('suggested IDs (FR-SLT-012, FR-SLT-013)', () => {
     assert.equal(suggestChildCode('CCC', 'coil', ['CCCX-E', 'AAA-I', 'CCC-A1']), 'CCC-A');
     assert.equal(suggestChildCode('A.B', 'coil', ['AXB-D', 'A.B-B']), 'A.B-C');
   });
-  it('counts letters like spreadsheet columns', () => {
-    assert.deepEqual([1, 26, 27, 52, 53, 702, 703].map(idLetters), ['A', 'Z', 'AA', 'AZ', 'BA', 'ZZ', 'AAA']);
-    assert.deepEqual(['A', 'z', 'AA', 'ZZ', 'AAA'].map(lettersToNumber), [1, 26, 27, 702, 703]);
+  it('skips W in every position (SLT-002, DR-05)', () => {
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-V']), 'CCC-X');
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-Z']), 'CCC-AA');
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-AV']), 'CCC-AX');
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-VZ']), 'CCC-XA');
+    assert.deepEqual([1, 22, 23, 25, 26, 47, 48, 650, 651].map(idLetters), ['A', 'V', 'X', 'Z', 'AA', 'AV', 'AX', 'ZZ', 'AAA']);
+    for (let n = 1; n <= 20_000; n += 1) assert.doesNotMatch(idLetters(n), /W/);
+  });
+  it('ignores child IDs containing W when finding the highest letter (SLT-002)', () => {
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-W']), 'CCC-A');
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-A', 'CCC-W']), 'CCC-B');
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-AW', 'CCC-B']), 'CCC-C');
+    assert.equal(lettersToNumber('W'), null);
+    assert.equal(lettersToNumber('aw'), null);
+  });
+  it('a typed child ID with W still saves when it is free', () => {
+    const errors = validateLines([line('1', 'coil', 'CCC-W', '620', '3950')], new Set(['ccc-a']));
+    assert.equal(errors[0].childCode, undefined);
+  });
+  it('idLetters and lettersToNumber are exact inverses', () => {
+    for (let n = 1; n <= 20_000; n += 1) assert.equal(lettersToNumber(idLetters(n)), n);
+    assert.equal(lettersToNumber('x'), 23);
   });
 });
 
