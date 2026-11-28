@@ -147,7 +147,8 @@ insert into public.pipe_machines(name) values ('M1'),('M2'),('M3'),('M4'),('M5')
 
 -- 2. Strips: weight left and the in_process status (FRD §5 "Strip weight") ----------------------------------------
 alter table public.small_slitting_outputs add column remaining_kg numeric(18,3);
-update public.small_slitting_outputs set remaining_kg = weight_kg where output_type = 'strip';
+-- Consumed strips have nothing left (none exist before Pipe making, but the constraint below requires it).
+update public.small_slitting_outputs set remaining_kg = case when status = 'consumed' then 0 else weight_kg end where output_type = 'strip';
 alter table public.small_slitting_outputs drop constraint small_slitting_outputs_status;
 alter table public.small_slitting_outputs add constraint small_slitting_outputs_status check (
   (output_type = 'strip' and status in ('available','in_process','consumed')) or (output_type = 'waste' and status = 'recorded'));
