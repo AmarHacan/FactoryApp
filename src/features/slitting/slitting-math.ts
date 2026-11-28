@@ -36,22 +36,33 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** 1 → A, 26 → Z, 27 → AA (like spreadsheet columns). */
+/** Child letters: A–Z without W, the waste marker (DEC-043, SLT-002). */
+const CHILD_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVXYZ';
+
+/** 1 → A, 22 → V, 23 → X, 25 → Z, 26 → AA (like spreadsheet columns, with W never used in any position). */
 export function idLetters(n: number): string {
+  const base = CHILD_ALPHABET.length;
   let text = '';
-  for (let rest = n; rest > 0; rest = Math.floor((rest - 1) / 26)) text = String.fromCharCode(65 + ((rest - 1) % 26)) + text;
+  for (let rest = n; rest > 0; rest = Math.floor((rest - 1) / base)) text = CHILD_ALPHABET.charAt((rest - 1) % base) + text;
   return text;
 }
 
-/** A → 1, Z → 26, AA → 27 (inverse of idLetters, case-insensitive). */
-export function lettersToNumber(letters: string): number {
-  return [...letters.toUpperCase()].reduce((sum, letter) => sum * 26 + (letter.charCodeAt(0) - 64), 0);
+/** Inverse of idLetters, case-insensitive: A → 1, X → 23, AA → 26. Null when the letters contain W (outside the sequence). */
+export function lettersToNumber(letters: string): number | null {
+  let value = 0;
+  for (const letter of letters.toUpperCase()) {
+    const digit = CHILD_ALPHABET.indexOf(letter);
+    if (digit < 0) return null;
+    value = value * CHILD_ALPHABET.length + digit + 1;
+  }
+  return value;
 }
 
 /**
- * Next suggested ID for a parent (FR-SLT-012, FR-SLT-013): coil → `{parent}-{letter}` (CCC-A, CCC-B … CCC-Z, CCC-AA;
- * DEC-043), waste → `{parent}-W{n}`, continuing after the highest letter or number already used for that parent and
- * type (saved records and unsaved lines).
+ * Next suggested ID for a parent (FR-SLT-012, FR-SLT-013): coil → `{parent}-{letter}` (CCC-A … CCC-V, CCC-X, CCC-Y,
+ * CCC-Z, CCC-AA; DEC-043, never W), waste → `{parent}-W{n}`, continuing after the highest letter or number already
+ * used for that parent and type (saved records and unsaved lines). Child IDs containing W (typed, or saved earlier)
+ * are outside the sequence and ignored here; they are never renamed.
  */
 export function suggestChildCode(parentCode: string, type: SlittingLineType, usedCodes: readonly string[]): string {
   const parent = parentCode.trim();
@@ -60,7 +71,7 @@ export function suggestChildCode(parentCode: string, type: SlittingLineType, use
   let highest = 0;
   for (const code of usedCodes) {
     const match = pattern.exec(code.trim());
-    if (match?.[1]) highest = Math.max(highest, isWaste ? Number(match[1]) : lettersToNumber(match[1]));
+    if (match?.[1]) highest = Math.max(highest, (isWaste ? Number(match[1]) : lettersToNumber(match[1])) ?? 0);
   }
   return `${parent}-${isWaste ? `W${highest + 1}` : idLetters(highest + 1)}`;
 }

@@ -68,6 +68,14 @@ describe('codes (FR-SSL-005)', () => {
     assert.equal(suggestOutputCode('CCC-A', 'waste', ['CCC-A1']), 'CCC-A-W1');
     assert.equal(suggestOutputCode('CCC-A', 'waste', ['CCC-A-W1']), 'CCC-A-W2');
   });
+  it('old numeric coils (ID ends in a digit) get {coil}-{n} (SSL-002)', () => {
+    assert.equal(suggestOutputCode('CCC-1', 'strip', []), 'CCC-1-1');
+    assert.equal(suggestOutputCode('CCC-1', 'strip', ['CCC-1-1', 'ccc-1-2']), 'CCC-1-3');
+    assert.equal(suggestOutputCode('CCC-1', 'strip', ['CCC-1-W1', 'CCC-11', 'CCC-1A']), 'CCC-1-1');
+    assert.equal(suggestOutputCode('CCC-1', 'waste', ['CCC-1-1']), 'CCC-1-W1');
+    assert.equal(suggestOutputCode('CCC-1', 'waste', ['CCC-1-W1']), 'CCC-1-W2');
+    assert.equal(suggestOutputCode('CCC-A', 'strip', ['CCC-A-1']), 'CCC-A1');
+  });
   it('ignores old letter IDs, other coils and typed IDs', () => {
     assert.equal(suggestOutputCode('CCC-A', 'strip', ['CCC-AA', 'CCC-AB', 'CCC-B4', 'XCCC-A2', 'CCC-A-1']), 'CCC-A1');
     assert.equal(suggestOutputCode('A.B', 'strip', ['AXB3']), 'A.B1');

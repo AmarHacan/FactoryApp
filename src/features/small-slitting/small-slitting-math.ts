@@ -24,18 +24,21 @@ const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 /**
  * Strips: {coil}{n} (CCC-A1, CCC-A2 …), after the highest number used (DEC-043, replaces DEC-042 letters).
- * Waste: {coil}-W{n} (CCC-A-W1), as in Big Slitting (FR-SSL-005).
+ * A coil whose ID ends in a digit (an old numeric child such as CCC-1) gets {coil}-{n} instead (CCC-1-1, CCC-1-2;
+ * SSL-002), so its strips never read as another number (CCC-11).
+ * Waste: {coil}-W{n} (CCC-A-W1, CCC-1-W1), as in Big Slitting (FR-SSL-005).
  */
 export function suggestOutputCode(coilCode: string, type: SmallLineType, usedCodes: readonly string[]): string {
   if (type === 'waste') return suggestChildCode(coilCode, 'waste', usedCodes);
   const coil = coilCode.trim();
-  const pattern = new RegExp(`^${escapeRegExp(coil)}(\\d+)$`, 'i');
+  const separator = /\d$/.test(coil) ? '-' : '';
+  const pattern = new RegExp(`^${escapeRegExp(coil + separator)}(\\d+)$`, 'i');
   let highest = 0;
   for (const code of usedCodes) {
     const match = pattern.exec(code.trim());
     if (match?.[1]) highest = Math.max(highest, Number(match[1]));
   }
-  return `${coil}${highest + 1}`;
+  return `${coil}${separator}${highest + 1}`;
 }
 
 /** "33.33%": width ÷ total width, 2 decimals (FR-SSL-019). */
