@@ -27,6 +27,8 @@ create function pg_temp.code(p_no integer) returns text language sql
 as $$ select to_char(public.pipe_factory_date(now()), 'DDMMYY') || '-' || p_no $$;
 create function pg_temp.running(p_name text) returns uuid language sql
 as $$ select id from public.pipe_runs where machine_id = pg_temp.machine(p_name) and status = 'in_process' $$;
+grant execute on function pg_temp.as_user(integer), pg_temp.machine(text), pg_temp.strip(text), pg_temp.bundle(integer),
+  pg_temp.code(integer), pg_temp.running(text) to authenticated;
 
 select pg_temp.as_user(1);
 set local role authenticated;
