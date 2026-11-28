@@ -6,7 +6,7 @@
 - App screens: implemented 2026-11-27 (section 9).
 - This document mirrors the design FRD (`User Flow Design/23-11-2026-V2/cold-rolling-frd.md`).
 
-**Visual reference:** [design/cold-rolling-flow.html](design/cold-rolling-flow.html) (V2, 6 steps).
+**Visual reference:** `User Flow Design/23-11-2026-V2/cold-rolling-flow.html` (V2, 6 steps).
 
 **Builds on:** [19-coil-to-pipe-production-workflow.md](19-coil-to-pipe-production-workflow.md) §6, [27-acid-pickling-washing.md](27-acid-pickling-washing.md) (FR-WSH-011, 020) and FR-PROD-012, 015, 016 in [03-functional-requirements-specification.md](03-functional-requirements-specification.md). For this stage DEC-040 overrides the target thickness (FR-PROD-012) and the output weight (FR-PROD-015, `docs/19` §6 and §9).
 

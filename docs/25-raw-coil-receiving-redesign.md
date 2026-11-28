@@ -1,7 +1,7 @@
 # Raw Coil Receiving — Functional Requirements (UI redesign)
 
 **Status:** Approved design by product owner, 2026-11-20. Implemented in the app with an interim two-call save (see section 11); PROP-006 migration pending. **V2 (2026-11-23):** Available / History tabs, one-line received date, Save & add next / Save & close, operator view behind an access check; see section 12.
-**Visual reference:** [design/receiving-flow.html](design/receiving-flow.html) (V2).
+**Visual reference:** `User Flow Design/23-11-2026-V2/receiving-flow.html` (V2).
 **Builds on:** existing FRD IDs FR-REC-005 to FR-REC-012 and NFR-UX-001/002 in [03-functional-requirements-specification.md](03-functional-requirements-specification.md). New IDs below start at FR-REC-013.
 
 ## 1. Product-owner directions (2026-11-20)
@@ -18,7 +18,7 @@
 
 | ID | Requirement | Priority | Verify by |
 |---|---|---|---|
-| FR-REC-013 | Saving a received coil shall finish receiving and make the coil available for Big Slitting in the same action. There shall be no separate "Post as parent coil" step. The receiving entry, parent coil and receipt movement shall be created in one transaction. | P0 | DB / E2E |
+| FR-REC-013 | Saving a received coil shall finish receiving and make the coil available for Big Slitting in the same action. There shall be no separate "Post as parent coil" step. The receiving entry, parent coil and receipt movement shall be created in one transaction. (PROP-006) | P0 | DB / E2E |
 | FR-REC-014 | Before a coil is saved, the app shall show a summary of every entered value, warn that the entry can't be edited or deleted afterwards, and offer "Back to edit" with all values kept. | P0 | UI / E2E |
 | FR-REC-015 | Coil ID shall be a single text field, empty by default. Left empty, the database assigns a `COIL-` + 12-character ID (`coil_id_source = 'system'`). Typed, the trimmed value is stored (`'user'`). The app shall not show a temporary ID that differs from the one saved. | P0 | UI / DB |
 | FR-REC-016 | The receiving register shall show one compact row per coil (minimum 50 px): coil ID, status and entry date; thickness × width (mm); weight (kg). It shall fit at least 5 coils on a 6-inch phone without horizontal scrolling. Order: entry date newest first, then created time newest first. | P1 | UI |
@@ -208,11 +208,11 @@ Design: `User Flow Design/23-11-2026-V2/receiving-flow.html`, `receiving-frd.md`
 
 | ID | V2 requirement |
 |---|---|
-| FR-REC-016 | Two tabs with counts: **Available** (default) lists only coils whose parent coil status is `available`, each with "Received {date}". **History** lists every coil with its status dot and word (Available / In slitting / Used up / Not finished) and date. Newest first. |
+| FR-REC-016 | Two tabs with counts: **Available** (default) lists only coils whose parent coil status is `available`, each with "Received {date}". **History** lists every coil with its status dot and word (Available / In slitting / Used up / Not finished) and date. Newest first. At least 5 rows fit on a 6-inch phone with no horizontal scrolling. |
 | FR-REC-017 | The four-way count bar is replaced by the two tabs. Counts: Available = coils still to slit; History = all coils. Counts don't change with the search text. |
 | FR-REC-020 | The received date is one line: "Received **Today, 23 Nov · 10:42** · Change". Change opens the calendar. The time is the save time, display only; only `entry_date` is stored. A past date shows as "21 Nov 2026" without a time. |
 | FR-REC-023 | Check before saving: top row **Save & add next** (primary) and **Back to edit**; below, full width, **Save & close**. Save & add next saves, shows "{coil ID} saved. Enter the next coil.", and opens a new form with only the optional references that were entered for the last coil ("References (copied from last coil)"). Coil ID, thickness, width and weight are empty (the last three required); the date is today; the cursor is on Coil ID. Save & close saves and returns to Available with the new coil highlighted. Both show "Saving…" and are disabled while saving. |
-| FR-REC-024 | A receiving operator sees only Available: no tab bar and no History; a line "{n} coils available · Newest first" replaces the tabs, and the History hint is hidden. An admin sees both tabs. Until roles exist, everyone sees the admin view. |
+| FR-REC-024 | A receiving operator sees only Available: no tab bar and no History; a line "{n} coils available · Newest first" replaces the tabs, and the History hint is hidden. An admin sees both tabs. Until roles exist, everyone sees the admin view. The check is `useAccess().canViewHistory`. |
 
 ### 12.3 Screens and messages
 

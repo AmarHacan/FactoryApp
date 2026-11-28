@@ -1,6 +1,6 @@
 # FactoryApp Decision Log
 
-This log records decisions that constrain product behavior or architecture. Do not rewrite history; append a new decision or superseding entry when a decision changes.
+This log records decisions that constrain product behavior or architecture. It is also the one home for the product owner's own wording: quote it in the Source column (the former register, `archive/21-product-owner-requirements-register.md`, is frozen since 2026-11-28). Do not rewrite history; append a new decision or superseding entry when a decision changes.
 
 ## Decision status
 - **Confirmed:** explicitly agreed by product owner.

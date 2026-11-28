@@ -6,7 +6,7 @@
 - App screens: implemented 2026-11-27 (section 7).
 - This document mirrors the design FRD (`User Flow Design/23-11-2026-V2/small-slitting-frd.md`). Two design rows (FR-SSL-019, FR-SSL-021) and three decision rows carried an older copy of their text in extra cells; only the first, newer text is kept here (waste without width; a width dropdown, not chips).
 
-**Visual reference:** [design/small-slitting-flow.html](design/small-slitting-flow.html) (V2, 12 steps).
+**Visual reference:** `User Flow Design/23-11-2026-V2/small-slitting-flow.html` (V2, 12 steps).
 
 **Builds on:** [26-big-slitting-redesign.md](26-big-slitting-redesign.md) (FR-SLT-009–031; "exactly like big slitting"), [28-cold-rolling.md](28-cold-rolling.md) (the rolled coil and its size) and [27-acid-pickling-washing.md](27-acid-pickling-washing.md) (the weight after washing). For this stage DEC-041 answers `docs/14` §2 item 5 (the remaining width is recorded as Small slitting waste, by weight).
 

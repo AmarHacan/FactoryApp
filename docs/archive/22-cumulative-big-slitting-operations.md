@@ -1,3 +1,5 @@
+> **Archived 2026-11-28.** Batch entity removed (DEC-028), width ceiling removed (DEC-032). The retained weight rule is in [23](../23-parent-child-coil-ledger.md) §3; current behaviour in [26](../26-big-slitting-redesign.md). Do not use as a requirement source.
+
 # 22. Cumulative Big Slitting Operations
 
 **Status:** Product rules confirmed; implementation correction and validation pending  

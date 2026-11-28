@@ -1,5 +1,6 @@
 # FactoryApp Functional Requirements Specification (FRD)
 
+**Index rule (2026-11-28, owner-approved):** for production stages with a stage doc (25–29), the full requirement text lives only in that doc; this file lists each ID with a one-line summary and a link. Edit the stage doc, never this summary alone. **Exception:** IDs that no stage doc defines (for example FR-REC-001–012 and the Big Slitting base rules FR-SLT-001–008) keep their full text here.  
 **Version:** 0.2 — coil-to-pipe workflow baseline added  
 **Status:** Existing baseline requirements remain subject to review; coil-to-pipe workflow and field requirements in this revision are approved as the product-owner baseline. Unresolved operating rules remain open.  
 **Requirement statuses:** See decision log and feature traceability; approval of requirements does not mean implementation exists.
@@ -64,20 +65,20 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 
 ### 4.1 Receiving redesign (2026-11-20)
 
-| ID | Requirement | Priority | Verify by |
-|---|---|---|---|
-| FR-REC-013 | Saving a received coil finishes receiving and makes it available for Big Slitting in the same action, with no separate Post step. Entry, parent coil and receipt movement are created in one transaction (PROP-006). | P0 | DB/E2E |
-| FR-REC-014 | A review screen shows every value, warns that the entry can't be edited or deleted afterwards, and offers Back to edit with values kept. | P0 | UI/E2E |
-| FR-REC-015 | Coil ID is one optional text field, empty by default. Left blank, the database assigns `COIL-` + 12 characters (`system`); typed, the trimmed value is stored (`user`). | P0 | UI/DB |
-| FR-REC-016 | V2: two tabs with counts, **Available** (default: only coils whose parent coil is `available`, sub-line "Received {date}") and **History** (every coil with its status word and dot). One compact row per coil (ID, status or received date, thickness × width, weight). At least 5 rows fit on a 6-inch phone with no horizontal scrolling. Newest entry date first. | P1 | UI |
-| FR-REC-017 | ~~A count bar (All, Available, In slitting, Used up) as a filter.~~ **Replaced in V2** by the Available / History tabs. Counts are register totals and don't change with the search. | P1 | UI |
-| FR-REC-018 | Field errors show as the operator types or leaves a field. The disabled main button names the first missing or invalid field. | P1 | UI |
-| FR-REC-019 | Weight is also displayed in tonnes (3 decimals) while typing and on review. Tonnes are never stored. | P2 | UI |
-| FR-REC-020 | V2: the received date is one line, "Received Today, 23 Nov · 10:42 · Change", defaulting to today; Change opens a calendar. The time is the save time, shown only (only `entry_date` is stored). | P1 | UI |
-| FR-REC-021 | Tapping a register row opens a read-only history (saved by and when, received into stock when). No edit, delete or post action. | P1 | UI/API |
-| FR-REC-022 | Save is protected against double taps and retries with one idempotency key per attempt. | P0 | DB/E2E |
-| FR-REC-023 | V2: the review offers **Save & add next** (primary) and **Back to edit**, then **Save & close**. Save & add next saves and opens a new form that copies only the optional references entered for the last coil; coil ID, thickness, width and weight are empty and the date is today. Save & close returns to Available with the new coil highlighted. | P1 | UI |
-| FR-REC-024 | V2: a receiving operator sees only Available (a count line instead of the tabs, no History); an admin sees both tabs. Until roles exist everyone sees the admin view, behind one access check (`useAccess().canViewHistory`). | P1 | UI |
+| ID | Summary (full requirement in the linked doc) |
+|---|---|
+| [FR-REC-013](25-raw-coil-receiving-redesign.md) | Saving a received coil shall finish receiving and make the coil available for Big Slitting in the same action |
+| [FR-REC-014](25-raw-coil-receiving-redesign.md) | Before a coil is saved, the app shall show a summary of every entered value, warn that the entry can't be … |
+| [FR-REC-015](25-raw-coil-receiving-redesign.md) | Coil ID shall be a single text field, empty by default |
+| [FR-REC-016](25-raw-coil-receiving-redesign.md) | Two tabs with counts: Available (default) lists only coils whose parent coil status is `available`, each with … |
+| [FR-REC-017](25-raw-coil-receiving-redesign.md) | The four-way count bar is replaced by the two tabs |
+| [FR-REC-018](25-raw-coil-receiving-redesign.md) | Mistakes shall be shown under the field as the operator types or leaves the field |
+| [FR-REC-019](25-raw-coil-receiving-redesign.md) | Coil weight shall also be displayed in tonnes (kg ÷ 1000, 3 decimals) while typing and on the review screen |
+| [FR-REC-020](25-raw-coil-receiving-redesign.md) | The received date is one line: "Received Today, 23 Nov · 10:42 · Change" |
+| [FR-REC-021](25-raw-coil-receiving-redesign.md) | Tapping a register row shall open a read-only history: who saved the coil and when, and when it was received … |
+| [FR-REC-022](25-raw-coil-receiving-redesign.md) | Save shall be protected against double taps and retries with one idempotency key per attempt, so only one … |
+| [FR-REC-023](25-raw-coil-receiving-redesign.md) | Check before saving: top row Save & add next (primary) and Back to edit; below, full width, Save & close |
+| [FR-REC-024](25-raw-coil-receiving-redesign.md) | A receiving operator sees only Available: no tab bar and no History; a line "{n} coils available · Newest … |
 
 Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-receiving-redesign.md](25-raw-coil-receiving-redesign.md).
 
@@ -133,58 +134,58 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 
 **Screens and behaviour (V2).** Full detail: [26-big-slitting-redesign.md](26-big-slitting-redesign.md).
 
-| ID | Requirement | Priority | Verify by |
-|---|---|---|---|
-| FR-SLT-009 | Three tabs with counts, **Available coils** (default), **Inventory** and **History**, and a search on all three. No New slitting button. | P1 | UI |
-| FR-SLT-010 | Available coils lists Not finished parents (from before FR-SLT-030) first (kg left in amber), then `available` parents with no operation (received date), newest first. Tapping a coil opens Record outputs. | P0 | UI/API |
-| FR-SLT-011 | One line per record (type, child ID, width > 0, weight > 0). Lines can be added and removed before saving. | P1 | UI |
-| FR-SLT-012 | A new coil line suggests `{parent}-{letter}` (CCC-A … CCC-V, CCC-X, CCC-Y, CCC-Z, then CCC-AA), continuing after the highest letter already used; W is never used, and IDs containing W are ignored for the sequence (DEC-043, SLT-002). | P1 | UI |
-| FR-SLT-013 | A new waste line suggests `{parent}-W{n}`, sent as `child_code`. | P1 | UI/DB |
-| FR-SLT-014 | Live weight balance including saved records: red when over, green at 0 kg or within the tolerance. No width bar (removed 2026-11-25, DEC-036). | P0 | UI |
-| FR-SLT-015 | Completion when the weight left is 0 kg, or at most the tolerance (PROP-009), by default 1% of the parent weight. Compared exactly: weight left × 100 ≤ parent weight × tolerance %. Only a shortfall counts; heavier children are blocked. | P0 | DB/E2E |
-| FR-SLT-016 | No Complete button while more than the tolerance is left (the only exception is FR-SLT-027). The save that completes the operation consumes the parent in the same transaction. | P0 | DB/UI |
-| FR-SLT-017 | The review shows a parent card (ID, date, reference, size, weight), the records, "This save" (count and kg), kg left with % of the parent, the resulting status and a one-line reason. No mm totals. | P0 | UI |
-| FR-SLT-018 | Save is disabled until every line is valid; the label names the first problem. | P1 | UI |
-| FR-SLT-019 | The operation screen shows parent, weight bar, ledger and (when completed) a summary with tolerance used; read-only when completed. Only a Not finished operation (from before FR-SLT-030) shows **Record the rest**, and **Complete {parent}** within the tolerance. | P1 | UI |
-| FR-SLT-020 | Operation date, reference and remarks are collected with the first records only. | P2 | UI |
-| FR-SLT-021 | One idempotency key per save attempt. | P0 | DB/E2E |
-| FR-SLT-022 | ~~Block a save that uses the full parent width while weight is left.~~ **Withdrawn in V2.** | — | — |
-| FR-SLT-023 | Child widths are not checked against the parent width (PROP-008, approved 2026-11-23). | P0 | DB/UI |
-| FR-SLT-024 | History lists every operation, newest first, grouped with its slit coils and always open: parent header row (status, date, kg left or Completed; opens the operation), then child rows with the status only (no parent: Available, In washing, Washed, In rolling, Rolled, Used, Waste or Tolerance waste; the middle four come from the washing and rolling records), thickness × width ("–" for tolerance waste) and kg. | P1 | UI |
-| FR-SLT-025 | Completing within the tolerance adds one automatic **Tolerance waste** record (next free `{parent}-W{n}`, weight = weight left, no width) in the same transaction; no manual waste record is needed. PROP-009, applied 2026-11-24. | P0 | DB/UI |
-| FR-SLT-026 | The tolerance is an admin setting (percent, default 1%). Until roles exist it is fixed in the database and read-only in the app (DEC-033). PROP-009, applied 2026-11-24. | P1 | DB/UI |
-| FR-SLT-027 | A Not finished operation (partly saved before FR-SLT-030) already within the tolerance shows **Complete {parent}** when opened. After a "can't be undone" confirmation it completes the operation and adds the Tolerance waste record in one transaction (DEC-034). PROP-009, applied 2026-11-24. | P0 | DB/UI |
-| FR-SLT-028 | Waste IDs are unique like coil IDs, ignoring case, across receiving entries, parent coils and child records (DEC-034). PROP-009, applied 2026-11-24. | P0 | DB/UI |
-| FR-SLT-030 | Bookkeeping only: every save finishes the coil. A save that leaves more than the tolerance is refused (database) and blocked ("Record {n} kg more to continue"). No In progress state; operations left unfinished before this rule show as Not finished until finished (DEC-036). Pending PROP-010. | P0 | DB/UI |
-| FR-SLT-029 | A completed operation can never be reopened or undone; a tolerance change never affects it. Each completed operation keeps the tolerance % that applied (DEC-034). PROP-009, applied 2026-11-24. Operations completed before PROP-009 show "Tolerance used –". | P0 | DB/UI |
-| FR-SLT-031 | **Inventory** lists slit child coils not yet acid washed (`child_type = 'coil'`, `available`, no washing record), newest slit first: child ID, "Slit {date}", thickness × width, kg, and "{n} coils · {kg} kg waiting for washing". Waste never appears; read-only (DEC-037). | P1 | UI/API |
+| ID | Summary (full requirement in the linked doc) |
+|---|---|
+| [FR-SLT-009](26-big-slitting-redesign.md) | The Big Slitting screen shall have three tabs with counts: Available coils (default), Inventory and History |
+| [FR-SLT-010](26-big-slitting-redesign.md) | Available coils shall list, first, parents left unfinished before the bookkeeping rule ("Not finished · kg … |
+| [FR-SLT-011](26-big-slitting-redesign.md) | Records are entered one line each: type (Coil / Waste), child ID, width (mm, above 0), measured weight (kg, … |
+| [FR-SLT-012](26-big-slitting-redesign.md) | A new child coil line suggests `{parent}-{letter}`, continuing after the highest letter already used (CCC-A … … |
+| [FR-SLT-013](26-big-slitting-redesign.md) | A new waste line suggests `{parent}-W{n}` (CCC-W1 …), sent as `child_code` |
+| [FR-SLT-014](26-big-slitting-redesign.md) | A balance panel shows, live and including records already saved, weight used of the parent weight with kg left |
+| [FR-SLT-015](26-big-slitting-redesign.md) | An operation completes when the weight left (parent original weight − all child coil and waste weights) is 0 … |
+| [FR-SLT-016](26-big-slitting-redesign.md) | Every accepted save completes the operation (FR-SLT-030) and sets the parent to `consumed` in the same … |
+| [FR-SLT-017](26-big-slitting-redesign.md) | Check before saving shows: the warning; a parent card (ID, date, reference, size, weight); the records; "This … |
+| [FR-SLT-018](26-big-slitting-redesign.md) | Save is disabled until every line is valid and the save finishes the coil; its label names the first problem … |
+| [FR-SLT-019](26-big-slitting-redesign.md) | The operation screen shows the parent (size, weight, start date, reference), the weight bar and the ledger … |
+| [FR-SLT-020](26-big-slitting-redesign.md) | Operation date (default today), reference and remarks are collected only with the first records, folded under … |
+| [FR-SLT-021](26-big-slitting-redesign.md) | Save sends one idempotency key per attempt; a double tap or retry doesn't duplicate records |
+| [FR-SLT-022](26-big-slitting-redesign.md) | Withdrawn |
+| [FR-SLT-023](26-big-slitting-redesign.md) | Child widths are not checked against the parent width; their total may be more than the parent width |
+| [FR-SLT-024](26-big-slitting-redesign.md) | History lists every operation, newest first, grouped with its slit coils, always open |
+| [FR-SLT-025](26-big-slitting-redesign.md) | When a save completes within the tolerance with weight still left, the database adds one waste record in the … |
+| [FR-SLT-026](26-big-slitting-redesign.md) | The tolerance is an admin setting (percent of the parent weight, default 1%) |
+| [FR-SLT-027](26-big-slitting-redesign.md) | Complete within tolerance |
+| [FR-SLT-028](26-big-slitting-redesign.md) | Waste IDs are unique like coil IDs: ignoring case, across receiving entries, parent coils, child coils and … |
+| [FR-SLT-030](26-big-slitting-redesign.md) | Bookkeeping only |
+| [FR-SLT-029](26-big-slitting-redesign.md) | A completed operation can never be reopened or undone |
+| [FR-SLT-031](26-big-slitting-redesign.md) | Inventory lists slit child coils that aren't acid washed yet: `child_type = 'coil'`, status `available`, and … |
 
 ### 6.2 Acid pickling / washing (V2, 2026-11-26)
 
 V2 (DEC-038) replaces the V1 list of 2026-11-21 and follows the numbering of the V2 design FRD; canonical detail and the V1 → V2 changes are in [27-acid-pickling-washing.md](27-acid-pickling-washing.md).
 
-| ID | Requirement | Priority | Verify by |
-|---|---|---|---|
-| FR-WSH-001 | Three tabs counted in coils: **Ready to wash** (default), **In washing**, **Inventory**; flat coil rows (ID, sub-line, thickness × width, kg); search by coil ID or reference. | P1 | UI |
-| FR-WSH-002 | A wash is one coil with its own start time, out time, reference and remarks; several coils can be in washing at once. | P0 | DB/UI |
-| FR-WSH-003 | Ready to wash lists available child coils (not waste) never washed; tapping one opens Start washing {coil}. No tick boxes. | P0 | UI/API |
-| FR-WSH-004 | Weight before washing is the slitting weight; the slitting weight never changes. | P0 | DB |
-| FR-WSH-005 | Start washing {coil}: coil, start time (defaults to now, not in the future), optional reference and remarks; returns to In washing. | P0 | DB/UI |
-| FR-WSH-006 | Weigh {coil}: start time, time in the tank, kg before, out time (defaults to now; after the start, not in the future), weight after; "Review {coil}" names the first problem. | P0 | UI |
-| FR-WSH-007 | Difference (kg and %) and time in the tank shown while typing; display only. | P1 | UI |
-| FR-WSH-008 | A washed coil keeps its ID; its current weight is the weight after washing. | P0 | DB/UI |
-| FR-WSH-009 | Check before saving shows before, after, difference, out time, time in the tank, reference and "Washed · ready for Cold rolling"; Save {coil} / Back to edit. | P0 | DB/UI |
-| FR-WSH-010 | ~~A washed coil can be picked for another wash.~~ **Withdrawn 2026-11-23** (FR-WSH-016). | — | — |
-| FR-WSH-011 | Cold rolling accepts only washed coils. | P0 | DB |
-| FR-WSH-012 | The operator is the signed-in user; no operator field. | P1 | DB |
-| FR-WSH-013 | Start and save are idempotent per attempt key. | P0 | DB/E2E |
-| FR-WSH-014 | Washed coils are read-only; a coil can't be in two washes; starting locks the coil. | P0 | DB |
-| FR-WSH-015 | Saving the weight finishes the wash in the same transaction (shown as Washed); no Finish button, no part-washed state. | P0 | DB/UI |
-| FR-WSH-016 | A coil is washed only once: `start_washing` rejects a coil with any washing record ("Coil {code} has already been washed"). | P0 | DB/UI |
-| FR-WSH-017 | Heavier after washing is allowed with "Heavier than before washing (+{n} kg). Check the scale reading." | P1 | UI |
-| FR-WSH-018 | One coil per wash, app-side only (the database still accepts several). | P0 | UI |
-| FR-WSH-019 | Any number of coils can be in washing at the same time. | P0 | DB/UI |
-| FR-WSH-020 | Inventory lists washed coils waiting for Cold rolling, newest wash first: "Washed {date} · {change} kg", kg after, and "{n} coils · {kg} kg waiting for Cold rolling". Read-only. | P1 | UI/API |
+| ID | Summary (full requirement in the linked doc) |
+|---|---|
+| [FR-WSH-001](27-acid-pickling-washing.md) | The Washing screen shall have three tabs, in this order, each with a count in coils: Ready to wash (first, … |
+| [FR-WSH-002](27-acid-pickling-washing.md) | A wash is one coil with its own start time, out time, reference and remarks |
+| [FR-WSH-003](27-acid-pickling-washing.md) | Ready to wash shall list child coils (`child_type = 'coil'`, status `available`) that have never been washed |
+| [FR-WSH-004](27-acid-pickling-washing.md) | Weight before washing is the slitting weight (`big_slitting_children.weight_kg`) |
+| [FR-WSH-005](27-acid-pickling-washing.md) | Start washing {coil} shows the coil (ID, parent, size, kg before), start time (defaults to now, not in the … |
+| [FR-WSH-006](27-acid-pickling-washing.md) | Tapping a coil in In washing opens Weigh {coil}: start time, time in the tank, kg before, out time (fills … |
+| [FR-WSH-007](27-acid-pickling-washing.md) | The weight difference (after − before, kg and %) and the time in the tank are shown as the weight is typed |
+| [FR-WSH-008](27-acid-pickling-washing.md) | A washed coil keeps its child coil ID. Once saved, its status reads Washed and its current weight is the … |
+| [FR-WSH-009](27-acid-pickling-washing.md) | Check before saving shows the coil (before, after, difference, out time, time in the tank), the reference and … |
+| [FR-WSH-010](27-acid-pickling-washing.md) | Withdrawn |
+| [FR-WSH-011](27-acid-pickling-washing.md) | Cold rolling shall accept only washed coils |
+| [FR-WSH-012](27-acid-pickling-washing.md) | The operator is the signed-in user; there's no operator field |
+| [FR-WSH-013](27-acid-pickling-washing.md) | Start and save send one idempotency key per attempt, so a double tap or retry doesn't start or save twice |
+| [FR-WSH-014](27-acid-pickling-washing.md) | A washed coil is read-only |
+| [FR-WSH-015](27-acid-pickling-washing.md) | Saving the coil's weight finishes its wash in the same transaction: status Washed (database value … |
+| [FR-WSH-016](27-acid-pickling-washing.md) | A coil is washed only once |
+| [FR-WSH-017](27-acid-pickling-washing.md) | If the weight after washing is more than the weight before, saving is allowed, but an amber warning shows … |
+| [FR-WSH-018](27-acid-pickling-washing.md) | One coil per wash |
+| [FR-WSH-019](27-acid-pickling-washing.md) | Any number of coils can be In washing at the same time; starting one doesn't wait for another to finish |
+| [FR-WSH-020](27-acid-pickling-washing.md) | Inventory (renamed from Washed, 25 Nov) lists washed coils waiting for Cold rolling: finished wash, coil … |
 
 Full detail: [27-acid-pickling-washing.md](27-acid-pickling-washing.md).
 
@@ -192,55 +193,55 @@ Full detail: [27-acid-pickling-washing.md](27-acid-pickling-washing.md).
 
 Canonical detail: [28-cold-rolling.md](28-cold-rolling.md) (DEC-040, PROP-012).
 
-| ID | Requirement | Priority | Verify by |
-|---|---|---|---|
-| FR-ROL-001 | The Cold rolling screen shall have three tabs, in this order, each with a count **in coils**: **Ready to roll** (first, opens by default), **In rolling**, **Inventory**. Every tab is a flat list of coil rows. Ready to roll: "From {parent} · {washed date}", thickness × width, kg; newest first. In rolling: "From {parent} · since {time}", thickness × width in, kg; oldest first. Inventory: FR-ROL-017. kg is always the weight after washing. Search matches coil IDs and references. | P1 | UI |
-| FR-ROL-002 | A rolling record covers exactly one coil. | P0 | DB |
-| FR-ROL-003 | **Ready to roll** shall list child coils with a finished wash, not in an open wash, and with no rolling record. Tapping a coil opens **Start rolling** for it. No Start button at the top and no Choose coil screen. | P0 | UI / API |
-| FR-ROL-004 | Start rolling shall show the coil (ID, parent, thickness × width in, weight after washing) and ask only for the start time (defaults to now, not in the future) and optional reference and remarks. **No target thickness.** **Start rolling {coil}** returns to In rolling; **Back to Ready to roll** cancels. | P0 | UI / DB |
-| FR-ROL-005 | Tapping a coil in **In rolling** opens **Finish {coil}**, with the thickness in large at the top and the width in and weight below it. There is no separate "On the mill" screen. | P1 | UI |
-| FR-ROL-006 | Finish shall ask for end time (defaults to now, after the start, not in the future), actual thickness (once; above 0 and **below the thickness in**), width after rolling (prefilled with the width in, editable). No weight field. Numbers at most 3 decimals. The button reads "Review {coil}", is disabled until all are valid, and names the first problem. × closes without saving. | P0 | UI / DB |
-| FR-ROL-007 | The thickness reduction is shown as the actual thickness is typed ("0.98 mm thinner (−39.2%)"), and before vs after for thickness and width in the review. Shown only; no approval, limit or loss classification. | P1 | UI |
-| FR-ROL-008 | The coil keeps its child coil ID; one coil in is one coil out. After finishing, its latest thickness and width are the values after rolling, its weight stays the weight after washing, and it's ready for Small slitting. | P0 | DB / UI |
-| FR-ROL-009 | ~~A rolled coil can be rolled again.~~ **Withdrawn 24 Nov (V2)**; see FR-ROL-016. | — | — |
-| FR-ROL-010 | Check before finishing shall show before / after / change for thickness and width, the carried weight, the time, the reference and "After finishing: Rolled · ready for Small slitting", with the warning "Measurements and times can't be edited after finishing." **Finish {coil}** / **Back to edit**. After finishing, the screen returns to In rolling. | P0 | UI |
-| FR-ROL-011 | The operator is the signed-in user. No machine number, passes, length, QC status or scrap weight is recorded. | P1 | DB |
-| FR-ROL-012 | Start and Finish each send one idempotency key per attempt. A coil can't be in a wash and a rolling at once. A finished rolling is read-only. | P0 | DB / E2E |
-| FR-ROL-013 | The coil is not weighed at rolling. Its weight after washing carries forward unchanged and is the weight Small slitting starts from. | P0 | DB / UI |
-| FR-ROL-014 | Any number of coils can be in rolling at the same time, each its own rolling. | P0 | DB / UI |
-| FR-ROL-015 | ~~Roll again from the rolled coil's screen.~~ **Withdrawn 24 Nov (V2)**; see FR-ROL-016. | — | — |
-| FR-ROL-016 | **A coil is rolled once.** A coil with any rolling record (in rolling or rolled) never appears in Ready to roll, and `start_rolling` rejects it with "Coil {code} has already been rolled". | P0 | DB / UI |
-| FR-ROL-017 | **Inventory** (renamed from Rolled, 26 Nov) lists **only** rolled coils **not yet small slit and available for Small slitting**: finished rolling, coil status `available`, and no small slitting operation (a slit coil is `consumed` and never listed). Newest first. Row: coil ID, "Rolled {date} · {thickness before} → {after}" (no parent), thickness × width now, kg (weight after washing); line "{n} coils · {kg} kg waiting for Small slitting". Read-only. A coil leaves Inventory when it is slit. Until Small slitting (PROP-013) is built, Inventory shows every rolled coil whose child coil is still `available`. Same list as Small slitting's Available coils. Empty: "No rolled coils waiting for Small slitting." | P1 | UI / API |
+| ID | Summary (full requirement in the linked doc) |
+|---|---|
+| [FR-ROL-001](28-cold-rolling.md) | The Cold rolling screen shall have three tabs, in this order, each with a count in coils: Ready to roll … |
+| [FR-ROL-002](28-cold-rolling.md) | A rolling record covers exactly one coil |
+| [FR-ROL-003](28-cold-rolling.md) | Ready to roll shall list child coils with a finished wash, not in an open wash, and with no rolling record |
+| [FR-ROL-004](28-cold-rolling.md) | Start rolling shall show the coil (ID, parent, thickness × width in, weight after washing) and ask only for … |
+| [FR-ROL-005](28-cold-rolling.md) | Tapping a coil in In rolling opens Finish {coil}, with the thickness in large at the top and the width in and … |
+| [FR-ROL-006](28-cold-rolling.md) | Finish shall ask for end time (defaults to now, after the start, not in the future), actual thickness (once; … |
+| [FR-ROL-007](28-cold-rolling.md) | The thickness reduction is shown as the actual thickness is typed ("0.98 mm thinner (−39.2%)"), and before vs … |
+| [FR-ROL-008](28-cold-rolling.md) | The coil keeps its child coil ID; one coil in is one coil out |
+| [FR-ROL-009](28-cold-rolling.md) | Withdrawn |
+| [FR-ROL-010](28-cold-rolling.md) | Check before finishing shall show before / after / change for thickness and width, the carried weight, the … |
+| [FR-ROL-011](28-cold-rolling.md) | The operator is the signed-in user |
+| [FR-ROL-012](28-cold-rolling.md) | Start and Finish each send one idempotency key per attempt |
+| [FR-ROL-013](28-cold-rolling.md) | The coil is not weighed at rolling |
+| [FR-ROL-014](28-cold-rolling.md) | Any number of coils can be in rolling at the same time, each its own rolling |
+| [FR-ROL-015](28-cold-rolling.md) | Withdrawn |
+| [FR-ROL-016](28-cold-rolling.md) | A coil is rolled once |
+| [FR-ROL-017](28-cold-rolling.md) | Inventory (renamed from Rolled, 26 Nov) lists only rolled coils not yet small slit and available for Small … |
 
 ### 6.4 Small slitting (V2, 2026-11-27)
 
 Canonical detail: [29-small-slitting.md](29-small-slitting.md) (DEC-041, PROP-013).
 
-| ID | Requirement | Same as | Priority |
-|---|---|---|---|
-| FR-SSL-001 | Three tabs with counts: **Available coils** (default), **Inventory** and **History**. Search (coil, strip or waste ID, any part, ignoring case) on all three. No New button, no Choose coil screen. | FR-SLT-009 | P1 |
-| FR-SSL-002 | **Available coils** lists rolled coils (finished rolling, status `available`, no operation) as "Rolled {date}" with thickness × width and kg (weight after washing), newest first. Tapping a coil opens Record outputs. There is no in-progress or Not finished row. Empty: "No rolled coils are ready to slit. Roll a coil first." | FR-SLT-010 | P0 |
-| FR-SSL-003 | **History** lists every operation, newest first, grouped with its strips, always open. Header: coil ID, date, "Completed"; tapping opens the operation. Rows: code, status only: Available / Used / Waste / Tolerance waste (no coil; the header row is the coil), thickness × width (width "–" for tolerance waste), kg. | FR-SLT-024 | P1 |
-| FR-SSL-004 | **Record outputs:** one line per record: type (**Strip** / **Waste**), ID, width (mm, > 0; **strips only**), weight (kg, > 0), at most 3 decimals. Lines can be added and removed before saving. Strips may have different widths. | FR-SLT-011 | P1 |
-| FR-SSL-005 | A new strip line suggests `{coil}{n}`: the coil ID followed by a number, continuing after the highest number already used (CCC-A1, CCC-A2 … CCC-A10). Strips use numbers after the coil's letter (DEC-043, 28 Nov; replaces the DEC-042 letters). A coil whose ID ends in a digit (an old numeric child, e.g. CCC-1) gets `{coil}-{n}` instead (CCC-1-1, CCC-1-2; SSL-002); a waste line suggests `{coil}-W{n}` (CCC-A-W1 …). Suggestions skip any code already used anywhere. The operator can type over them. | FR-SLT-012, 013 | P1 |
-| FR-SSL-006 | Strip and waste thickness = the rolled coil's actual thickness (`rolling_runs.actual_thickness_mm`), copied; not asked for. | — | P0 |
-| FR-SSL-007 | **Weight bar**, live: weight recorded of the coil weight with kg left and %; over → red with the amount; 0 kg or within the tolerance → green ("{n} kg left · within tolerance"). **No width bar**; widths are entered per record. | FR-SLT-014 | P0 |
-| FR-SSL-008 | Save is disabled until every line is valid; the label names the first problem ("Enter width on record 2", "Strip ID CCC-A2 already exists", "Reduce weight by 30 kg to continue", "Record 90.69 kg more to continue"). Children heavier than the coil are blocked; so is a save leaving more than the tolerance. | FR-SLT-018 | P1 |
-| FR-SSL-009 | **Bookkeeping only; completion in the same save:** every save records the whole coil and completes the operation; the database refuses a save that leaves more than the tolerance. It completes when weight left (coil weight − all strip and waste weights) is 0 kg or within the tolerance (`left × 100 ≤ coil weight × pct`, exact; % shown to 2 decimals). Within tolerance with weight left, the same save adds one **Tolerance waste** record (next free `{coil}-W{n}`, weight = left, no width, automatic). Review line: "{kg} kg is within the {pct}% tolerance. Saving completes {coil} and records it as {waste ID} · Tolerance waste."; button **Save and complete {coil}** (always). The tolerance % is the Big Slitting setting. | FR-SLT-015, 016, 025, 026, 030 | P0 |
-| FR-SSL-010 | **Check before saving:** warning; coil card (ID, date, reference, size, weight); the records; "This save" (count, kg); "Left on {coil} after saving" in kg and %; resulting status; one line why (the FR-SSL-009 line, or "All 3,931 kg recorded. Saving completes CCC-A."). **Back to edit** keeps every line. | FR-SLT-017 | P0 |
-| FR-SSL-011 | **Operation screen** (always completed): coil (size, weight, date, reference), weight bar, ledger (ID, type or status, width, weight, time), summary (usable strips, waste, tolerance waste, completed time, tolerance used). Read-only; no Add records. | FR-SLT-019 | P1 |
-| FR-SSL-012 | Operation date (default today), reference and remarks only with the first records, folded under "Operation details". Operator = signed-in user. No slit type or machine. | FR-SLT-020 | P2 |
-| FR-SSL-013 | Save sends one idempotency key per attempt; a double tap or retry doesn't duplicate. | FR-SLT-021 | P0 |
-| FR-SSL-014 | Strip and waste codes are unique ignoring case across receiving entries, parent coils, Big Slitting children and Small Slitting outputs. | FR-SLT-028 | P0 |
-| FR-SSL-015 | **Not applicable (25 Nov):** no Small slitting operation is ever left part-recorded, so there is no Complete button. Former text: ~~Complete within tolerance:~~ an operation in progress already within the tolerance shows **Complete {coil}** on Available coils, the operation screen and Record outputs, with "Complete {coil}? {kg} ({pct}%) will be recorded as {waste ID} · Tolerance waste. This can't be undone." Confirming completes it and adds the tolerance waste in one transaction. Adding records stays possible. | FR-SLT-027 | P0 |
-| FR-SSL-016 | A completed operation can never be reopened. It keeps the tolerance % it used. Saved records can't be edited. | FR-SLT-029 | P0 |
-| FR-SSL-017 | On completion the rolled coil becomes Used up (`consumed`); its strips are `available` for Pipe making; waste is `recorded`. | FR-SLT-016 | P0 |
-| FR-SSL-018 | **Inventory** lists strips not yet used in Pipe making (`output_type = 'strip'`, `status = 'available'`), newest first: ID, "Slit {date}" (no coil), thickness × width, kg; line "{n} strips · {kg} kg waiting for Pipe making". Read-only; waste never listed. Grouped by width (FR-SSL-022). Empty: "No strips waiting for Pipe making." | FR-SLT-031 | P1 |
-| FR-SSL-019 | **Strip weights from widths** (26 Nov; differs from Big Slitting). (1) **Ratio**: each strip's ratio = strip width ÷ total width of all strips, shown to 2 decimals as soon as widths are typed (in the empty weight field and in a "Ratio by width" box). (2) The **waste weight is required first**: at least one waste line with a weight from the scale (waste has no width, FR-SSL-020). Until every waste line has a weight, strip weights stay empty and the button reads "Enter the waste weight to continue". (3) **Weight to share** = coil weight (after washing) − total waste weight. (4) **Strip weight** = ratio × weight to share, rounded to 0.001 kg; the last prefilled strip takes the rounding remainder, so strips + waste = coil weight exactly. The ratio box shows "{ratio}% × {weight to share} = {kg}" per strip and "Strips + waste = coil kg". (5) Prefilled weights are dashed ("from width") and can be typed over; a typed weight is kept, and the untyped strips share (weight to share − typed weights) in proportion to their widths. (6) Changing a width, adding or removing a strip, or changing a waste weight recalculates ratios and untyped weights at once. (7) The review marks each strip "from width" or "typed" and shows the ratios. Example: widths 200 / 250 / 150 mm (600 mm) → 33.33 / 41.67 / 25.00%; waste 127 kg; 3,931 − 127 = 3,804 kg → 1,268 / 1,585 / 951 kg. The weight check (FR-SSL-008/009) still applies, which matters only when weights are typed over. | — | P0 |
-| FR-SSL-020 | **Waste has no width** (26 Nov: "WASTE DOES NOT REQUIRE WIDTH"). A waste line is ID and weight only; its width field is shown "–" and can't be typed. Waste lines are left out of the width ratio. History and the operation ledger show "–" for waste width. | — | P0 |
-| FR-SSL-021 | **Width filter on Inventory** (26 Nov), shown as a **dropdown** ("14 15 options as a dropdown?"). Above the Inventory list, one field "Width: {selection} · {count}". It opens a scrollable list (about 6 rows visible): "All widths" (default) then one option per strip width present in Inventory, narrowest first, each with its strip count ("200 mm · 4 strips"). Choosing a width shows only strips of that width (exact match, mm); "All widths" clears it. The summary line shows the filtered count and kg and the Inventory total. Search and the filter combine. Options update as strips are added or used; if the selected width disappears, the filter returns to "All widths". | — | P1 |
-| FR-SSL-022 | **Inventory grouped by width** (26 Nov). Inventory rows are grouped by strip width, narrowest first: a grey header per width ("200 mm · 4 strips · 5,246 kg"), its strips beneath, ordered by the Sort choice (FR-SSL-023; default thinnest first, then newest). Under the list: "Inventory: {n} strips · {kg} kg in {w} widths". With a width chosen in the dropdown (FR-SSL-021), only that group shows, and the line reads "{w} mm: {n} strips · {kg} kg · Inventory {N} strips · {KG} kg". Headers are not tappable. | — | P1 |
-| FR-SSL-023 | **Sort on Inventory** (26 Nov: "option to sort by width and then by thickness"). Next to the Width dropdown, a **Sort** dropdown with two options: **Width, then thickness** (default) — width groups narrowest first (FR-SSL-022), and inside each group strips thinnest first, then newest slit first; **Newest first** — one list by slit date, newest first, without width headers (the summary line stays). The choice is kept while the screen is open; Width filter and search still apply. | — | P1 |
+| ID | Summary (full requirement in the linked doc) |
+|---|---|
+| [FR-SSL-001](29-small-slitting.md) | Three tabs with counts: Available coils (default), Inventory and History |
+| [FR-SSL-002](29-small-slitting.md) | Available coils lists rolled coils (finished rolling, status `available`, no operation) as "Rolled {date}" … |
+| [FR-SSL-003](29-small-slitting.md) | History lists every operation, newest first, grouped with its strips, always open |
+| [FR-SSL-004](29-small-slitting.md) | Record outputs: one line per record: type (Strip / Waste), ID, width (mm, > 0; strips only), weight (kg, > … |
+| [FR-SSL-005](29-small-slitting.md) | A new strip line suggests `{coil}{n}`: the coil ID followed by a number, continuing after the highest number … |
+| [FR-SSL-006](29-small-slitting.md) | Strip and waste thickness = the rolled coil's actual thickness (`rolling_runs.actual_thickness_mm`), copied; … |
+| [FR-SSL-007](29-small-slitting.md) | Weight bar, live: weight recorded of the coil weight with kg left and %; over → red with the amount; 0 kg or … |
+| [FR-SSL-008](29-small-slitting.md) | Save is disabled until every line is valid; the label names the first problem ("Enter width on record 2", … |
+| [FR-SSL-009](29-small-slitting.md) | Bookkeeping only; completion in the same save: every save records the whole coil and completes the operation; … |
+| [FR-SSL-010](29-small-slitting.md) | Check before saving: warning; coil card (ID, date, reference, size, weight); the records; "This save" (count, … |
+| [FR-SSL-011](29-small-slitting.md) | Operation screen (always completed): coil (size, weight, date, reference), weight bar, ledger (ID, type or … |
+| [FR-SSL-012](29-small-slitting.md) | Operation date (default today), reference and remarks only with the first records, folded under "Operation … |
+| [FR-SSL-013](29-small-slitting.md) | Save sends one idempotency key per attempt; a double tap or retry doesn't duplicate |
+| [FR-SSL-014](29-small-slitting.md) | Strip and waste codes are unique ignoring case across receiving entries, parent coils, Big Slitting children … |
+| [FR-SSL-015](29-small-slitting.md) | Not applicable (25 Nov): no Small slitting operation is ever left part-recorded, so there is no Complete … |
+| [FR-SSL-016](29-small-slitting.md) | A completed operation can never be reopened |
+| [FR-SSL-017](29-small-slitting.md) | On completion the rolled coil becomes Used up (`consumed`); its strips are `available` for Pipe making; waste … |
+| [FR-SSL-018](29-small-slitting.md) | Inventory lists strips not yet used in Pipe making (`output_type = 'strip'`, `status = 'available'`), newest … |
+| [FR-SSL-019](29-small-slitting.md) | Strip weights from widths (26 Nov; differs from Big Slitting) |
+| [FR-SSL-020](29-small-slitting.md) | Waste has no width (26 Nov: "WASTE DOES NOT REQUIRE WIDTH") |
+| [FR-SSL-021](29-small-slitting.md) | Width filter on Inventory (26 Nov), shown as a dropdown ("14 15 options as a dropdown?") |
+| [FR-SSL-022](29-small-slitting.md) | Inventory grouped by width (26 Nov) |
+| [FR-SSL-023](29-small-slitting.md) | Sort on Inventory (26 Nov: "option to sort by width and then by thickness") |
 
 ## 7. Batch genealogy
 
