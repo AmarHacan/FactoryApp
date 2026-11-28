@@ -9,7 +9,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 ### Product definition
 
 - [Product Requirements Document (PRD)](docs/02-product-requirements-document.md)
-- [Functional Requirements Specification (FRD)](docs/03-functional-requirements-specification.md) — index for stages 25–29
+- [Functional Requirements Specification (FRD)](docs/03-functional-requirements-specification.md) — index for stages 25–29 and 35
 - [Requirement traceability](docs/17-feature-status-and-traceability.md) — requirement → code → test
 - [Decision log](docs/16-decision-log.md) — decisions and owner wording
 - [Open business decisions](docs/14-open-business-decisions.md)
