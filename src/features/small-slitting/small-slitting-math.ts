@@ -41,6 +41,25 @@ export function suggestOutputCode(coilCode: string, type: SmallLineType, usedCod
   return `${coil}${separator}${highest + 1}`;
 }
 
+export type OutputStatusKind = 'tolerance_waste' | 'waste' | 'in_pipe_making' | 'used' | 'available';
+
+/**
+ * History and Operation status words (FR-SSL-003, 011; DEC-046): Available / In pipe making · {kg} kg left / Used /
+ * Waste / Tolerance waste. Before PROP-014 is applied no strip is `in_process`, so the old words stay.
+ */
+export function outputStatus(output: {
+  outputType: 'strip' | 'waste'; status: string; isToleranceWaste: boolean; remainingKg: string | null;
+}): { kind: OutputStatusKind; label: string } {
+  if (output.isToleranceWaste) return { kind: 'tolerance_waste', label: 'Tolerance waste' };
+  if (output.outputType === 'waste') return { kind: 'waste', label: 'Waste' };
+  if (output.status === 'in_process') {
+    const left = output.remainingKg === null ? null : storedToMilli(output.remainingKg);
+    return { kind: 'in_pipe_making', label: left === null ? 'In pipe making' : `In pipe making · ${formatMilli(left)} kg left` };
+  }
+  if (output.status === 'consumed') return { kind: 'used', label: 'Used' };
+  return { kind: 'available', label: 'Available' };
+}
+
 /** "33.33%": width ÷ total width, 2 decimals (FR-SSL-019). */
 export function ratioText(widthMilli: number, totalMilli: number): string {
   if (totalMilli <= 0) return '–';

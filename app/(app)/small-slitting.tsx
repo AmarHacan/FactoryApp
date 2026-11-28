@@ -8,6 +8,7 @@ import { formatDecimal, formatShortDate, toIsoDate } from '@/src/features/receiv
 import { CountBar, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { useSmallCandidates, useSmallOperations } from '@/src/features/small-slitting/hooks';
 import type { SmallCandidate, SmallOperation, SmallOutput } from '@/src/features/small-slitting/models';
+import { outputLabel } from '@/src/features/small-slitting/output-label';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
 
@@ -23,12 +24,6 @@ type Item =
 
 const dateOf = (iso: string) => formatShortDate(toIsoDate(new Date(iso)));
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-/** Status words for History rows (FR-SSL-003). */
-function outputLabel(output: SmallOutput) {
-  if (output.isToleranceWaste) return { label: 'Tolerance waste', dot: c.warnFg };
-  if (output.outputType === 'waste') return { label: 'Waste', dot: c.warnFg };
-  return output.status === 'consumed' ? { label: 'Used', dot: c.outline } : { label: 'Available', dot: c.ok };
-}
 
 /**
  * Small slitting V2 (docs/29): exactly like Big Slitting, with a rolled coil as the parent (FR-SSL-001).

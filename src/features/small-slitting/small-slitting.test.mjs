@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { allocateStripWeights, firstSmallProblem, ratioText, suggestOutputCode } from './small-slitting-math.ts';
+import { allocateStripWeights, firstSmallProblem, outputStatus, ratioText, suggestOutputCode } from './small-slitting-math.ts';
 
 const coil = '3931.000';
 const strip = (key, width, weight = '', typed = false) => ({ key, type: 'strip', code: `CCC-1-${key}`, widthMm: width, weightKg: weight, typed });
@@ -79,5 +79,23 @@ describe('codes (FR-SSL-005)', () => {
   it('ignores old letter IDs, other coils and typed IDs', () => {
     assert.equal(suggestOutputCode('CCC-A', 'strip', ['CCC-AA', 'CCC-AB', 'CCC-B4', 'XCCC-A2', 'CCC-A-1']), 'CCC-A1');
     assert.equal(suggestOutputCode('A.B', 'strip', ['AXB3']), 'A.B1');
+  });
+});
+
+describe('status words (FR-SSL-003, 011; DEC-046)', () => {
+  const out = (over) => ({ outputType: 'strip', status: 'available', isToleranceWaste: false, remainingKg: null, ...over });
+  it('shows a strip loaded in pipe making with its weight left', () => {
+    assert.deepEqual(outputStatus(out({ status: 'in_process', remainingKg: '1326.000' })),
+      { kind: 'in_pipe_making', label: 'In pipe making · 1,326 kg left' });
+    assert.equal(outputStatus(out({ status: 'in_process', remainingKg: '57.5' })).label, 'In pipe making · 57.5 kg left');
+  });
+  it('keeps the old words before PROP-014 (no remaining_kg)', () => {
+    assert.equal(outputStatus(out({})).label, 'Available');
+    assert.equal(outputStatus(out({ status: 'consumed' })).label, 'Used');
+    assert.equal(outputStatus(out({ status: 'in_process' })).label, 'In pipe making');
+  });
+  it('labels waste and tolerance waste', () => {
+    assert.equal(outputStatus(out({ outputType: 'waste', status: 'recorded' })).label, 'Waste');
+    assert.equal(outputStatus(out({ outputType: 'waste', status: 'recorded', isToleranceWaste: true })).label, 'Tolerance waste');
   });
 });
