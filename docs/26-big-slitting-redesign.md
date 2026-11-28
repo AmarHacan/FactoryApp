@@ -32,7 +32,7 @@
 
 | Date | Question | Owner answer | Recorded as |
 |---|---|---|---|
-| 20 Nov | Suggest child IDs from the parent (CCC-1, CCC-2)? | yes | FR-SLT-012 |
+| 20 Nov | Suggest child IDs from the parent (CCC-A, CCC-B)? | yes | FR-SLT-012 |
 | 20 Nov | Waste IDs as CCC-W1, CCC-W2? | yes | FR-SLT-013 |
 | 20 Nov | Remove the manual Complete button? | "yes remove" | FR-SLT-016 |
 | 20 Nov | Exact 0.000 kg, or a tolerance? | "no tolerance" — **replaced 23 Nov** | FR-SLT-015 |
@@ -63,13 +63,13 @@
 | FR-SLT-009 | The Big Slitting screen shall have three tabs with counts: **Available coils** (default), **Inventory** and **History**. Search (parent or child coil ID, any part, ignoring case) works on all three. There is no New slitting button. | P1 | UI |
 | FR-SLT-010 | **Available coils** shall list, first, parents left unfinished before the bookkeeping rule ("Not finished · kg left", thickness × width, kg still to record in amber; FR-SLT-030), then parents with status `available` and no operation ("Received {date}", thickness × width, received kg), newest first. Tapping a coil opens Record outputs (a new operation; or, for a Not finished coil, its existing operation). Empty: "No coils are ready to slit. Receive a coil first." | P0 | UI / API |
 | FR-SLT-011 | Records are entered one line each: type (Coil / Waste), child ID, width (mm, above 0), measured weight (kg, above 0). Lines can be added and removed before saving. | P1 | UI |
-| FR-SLT-012 | A new child coil line suggests `{parent}-{n}`, continuing after the highest existing number (CCC-1, CCC-2 …). The operator can type over it. | P1 | UI |
+| FR-SLT-012 | A new child coil line suggests `{parent}-{letter}`, continuing after the highest letter already used (CCC-A, CCC-B … CCC-Z, then CCC-AA; DEC-043, 28 Nov). The operator can type over it. | P1 | UI |
 | FR-SLT-013 | A new waste line suggests `{parent}-W{n}` (CCC-W1 …), sent as `child_code`. | P1 | UI / DB |
 | FR-SLT-014 | A balance panel shows, live and including records already saved, **weight** used of the parent weight with kg left. Going over turns it red and shows the amount over; 0 kg or within the tolerance turns it green ("{n} kg left · within tolerance"). **No width bar** (removed 2026-11-25, DEC-036); widths are still entered per record. | P0 | UI |
 | FR-SLT-015 | An operation completes when the weight left (parent original weight − all child coil and waste weights) is **0 kg or at most the tolerance** (default 1% of the parent weight; CCC 7,980 kg → 79.8 kg). The comparison is exact, with no rounding: weight left × 100 ≤ parent weight × tolerance %. Percentages are shown to 2 decimals. Only a shortfall counts: children heavier than the parent are blocked ("Reduce weight by {n} kg to continue"). | P0 | DB / E2E |
 | FR-SLT-016 | Every accepted save completes the operation (FR-SLT-030) and sets the parent to `consumed` in the same transaction. The only Complete button is the one in FR-SLT-027 (coils left Not finished before the rule). | P0 | DB / UI |
 | FR-SLT-017 | Check before saving shows: the warning; a parent card (ID, date, reference, size, weight); the records; "This save" (record count and kg); "Left on {parent} after saving" in kg with % of the parent; the resulting status; and one line explaining it (the FR-SLT-025 line, or "All 7,980 kg recorded. Saving completes CCC." at 0 kg). The review can only be reached when the save finishes the coil. No mm totals. **Back to edit** keeps every line. | P0 | UI |
-| FR-SLT-018 | Save is disabled until every line is valid and the save finishes the coil; its label names the first problem ("Enter width on record 2", "Child ID CCC-1 already exists", "Reduce weight by 30 kg to continue", "Record 10 kg more to continue"). | P1 | UI |
+| FR-SLT-018 | Save is disabled until every line is valid and the save finishes the coil; its label names the first problem ("Enter width on record 2", "Child ID CCC-A already exists", "Reduce weight by 30 kg to continue", "Record 10 kg more to continue"). | P1 | UI |
 | FR-SLT-019 | The operation screen shows the parent (size, weight, start date, reference), the weight bar and the ledger (ID, status as in FR-SLT-024, width, weight, time), and a summary (usable child coils, waste, tolerance waste, completed time, tolerance used). Completed operations are read-only. Only a Not finished operation (FR-SLT-030) shows **Record the rest** (to finish it) and, when within the tolerance, **Complete {parent}**. | P1 | UI |
 | FR-SLT-020 | Operation date (default today), reference and remarks are collected only with the first records, folded under "Operation details". | P2 | UI |
 | FR-SLT-021 | Save sends one idempotency key per attempt; a double tap or retry doesn't duplicate records. | P0 | DB / E2E |
@@ -111,7 +111,7 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 | Problem | Message |
 |---|---|
 | Child coil ID empty | "Enter a child ID" |
-| ID duplicated in the lines or the database | "Child ID CCC-1 already exists" |
+| ID duplicated in the lines or the database | "Child ID CCC-A already exists" |
 | Width or weight not a number above 0, at most 3 decimals | "Use a number above 0" |
 | Total weight over the parent | "Reduce weight by 30 kg to continue" |
 | More than the tolerance left | "Record 10.2 kg more to continue" (button) |
@@ -128,7 +128,7 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 ### 4.4 Operation screen
 - **Completed:** weight bar full and green; ledger; summary of usable child coils, waste and tolerance waste (count, kg), completed time and tolerance used; no actions. No width bar.
 - **Not finished** (only operations from before the bookkeeping rule): ledger, **Record the rest** to finish it; within the tolerance also **Complete {parent}** (asks first, FR-SLT-027).
-- **Toasts:** "CCC completed. CCC-1 and CCC-2 are available for the next stage." · "CCC completed within tolerance. 65 kg recorded as CCC-W2."
+- **Toasts:** "CCC completed. CCC-A and CCC-B are available for the next stage." · "CCC completed within tolerance. 65 kg recorded as CCC-W2."
 
 ## 5. Out of scope
 - Editing or deleting saved records (admin edit is an open roles question, the design folder `roles-and-access.md` §7.2).
@@ -179,7 +179,7 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 1. The screen opens on Available coils: Not finished parents first (kg left in amber), then received parents; tapping one opens Record outputs. Tabs: Available coils, Inventory, History.
 2. History shows every operation with its slit coils, always open; search finds parent and child IDs.
 3. Inventory lists only slit coils with no washing record (waste never), with the coil count and total kg; a coil started in Washing disappears from it.
-4. New lines suggest CCC-1, CCC-2 …; waste lines CCC-W1 …; numbers continue after earlier saves.
+4. New lines suggest CCC-A, CCC-B …; waste lines CCC-W1 …; numbers continue after earlier saves.
 5. The weight bar updates on every keystroke; there is no width bar.
 6. Weight over the parent blocks saving with the exact amount; widths totalling more than the parent are accepted.
 7. A duplicate child coil or waste ID (any case, any parent) is rejected.
@@ -249,7 +249,7 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 ### V1 behaviour kept (2026-11-21, PR #33)
 
 - **Exact maths:** weights and widths are summed as integer thousandths, so the app's "0 kg left" matches the database's exact `numeric` comparison.
-- **Suggested IDs:** `{parent}-{n}` for coils and `{parent}-W{n}` for waste, continuing after saved records. A line's ID is re-suggested when its type changes, unless the operator typed their own. Waste IDs are sent as `child_code`.
+- **Suggested IDs:** `{parent}-{letter}` for coils (DEC-043) and `{parent}-W{n}` for waste, continuing after the highest letter or number in saved records. A line's ID is re-suggested when its type changes, unless the operator typed their own. Waste IDs are sent as `child_code`.
 - **Duplicate child coil IDs:** checked against receiving entries, parent coils and child coils, ignoring case (`src/lib/coil-id-lookup.ts`).
 - **Fresh start:** Record outputs starts fresh on every visit. Suggestions wait for current data, so Add records never repeats a saved ID.
 - **Idempotency:** one key per review attempt (FR-SLT-021).

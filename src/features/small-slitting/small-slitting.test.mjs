@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { allocateStripWeights, firstSmallProblem, ratioText, stripLetters, suggestOutputCode } from './small-slitting-math.ts';
+import { allocateStripWeights, firstSmallProblem, ratioText, suggestOutputCode } from './small-slitting-math.ts';
 
 const coil = '3931.000';
 const strip = (key, width, weight = '', typed = false) => ({ key, type: 'strip', code: `CCC-1-${key}`, widthMm: width, weightKg: weight, typed });
@@ -61,18 +61,15 @@ describe('first problem (FR-SSL-008, 019)', () => {
 });
 
 describe('codes (FR-SSL-005)', () => {
-  it('suggests strip and waste codes from the coil', () => {
-    assert.equal(suggestOutputCode('CCC-1', 'strip', []), 'CCC-1A');
-    assert.equal(suggestOutputCode('CCC-1', 'strip', ['CCC-1A', 'ccc-1b', 'CCC-1-W1']), 'CCC-1C');
-    assert.equal(suggestOutputCode('CCC-1', 'strip', ['CCC-1Z']), 'CCC-1AA');
-    assert.equal(suggestOutputCode('CCC-1', 'waste', ['CCC-1A']), 'CCC-1-W1');
-    assert.equal(suggestOutputCode('CCC-1', 'waste', ['CCC-1-W1']), 'CCC-1-W2');
+  it('suggests strip and waste codes from the coil (DEC-043)', () => {
+    assert.equal(suggestOutputCode('CCC-A', 'strip', []), 'CCC-A1');
+    assert.equal(suggestOutputCode('CCC-A', 'strip', ['CCC-A1', 'ccc-a2', 'CCC-A-W1']), 'CCC-A3');
+    assert.equal(suggestOutputCode('CCC-A', 'strip', ['CCC-A9']), 'CCC-A10');
+    assert.equal(suggestOutputCode('CCC-A', 'waste', ['CCC-A1']), 'CCC-A-W1');
+    assert.equal(suggestOutputCode('CCC-A', 'waste', ['CCC-A-W1']), 'CCC-A-W2');
   });
-  it('ignores other coils and typed IDs', () => {
-    assert.equal(suggestOutputCode('CCC-1', 'strip', ['CCC-12A', 'CCC-1-1', 'XCCC-1B']), 'CCC-1A');
-    assert.equal(suggestOutputCode('A.1', 'strip', ['AX1B']), 'A.1A');
-  });
-  it('counts letters like spreadsheet columns', () => {
-    assert.deepEqual([1, 2, 26, 27, 28, 52, 53, 702, 703].map(stripLetters), ['A', 'B', 'Z', 'AA', 'AB', 'AZ', 'BA', 'ZZ', 'AAA']);
+  it('ignores old letter IDs, other coils and typed IDs', () => {
+    assert.equal(suggestOutputCode('CCC-A', 'strip', ['CCC-AA', 'CCC-AB', 'CCC-B4', 'XCCC-A2', 'CCC-A-1']), 'CCC-A1');
+    assert.equal(suggestOutputCode('A.B', 'strip', ['AXB3']), 'A.B1');
   });
 });

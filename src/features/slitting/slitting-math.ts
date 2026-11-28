@@ -36,18 +36,33 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** 1 → A, 26 → Z, 27 → AA (like spreadsheet columns). */
+export function idLetters(n: number): string {
+  let text = '';
+  for (let rest = n; rest > 0; rest = Math.floor((rest - 1) / 26)) text = String.fromCharCode(65 + ((rest - 1) % 26)) + text;
+  return text;
+}
+
+/** A → 1, Z → 26, AA → 27 (inverse of idLetters, case-insensitive). */
+export function lettersToNumber(letters: string): number {
+  return [...letters.toUpperCase()].reduce((sum, letter) => sum * 26 + (letter.charCodeAt(0) - 64), 0);
+}
+
 /**
- * Next suggested ID for a parent (FR-SLT-012, FR-SLT-013): coil → `{parent}-{n}`, waste → `{parent}-W{n}`,
- * where n follows the highest number already used for that parent and type (saved records and unsaved lines).
+ * Next suggested ID for a parent (FR-SLT-012, FR-SLT-013): coil → `{parent}-{letter}` (CCC-A, CCC-B … CCC-Z, CCC-AA;
+ * DEC-043), waste → `{parent}-W{n}`, continuing after the highest letter or number already used for that parent and
+ * type (saved records and unsaved lines).
  */
 export function suggestChildCode(parentCode: string, type: SlittingLineType, usedCodes: readonly string[]): string {
-  const pattern = new RegExp(`^${escapeRegExp(parentCode.trim())}-${type === 'waste' ? 'W' : ''}(\\d+)$`, 'i');
+  const parent = parentCode.trim();
+  const isWaste = type === 'waste';
+  const pattern = new RegExp(`^${escapeRegExp(parent)}-${isWaste ? 'W(\\d+)' : '([A-Z]+)'}$`, 'i');
   let highest = 0;
   for (const code of usedCodes) {
     const match = pattern.exec(code.trim());
-    if (match) highest = Math.max(highest, Number(match[1]));
+    if (match?.[1]) highest = Math.max(highest, isWaste ? Number(match[1]) : lettersToNumber(match[1]));
   }
-  return `${parentCode.trim()}-${type === 'waste' ? 'W' : ''}${highest + 1}`;
+  return `${parent}-${isWaste ? `W${highest + 1}` : idLetters(highest + 1)}`;
 }
 
 export interface SlittingBalance {

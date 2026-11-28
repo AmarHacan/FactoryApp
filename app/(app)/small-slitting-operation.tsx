@@ -29,7 +29,7 @@ export default function SmallSlittingOperationScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const operation = (operations.data ?? []).find((item) => item.id === params.id);
 
-  // After a save: "CCC-1 completed. CCC-1A to CCC-1C are available for Pipe making." (FR-SSL, messages).
+  // After a save: "CCC-A completed. CCC-A1 to CCC-A3 are available for Pipe making." (FR-SSL, messages).
   useEffect(() => {
     if (!params.saved || !operation) return;
     const strips = operation.outputs.filter((output) => output.outputType === 'strip');

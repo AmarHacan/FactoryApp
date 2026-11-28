@@ -193,7 +193,7 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 <div class="page">
   <header class="top">
     <h1>Acid Pickling / Washing: complete flow (V2, updated 25 Nov 2026)</h1>
-    <p>Six steps. V2 update 24 Nov: <strong>one coil per wash</strong> ("one coil single select washing only"), <strong>several coils can be in washing at once</strong>, and (25 Nov) <strong>Ready to wash is the first tab</strong> and washed coils waiting for Cold rolling are in <strong>Inventory</strong>. Tap a coil in Ready to wash to start it, tap it in In washing to weigh it out; saving finishes the wash. Coils keep their IDs, the weight before is the slitting weight, the difference is shown only, and a coil is washed once. Coils and weights continue from the Big Slitting flow (CCC-1 3,950 kg).</p>
+    <p>Six steps. V2 update 24 Nov: <strong>one coil per wash</strong> ("one coil single select washing only"), <strong>several coils can be in washing at once</strong>, and (25 Nov) <strong>Ready to wash is the first tab</strong> and washed coils waiting for Cold rolling are in <strong>Inventory</strong>. Tap a coil in Ready to wash to start it, tap it in In washing to weigh it out; saving finishes the wash. Coils keep their IDs, the weight before is the slitting weight, the difference is shown only, and a coil is washed once. Coils and weights continue from the Big Slitting flow (CCC-A 3,950 kg).</p>
   </header>
   <div class="path" aria-label="Flow summary"><span>Opens on Ready to wash: tap a coil</span>→<span>Start washing</span>→<span>In washing</span>→<span>Tap the coil: weigh it out</span>→<span>Check and save</span>→<span>Inventory tab</span></div>
 
@@ -209,8 +209,8 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
         <div class="sumbar" role="group" aria-label="Tabs"><span class="on"><b>2</b>Ready to wash</span><span><b>2</b>In washing</span><span><b>5</b>Inventory</span></div>
         <div class="list">
           <div class="th g-par"><span>Coil · from</span><span>T × W mm</span><span>kg</span><span></span></div>
-          <div class="r g-par new"><div><span class="id">CCC-1</span><span class="sub">From CCC · not washed</span></div><span class="nv">2.5 × 620</span><span class="nv w">3,950</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r g-par"><div><span class="id">CCC-2</span><span class="sub">From CCC · not washed</span></div><span class="nv">2.5 × 620</span><span class="nv w">3,940</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-par new"><div><span class="id">CCC-A</span><span class="sub">From CCC · not washed</span></div><span class="nv">2.5 × 620</span><span class="nv w">3,950</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-par"><div><span class="id">CCC-B</span><span class="sub">From CCC · not washed</span></div><span class="nv">2.5 × 620</span><span class="nv w">3,940</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
         </div>
         <p class="info">Tap a coil to start washing it. Each coil is washed once; after washing it goes on to Cold rolling and doesn't appear here again.</p>
       </div>
@@ -220,23 +220,23 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
 
   <!-- 2 -->
   <section class="step">
-    <div class="cap"><div class="num">2</div><div><b>Start washing CCC-1</b><span>One coil. The start time defaults to now and can be set earlier if the coil went in a few minutes ago. Reference and remarks are optional. The weight before is the slitting weight, so nothing is weighed now.</span></div></div>
+    <div class="cap"><div class="num">2</div><div><b>Start washing CCC-A</b><span>One coil. The start time defaults to now and can be set earlier if the coil went in a few minutes ago. Reference and remarks are optional. The weight before is the slitting weight, so nothing is weighed now.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Start washing</h2></div>
       <div class="body">
-        <div class="strip"><div><small>Coil · from CCC</small><span class="id" style="font-size:14px">CCC-1</span></div><div class="meta">2.5 × <b>620 mm</b><br>Before <b>3,950 kg</b></div></div>
+        <div class="strip"><div><small>Coil · from CCC</small><span class="id" style="font-size:14px">CCC-A</span></div><div class="meta">2.5 × <b>620 mm</b><br>Before <b>3,950 kg</b></div></div>
         <div class="field"><span class="lbl">Start time</span><div class="in" style="height:44px;justify-content:space-between">21 Nov 2026, 10:30<svg style="width:18px;height:18px;color:var(--muted)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div></div>
         <div class="field"><span class="lbl">Reference (optional)</span><div class="in" style="height:44px">WSH-2026-031</div></div>
         <div class="field"><span class="lbl">Remarks (optional)</span><div class="in hint" style="height:44px">Add remarks</div></div>
-        <p class="info">CCC-1 will move to In washing until its weight after washing is saved.</p>
+        <p class="info">CCC-A will move to In washing until its weight after washing is saved.</p>
       </div>
-      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>Start washing CCC-1</div><div class="btn out">Back to Ready to wash</div></div>
+      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>Start washing CCC-A</div><div class="btn out">Back to Ready to wash</div></div>
     </div>
   </section>
 
   <!-- 3 -->
   <section class="step">
-    <div class="cap"><div class="num">3</div><div><b>In washing tab: three coils in the tank</b><span>After starting, the screen shows In washing. CCC-1 joins EEE-1 and EEE-2: three coils in the tank at once, each its own wash, oldest first. Tapping a coil opens its weigh screen.</span></div></div>
+    <div class="cap"><div class="num">3</div><div><b>In washing tab: three coils in the tank</b><span>After starting, the screen shows In washing. CCC-A joins EEE-A and EEE-B: three coils in the tank at once, each its own wash, oldest first. Tapping a coil opens its weigh screen.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Acid pickling / washing</h2></div>
       <div class="body">
@@ -244,49 +244,49 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
         <div class="sumbar" role="group" aria-label="Tabs"><span><b>1</b>Ready to wash</span><span class="on"><b>3</b>In washing</span><span><b>5</b>Inventory</span></div>
         <div class="list">
           <div class="th g-par"><span>Coil · in tank since</span><span>T × W mm</span><span>kg</span><span></span></div>
-          <div class="r g-par"><div><span class="id">EEE-1</span><span class="sub"><i class="dot d-wsh"></i>From EEE · in tank since 09:50</span></div><span class="nv">2.8 × 605</span><span class="nv w">4,010</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r g-par"><div><span class="id">EEE-2</span><span class="sub"><i class="dot d-wsh"></i>From EEE · in tank since 10:05</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,995</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
-          <div class="r g-par new"><div><span class="id">CCC-1</span><span class="sub"><i class="dot d-wsh"></i>From CCC · in tank since 10:30</span></div><span class="nv">2.5 × 620</span><span class="nv w">3,950</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-par"><div><span class="id">EEE-A</span><span class="sub"><i class="dot d-wsh"></i>From EEE · in tank since 09:50</span></div><span class="nv">2.8 × 605</span><span class="nv w">4,010</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-par"><div><span class="id">EEE-B</span><span class="sub"><i class="dot d-wsh"></i>From EEE · in tank since 10:05</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,995</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="r g-par new"><div><span class="id">CCC-A</span><span class="sub"><i class="dot d-wsh"></i>From CCC · in tank since 10:30</span></div><span class="nv">2.5 × 620</span><span class="nv w">3,950</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
         </div>
         <p class="info">kg is the weight before washing. Tap a coil when it comes out of the tank.</p>
       </div>
-      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>Washing started for CCC-1.</span></div>
+      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>Washing started for CCC-A.</span></div>
       <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
     </div>
   </section>
 
   <!-- 4 -->
   <section class="step">
-    <div class="cap"><div class="num">4</div><div><b>Weigh CCC-1 when it comes out</b><span>One screen per coil: start time, time in the tank, the weight before, then the out time (fills with now, can be changed) and the weight after. The difference updates as it is typed, shown only. A heavier reading would show an amber warning but never blocks.</span></div></div>
+    <div class="cap"><div class="num">4</div><div><b>Weigh CCC-A when it comes out</b><span>One screen per coil: start time, time in the tank, the weight before, then the out time (fills with now, can be changed) and the weight after. The difference updates as it is typed, shown only. A heavier reading would show an amber warning but never blocks.</span></div></div>
     <div class="ph">
-      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Weigh CCC-1</h2><span class="pill" style="margin-right:6px"><i class="dot d-wsh"></i>In washing</span></div>
+      <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><h2>Weigh CCC-A</h2><span class="pill" style="margin-right:6px"><i class="dot d-wsh"></i>In washing</span></div>
       <div class="body">
-        <div class="strip"><div><small>Coil · from CCC</small><span class="id" style="font-size:14px">CCC-1</span></div><div class="meta">2.5 × <b>620 mm</b><br>Before <b>3,950 kg</b></div></div>
+        <div class="strip"><div><small>Coil · from CCC</small><span class="id" style="font-size:14px">CCC-A</span></div><div class="meta">2.5 × <b>620 mm</b><br>Before <b>3,950 kg</b></div></div>
         <div class="time"><span>Started<br><b>21 Nov, 10:30</b></span><span style="text-align:right">In the tank<br><b>1 h 25 min</b></span></div>
         <div class="field"><span class="lbl">Out time</span><div class="in" style="height:44px;justify-content:space-between">21 Nov 2026, 11:55<svg style="width:18px;height:18px;color:var(--muted)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div></div>
         <div class="field"><span class="lbl">Weight after washing (kg)</span><div class="in ra" style="height:48px;font-size:17px;font-weight:600;color:var(--fg)">3931</div></div>
         <div class="sum"><dl><dt>Before</dt><dd>3,950 kg</dd><dt>After</dt><dd>3,931 kg</dd><dt>Difference</dt><dd>−19 kg (0.48%)</dd></dl></div>
         <p class="info">If the reading is heavier than before: "Heavier than before washing (+{n} kg). Check the scale reading." Saving is still allowed.</p>
       </div>
-      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>Review CCC-1</div></div>
+      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>Review CCC-A</div></div>
     </div>
   </section>
 
   <!-- 5 -->
   <section class="step">
-    <div class="cap"><div class="num">5</div><div><b>Check and save CCC-1</b><span>A saved weight can't be changed, so the operator compares it with the scale. Saving finishes the wash in the same step: there is no separate Finish button. The screen then returns to In washing with the other coils still in the tank.</span></div></div>
+    <div class="cap"><div class="num">5</div><div><b>Check and save CCC-A</b><span>A saved weight can't be changed, so the operator compares it with the scale. Saving finishes the wash in the same step: there is no separate Finish button. The screen then returns to In washing with the other coils still in the tank.</span></div></div>
     <div class="ph">
       <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><h2>Check before saving</h2></div>
       <div class="body">
         <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg><span>Saved weights and times can't be edited. Compare the weight with the scale.</span></div>
-        <div class="strip"><div><small>Coil · from CCC</small><span class="id" style="font-size:14px">CCC-1</span></div><div class="meta">2.5 × <b>620 mm</b><br>Before <b>3,950 kg</b></div></div>
+        <div class="strip"><div><small>Coil · from CCC</small><span class="id" style="font-size:14px">CCC-A</span></div><div class="meta">2.5 × <b>620 mm</b><br>Before <b>3,950 kg</b></div></div>
         <div class="list">
           <div class="th g-sum"><span>Coil · out</span><span>Before</span><span>After</span><span>Diff</span></div>
-          <div class="r g-sum"><div><span class="id">CCC-1</span><span class="sub">11:55 · 1 h 25 min</span></div><span class="nv">3,950</span><span class="nv w">3,931</span><span class="diff">−19</span></div>
+          <div class="r g-sum"><div><span class="id">CCC-A</span><span class="sub">11:55 · 1 h 25 min</span></div><span class="nv">3,950</span><span class="nv w">3,931</span><span class="diff">−19</span></div>
         </div>
         <div class="sum"><dl><dt>Reference</dt><dd>WSH-2026-031</dd><dt>After saving</dt><dd>Washed · ready for Cold rolling</dd></dl></div>
       </div>
-      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Save CCC-1</div><div class="btn out">Back to edit</div></div>
+      <div class="foot"><div class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg>Save CCC-A</div><div class="btn out">Back to edit</div></div>
     </div>
   </section>
 
@@ -300,16 +300,16 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
         <div class="sumbar" role="group" aria-label="Tabs"><span><b>1</b>Ready to wash</span><span><b>2</b>In washing</span><span class="on"><b>6</b>Inventory</span></div>
         <div class="list">
           <div class="th g-kid"><span>Coil · washed</span><span>T × W mm</span><span>kg after</span></div>
-          <div class="r g-kid new"><div><span class="id">CCC-1</span><span class="sub"><i class="dot d-a"></i>Washed 21 Nov · −19 kg</span></div><span class="nv">2.5 × 620</span><span class="nv w">3,931</span></div>
-          <div class="r g-kid"><div><span class="id">BBB-1</span><span class="sub"><i class="dot d-a"></i>Washed 20 Nov · −20 kg</span></div><span class="nv">2.5 × 600</span><span class="nv w">3,955</span></div>
-          <div class="r g-kid"><div><span class="id">BBB-2</span><span class="sub"><i class="dot d-a"></i>Washed 20 Nov · −22 kg</span></div><span class="nv">2.5 × 600</span><span class="nv w">3,946</span></div>
-          <div class="r g-kid"><div><span class="id">DDD-1</span><span class="sub"><i class="dot d-a"></i>Washed 19 Nov · −18 kg</span></div><span class="nv">2.8 × 605</span><span class="nv w">4,012</span></div>
-          <div class="r g-kid"><div><span class="id">DDD-2</span><span class="sub"><i class="dot d-a"></i>Washed 19 Nov · −17 kg</span></div><span class="nv">2.8 × 600</span><span class="nv w">4,008</span></div>
-          <div class="r g-kid"><div><span class="id">AAA-1</span><span class="sub"><i class="dot d-a"></i>Washed 19 Nov · −21 kg</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,974</span></div>
+          <div class="r g-kid new"><div><span class="id">CCC-A</span><span class="sub"><i class="dot d-a"></i>Washed 21 Nov · −19 kg</span></div><span class="nv">2.5 × 620</span><span class="nv w">3,931</span></div>
+          <div class="r g-kid"><div><span class="id">BBB-A</span><span class="sub"><i class="dot d-a"></i>Washed 20 Nov · −20 kg</span></div><span class="nv">2.5 × 600</span><span class="nv w">3,955</span></div>
+          <div class="r g-kid"><div><span class="id">BBB-B</span><span class="sub"><i class="dot d-a"></i>Washed 20 Nov · −22 kg</span></div><span class="nv">2.5 × 600</span><span class="nv w">3,946</span></div>
+          <div class="r g-kid"><div><span class="id">DDD-A</span><span class="sub"><i class="dot d-a"></i>Washed 19 Nov · −18 kg</span></div><span class="nv">2.8 × 605</span><span class="nv w">4,012</span></div>
+          <div class="r g-kid"><div><span class="id">DDD-B</span><span class="sub"><i class="dot d-a"></i>Washed 19 Nov · −17 kg</span></div><span class="nv">2.8 × 600</span><span class="nv w">4,008</span></div>
+          <div class="r g-kid"><div><span class="id">AAA-A</span><span class="sub"><i class="dot d-a"></i>Washed 19 Nov · −21 kg</span></div><span class="nv">2.8 × 605</span><span class="nv w">3,974</span></div>
         </div>
         <p class="info"><strong class="stat" style="display:inline">6 coils · 23,826 kg</strong> waiting for Cold rolling.</p>
       </div>
-      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>CCC-1 washed. Ready for Cold rolling.</span></div>
+      <div class="toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5L20 7"/></svg><span>CCC-A washed. Ready for Cold rolling.</span></div>
       <nav class="tabs"><span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="13" y="3" width="8" height="6" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="15" width="8" height="6" rx="1"/></svg>Home</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.3"/></svg>Settings</span></nav>
     </div>
   </section>
@@ -319,7 +319,7 @@ body{margin:0;background:var(--bg);color:var(--body);font-family:var(--font);fon
   <section class="panel decide" aria-labelledby="dTitle">
     <h2 id="dTitle">Product-owner answers</h2>
     <ol>
-      <li><strong>Coils keep their IDs</strong> (CCC-1 stays CCC-1).</li>
+      <li><strong>Coils keep their IDs</strong> (CCC-A stays CCC-A).</li>
       <li><strong>Weight before washing is the slitting weight.</strong></li>
       <li><strong>Start and out times</strong> are recorded, so the time in the tank is shown.</li>
       <li><strong>Two steps:</strong> start washing, then weigh the coil after washing. Saving the weight finishes the wash.</li>

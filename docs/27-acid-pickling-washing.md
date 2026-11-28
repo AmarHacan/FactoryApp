@@ -90,8 +90,8 @@ Opens on Ready to wash → tap a coil → Start washing {coil} → back on In wa
 | Coil already washed | "Coil {code} has already been washed" |
 | Heavier after washing (warning, allowed) | "Heavier than before washing (+{n} kg). Check the scale reading." |
 | Network | "Couldn't save. Check your connection and try again." |
-| Started | Toast: "Washing started for CCC-1." |
-| Saved | Toast: "CCC-1 washed. Ready for Cold rolling." |
+| Started | Toast: "Washing started for CCC-A." |
+| Saved | Toast: "CCC-A washed. Ready for Cold rolling." |
 
 ## 5. Data
 

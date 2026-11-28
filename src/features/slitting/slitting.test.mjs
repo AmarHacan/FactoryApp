@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  computeBalance, firstSlittingProblem, formatMilli, storedToMilli, suggestChildCode, toMilli, validateLines,
+  computeBalance, firstSlittingProblem, formatMilli, idLetters, lettersToNumber, storedToMilli, suggestChildCode, toMilli, validateLines,
 } from './slitting-math.ts';
 
 const parent = { coilCode: 'CCC', widthMm: '1250.000', originalWeightKg: '7980.000' };
@@ -26,14 +26,21 @@ describe('decimal handling', () => {
 });
 
 describe('suggested IDs (FR-SLT-012, FR-SLT-013)', () => {
-  it('starts at 1 and continues after saved records', () => {
-    assert.equal(suggestChildCode('CCC', 'coil', []), 'CCC-1');
-    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-1', 'ccc-2', 'CCC-W1']), 'CCC-3');
-    assert.equal(suggestChildCode('CCC', 'waste', ['CCC-1', 'CCC-W1']), 'CCC-W2');
+  it('starts at A and continues after saved records (DEC-043)', () => {
+    assert.equal(suggestChildCode('CCC', 'coil', []), 'CCC-A');
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-A', 'ccc-b', 'CCC-W1']), 'CCC-C');
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-Z']), 'CCC-AA');
+    assert.equal(suggestChildCode('CCC', 'waste', ['CCC-A', 'CCC-W1']), 'CCC-W2');
+    assert.equal(suggestChildCode('CCC', 'waste', ['CCC-W']), 'CCC-W1');
   });
-  it('ignores IDs from other parents and escapes regex characters in the parent ID', () => {
-    assert.equal(suggestChildCode('CCC', 'coil', ['CCCX-5', 'AAA-9']), 'CCC-1');
-    assert.equal(suggestChildCode('A.B', 'coil', ['AXB-4', 'A.B-2']), 'A.B-3');
+  it('ignores old numeric IDs, other parents, and escapes regex characters in the parent ID', () => {
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCC-1', 'CCC-2']), 'CCC-A');
+    assert.equal(suggestChildCode('CCC', 'coil', ['CCCX-E', 'AAA-I', 'CCC-A1']), 'CCC-A');
+    assert.equal(suggestChildCode('A.B', 'coil', ['AXB-D', 'A.B-B']), 'A.B-C');
+  });
+  it('counts letters like spreadsheet columns', () => {
+    assert.deepEqual([1, 26, 27, 52, 53, 702, 703].map(idLetters), ['A', 'Z', 'AA', 'AZ', 'BA', 'ZZ', 'AAA']);
+    assert.deepEqual(['A', 'z', 'AA', 'ZZ', 'AAA'].map(lettersToNumber), [1, 26, 27, 702, 703]);
   });
 });
 
