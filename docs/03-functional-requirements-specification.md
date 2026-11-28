@@ -1,6 +1,6 @@
 # FactoryApp Functional Requirements Specification (FRD)
 
-**Index rule (2026-11-28, owner-approved):** for production stages with a stage doc (25–29), the full requirement text lives only in that doc; this file lists each ID with a one-line summary and a link. Edit the stage doc, never this summary alone. **Exception:** IDs that no stage doc defines (for example FR-REC-001–012 and the Big Slitting base rules FR-SLT-001–008) keep their full text here.  
+**Index rule (2026-11-28, owner-approved):** for production stages with a stage doc (25–29 and 35), the full requirement text lives only in that doc; this file lists each ID with a one-line summary and a link. Edit the stage doc, never this summary alone. **Exception:** IDs that no stage doc defines (for example FR-REC-001–012 and the Big Slitting base rules FR-SLT-001–008) keep their full text here.  
 **Version:** 0.2 — coil-to-pipe workflow baseline added  
 **Status:** Existing baseline requirements remain subject to review; coil-to-pipe workflow and field requirements in this revision are approved as the product-owner baseline. Unresolved operating rules remain open.  
 **Requirement statuses:** See decision log and feature traceability; approval of requirements does not mean implementation exists.
@@ -242,6 +242,52 @@ Canonical detail: [29-small-slitting.md](29-small-slitting.md) (DEC-041, PROP-01
 | [FR-SSL-021](29-small-slitting.md) | Width filter on Inventory (26 Nov), shown as a dropdown ("14 15 options as a dropdown?") |
 | [FR-SSL-022](29-small-slitting.md) | Inventory grouped by width (26 Nov) |
 | [FR-SSL-023](29-small-slitting.md) | Sort on Inventory (26 Nov: "option to sort by width and then by thickness") |
+
+## Pipe making (docs/35)
+
+Full text: `docs/35-pipe-making.md`. Migration PROP-014.
+
+| ID | Summary | Full text |
+|---|---|---|
+| FR-PIP-001 | Admin / DGM view: tabs Ready strips, On machine, Inventory. | [docs/35](35-pipe-making.md) |
+| FR-PIP-002 | Ready strips: available Small slitting strips the machine can take. | [docs/35](35-pipe-making.md) |
+| FR-PIP-003 | Load strip screen: strip, machine and mold locked. | [docs/35](35-pipe-making.md) |
+| FR-PIP-004 | Load strip starts the process or adds a strip to it. | [docs/35](35-pipe-making.md) |
+| FR-PIP-004a | Load button on each ready strip, with Undo until the next bundle. | [docs/35](35-pipe-making.md) |
+| FR-PIP-005 | One running process per machine for the whole day. | [docs/35](35-pipe-making.md) |
+| FR-PIP-006 | On machine tab lists running processes. | [docs/35](35-pipe-making.md) |
+| FR-PIP-007 | Add bundle (pipes, weight) saves to pipe inventory at once. | [docs/35](35-pipe-making.md) |
+| FR-PIP-008 | Cancel process only while no bundle is saved. | [docs/35](35-pipe-making.md) |
+| FR-PIP-009 | End & complete at end of day. | [docs/35](35-pipe-making.md) |
+| FR-PIP-010 | A process past midnight stays running, shown in amber. | [docs/35](35-pipe-making.md) |
+| FR-PIP-011 | Optional rejected pipes with a reason. | [docs/35](35-pipe-making.md) |
+| FR-PIP-012 | Waste weight: required, kg ≥ 0. | [docs/35](35-pipe-making.md) |
+| FR-PIP-013 | Check before completing. | [docs/35](35-pipe-making.md) |
+| FR-PIP-014 | Bundle ID DDMMYY-n (Asia/Karachi date, counted across all machines). | [docs/35](35-pipe-making.md) |
+| FR-PIP-015 | Completing in one transaction. | [docs/35](35-pipe-making.md) |
+| FR-PIP-016 | Inventory tab: pipe bundles, newest first. | [docs/35](35-pipe-making.md) |
+| FR-PIP-016a | Bundle corrections by DGM and admin, with a reason. | [docs/35](35-pipe-making.md) |
+| FR-PIP-016b | Bundle history kept and shown. | [docs/35](35-pipe-making.md) |
+| FR-PIP-016c | Operator landing: My machines cards. | [docs/35](35-pipe-making.md) |
+| FR-PIP-017 | Discard confirmation on close. | [docs/35](35-pipe-making.md) |
+| FR-PIP-018 | Actions record the signed-in user; any operator of the machine can act. | [docs/35](35-pipe-making.md) |
+| FR-PIP-019 | Operator machine screen. | [docs/35](35-pipe-making.md) |
+| FR-PIP-020 | Permissions: admin, DGM, Machine Operator. | [docs/35](35-pipe-making.md) |
+| FR-PIP-021 | Settings → Machines list. | [docs/35](35-pipe-making.md) |
+| FR-PIP-022 | Machine form (admin). | [docs/35](35-pipe-making.md) |
+| FR-PIP-023 | Operators of a machine (DGM, admin). | [docs/35](35-pipe-making.md) |
+| FR-PIP-024 | Operator with no machine. | [docs/35](35-pipe-making.md) |
+| FR-PIP-025 | Mold attached to a machine (DGM, admin). | [docs/35](35-pipe-making.md) |
+| FR-PIP-026 | Gauge on the machine (DGM, admin). | [docs/35](35-pipe-making.md) |
+| FR-PIP-027 | Weight left in the process: loaded − in bundles. | [docs/35](35-pipe-making.md) |
+| FR-PIP-028 | Bundles use up strips in load order. | [docs/35](35-pipe-making.md) |
+| FR-PIP-029 | Weight left at completion stays loaded on the machine. | [docs/35](35-pipe-making.md) |
+| FR-PIP-030 | Settings → Molds list. | [docs/35](35-pipe-making.md) |
+| FR-PIP-031 | Mold form (admin). | [docs/35](35-pipe-making.md) |
+| FR-PIP-032 | Each process copies the mold and gauge values at start. | [docs/35](35-pipe-making.md) |
+| FR-PIP-033 | Settings → Gauges list. | [docs/35](35-pipe-making.md) |
+| FR-PIP-034 | Gauge form (admin): mold, limits, optional standard weight and tolerance. | [docs/35](35-pipe-making.md) |
+| FR-PIP-040 | Changes to machines, molds and assignments are logged. | [docs/35](35-pipe-making.md) |
 
 ## 7. Batch genealogy
 

@@ -31,7 +31,7 @@ Each fact is written once, in its home. Other files link to it; they never copy 
 | Fact | Home | Never also in |
 |---|---|---|
 | Requirement text, before the stage ships | Design FRD `User Flow Design/23-11-2026-V2/<process>-frd.md` (decisions and owner answers in its decisions table) | data.md (merged into the FRD), the page's decisions panel (links to the FRD), v2-changes (developer deltas only) |
-| Requirement text, after the stage ships | Stage doc `docs/25`–`29` | `docs/03` (index: ID + one-line summary + link); the design FRD (marked "Shipped") |
+| Requirement text, after the stage ships | Stage doc `docs/25`–`29` and `docs/35` | `docs/03` (index: ID + one-line summary + link); the design FRD (marked "Shipped") |
 | Requirements with no stage doc (auth, inventory, QC …) | `docs/03` | — |
 | Decisions and owner wording | `docs/16` (Source column) | The frozen register `archive/21-…`, WorkLog logs (link the DEC ID) |
 | Task status, next task, PR link, check results, OTA state | `WorkLog/global-task.xml` (outside the repo) | `docs/17`, PR bodies and feedback logs (they link to the task) |
@@ -49,8 +49,8 @@ Superseded documents move to `docs/archive/` with a banner and are never a requi
 | `00-documentation-governance.md` | Rules, authority and change process | Governance changes |
 | `01-project-overview.md` | Product scope, users and constraints | Scope/vision changes |
 | `02-product-requirements-document.md` | Product goals, outcomes, boundaries and success measures (PRD) | Product-level change |
-| `03-functional-requirements-specification.md` | Stable requirement IDs: full text for non-stage areas, an index for stages 25–29 (FRD) | New ID or non-stage change |
-| `25`–`29` stage docs | Full requirement text, screens, messages and acceptance for each shipped production stage | Stage change |
+| `03-functional-requirements-specification.md` | Stable requirement IDs: full text for non-stage areas, an index for stages 25–29 and 35 (FRD) | New ID or non-stage change |
+| `25`–`29`, `35` stage docs | Full requirement text, screens, messages and acceptance for each shipped production stage | Stage change |
 | `30-system-architecture.md` | Runtime architecture and technology choices | Architecture change |
 | `04-database-design.md` and `23-parent-child-coil-ledger.md` | Domain inventory; authoritative coil ledger schema | Data model change |
 | `05-inventory-and-stock-ledger.md` | Stock rules and posting contracts | Inventory behavior change |

@@ -8,7 +8,7 @@ Build an Android-first mobile ERP for a steel/pipe manufacturing operation. iOS 
 - Read `docs/00-documentation-governance.md`, `docs/01-project-overview.md`, the PRD, FRD and all relevant domain documents before implementation.
 - PRD: `docs/02-product-requirements-document.md`.
 - **One home per fact:** `docs/00-documentation-governance.md` §2a says where each fact lives. Write it there once and link elsewhere; never copy requirement rows, status or check output.
-- FRD: `docs/03-functional-requirements-specification.md`. Use stable requirement IDs. For stages 25–29 it is an index; the full text is in the stage doc.
+- FRD: `docs/03-functional-requirements-specification.md`. Use stable requirement IDs. For stages 25–29 and 35 it is an index; the full text is in the stage doc.
 - Decision history and owner wording: `docs/16-decision-log.md` (`docs/archive/21-…` is frozen).
 - Requirement → code → test mapping: `docs/17-feature-status-and-traceability.md`. Task status lives only in `WorkLog/global-task.xml`.
 - Read only what the task needs: grep large docs for the IDs you touch instead of reading them whole; never read `docs/archive/`.
