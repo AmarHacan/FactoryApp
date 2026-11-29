@@ -132,7 +132,8 @@ jobs:
         if: ${{ inputs.apply }}
         # Uses the function's own Supabase secrets (SUPABASE_SERVICE_ROLE_KEY is provided by Supabase); no key is
         # passed from here.
-        run: supabase functions deploy admin-users --project-ref "$SUPABASE_PROJECT_REF"
+        # --yes: like db push, the CLI now asks to confirm and CI cannot answer (run 46273796289 stopped here).
+        run: supabase functions deploy admin-users --project-ref "$SUPABASE_PROJECT_REF" --yes
 
       - name: Summarize deployment mode
         shell: bash
