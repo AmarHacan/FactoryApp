@@ -14,11 +14,15 @@ import { supabase } from '@/src/lib/supabase';
 
 /**
  * Pipe making setup rows (FR-USR-017 c): each shows with that process's list view (owner 28 Nov, Pipe making decisions
- * 63–64). The screens come with the Pipe making app work.
+ * 63–64). Molds opens its screens (docs/36); the others come with their own tasks.
  */
-const SETUP_ROWS: { title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler' | 'account-group-outline'; key: AccessKey }[] = [
+const SETUP_ROWS: {
+  title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler' | 'account-group-outline'; key: AccessKey;
+  /** The screen it opens; rows without one aren't built yet. */
+  route?: '/molds';
+}[] = [
   { title: 'Machines', subtitle: 'Add, edit, set mold & gauge', icon: 'cog-outline', key: 'machines.list' },
-  { title: 'Molds', subtitle: 'Add, edit', icon: 'shape-outline', key: 'molds.list' },
+  { title: 'Molds', subtitle: 'Add, edit', icon: 'shape-outline', key: 'molds.list', route: '/molds' },
   { title: 'Gauges', subtitle: 'Add, edit', icon: 'ruler', key: 'gauges.list' },
   { title: 'Manage operators', subtitle: 'Who works on which machine', icon: 'account-group-outline', key: 'operators.list' },
 ];
@@ -71,7 +75,7 @@ export default function SettingsScreen() {
           <AdminGroup title="Pipe making">
             {setup.map((row, index) => (
               <AdminRow key={row.title} icon={row.icon} title={row.title} subtitle={row.subtitle} last={index === setup.length - 1}
-                onPress={() => setToast(`${row.title} isn't in the app yet.`)} />
+                onPress={() => (row.route ? router.push(row.route) : setToast(`${row.title} isn't in the app yet.`))} />
             ))}
           </AdminGroup>
         ) : null}

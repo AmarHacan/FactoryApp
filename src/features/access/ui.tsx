@@ -10,16 +10,20 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /** Tap-to-open row: icon or initials, name, one grey line, then an arrow or a lock. */
-export function AdminRow({ title, subtitle, icon, initials, locked, right, last, status, onPress }: {
+export function AdminRow({ title, subtitle, icon, initials, locked, right, last, status, tag, highlight, onPress }: {
   title: string; subtitle?: string; icon?: IconName; initials?: string; locked?: boolean; right?: string; last?: boolean;
   /** Users list (FR-USR-002): green dot active, grey dot disabled. */
   status?: 'active' | 'disabled';
+  /** Settings lists (Molds, FR-PIP-030): a tag after the title, green when on, grey when off. */
+  tag?: { label: string; on: boolean };
+  /** Just added (FR-SET-004). */
+  highlight?: boolean;
   onPress?: () => void;
 }) {
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={[title, subtitle, status, locked ? 'locked' : null].filter(Boolean).join(', ')}
-      style={({ pressed }) => [s.row, !last && s.rowLine, pressed && onPress ? s.pressed : null]}>
+      accessibilityLabel={[title, tag?.label, subtitle, status, locked ? 'locked' : null].filter(Boolean).join(', ')}
+      style={({ pressed }) => [s.row, !last && s.rowLine, highlight ? s.highlight : null, pressed && onPress ? s.pressed : null]}>
       {initials !== undefined
         ? (
           <View style={[s.avatar, status === 'disabled' ? s.avatarOff : null]}>
@@ -29,7 +33,10 @@ export function AdminRow({ title, subtitle, icon, initials, locked, right, last,
         )
         : icon ? <MaterialCommunityIcons name={icon} size={22} color={c.primary} style={s.icon} /> : null}
       <View style={s.main}>
-        <Text style={[s.title, status === 'disabled' ? s.titleOff : null]} numberOfLines={1}>{title}</Text>
+        <View style={s.titleLine}>
+          <Text style={[s.title, s.titleText, status === 'disabled' || tag?.on === false ? s.titleOff : null]} numberOfLines={1}>{title}</Text>
+          {tag ? <Text style={[s.tag, tag.on ? s.tagOn : s.tagOff]}>{tag.label}</Text> : null}
+        </View>
         {subtitle ? <Text style={s.subtitle} numberOfLines={2}>{subtitle}</Text> : null}
       </View>
       {right ? <Text style={s.right}>{right}</Text> : null}
@@ -89,6 +96,12 @@ const s = StyleSheet.create({
   row: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10 },
   rowLine: { borderBottomColor: c.soft, borderBottomWidth: 1 },
   pressed: { backgroundColor: c.newBg },
+  highlight: { backgroundColor: c.newBg },
+  titleLine: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  titleText: { flexShrink: 1 },
+  tag: { borderRadius: 6, fontSize: 11, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 1 },
+  tagOn: { backgroundColor: '#DDF0E5', color: c.ok },
+  tagOff: { backgroundColor: c.soft, color: c.muted },
   icon: { width: 26 },
   avatar: { alignItems: 'center', backgroundColor: c.tonal, borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
   avatarText: { color: c.onTonal, fontSize: 13, fontWeight: '700' },

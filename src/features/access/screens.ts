@@ -21,6 +21,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'role-edit': { kind: 'admin' },
   users: { kind: 'admin' },
   'user-edit': { kind: 'admin' },
+  molds: { kind: 'process', process: 'molds' },
+  'mold-edit': { kind: 'process', process: 'molds' },
   receiving: { kind: 'process', process: 'receiving' },
   'receive-coil': { kind: 'op', op: 'receiving.receive_coil' },
   'big-slitting': { kind: 'process', process: 'big_slitting' },
