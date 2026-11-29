@@ -60,6 +60,37 @@ jobs:
       - name: Run database tests
         run: supabase test db
 
+      - name: Test the first-admin step on the local database
+        # USR-003: the same script the deploy job runs with --remote. A back-filled user with extra access gets Admin
+        # alone; a re-run changes nothing; a missing login or a malformed email fails.
+        shell: bash
+        run: |
+          supabase db query --yes "insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data)
+            values ('fa000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'first.admin@example.test', '', now(), '{}');
+            insert into public.app_users(user_id, first_name, last_name, username)
+            values ('fa000000-0000-4000-8000-000000000001', 'First', 'Admin', 'first_admin');
+            insert into public.app_user_access(user_id, access_key) values ('fa000000-0000-4000-8000-000000000001', 'washing.ready')"
+          export FIRST_ADMIN_EMAIL='First.Admin@example.test'
+          bash supabase/scripts/first-admin.sh check
+          bash supabase/scripts/first-admin.sh assign
+          bash supabase/scripts/first-admin.sh assign
+          supabase db query --read-only "do \$\$ declare v uuid := 'fa000000-0000-4000-8000-000000000001'; begin
+            if (select array_agg(r.name) from public.app_user_roles ur join public.app_roles r on r.id = ur.role_id where ur.user_id = v)
+                 is distinct from array['Admin']
+               or exists(select 1 from public.app_user_access where user_id = v)
+               or (select count(*) from public.app_access_log where entity_id = v and action = 'first_admin') <> 1 then
+              raise exception 'first-admin.sh did not give Admin alone exactly once';
+            end if; end \$\$"
+          if FIRST_ADMIN_EMAIL='nobody@example.test' bash supabase/scripts/first-admin.sh check; then
+            echo "check passed for a login that does not exist"; exit 1
+          fi
+          if FIRST_ADMIN_EMAIL='nobody@example.test' bash supabase/scripts/first-admin.sh assign; then
+            echo "assign passed for a login that does not exist"; exit 1
+          fi
+          if FIRST_ADMIN_EMAIL="x'; drop table public.app_users; --@example.test" bash supabase/scripts/first-admin.sh check; then
+            echo "a malformed email was accepted"; exit 1
+          fi
+
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
@@ -122,11 +153,27 @@ jobs:
       - name: Preview remote migrations
         run: supabase db push --remote --dry-run
 
+      - name: Check the first admin's login exists (read-only)
+        if: ${{ inputs.apply }}
+        # USR-003: the owner's named first admin. The sign-in email is the GitHub secret FIRST_ADMIN_EMAIL, never in
+        # the repo, and masked in this log. A missing secret or login stops the run here, before any migration.
+        env:
+          FIRST_ADMIN_EMAIL: ${{ secrets.FIRST_ADMIN_EMAIL }}
+        run: bash supabase/scripts/first-admin.sh check --remote
+
       - name: Apply migrations
         if: ${{ inputs.apply }}
         # --yes: the CLI's interactive confirmation can't be answered in CI. The workflow's `apply`
         # input is the explicit confirmation, and the dry run above lists exactly what is applied.
         run: supabase db push --remote --yes
+
+      - name: Give the first admin the Admin role
+        if: ${{ inputs.apply }}
+        # One statement: all or nothing. Nothing changes when that login already has Admin, so a re-run is safe; it
+        # still gives Admin when someone else is already an admin (e.g. from pipe_admins).
+        env:
+          FIRST_ADMIN_EMAIL: ${{ secrets.FIRST_ADMIN_EMAIL }}
+        run: bash supabase/scripts/first-admin.sh assign --remote
 
       - name: Deploy Edge Functions
         if: ${{ inputs.apply }}

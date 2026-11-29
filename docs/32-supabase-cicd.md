@@ -38,7 +38,13 @@ Repository configuration used by the deploy job: secrets `SUPABASE_ACCESS_TOKEN`
 
 - `supabase/functions/admin-users` (create user with roles and extra access, reset password, disable / enable) is type-checked with `deno check` in the validation job. The deploy job deploys it with `supabase functions deploy admin-users` only when **apply** is on, after the migrations.
 - The function reads `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from the secrets Supabase gives every function. Nothing is added to GitHub, and the app never holds the service-role key. It runs the database checks as the signed-in caller; the service role is used only for `auth.admin`.
-- Migration order: `20261129120000_app_users` (tables and functions), `20261129125000_access_catalog` (generated catalog), `20261129130000_app_users_switch` (back-fill of existing accounts, checks added to every save function). They apply together in one run.
+- Migration order: `20261129120000_app_users` (tables and functions), `20261129125000_access_catalog` (generated catalog), `20261129130000_app_users_switch` (back-fill of existing accounts, checks added to every save function), `20261129190000_users_audit_fixes` (USR-007). They apply together in one run.
+- **First admin (USR-003).** The owner's named login gets the Admin role in the same run, through `supabase/scripts/first-admin.sh`:
+  - Its sign-in email is the GitHub secret `FIRST_ADMIN_EMAIL` (repository or `development` environment). It is never in the repo, and GitHub masks it in the log. Set it before the apply run.
+  - **Before** `db push`: `first-admin.sh check --remote` (read-only). It stops the run, before any migration, if the secret is missing, isn't an email, or no login has that email.
+  - **After** `db push`: `first-admin.sh assign --remote`, one statement. It removes that login's back-filled extra access and gives it the Admin role alone, then logs `first_admin` in `app_access_log`. It changes nothing when the login already has Admin, so a re-run is safe. It still gives Admin when someone else is already an admin (for example from `pipe_admins`).
+  - The validation job runs the same script against the local database on every pull request: give Admin, re-run, a missing login and a malformed email.
+  - Both steps use `supabase db query --remote`. If the scoped access token above isn't allowed to run SQL, the check fails before any migration and nothing changes. The token would then need database query access.
 - The app can ship before the migrations: while `my_access` is missing it keeps full work access with no admin screens.
 - Changing the access catalog: edit `src/features/access/catalog.ts`, run `npm run access:sql` (writes a new migration and the snapshot), commit both. `npm test` fails until the snapshot matches.
 
