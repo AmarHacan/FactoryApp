@@ -5,6 +5,7 @@ import { FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Modal, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFinishReceiving, useReceivingHistory, useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
+import { receivingAvailable } from '@/src/features/home/process-counts';
 import type { ReceivingRegisterEntry } from '@/src/features/receiving/models/receiving-draft';
 import { receivingColors as c, receivingStatusDisplay } from '@/src/features/receiving/receiving-colors';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
@@ -66,7 +67,7 @@ function ReceivingScreen() {
 
   const entries = useMemo(() => register.data ?? [], [register.data]);
   // Counts are register totals and don't change with the search text (FR-REC-017).
-  const availableCount = useMemo(() => entries.filter((entry) => entry.status === 'available').length, [entries]);
+  const availableCount = useMemo(() => receivingAvailable(entries).length, [entries]);
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
     return entries.filter((entry) => (tab === 'history' || entry.status === 'available') && (!term || entry.coilId.toLowerCase().includes(term)));

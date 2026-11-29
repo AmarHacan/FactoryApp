@@ -1,0 +1,138 @@
+/**
+ * Tab counts and today's output for each process, shared by the process screens and Home so the two can't differ
+ * (FR-APP-003, FR-APP-004, FR-APP-011). Pure functions over the data the process screens already load.
+ */
+import type { ReceivingRegisterEntry } from '../receiving/models/receiving-draft.ts';
+import type { RollCandidate, RollingRun } from '../rolling/models.ts';
+import type { BigSlittingOperation, ParentCoil } from '../slitting/models.ts';
+import { formatMilli, storedToMilli } from '../slitting/slitting-math.ts';
+import type { SmallCandidate, SmallOperation, SmallOutput } from '../small-slitting/models.ts';
+import type { WashCandidate, WashingRun, WashingRunCoil } from '../washing/models.ts';
+
+export { formatMilli };
+
+/** The phone's calendar day: its local date (yyyy-mm-dd) and the UTC instants that bound it (FR-APP-004). */
+export interface Day { date: string; startMs: number; endMs: number }
+
+export function localDay(now: Date): Day {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const date = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+  return { date, startMs: start.getTime(), endMs: end.getTime() };
+}
+
+const within = (iso: string | null | undefined, day: Day) => {
+  if (!iso) return false;
+  const at = Date.parse(iso);
+  return at >= day.startMs && at < day.endMs;
+};
+
+/** Output saved today: a count and its weight in milli-kg. */
+export interface Today { count: number; kgMilli: number }
+const total = <T>(items: T[], kg: (item: T) => string | null): Today =>
+  ({ count: items.length, kgMilli: items.reduce((sum, item) => sum + storedToMilli(kg(item) ?? '0'), 0) });
+
+// 1 Raw coil receiving -----------------------------------------------------------------------------------------------
+/** Available tab: parent coils that are available (FR-REC-017). */
+export const receivingAvailable = (entries: readonly ReceivingRegisterEntry[]) => entries.filter((entry) => entry.status === 'available');
+/** Coils received today, by entry date (FR-APP-004). */
+export const receivingToday = (entries: readonly ReceivingRegisterEntry[], day: Day): Today =>
+  total(entries.filter((entry) => entry.entryDate === day.date), (entry) => entry.weightKg);
+
+// 2 Big slitting -------------------------------------------------------------------------------------------------------
+/** Available coils tab: not-finished operations (legacy) and parent coils ready to slit. */
+export function bigSlittingAvailable(operations: readonly BigSlittingOperation[], readyParents: readonly ParentCoil[]) {
+  return { inProgress: operations.filter((operation) => operation.status === 'in_progress'), ready: [...readyParents] };
+}
+/** Child coils saved today (waste not counted). */
+export const bigSlittingToday = (operations: readonly BigSlittingOperation[], day: Day): Today =>
+  total(operations.flatMap((operation) => operation.children)
+    .filter((child) => child.childType === 'coil' && within(child.createdAt, day)), (child) => child.weightKg);
+
+// 3 Washing ------------------------------------------------------------------------------------------------------------
+export interface WashItem { run: WashingRun; coil: WashingRunCoil }
+/** Ready to wash, In washing (oldest first) and Inventory (washed, not yet rolled; latest wash per coil, newest first). */
+export function washingTabs(runs: readonly WashingRun[], candidates: readonly WashCandidate[]) {
+  const inTank: WashItem[] = runs.filter((run) => run.status === 'in_washing')
+    .flatMap((run) => run.coils.filter((coil) => coil.outAt === null).map((coil) => ({ run, coil })))
+    .sort((a, b) => a.run.startedAt.localeCompare(b.run.startedAt));
+  const latest = new Map<string, WashItem>();
+  for (const run of runs) {
+    for (const coil of run.coils) {
+      if (coil.outAt === null || coil.childStatus !== 'available' || coil.rolled) continue;
+      const seen = latest.get(coil.childId);
+      if (!seen || (seen.coil.outAt ?? '') < coil.outAt) latest.set(coil.childId, { run, coil });
+    }
+  }
+  const washed = [...latest.values()].sort((a, b) => (b.coil.outAt ?? '').localeCompare(a.coil.outAt ?? ''));
+  return { ready: [...candidates], inTank, washed };
+}
+/** Coils weighed out today, with their washed weight. */
+export const washingToday = (runs: readonly WashingRun[], day: Day): Today =>
+  total(runs.flatMap((run) => run.coils).filter((coil) => coil.weightAfterKg !== null && within(coil.weighedAt, day)),
+    (coil) => coil.weightAfterKg);
+
+// 4 Cold rolling -------------------------------------------------------------------------------------------------------
+/** Ready to roll, In rolling (oldest first) and Inventory (rolled, not yet small slit; newest first). */
+export function rollingTabs(runs: readonly RollingRun[], candidates: readonly RollCandidate[]) {
+  return {
+    ready: [...candidates],
+    onMill: runs.filter((run) => run.status === 'rolling').sort((a, b) => a.startedAt.localeCompare(b.startedAt)),
+    rolled: runs.filter((run) => run.status === 'finished' && run.childStatus === 'available')
+      .sort((a, b) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? '')),
+  };
+}
+/** Coils finished today, with their (washed) weight. */
+export const rollingToday = (runs: readonly RollingRun[], day: Day): Today =>
+  total(runs.filter((run) => run.status === 'finished' && within(run.finishedAt, day)), (run) => run.weightKg);
+
+// 5 Small slitting -----------------------------------------------------------------------------------------------------
+export interface StripStock { operation: SmallOperation; strip: SmallOutput }
+/** Available coils tab is the candidate list; Inventory = strips still available. */
+export const smallSlittingStock = (operations: readonly SmallOperation[]): StripStock[] =>
+  operations.flatMap((operation) => operation.outputs
+    .filter((output) => output.outputType === 'strip' && output.status === 'available')
+    .map((strip) => ({ operation, strip })));
+export const smallSlittingAvailable = (candidates: readonly SmallCandidate[]) => [...candidates];
+/** Strips saved today (waste not counted). */
+export const smallSlittingToday = (operations: readonly SmallOperation[], day: Day): Today =>
+  total(operations.flatMap((operation) => operation.outputs)
+    .filter((output) => output.outputType === 'strip' && within(output.createdAt, day)), (output) => output.weightKg);
+
+// Home text (FR-APP-003, FR-APP-004) ------------------------------------------------------------------------------------
+export type NowCounts =
+  | { process: 'receiving'; available: number }
+  | { process: 'big-slitting'; toSlit: number; notFinished: number }
+  | { process: 'washing'; ready: number; inProcess: number }
+  | { process: 'rolling'; ready: number; inProcess: number }
+  | { process: 'small-slitting'; toSlit: number }
+  | { process: 'pipe-making'; ready: number; running: number };
+
+export interface NowPart { text: string; amber: boolean }
+
+const coils = (n: number) => `${n} coil${n === 1 ? '' : 's'}`;
+
+/** The now line: parts with 0 are left out; with nothing left it reads "Nothing waiting" (shown without a dot). */
+export function formatNow(counts: NowCounts): NowPart[] {
+  const part = (n: number, text: string, amber = false): NowPart[] => (n > 0 ? [{ text, amber }] : []);
+  let parts: NowPart[];
+  switch (counts.process) {
+    case 'receiving': parts = part(counts.available, `${coils(counts.available)} available`); break;
+    case 'big-slitting':
+      parts = counts.notFinished > 0
+        ? [...part(counts.toSlit, `${counts.toSlit} to slit`), ...part(counts.notFinished, `${counts.notFinished} not finished`, true)]
+        : part(counts.toSlit, `${coils(counts.toSlit)} to slit`);
+      break;
+    case 'washing': parts = [...part(counts.ready, `${counts.ready} ready`), ...part(counts.inProcess, `${counts.inProcess} in washing`)]; break;
+    case 'rolling': parts = [...part(counts.ready, `${counts.ready} ready`), ...part(counts.inProcess, `${counts.inProcess} in rolling`)]; break;
+    case 'small-slitting': parts = part(counts.toSlit, `${coils(counts.toSlit)} to slit`); break;
+    case 'pipe-making': parts = [...part(counts.ready, `${counts.ready} ready`), ...part(counts.running, `${counts.running} running`)]; break;
+  }
+  return parts.length > 0 ? parts : [{ text: 'Nothing waiting', amber: false }];
+}
+
+/** The today column: "{n} coils" over "{kg} kg", or "–" over "none yet". */
+export function formatToday(today: Today, unit: 'coil' | 'strip' | 'pipe'): { main: string; sub: string } {
+  if (today.count === 0) return { main: '–', sub: 'none yet' };
+  return { main: `${today.count} ${unit}${today.count === 1 ? '' : 's'}`, sub: `${formatMilli(today.kgMilli)} kg` };
+}

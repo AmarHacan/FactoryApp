@@ -6,6 +6,7 @@ import { Appbar, Button, Searchbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate } from '@/src/features/receiving/services/receiving-format';
 import { useBigSlittingOperations, useReadyParentCoils, useSlittingInventory, useSlittingTolerance } from '@/src/features/slitting/hooks';
+import { bigSlittingAvailable } from '@/src/features/home/process-counts';
 import type { BigSlittingChild, BigSlittingOperation, InventoryCoil, ParentCoil } from '@/src/features/slitting/models';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import { completionOutcome, formatMilli, operationBalance, pctToMilli, storedToMilli } from '@/src/features/slitting/slitting-math';
@@ -58,8 +59,8 @@ function BigSlittingScreen() {
   const { tab, allowed } = useProcessTabs('big_slitting', picked, ['available', 'inventory', 'history']);
 
   const allOps = useMemo(() => operations.data ?? [], [operations.data]);
-  const inProgress = useMemo(() => allOps.filter((operation) => operation.status === 'in_progress'), [allOps]);
-  const readyParents = useMemo(() => ready.data ?? [], [ready.data]);
+  // Available coils = not-finished operations + coils ready to slit, the same function as Home's figure (FR-APP-011).
+  const { inProgress, ready: readyParents } = useMemo(() => bigSlittingAvailable(allOps, ready.data ?? []), [allOps, ready.data]);
   const stock = useMemo(() => inventory.data ?? [], [inventory.data]);
   const loading = tab === 'inventory' ? inventory.isLoading : operations.isLoading || (tab === 'available' && ready.isLoading);
   const failed = tab === 'inventory' ? inventory.isError : operations.isError || (tab === 'available' && ready.isError);
