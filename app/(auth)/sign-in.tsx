@@ -1,28 +1,67 @@
 import { useState } from 'react';
-import { Alert, Button, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Button, HelperText, Text, TextInput } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { signInEmail, signInError } from '@/src/features/access/users-logic';
+import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { supabase } from '@/src/lib/supabase';
 
+/**
+ * Sign in (FR-USR-010): username and password. A username maps to the internal sign-in email; text with "@" is used
+ * as an email, so accounts made before users existed keep working. One message for a wrong username or password.
+ */
 export default function SignInScreen() {
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   async function signIn() {
     setIsSubmitting(true);
+    setError(null);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) Alert.alert('Sign in failed', error.message);
+      const { error: authError } = await supabase.auth.signInWithPassword({ email: signInEmail(username), password });
+      if (authError) setError(signInError(authError));
     } catch {
-      Alert.alert('Sign in failed', 'Unable to complete sign in. Check your connection and try again.');
-    } finally { setIsSubmitting(false); }
+      setError(signInError(null));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
+
+  const canSubmit = !isSubmitting && username.trim().length > 0 && password.length > 0;
+
   return (
-    <SafeAreaView style={styles.page}><View style={styles.content}>
-      <Text style={styles.title}>FactoryApp</Text>
-      <Text style={styles.subtitle}>Sign in with your assigned account.</Text>
-      <TextInput autoCapitalize="none" autoComplete="email" keyboardType="email-address" onChangeText={setEmail} placeholder="Email" style={styles.input} value={email} />
-      <TextInput autoComplete="current-password" onChangeText={setPassword} placeholder="Password" secureTextEntry style={styles.input} value={password} />
-      <Button disabled={isSubmitting || !email.trim() || !password} onPress={signIn} title={isSubmitting ? 'Signing in…' : 'Sign in'} />
-    </View></SafeAreaView>
+    <SafeAreaView style={s.page}>
+      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={s.content}>
+          <Text style={s.title}>FactoryApp</Text>
+          <Text style={s.subtitle}>Sign in with your username and password.</Text>
+          {error ? <HelperText type="error" visible style={s.error}>{error}</HelperText> : null}
+          <TextInput mode="outlined" label="Username" value={username} autoCapitalize="none" autoCorrect={false}
+            autoComplete="username" textContentType="username" error={Boolean(error)}
+            onChangeText={(text) => { setUsername(text); setError(null); }} />
+          <TextInput mode="outlined" label="Password" value={password} secureTextEntry={!showPassword} autoCapitalize="none"
+            autoComplete="current-password" textContentType="password" error={Boolean(error)}
+            right={<TextInput.Icon icon={showPassword ? 'eye-off' : 'eye'} onPress={() => setShowPassword((on) => !on)}
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} />}
+            onChangeText={(text) => { setPassword(text); setError(null); }} onSubmitEditing={() => { if (canSubmit) void signIn(); }} />
+          <Button mode="contained" onPress={() => void signIn()} loading={isSubmitting} disabled={!canSubmit}
+            style={s.button} contentStyle={s.buttonContent}>Sign in</Button>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({ content: { gap: 12, width: '100%' }, input: { borderColor: '#9ca3af', borderRadius: 6, borderWidth: 1, padding: 12 }, page: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 24 }, subtitle: { color: '#4b5563', marginBottom: 16 }, title: { fontSize: 32, fontWeight: '700' } });
+
+const s = StyleSheet.create({
+  page: { backgroundColor: c.screen, flex: 1 },
+  flex: { flex: 1, justifyContent: 'center' },
+  content: { gap: 12, padding: 24, width: '100%' },
+  title: { color: c.fg, fontSize: 32, fontWeight: '700' },
+  subtitle: { color: c.muted, fontSize: 15, marginBottom: 12 },
+  error: { fontSize: 14, paddingHorizontal: 0 },
+  button: { borderRadius: 13, marginTop: 8 },
+  buttonContent: { minHeight: 52 },
+});

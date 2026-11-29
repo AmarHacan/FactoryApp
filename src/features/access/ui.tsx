@@ -10,19 +10,26 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /** Tap-to-open row: icon or initials, name, one grey line, then an arrow or a lock. */
-export function AdminRow({ title, subtitle, icon, initials, locked, right, last, onPress }: {
+export function AdminRow({ title, subtitle, icon, initials, locked, right, last, status, onPress }: {
   title: string; subtitle?: string; icon?: IconName; initials?: string; locked?: boolean; right?: string; last?: boolean;
+  /** Users list (FR-USR-002): green dot active, grey dot disabled. */
+  status?: 'active' | 'disabled';
   onPress?: () => void;
 }) {
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={[title, subtitle, locked ? 'locked' : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, subtitle, status, locked ? 'locked' : null].filter(Boolean).join(', ')}
       style={({ pressed }) => [s.row, !last && s.rowLine, pressed && onPress ? s.pressed : null]}>
       {initials !== undefined
-        ? <View style={s.avatar}><Text style={s.avatarText}>{initials}</Text></View>
+        ? (
+          <View style={[s.avatar, status === 'disabled' ? s.avatarOff : null]}>
+            <Text style={s.avatarText}>{initials}</Text>
+            {status ? <View style={[s.dot, { backgroundColor: status === 'active' ? c.ok : c.outline }]} /> : null}
+          </View>
+        )
         : icon ? <MaterialCommunityIcons name={icon} size={22} color={c.primary} style={s.icon} /> : null}
       <View style={s.main}>
-        <Text style={s.title} numberOfLines={1}>{title}</Text>
+        <Text style={[s.title, status === 'disabled' ? s.titleOff : null]} numberOfLines={1}>{title}</Text>
         {subtitle ? <Text style={s.subtitle} numberOfLines={2}>{subtitle}</Text> : null}
       </View>
       {right ? <Text style={s.right}>{right}</Text> : null}
@@ -43,7 +50,7 @@ export function AdminGroup({ title, children }: { title?: string; children: Reac
   );
 }
 
-/** Title, one sentence, Cancel and a red action (delete role; later disable / enable user). */
+/** Title, one sentence, Cancel and a red action (delete role, disable user). */
 export function ConfirmDialog({ visible, title, body, action, busy, error, onCancel, onConfirm }: {
   visible: boolean; title: string; body: string; action: string; busy?: boolean; error?: string | null;
   onCancel: () => void; onConfirm: () => void;
@@ -85,6 +92,9 @@ const s = StyleSheet.create({
   icon: { width: 26 },
   avatar: { alignItems: 'center', backgroundColor: c.tonal, borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
   avatarText: { color: c.onTonal, fontSize: 13, fontWeight: '700' },
+  avatarOff: { opacity: 0.55 },
+  dot: { borderColor: c.surface, borderRadius: 6, borderWidth: 2, bottom: -1, height: 12, position: 'absolute', right: -1, width: 12 },
+  titleOff: { color: c.muted },
   main: { flex: 1, gap: 2, minWidth: 0 },
   title: { color: c.fg, fontSize: 15, fontWeight: '600' },
   subtitle: { color: c.muted, fontSize: 13 },

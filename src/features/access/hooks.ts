@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { allowedTab, can as canKey, canAnyView, LEGACY_ACCESS, type Access } from './access-logic';
 import type { AccessKey, ProcessId } from './catalog';
-import { RolesRepository, type RoleInput } from './repository';
+import { RolesRepository, type NewUserInput, type RoleInput, type UserInput } from './repository';
 
 /**
  * The one access module (FR-USR-013): my_access() is loaded once after sign-in (cached per user; the auth provider
@@ -11,6 +11,7 @@ import { RolesRepository, type RoleInput } from './repository';
  */
 export const accessQueryKeys = { all: ['access'] as const, me: (userId: string | null) => ['access', 'me', userId] as const };
 export const rolesQueryKeys = { all: ['roles'] as const, list: () => ['roles', 'list'] as const };
+export const usersQueryKeys = { all: ['users'] as const, list: () => ['users', 'list'] as const };
 
 const repository = new RolesRepository();
 
@@ -78,4 +79,37 @@ export function useSaveRole() {
 export function useDeleteRole() {
   const invalidate = useInvalidateRoles();
   return useMutation({ mutationFn: (roleId: string) => repository.deleteRole(roleId), onSuccess: invalidate });
+}
+
+export function useUsers(enabled = true) {
+  return useQuery({ queryKey: usersQueryKeys.list(), queryFn: () => repository.listUsers(), enabled });
+}
+
+/** After a user change: the users list, the roles' user counts and (for the admin's own row) access reload. */
+function useInvalidateUsers() {
+  const client = useQueryClient();
+  return () => Promise.all([
+    client.invalidateQueries({ queryKey: usersQueryKeys.all }),
+    client.invalidateQueries({ queryKey: rolesQueryKeys.all }),
+    client.invalidateQueries({ queryKey: accessQueryKeys.all }),
+  ]);
+}
+
+export function useCreateUser() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({ mutationFn: (input: NewUserInput) => repository.createUser(input), onSuccess: invalidate });
+}
+
+export function useSaveUser() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({ mutationFn: ({ userId, input }: { userId: string; input: UserInput }) => repository.saveUser(userId, input), onSuccess: invalidate });
+}
+
+export function useResetPassword() {
+  return useMutation({ mutationFn: ({ userId, password }: { userId: string; password: string }) => repository.resetPassword(userId, password) });
+}
+
+export function useSetUserActive() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({ mutationFn: ({ userId, active }: { userId: string; active: boolean }) => repository.setUserActive(userId, active), onSuccess: invalidate });
 }

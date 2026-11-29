@@ -1,5 +1,7 @@
 import { supabase } from '@/src/lib/supabase';
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { isMissingFunction, LEGACY_ACCESS, toAccess, type Access, type MyAccessRow } from './access-logic';
+import type { UserRow } from './users-logic';
 
 export interface Role {
   id: string;
@@ -10,6 +12,25 @@ export interface Role {
 }
 
 export interface RoleInput { id: string | null; name: string; keys: string[] }
+
+export interface UserInput { firstName: string; lastName: string; roleIds: string[]; extraKeys: string[] }
+export interface NewUserInput extends UserInput { username: string; password: string }
+
+/**
+ * Calls the admin-users Edge Function (auth accounts need the service-role key, which only the function has). Its
+ * refusals come back as { error } with a non-2xx status; they are rethrown with that message.
+ */
+async function adminUsers<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('admin-users', { body });
+  if (error) {
+    let message = '';
+    if (error instanceof FunctionsHttpError) {
+      try { message = String(((await error.context.json()) as { error?: unknown }).error ?? ''); } catch { message = ''; }
+    }
+    throw new Error(message || 'Couldn’t reach the server. Check your connection and try again.');
+  }
+  return data as T;
+}
 
 /** Data access for users, roles and access (PROP-015). Writes go only through the admin functions. */
 export class RolesRepository {
@@ -38,6 +59,49 @@ export class RolesRepository {
     const { data, error } = await supabase.rpc('save_app_role', { p_role_id: input.id, p_name: input.name, p_access_keys: input.keys });
     if (error) throw error;
     return String(data);
+  }
+
+  /** FR-USR-002: every user with their roles and extra access (admins only, by RLS). */
+  async listUsers(): Promise<UserRow[]> {
+    const { data, error } = await supabase.from('app_users')
+      .select('user_id, first_name, last_name, username, is_active, created_at, created_by, app_user_roles(role_id), app_user_access(access_key)');
+    if (error) throw error;
+    type Row = { user_id: string; first_name: string; last_name: string; username: string; is_active: boolean; created_at: string;
+      created_by: string | null; app_user_roles: { role_id: string }[] | null; app_user_access: { access_key: string }[] | null };
+    return ((data ?? []) as Row[]).map((row) => ({
+      id: String(row.user_id), firstName: String(row.first_name), lastName: String(row.last_name), username: String(row.username),
+      isActive: Boolean(row.is_active), createdAt: String(row.created_at), createdBy: row.created_by ? String(row.created_by) : null,
+      roleIds: (row.app_user_roles ?? []).map((item) => String(item.role_id)),
+      extraKeys: (row.app_user_access ?? []).map((item) => String(item.access_key)),
+    }));
+  }
+
+  /** FR-USR-003: the login, the app user, roles and extra access together; nothing is kept if one fails. */
+  async createUser(input: NewUserInput): Promise<string> {
+    const data = await adminUsers<{ user_id: string }>({
+      action: 'create', first_name: input.firstName, last_name: input.lastName, username: input.username,
+      password: input.password, role_ids: input.roleIds, extra_keys: input.extraKeys,
+    });
+    return String(data.user_id);
+  }
+
+  /** FR-USR-005: names, roles and extra access (the database refuses anything FR-USR-009 forbids). */
+  async saveUser(userId: string, input: UserInput): Promise<void> {
+    const { error } = await supabase.rpc('save_app_user', {
+      p_user_id: userId, p_first_name: input.firstName, p_last_name: input.lastName,
+      p_role_ids: input.roleIds, p_extra_keys: input.extraKeys,
+    });
+    if (error) throw error;
+  }
+
+  /** FR-USR-007: signs the person out everywhere. */
+  async resetPassword(userId: string, password: string): Promise<void> {
+    await adminUsers({ action: 'reset_password', user_id: userId, password });
+  }
+
+  /** FR-USR-008: disable blocks sign-in and ends sessions; enable reverses it. */
+  async setUserActive(userId: string, active: boolean): Promise<void> {
+    await adminUsers({ action: 'set_active', user_id: userId, active });
   }
 
   async deleteRole(roleId: string): Promise<void> {
