@@ -1,0 +1,96 @@
+// Edge Function admin-users (PROP-015; docs/03 §3a FR-USR-003, 007, 008, 009; users-frd §3).
+// Auth accounts can only be created or changed with the service-role key, so these three actions run here, never in
+// the app. The key comes from the function's Supabase secrets (SUPABASE_SERVICE_ROLE_KEY), never from the request.
+// Every database step runs as the calling user (their JWT), so the database still decides: the functions it calls
+// refuse anyone but an active admin and enforce the safety rules (FR-USR-009).
+//
+// POST { action: 'create', first_name, last_name, username, password }   -> { user_id }
+// POST { action: 'reset_password', user_id, password }                  -> { ok: true }
+// POST { action: 'set_active', user_id, active }                        -> { ok: true }
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+
+const SIGN_IN_DOMAIN = 'users.forest-steel.invalid';
+const USERNAME = /^[a-z0-9._]{3,20}$/;
+const BAN_FOREVER = '876000h';
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+const reply = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+const fail = (message: string, status = 400) => reply(status, { error: message });
+
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (request.method !== 'POST') return fail('Use POST.', 405);
+
+  const url = Deno.env.get('SUPABASE_URL');
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const authorization = request.headers.get('Authorization');
+  if (!url || !anonKey || !serviceKey) return fail('The server is not configured.', 500);
+  if (!authorization) return fail('Sign in first.', 401);
+
+  // As the caller: every check and row change goes through the database functions.
+  const asCaller = createClient(url, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const { data: me, error: meError } = await asCaller.rpc('my_access').maybeSingle<{ is_admin: boolean }>();
+  if (meError) return fail(meError.message, 401);
+  if (!me?.is_admin) return fail('Only an admin can do this.', 403);
+
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return fail('Send JSON.'); }
+  const text = (key: string) => (typeof body[key] === 'string' ? (body[key] as string) : '');
+  const password = text('password');
+
+  if (body.action === 'create') {
+    const username = text('username').trim();
+    const firstName = text('first_name').trim();
+    const lastName = text('last_name').trim();
+    if (!USERNAME.test(username)) return fail('Use 3–20 lowercase letters, numbers, dot or underscore.');
+    if (password.length < 8) return fail('Use at least 8 characters.');
+    const { data: created, error } = await admin.auth.admin.createUser({
+      email: `${username}@${SIGN_IN_DOMAIN}`, password, email_confirm: true,
+      user_metadata: { full_name: `${firstName} ${lastName}`.trim() },  // display only
+    });
+    if (error || !created.user) {
+      return fail(error?.message.toLowerCase().includes('already') ? `“${username}” is already used. Try another username.` : (error?.message ?? 'Couldn’t create the user.'));
+    }
+    const { error: rowError } = await asCaller.rpc('register_app_user', {
+      p_user_id: created.user.id, p_first_name: firstName, p_last_name: lastName, p_username: username,
+    });
+    if (rowError) {
+      // No half-made accounts: remove the auth account if its app_users row failed.
+      await admin.auth.admin.deleteUser(created.user.id);
+      return fail(rowError.message);
+    }
+    return reply(200, { user_id: created.user.id });
+  }
+
+  const userId = text('user_id');
+  if (!userId) return fail('Choose a user.');
+
+  if (body.action === 'reset_password') {
+    if (password.length < 8) return fail('Use at least 8 characters.');
+    const { error } = await admin.auth.admin.updateUserById(userId, { password });
+    if (error) return fail(error.message);
+    // Signs them out everywhere and logs the reset (never the password).
+    const { error: logError } = await asCaller.rpc('app_user_password_reset', { p_user_id: userId });
+    if (logError) return fail(logError.message);
+    return reply(200, { ok: true });
+  }
+
+  if (body.action === 'set_active') {
+    if (typeof body.active !== 'boolean') return fail('Say whether the user is active.');
+    // The database first: it refuses self-disable and the last admin, then ends their sessions.
+    const { error } = await asCaller.rpc('set_app_user_active', { p_user_id: userId, p_active: body.active });
+    if (error) return fail(error.message);
+    const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: body.active ? 'none' : BAN_FOREVER });
+    if (banError) return fail(banError.message, 500);
+    return reply(200, { ok: true });
+  }
+
+  return fail('Unknown action.');
+});

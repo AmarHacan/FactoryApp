@@ -12,8 +12,25 @@ insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,
   ('f1000000-0000-4000-8000-000000000005','authenticated','authenticated','pipe-worker-x@example.test','',now(),'{"full_name":"Worker X"}'),
   ('f1000000-0000-4000-8000-000000000006','authenticated','authenticated','pipe-viewer@example.test','',now(),'{}')
 on conflict(id) do nothing;
-insert into private.pipe_admins(user_id) values ('f1000000-0000-4000-8000-000000000001');
-insert into private.pipe_dgms(user_id) values ('f1000000-0000-4000-8000-000000000002');
+-- Access (PROP-015, FR-USR-012): 1 has the Admin role; 2 has the former DGM rights (every view, Correct bundle, Set mold
+-- & gauge, Assign operators) plus the work operations; 3-5 have the work operations; 6 has the Pipe making views only.
+insert into public.app_users(user_id, first_name, last_name, username)
+select id, 'Pipe', 'User' || right(id::text, 1), 'pipe_user_' || right(id::text, 1) from auth.users
+where id::text like 'f1000000-0000-4000-8000-00000000000_';
+insert into public.app_user_roles(user_id, role_id)
+select 'f1000000-0000-4000-8000-000000000001', id from public.app_roles where is_admin;
+insert into public.app_user_access(user_id, access_key)
+select u.id, c.key from (values ('f1000000-0000-4000-8000-000000000002'::uuid), ('f1000000-0000-4000-8000-000000000003'),
+  ('f1000000-0000-4000-8000-000000000004'), ('f1000000-0000-4000-8000-000000000005')) u(id)
+cross join public.app_access_catalog c
+where c.process in ('receiving', 'big_slitting', 'washing', 'cold_rolling', 'small_slitting', 'pipe_making')
+  and c.key <> 'pipe_making.correct_bundle';
+insert into public.app_user_access(user_id, access_key)
+select 'f1000000-0000-4000-8000-000000000002', key from public.app_access_catalog
+where (kind = 'section' or key in ('pipe_making.correct_bundle', 'machines.set_mold_gauge', 'operators.assign'))
+on conflict do nothing;
+insert into public.app_user_access(user_id, access_key)
+select 'f1000000-0000-4000-8000-000000000006', key from public.app_access_catalog where process = 'pipe_making' and kind = 'section';
 
 create function pg_temp.as_user(p_n integer) returns void language sql
 as $$ select set_config('request.jwt.claim.sub', 'f1000000-0000-4000-8000-00000000000' || p_n, true) $$;
@@ -85,7 +102,7 @@ select is((select remaining_kg from public.small_slitting_outputs where code='PM
 
 -- 4-9: settings and roles (FR-PIP-020, 031, 034).
 select pg_temp.as_user(2);
-select throws_ok($$ select public.save_pipe_mold(null,'SQ-50',50,50,200,true) $$, 'P0001', 'Only admin can do this',
+select throws_ok($$ select public.save_pipe_mold(null,'SQ-50',50,50,200,true) $$, '42501', 'You don''t have access to do this.',
   'the DGM cannot add a mold');
 select pg_temp.as_user(1);
 do $$ begin
@@ -107,7 +124,7 @@ select throws_ok($$ select public.save_pipe_gauge(null,(select id from public.pi
 -- 10-14: machine setup and operators (FR-PIP-023, 025, 026).
 select pg_temp.as_user(3);
 select throws_ok($$ select public.set_machine_setup(pg_temp.machine('M3'),(select id from public.pipe_molds where code='SQ-50'),null) $$,
-  'P0001', 'Only admin or dgm can do this', 'an operator cannot attach a mold');
+  '42501', 'You don''t have access to do this.', 'an operator cannot attach a mold');
 select pg_temp.as_user(2);
 do $$ begin
   perform public.set_machine_setup(pg_temp.machine('M3'),(select id from public.pipe_molds where code='SQ-50'),(select id from public.pipe_gauges where name='16 G'));
@@ -120,7 +137,7 @@ end $$;
 select is((select count(*)::integer from public.pipe_machine_operators o join public.pipe_machines m on m.id = o.machine_id where m.name = 'M3')
   + (select count(*)::integer from public.pipe_machine_mold_log), 4,
   'the DGM attaches molds to M3 and M4 (logged) and assigns two operators to M3');
-select throws_ok($$ select public.save_pipe_machine(pg_temp.machine('M3'),'M3','renamed',true) $$, 'P0001', 'Only admin can do this',
+select throws_ok($$ select public.save_pipe_machine(pg_temp.machine('M3'),'M3','renamed',true) $$, '42501', 'You don''t have access to do this.',
   'the DGM cannot edit a machine');
 select is((select (role, machine_ids)::text from public.my_pipe_access()),
   ('dgm', '{}'::uuid[])::text, 'my_pipe_access reports the DGM');
@@ -131,8 +148,8 @@ select is((select (role, machine_ids)::text from public.my_pipe_access()),
 
 -- 15-16: viewer and picker access.
 select pg_temp.as_user(6);
-select is((select role from public.my_pipe_access()), 'viewer', 'a user in neither list without a machine is a viewer');
-select throws_ok($$ select * from public.list_pipe_operator_candidates() $$, 'P0001', 'Only admin or dgm can do this',
+select is((select role from public.my_pipe_access()), 'viewer', 'a user with Pipe making views only and no machine is a viewer');
+select throws_ok($$ select * from public.list_pipe_operator_candidates() $$, '42501', 'You don''t have access to do this.',
   'only the admin or DGM can list operator candidates');
 
 -- 17-22: Load strip rules (FR-PIP-002–005; acceptance 1, 2, 5, 6, 8a).
@@ -210,7 +227,7 @@ select throws_ok($$ select public.set_machine_setup(pg_temp.machine('M3'),null,n
 -- 45-49: corrections after completion (FR-PIP-016a, 016b; acceptance 9c).
 select pg_temp.as_user(3);
 select throws_ok($$ select public.correct_pipe_bundle(pg_temp.bundle(1),48,680,'scale','fc000000-0000-4000-8000-000000000001') $$,
-  'P0001', 'Only admin or dgm can do this', 'an operator cannot correct a bundle');
+  '42501', 'You don''t have access to do this.', 'an operator cannot correct a bundle');
 select pg_temp.as_user(2);
 select lives_ok($$ select public.correct_pipe_bundle(pg_temp.bundle(1),48,680,'Re-weighed on the floor scale','fc000000-0000-4000-8000-000000000002') $$,
   'the DGM corrects bundle 1 from 660 to 680 kg');
