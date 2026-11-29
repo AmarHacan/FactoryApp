@@ -32,7 +32,7 @@ The workflow links the development project and previews pending migrations with 
 
 No production deployment is configured. The development project is the one the live app currently uses.
 
-Repository configuration used by the deploy job: secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and variable `SUPABASE_PROJECT_REF`. All three were set at repository level on 2026-11-20. The access token is scoped to this one project, with migrations read-write and no data, key or secret access.
+Repository configuration used by the deploy job: secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and variable `SUPABASE_PROJECT_REF`. All three were set at repository level on 2026-11-20. The access token is scoped to this one project, with migrations read-write and no data, key or secret access. Deploying an Edge Function also needs **Edge Functions write**: on 2026-11-29 the function deploy failed with 403 `edge_functions_write`, and the owner deployed `admin-users` from the dashboard (Edge Functions → Via Editor, the repo's `index.ts`). Replace the token with one that also has Edge Functions write before the next function change.
 
 ## Edge Functions and users (PROP-015)
 
