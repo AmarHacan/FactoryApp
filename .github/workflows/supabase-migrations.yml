@@ -21,6 +21,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older validation run. Pushes to main and manual deploys are never
+# cancelled: stopping an apply half-way would leave the remote database part-migrated.
+concurrency:
+  group: supabase-migrations-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   validate:
     name: Validate database migrations
