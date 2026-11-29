@@ -36,7 +36,7 @@ Repository configuration used by the deploy job: secrets `SUPABASE_ACCESS_TOKEN`
 
 ## Edge Functions and users (PROP-015)
 
-- `supabase/functions/admin-users` (create user with roles and extra access, reset password, disable / enable) is type-checked with `deno check` in the validation job. The deploy job deploys it with `supabase functions deploy admin-users` only when **apply** is on, after the migrations.
+- `supabase/functions/admin-users` (create user with roles and extra access, reset password, disable / enable) is type-checked with `deno check` in the validation job. The deploy job deploys it with `supabase functions deploy admin-users --yes` only when **apply** is on, after the migrations. `--yes` is needed for the same reason as on `db push`: on 2026-11-29 (run 46273796289) the deploy stopped at the CLI confirmation and changed nothing, after the migrations had applied.
 - The function reads `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from the secrets Supabase gives every function. Nothing is added to GitHub, and the app never holds the service-role key. It runs the database checks as the signed-in caller; the service role is used only for `auth.admin`.
 - Migration order: `20261129120000_app_users` (tables and functions), `20261129125000_access_catalog` (generated catalog), `20261129130000_app_users_switch` (back-fill of existing accounts, checks added to every save function). They apply together in one run.
 - The app can ship before the migrations: while `my_access` is missing it keeps full work access with no admin screens.
