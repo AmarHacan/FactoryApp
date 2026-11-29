@@ -57,6 +57,8 @@ export default function AppLayout() {
       <Tabs.Screen name="role-edit" options={{ href: null, title: 'Role', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="users" options={{ href: null, title: 'Users', headerShown: false }} />
       <Tabs.Screen name="user-edit" options={{ href: null, title: 'User', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="molds" options={{ href: null, title: 'Molds', headerShown: false }} />
+      <Tabs.Screen name="mold-edit" options={{ href: null, title: 'Mold', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{

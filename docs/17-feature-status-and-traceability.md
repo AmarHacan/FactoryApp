@@ -99,6 +99,15 @@
 | Movement ledger: `pipe_making`, `pipe_making_waste`, `pipe_making_correction_in` / `_out`; read-only tables (RLS select, no direct writes), guard triggers | FR-PIP-015, 016b; NFR-SEC-001 | `coil_movements` (`pipe_run_id`, `pipe_bundle_id`, `pipe_bundle_correction_id`), `private.pipe_guard`; pgTAP `supabase/tests/pipe_making.test.sql` (55, 59) |
 | Screens (operator, DGM / admin, settings, Home) | FR-PIP-001, 006, 010, 013, 016, 016c, 017, 019, 021, 024 | Not built: WorkLog PIP-020–026. |
 
+## Molds — DEC-048, PROP-017
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| Settings → Molds list: code, size, "for {w} mm strips", Active / Inactive; active by strip width then code, inactive last; search; missing-width line from ready Small slitting strips; Add mold only with Add / edit molds | FR-PIP-030 | `app/(app)/molds.tsx`, `app/(app)/settings.tsx` (Molds row), `src/features/molds/molds-logic.ts`, `repository.ts`, `hooks.ts`, `src/features/access/ui.tsx` (row tag and highlight); unit test `src/features/molds/molds.test.mjs` (text, sort, missing widths) |
+| Mold form (add and edit; read-only without Add / edit molds): code, width, length, strip width, Active, preview, "On M3, M4 · 3 gauges"; field errors under their fields | FR-PIP-031 | `app/(app)/mold-edit.tsx`; `save_pipe_mold`; unit test `molds.test.mjs` (form rules); pgTAP `supabase/tests/pipe_making.test.sql` (4–9) |
+| A mold attached to a machine can't be made inactive (form and database); machine setup locks the mold it attaches | FR-SET-001 | `supabase/migrations/20261130120000_molds_deactivate_guard.sql` (`save_pipe_mold`, `set_machine_setup` share lock); pgTAP `supabase/tests/molds.test.sql` (1–12); `mold-edit.tsx` shows it under Active |
+| After Add mold: back on the list, the mold highlighted, toast "{code} added. Add its gauges in Settings → Gauges." | FR-SET-004 | `mold-edit.tsx`, `molds.tsx`; unit test `molds.test.mjs` (toast text) |
+
 ## Small slitting — DEC-041, PROP-013
 
 | Feature | Requirement IDs | Code, migration and tests |
