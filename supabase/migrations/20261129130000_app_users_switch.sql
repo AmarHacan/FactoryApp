@@ -19,7 +19,8 @@ declare v_base text; v_name text; v_n integer := 1;
 begin
   v_base := regexp_replace(lower(split_part(coalesce(p_email, ''), '@', 1)), '[^a-z0-9._]', '_', 'g');
   if v_base = '' then v_base := 'user'; end if;
-  v_base := rpad(left(v_base, 20), 3, '_');
+  v_base := left(v_base, 20);
+  if char_length(v_base) < 3 then v_base := rpad(v_base, 3, '_'); end if;
   v_name := v_base;
   while exists(select 1 from public.app_users where lower(username) = v_name) loop
     v_n := v_n + 1;
