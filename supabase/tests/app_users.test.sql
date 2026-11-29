@@ -1,15 +1,17 @@
 begin;
 
 -- Users, roles and access (PROP-015; docs/03 §3a FR-USR-005, 008, 009, 012, 015, 016; FR-ACC-002–006).
-select plan(38);
+select plan(48);
 
--- Users: 1 and 2 admins; 3 a worker with a role; 4 without access; 5 disabled.
+-- Users: 1 and 2 admins; 3 a worker with a role; 4 without access; 5 disabled; 6 and 7 logins made by admin-users.
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data) values
   ('ac000000-0000-4000-8000-000000000001','authenticated','authenticated','acc-admin-1@example.test','',now(),'{}'),
   ('ac000000-0000-4000-8000-000000000002','authenticated','authenticated','acc-admin-2@example.test','',now(),'{}'),
   ('ac000000-0000-4000-8000-000000000003','authenticated','authenticated','acc-worker@example.test','',now(),'{}'),
   ('ac000000-0000-4000-8000-000000000004','authenticated','authenticated','acc-none@example.test','',now(),'{}'),
-  ('ac000000-0000-4000-8000-000000000005','authenticated','authenticated','acc-off@example.test','',now(),'{}')
+  ('ac000000-0000-4000-8000-000000000005','authenticated','authenticated','acc-off@example.test','',now(),'{}'),
+  ('ac000000-0000-4000-8000-000000000006','authenticated','authenticated','acc-new@example.test','',now(),'{}'),
+  ('ac000000-0000-4000-8000-000000000007','authenticated','authenticated','acc-refused@example.test','',now(),'{}')
 on conflict(id) do nothing;
 insert into public.app_users(user_id, first_name, last_name, username) values
   ('ac000000-0000-4000-8000-000000000001','Ada','One','acc_admin_1'),
@@ -145,7 +147,45 @@ select is((select count(*)::integer from auth.sessions where user_id = 'ac000000
 select is((select array_agg(action order by id) from public.app_access_log where by = 'ac000000-0000-4000-8000-000000000001'),
   array['create', 'update', 'disable'], 'role create, user change and disable are logged with who did it');
 
--- 37-38: back-fill usernames.
+-- 37-41: create adds the user and their access in one transaction; a refusal leaves no row and no log (R-61-1).
+set local role authenticated;
+select pg_temp.as_user(1);
+select lives_ok($$ select public.create_app_user('ac000000-0000-4000-8000-000000000006', 'Fiza', 'Six', 'acc_new',
+  array[pg_temp.role_id('Coil receiver')], '{}') $$, 'the admin creates a user with a role');
+select is((select array_agg(r.name) from public.app_user_roles ur join public.app_roles r on r.id = ur.role_id
+  where ur.user_id = 'ac000000-0000-4000-8000-000000000006'), array['Coil receiver'], 'the new user has their role');
+select throws_ok($$ select public.create_app_user('ac000000-0000-4000-8000-000000000007', 'Gul', 'Seven', 'acc_refused', '{}', '{}') $$,
+  'P0001', 'Give a role or tick at least one view.', 'a create without access is refused');
+reset role;
+select is((select count(*)::integer from public.app_users where user_id = 'ac000000-0000-4000-8000-000000000007')
+  + (select count(*)::integer from public.app_access_log where entity_id = 'ac000000-0000-4000-8000-000000000007'), 0,
+  'a refused create leaves no app user and no log row');
+select ok(not has_function_privilege('authenticated', 'public.register_app_user(uuid, text, text, text)', 'EXECUTE'),
+  'the app cannot add a user without their access');
+
+-- 42-46: reset password: check first, then sessions and log only after the password changed (R-61-2).
+insert into auth.sessions(id, user_id) values ('ac900000-0000-4000-8000-000000000002','ac000000-0000-4000-8000-000000000004');
+set local role authenticated;
+select throws_ok($$ select public.app_user_password_check('ac000000-0000-4000-8000-0000000000ff') $$, 'P0001',
+  'User not found', 'the check refuses an account without an app user');
+select pg_temp.as_user(4);
+select throws_ok($$ select public.app_user_password_check('ac000000-0000-4000-8000-000000000006') $$, '42501',
+  'Only an admin can do this.', 'the check refuses a non-admin');
+select pg_temp.as_user(1);
+select lives_ok($$ select public.app_user_password_check('ac000000-0000-4000-8000-000000000004') $$, 'the check passes for a user');
+reset role;
+select is((select count(*)::integer from auth.sessions where user_id = 'ac000000-0000-4000-8000-000000000004')::text || ' '
+  || (select count(*)::integer from public.app_access_log where entity_id = 'ac000000-0000-4000-8000-000000000004'), '1 0',
+  'the check ends no session and logs nothing');
+set local role authenticated;
+select pg_temp.as_user(1);
+select public.app_user_password_reset('ac000000-0000-4000-8000-000000000004');
+reset role;
+select is((select count(*)::integer from auth.sessions where user_id = 'ac000000-0000-4000-8000-000000000004')::text || ' '
+  || (select array_agg(action)::text from public.app_access_log where entity_id = 'ac000000-0000-4000-8000-000000000004'),
+  '0 {reset_password}', 'the reset after the password change ends their sessions and logs it');
+
+-- 47-48: back-fill usernames.
 select is(private.backfill_username('Ali.Khan+1@example.test'), 'ali.khan_1', 'a username comes from the email''s local part');
 select is(private.backfill_username('acc_worker@example.test'), 'acc_worker2', 'a taken username gets a number');
 

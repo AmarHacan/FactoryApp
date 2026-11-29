@@ -59,18 +59,15 @@ Deno.serve(async (request) => {
     if (error || !created.user) {
       return fail(error?.message.toLowerCase().includes('already') ? `“${username}” is already used. Try another username.` : (error?.message ?? 'Couldn’t create the user.'));
     }
-    const { error: rowError } = await asCaller.rpc('register_app_user', {
+    // The app user, roles and extra access in one transaction (USR-006, R-61-1): a refusal changes and logs nothing.
+    const { error: rowError } = await asCaller.rpc('create_app_user', {
       p_user_id: created.user.id, p_first_name: firstName, p_last_name: lastName, p_username: username,
-    });
-    // Roles and extra access in the same create (USR-006), so a new user never exists without access.
-    const { error: accessError } = rowError ? { error: null } : await asCaller.rpc('save_app_user', {
-      p_user_id: created.user.id, p_first_name: firstName, p_last_name: lastName,
       p_role_ids: list('role_ids'), p_extra_keys: list('extra_keys'),
     });
-    if (rowError || accessError) {
-      // No half-made accounts: removing the auth account also removes its app_users row (on delete cascade).
+    if (rowError) {
+      // No half-made accounts: the login is removed too.
       await admin.auth.admin.deleteUser(created.user.id);
-      return fail((rowError ?? accessError)!.message);
+      return fail(rowError.message);
     }
     return reply(200, { user_id: created.user.id });
   }
@@ -80,12 +77,14 @@ Deno.serve(async (request) => {
 
   if (body.action === 'reset_password') {
     if (password.length < 8) return fail('Use at least 8 characters.');
-    // The database first (R-59-2): it refuses a non-admin or an unknown user before any password changes, then ends
-    // their sessions and logs the reset (never the password).
-    const { error } = await asCaller.rpc('app_user_password_reset', { p_user_id: userId });
+    // The database checks first (R-59-2): it refuses a non-admin or an unknown user before any password changes.
+    const { error } = await asCaller.rpc('app_user_password_check', { p_user_id: userId });
     if (error) return fail(error.message);
     const { error: authError } = await admin.auth.admin.updateUserById(userId, { password });
     if (authError) return fail(authError.message, 500);
+    // Only after the password changed (R-61-2): end their sessions and log the reset (never the password).
+    const { error: logError } = await asCaller.rpc('app_user_password_reset', { p_user_id: userId });
+    if (logError) return fail(`The password changed, but signing the user out failed: ${logError.message}`, 500);
     return reply(200, { ok: true });
   }
 
