@@ -28,6 +28,8 @@ export interface WashingRunCoil {
   weightBeforeKg: string;
   weightAfterKg: string | null;
   outAt: string | null;
+  /** When the weight after washing was saved (Home's today figure, FR-APP-004). */
+  weighedAt: string | null;
 }
 
 export interface WashingRun {

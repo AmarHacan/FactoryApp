@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { CountBar, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { useSmallCandidates, useSmallOperations } from '@/src/features/small-slitting/hooks';
+import { smallSlittingAvailable, smallSlittingStock, type StripStock } from '@/src/features/home/process-counts';
 import type { SmallCandidate, SmallOperation, SmallOutput } from '@/src/features/small-slitting/models';
 import { outputLabel } from '@/src/features/small-slitting/output-label';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
@@ -14,7 +15,7 @@ import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-
 
 type Tab = 'available' | 'inventory' | 'history';
 type Sort = 'width' | 'newest';
-type Stock = { operation: SmallOperation; strip: SmallOutput };
+type Stock = StripStock;
 type Item =
   | { kind: 'coil'; key: string; coil: SmallCandidate }
   | { kind: 'widthGroup'; key: string; widthMm: string; count: number; kg: number }
@@ -44,11 +45,10 @@ export default function SmallSlittingScreen() {
   const [widthOpen, setWidthOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
 
-  const coils = useMemo(() => candidates.data ?? [], [candidates.data]);
+  const coils = useMemo(() => smallSlittingAvailable(candidates.data ?? []), [candidates.data]);
   const ops = useMemo(() => operations.data ?? [], [operations.data]);
-  const stock = useMemo<Stock[]>(() => ops.flatMap((operation) => operation.outputs
-    .filter((output) => output.outputType === 'strip' && output.status === 'available')
-    .map((strip) => ({ operation, strip }))), [ops]);
+  // Inventory strips and Available coils come from the same functions as Home's figures (FR-APP-011).
+  const stock = useMemo<Stock[]>(() => smallSlittingStock(ops), [ops]);
   const stockKg = stock.reduce((sum, item) => sum + storedToMilli(item.strip.weightKg), 0);
   // Width options: every strip width in Inventory, narrowest first, with counts (FR-SSL-021).
   const widthOptions = useMemo(() => {

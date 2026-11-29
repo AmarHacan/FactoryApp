@@ -6,6 +6,7 @@ import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { useRollCandidates, useRollingRuns } from '@/src/features/rolling/hooks';
+import { rollingTabs } from '@/src/features/home/process-counts';
 import type { RollCandidate, RollingRun } from '@/src/features/rolling/models';
 import { RollingRepository } from '@/src/features/rolling/repository';
 import { formatMilli, storedToMilli } from '@/src/features/rolling/rolling-math';
@@ -47,12 +48,9 @@ export default function RollingScreen() {
     router.setParams({ tab: undefined, notice: undefined, tone: undefined });
   }, [params.notice, params.tab, params.tone, router]);
 
-  const ready = useMemo(() => candidates.data ?? [], [candidates.data]);
-  const onMill = useMemo(() => (runs.data ?? []).filter((run) => run.status === 'rolling')
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt)), [runs.data]);
-  // Rolled and not yet used by Small slitting (child coil still available).
-  const rolled = useMemo(() => (runs.data ?? []).filter((run) => run.status === 'finished' && run.childStatus === 'available')
-    .sort((a, b) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? '')), [runs.data]);
+  // Tab lists come from the same function as Home's figures (FR-APP-011). Inventory = rolled and not yet used by
+  // Small slitting (child coil still available).
+  const { ready, onMill, rolled } = useMemo(() => rollingTabs(runs.data ?? [], candidates.data ?? []), [runs.data, candidates.data]);
   const rolledKg = useMemo(() => rolled.reduce((sum, run) => sum + storedToMilli(run.weightKg), 0), [rolled]);
 
   const term = search.trim().toLowerCase();
