@@ -5,6 +5,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
+import { washingTabs } from '@/src/features/home/process-counts';
 import { CountBar, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { useWashCandidates, useWashingRuns } from '@/src/features/washing/hooks';
 import type { WashCandidate, WashingRun, WashingRunCoil } from '@/src/features/washing/models';
@@ -47,24 +48,9 @@ export default function WashingScreen() {
     router.setParams({ tab: undefined, notice: undefined, tone: undefined });
   }, [params.notice, params.tab, params.tone, router]);
 
-  const ready = useMemo(() => candidates.data ?? [], [candidates.data]);
-  const inTank = useMemo(() => (runs.data ?? [])
-    .filter((run) => run.status === 'in_washing')
-    .flatMap((run) => run.coils.filter((coil) => coil.outAt === null).map((coil) => ({ run, coil })))
-    .sort((a, b) => a.run.startedAt.localeCompare(b.run.startedAt)), [runs.data]);
-  // Washed and not yet used by a later stage (child coil still available). A coil washed twice before the
-  // wash-once rule shows its latest wash only.
-  const washed = useMemo(() => {
-    const latest = new Map<string, { run: WashingRun; coil: WashingRunCoil }>();
-    for (const run of runs.data ?? []) {
-      for (const coil of run.coils) {
-        if (coil.outAt === null || coil.childStatus !== 'available' || coil.rolled) continue;
-        const seen = latest.get(coil.childId);
-        if (!seen || (seen.coil.outAt ?? '') < coil.outAt) latest.set(coil.childId, { run, coil });
-      }
-    }
-    return [...latest.values()].sort((a, b) => (b.coil.outAt ?? '').localeCompare(a.coil.outAt ?? ''));
-  }, [runs.data]);
+  // Tab lists come from the same function as Home's figures (FR-APP-011). Inventory = washed and not yet used by a
+  // later stage; a coil washed twice before the wash-once rule shows its latest wash only.
+  const { ready, inTank, washed } = useMemo(() => washingTabs(runs.data ?? [], candidates.data ?? []), [runs.data, candidates.data]);
   const washedKg = useMemo(() => washed.reduce((sum, { coil }) => sum + storedToMilli(coil.weightAfterKg ?? '0'), 0), [washed]);
 
   const term = search.trim().toLowerCase();

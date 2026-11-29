@@ -31,6 +31,7 @@ function mapRun(row: Row): WashingRun {
       weightBeforeKg: String(coil.weight_before_kg),
       weightAfterKg: coil.weight_after_kg === null || coil.weight_after_kg === undefined ? null : String(coil.weight_after_kg),
       outAt: (coil.out_at as string | null) ?? null,
+      weighedAt: (coil.weighed_at as string | null) ?? null,
     };
   }).sort((a, b) => a.childCode.localeCompare(b.childCode, undefined, { numeric: true }));
   return {
@@ -44,7 +45,7 @@ function mapRun(row: Row): WashingRun {
 export class WashingRepository {
   async listRuns(): Promise<WashingRun[]> {
     const { data, error } = await supabase.from('washing_runs')
-      .select(`id,reference,remarks,status,started_at,finished_at,washing_run_coils(id,child_id,weight_before_kg,weight_after_kg,out_at,big_slitting_children(${childEmbed}))`)
+      .select(`id,reference,remarks,status,started_at,finished_at,washing_run_coils(id,child_id,weight_before_kg,weight_after_kg,out_at,weighed_at,big_slitting_children(${childEmbed}))`)
       .order('started_at', { ascending: false });
     if (error) throw error;
     return (data ?? []).map((row) => mapRun(row as unknown as Row));
