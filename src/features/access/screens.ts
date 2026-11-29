@@ -19,6 +19,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   settings: { kind: 'open' },
   roles: { kind: 'admin' },
   'role-edit': { kind: 'admin' },
+  users: { kind: 'admin' },
+  'user-edit': { kind: 'admin' },
   receiving: { kind: 'process', process: 'receiving' },
   'receive-coil': { kind: 'op', op: 'receiving.receive_coil' },
   'big-slitting': { kind: 'process', process: 'big_slitting' },

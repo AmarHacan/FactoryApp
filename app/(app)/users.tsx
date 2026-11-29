@@ -1,0 +1,88 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { RequireAdmin } from '@/src/features/access/guards';
+import { useRoles, useUsers } from '@/src/features/access/hooks';
+import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
+import { fullName, matchesUser, sortUsers, userInitials, usersHeader, userSubtitle } from '@/src/features/access/users-logic';
+import { flowStyles as f } from '@/src/features/slitting/ui';
+
+/** Settings → Users (FR-USR-002): first name A–Z, disabled last; search; Add user at the bottom. Admin only. */
+export default function UsersRoute() {
+  return <RequireAdmin><UsersScreen /></RequireAdmin>;
+}
+
+function UsersScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ notice?: string }>();
+  const users = useUsers();
+  const roles = useRoles();
+  const [search, setSearch] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!params.notice) return;
+    setToast(params.notice);
+    router.setParams({ notice: undefined });
+  }, [params.notice, router]);
+
+  const all = sortUsers(users.data ?? []);
+  const shown = all.filter((user) => matchesUser(user, search));
+  const failed = users.isError || roles.isError;
+  const loaded = users.data !== undefined && roles.data !== undefined;
+  const retry = () => { void users.refetch(); void roles.refetch(); };
+
+  return (
+    <View style={f.screen}>
+      <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
+        <Appbar.BackAction onPress={() => router.navigate('/settings')} />
+        <Appbar.Content title="Users" titleStyle={f.title} />
+      </Appbar.Header>
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        {all.length > 0
+          ? <Searchbar placeholder="Search name or username" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
+          : null}
+        {!loaded && !failed ? <Text style={s.info}>Loading users…</Text> : null}
+        {failed ? (
+          <View style={s.message}>
+            <Text style={s.info}>Couldn&apos;t load users. Check your connection.</Text>
+            <Button mode="outlined" onPress={retry}>Retry</Button>
+          </View>
+        ) : null}
+        {loaded ? (
+          <>
+            <Text style={s.info}>{usersHeader(all)}</Text>
+            {shown.length > 0 ? (
+              <AdminGroup>
+                {shown.map((user, index) => (
+                  <AdminRow key={user.id} initials={userInitials(user)} title={fullName(user)}
+                    subtitle={userSubtitle(user, roles.data ?? [])} status={user.isActive ? 'active' : 'disabled'}
+                    last={index === shown.length - 1}
+                    onPress={() => router.push({ pathname: '/user-edit', params: { id: user.id } })} />
+                ))}
+              </AdminGroup>
+            ) : null}
+            {all.length > 0 && shown.length === 0 ? <Text style={s.info}>Nothing matches. Clear the search.</Text> : null}
+          </>
+        ) : null}
+        <Button mode="contained" icon="account-plus-outline" onPress={() => router.push('/user-edit')} style={s.add} contentStyle={s.addContent}>
+          Add user
+        </Button>
+      </ScrollView>
+      <Portal>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000} style={f.toastOk}>{toast ?? ''}</Snackbar>
+      </Portal>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  content: { gap: 12, padding: 14, paddingBottom: 32 },
+  info: { color: c.muted, fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
+  message: { alignItems: 'flex-start', gap: 10 },
+  add: { borderRadius: 13, marginTop: 4 },
+  addContent: { minHeight: 52 },
+});

@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Portal, Snackbar, Text } from 'react-native-paper';
 import type { AccessKey } from '@/src/features/access/catalog';
-import { useAccess, useRoles } from '@/src/features/access/hooks';
+import { useAccess, useRoles, useUsers } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { useSlittingTolerance } from '@/src/features/slitting/hooks';
@@ -13,14 +13,14 @@ import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-mat
 import { supabase } from '@/src/lib/supabase';
 
 /**
- * Pipe making setup rows (FR-USR-017 c; roles-flow Settings, which adds Manage operators): each shows with one of its
- * operations. The screens come with the Pipe making app work.
+ * Pipe making setup rows (FR-USR-017 c): each shows with that process's list view (owner 28 Nov, Pipe making decisions
+ * 63–64). The screens come with the Pipe making app work.
  */
-const SETUP_ROWS: { title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler' | 'account-group-outline'; keys: AccessKey[] }[] = [
-  { title: 'Machines', subtitle: 'Add, edit, set mold & gauge', icon: 'cog-outline', keys: ['machines.set_mold_gauge', 'machines.edit'] },
-  { title: 'Molds', subtitle: 'Add, edit', icon: 'shape-outline', keys: ['molds.edit'] },
-  { title: 'Gauges', subtitle: 'Add, edit', icon: 'ruler', keys: ['gauges.edit'] },
-  { title: 'Manage operators', subtitle: 'Who works on which machine', icon: 'account-group-outline', keys: ['operators.assign'] },
+const SETUP_ROWS: { title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler' | 'account-group-outline'; key: AccessKey }[] = [
+  { title: 'Machines', subtitle: 'Add, edit, set mold & gauge', icon: 'cog-outline', key: 'machines.list' },
+  { title: 'Molds', subtitle: 'Add, edit', icon: 'shape-outline', key: 'molds.list' },
+  { title: 'Gauges', subtitle: 'Add, edit', icon: 'ruler', key: 'gauges.list' },
+  { title: 'Manage operators', subtitle: 'Who works on which machine', icon: 'account-group-outline', key: 'operators.list' },
 ];
 
 export default function SettingsScreen() {
@@ -28,6 +28,7 @@ export default function SettingsScreen() {
   const { session } = useAuth();
   const { access, can } = useAccess();
   const roles = useRoles(access.isAdmin);
+  const users = useUsers(access.isAdmin);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const slitting = useMemo(() => new SlittingRepository(), []);
@@ -37,7 +38,7 @@ export default function SettingsScreen() {
     : tolerance.isError || tolerance.data === undefined ? "Couldn't load. Check your connection."
     : `${formatPctMilli(pctToMilli(tolerance.data))}% of the parent weight · read-only`;
   const version = `${String(Constants.expoConfig?.version ?? 'Unknown')} · Build ${String(Constants.expoConfig?.android?.versionCode ?? 'Unknown')}`;
-  const setup = SETUP_ROWS.filter((row) => row.keys.some(can));
+  const setup = SETUP_ROWS.filter((row) => can(row.key));
   const fullName = [access.firstName, access.lastName].filter(Boolean).join(' ');
   const signedInAs = fullName ? `${fullName}${access.username ? ` · ${access.username}` : ''}` : (session?.user.email ?? 'Unknown');
   const roleCount = roles.data ? `${roles.data.length} role${roles.data.length === 1 ? '' : 's'}` : undefined;
@@ -59,6 +60,9 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         {access.isAdmin ? (
           <AdminGroup title="Admin">
+            <AdminRow icon="account-outline" title="Users" subtitle="Who can sign in, with their roles"
+              right={users.data ? `${users.data.filter((user) => user.isActive).length} active` : undefined}
+              onPress={() => router.push('/users')} />
             <AdminRow icon="shield-account-outline" title="Roles" subtitle="What each kind of job can see and do"
               right={roleCount} last onPress={() => router.push('/roles')} />
           </AdminGroup>

@@ -1,7 +1,7 @@
 begin;
 
 -- Users, roles and access (PROP-015; docs/03 §3a FR-USR-005, 008, 009, 012, 015, 016; FR-ACC-002–006).
-select plan(36);
+select plan(38);
 
 -- Users: 1 and 2 admins; 3 a worker with a role; 4 without access; 5 disabled.
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data) values
@@ -129,7 +129,15 @@ select throws_ok($$ select public.delete_app_role(pg_temp.role_id('Coil receiver
 select throws_ok($$ select public.delete_app_role(pg_temp.role_id('Admin')) $$, 'P0001', 'Admin can''t be changed.',
   'Admin cannot be deleted');
 
--- 32-34: disable signs out; the log; deleting an unused role.
+-- 32-33: password reset checks the user before the function changes the auth password (R-59-2).
+select throws_ok($$ select public.app_user_password_reset('ac000000-0000-4000-8000-0000000000ff') $$, 'P0001',
+  'User not found', 'a password reset for an account without an app user is refused');
+select pg_temp.as_user(3);
+select throws_ok($$ select public.app_user_password_reset('ac000000-0000-4000-8000-000000000004') $$, '42501',
+  'Only an admin can do this.', 'only an admin can reset a password');
+select pg_temp.as_user(1);
+
+-- 34-36: disable signs out; the log; deleting an unused role.
 select lives_ok($$ select public.set_app_user_active('ac000000-0000-4000-8000-000000000003', false) $$, 'the admin disables a worker');
 reset role;
 select is((select count(*)::integer from auth.sessions where user_id = 'ac000000-0000-4000-8000-000000000003'), 0,
@@ -137,7 +145,7 @@ select is((select count(*)::integer from auth.sessions where user_id = 'ac000000
 select is((select array_agg(action order by id) from public.app_access_log where by = 'ac000000-0000-4000-8000-000000000001'),
   array['create', 'update', 'disable'], 'role create, user change and disable are logged with who did it');
 
--- 35-36: back-fill usernames.
+-- 37-38: back-fill usernames.
 select is(private.backfill_username('Ali.Khan+1@example.test'), 'ali.khan_1', 'a username comes from the email''s local part');
 select is(private.backfill_username('acc_worker@example.test'), 'acc_worker2', 'a taken username gets a number');
 

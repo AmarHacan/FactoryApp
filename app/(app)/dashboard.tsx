@@ -112,11 +112,16 @@ export default function HomeScreen() {
       <Banner visible={allFailed} icon="wifi-off" actions={[{ label: 'Retry', onPress: () => void refetchAll() }]}>
         Couldn&apos;t load today&apos;s figures. Check your connection.
       </Banner>
+      <Banner visible={access.failed} icon="wifi-off" actions={[{ label: 'Retry', onPress: access.refetch }]}>
+        Couldn&apos;t load your access. Check your connection.
+      </Banner>
       <View style={s.dayLine}>
         <Text style={s.dayText}>Today, {new Date().getDate()} {months[new Date().getMonth()]}</Text>
         <Text style={s.updated}>{updatedMs > 0 ? `Updated ${hhmm(updatedMs)}` : 'Updated –'}</Text>
       </View>
-      <View style={s.list}>
+      {access.ready && !access.access.isActive ? <Text style={s.info}>This account is disabled. Ask your admin.</Text>
+        : access.ready && shown.length === 0 ? <Text style={s.info}>No access yet. Ask your admin.</Text> : null}
+      {shown.length > 0 ? <View style={s.list}>
         <View style={s.head}>
           <Text style={[s.headText, s.headMain]}>Process · now</Text>
           <Text style={[s.headText, s.headToday]}>Today</Text>
@@ -126,7 +131,7 @@ export default function HomeScreen() {
           <ProcessRow key={row.n} row={row} last={index === shown.length - 1}
             onPress={() => (row.href ? router.push(row.href) : setNotice(`${row.name} isn't in the app yet.`))} />
         ))}
-      </View>
+      </View> : null}
       <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={3000}>{notice ?? ''}</Snackbar>
     </ScrollView>
   );
@@ -172,6 +177,7 @@ const s = StyleSheet.create({
   dayLine: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2 },
   dayText: { color: c.fg, fontSize: 15, fontWeight: '700' },
   updated: { color: c.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
+  info: { color: c.muted, fontSize: 15, lineHeight: 21, paddingHorizontal: 2, paddingVertical: 24, textAlign: 'center' },
   list: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
   head: { alignItems: 'center', borderBottomColor: c.line, borderBottomWidth: 1, flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 8 },
   headText: { color: c.muted, fontSize: 10.5, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' },

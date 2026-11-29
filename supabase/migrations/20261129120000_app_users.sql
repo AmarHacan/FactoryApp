@@ -1,5 +1,5 @@
 -- PROP-015 part 1 of 3 (DEC-047; docs/03 §3a FR-USR-001–017, FR-ACC-001–006): users, roles and access.
--- Part 2 (20261129123553_access_catalog.sql) is generated from src/features/access/catalog.ts. Part 3
+-- Part 2 (20261129125000_access_catalog.sql) is generated from src/features/access/catalog.ts. Part 3
 -- (20261129130000_app_users_switch.sql) back-fills existing users and switches every save function to access keys.
 -- Additions only: nothing existing changes in this file.
 begin;
