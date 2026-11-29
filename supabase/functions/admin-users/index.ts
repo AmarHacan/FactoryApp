@@ -74,11 +74,12 @@ Deno.serve(async (request) => {
 
   if (body.action === 'reset_password') {
     if (password.length < 8) return fail('Use at least 8 characters.');
-    const { error } = await admin.auth.admin.updateUserById(userId, { password });
+    // The database first (R-59-2): it refuses a non-admin or an unknown user before any password changes, then ends
+    // their sessions and logs the reset (never the password).
+    const { error } = await asCaller.rpc('app_user_password_reset', { p_user_id: userId });
     if (error) return fail(error.message);
-    // Signs them out everywhere and logs the reset (never the password).
-    const { error: logError } = await asCaller.rpc('app_user_password_reset', { p_user_id: userId });
-    if (logError) return fail(logError.message);
+    const { error: authError } = await admin.auth.admin.updateUserById(userId, { password });
+    if (authError) return fail(authError.message, 500);
     return reply(200, { ok: true });
   }
 
