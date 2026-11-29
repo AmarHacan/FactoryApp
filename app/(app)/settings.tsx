@@ -12,11 +12,15 @@ import { SlittingRepository } from '@/src/features/slitting/repository';
 import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-math';
 import { supabase } from '@/src/lib/supabase';
 
-/** Pipe making setup rows (FR-USR-017 c): each shows with one of its operations. The screens come with the Pipe making app work. */
-const SETUP_ROWS: { title: string; icon: 'cog-outline' | 'shape-outline' | 'ruler'; keys: AccessKey[] }[] = [
-  { title: 'Machines', icon: 'cog-outline', keys: ['machines.set_mold_gauge', 'machines.edit'] },
-  { title: 'Molds', icon: 'shape-outline', keys: ['molds.edit'] },
-  { title: 'Gauges', icon: 'ruler', keys: ['gauges.edit'] },
+/**
+ * Pipe making setup rows (FR-USR-017 c; roles-flow Settings, which adds Manage operators): each shows with one of its
+ * operations. The screens come with the Pipe making app work.
+ */
+const SETUP_ROWS: { title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler' | 'account-group-outline'; keys: AccessKey[] }[] = [
+  { title: 'Machines', subtitle: 'Add, edit, set mold & gauge', icon: 'cog-outline', keys: ['machines.set_mold_gauge', 'machines.edit'] },
+  { title: 'Molds', subtitle: 'Add, edit', icon: 'shape-outline', keys: ['molds.edit'] },
+  { title: 'Gauges', subtitle: 'Add, edit', icon: 'ruler', keys: ['gauges.edit'] },
+  { title: 'Manage operators', subtitle: 'Who works on which machine', icon: 'account-group-outline', keys: ['operators.assign'] },
 ];
 
 export default function SettingsScreen() {
@@ -62,7 +66,7 @@ export default function SettingsScreen() {
         {setup.length > 0 ? (
           <AdminGroup title="Pipe making">
             {setup.map((row, index) => (
-              <AdminRow key={row.title} icon={row.icon} title={row.title} last={index === setup.length - 1}
+              <AdminRow key={row.title} icon={row.icon} title={row.title} subtitle={row.subtitle} last={index === setup.length - 1}
                 onPress={() => setToast(`${row.title} isn't in the app yet.`)} />
             ))}
           </AdminGroup>
