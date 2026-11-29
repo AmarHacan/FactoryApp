@@ -72,6 +72,18 @@
 | Complete within tolerance on reopen | FR-SLT-027 | `complete_big_slitting_operation()` (same grant); Complete buttons in `big-slitting-operation.tsx` and `slitting-record.tsx`; pgTAP section 6. |
 | Unique waste IDs; completion final; % kept per operation | FR-SLT-028, FR-SLT-029 | Unique index `big_slitting_children_code_ci_uidx`, trigger `big_slitting_operations_completion_final`, column `completion_tolerance_pct`; pgTAP sections 3, 4 and 7. |
 
+## Users, roles and access — DEC-047, PROP-015
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| Access catalog: one registry of views and operations per process, generated into the database | FR-USR-015 | `src/features/access/catalog.ts`, `catalog-sql.ts`, `npm run access:sql` (`scripts/access-sql.mjs`); `supabase/migrations/20261129125000_access_catalog.sql`; snapshot `supabase/tests/access_catalog.expected.sql`; unit test `src/features/access/access.test.mjs` (registry = snapshot) |
+| Users, roles, extra access, one locked Admin role, access log; access = roles + extra | FR-USR-001–012, FR-ACC-001–006 | `supabase/migrations/20261129120000_app_users.sql`: `app_users`, `app_roles`, `app_role_access`, `app_user_roles`, `app_user_access`, `app_access_log`, `my_access`, `save_app_role`, `delete_app_role`, `register_app_user`, `save_app_user`, `set_app_user_active`, `app_user_password_reset`; pgTAP `supabase/tests/app_users.test.sql` |
+| Every save function checks access in the database; existing accounts keep their work access (back-fill); pipe making uses keys plus machine assignment | FR-USR-016 | `supabase/migrations/20261129130000_app_users_switch.sql` (`private.require_access` in each stage function, `private.pipe_require_operate`, back-fill); pgTAP `supabase/tests/app_users.test.sql` (every security-definer save calls a check) and the stage tests |
+| Create user, reset password, disable / enable (service role only on the server) | FR-USR-003, 009, 010 | Edge Function `supabase/functions/admin-users/index.ts` (`deno check` in CI); screens: WorkLog USR-006 |
+| Roles list and role editor (access picker, delete only with no users) | FR-ACC-001–003 | `app/(app)/roles.tsx`, `app/(app)/role-edit.tsx`, `src/features/access/access-picker.tsx`, `ui.tsx`, `repository.ts`, `hooks.ts`; unit test `access.test.mjs` (summary, ticks, name rules) |
+| One access module; screens, tabs, rows and buttons follow access; Settings groups by access | FR-USR-013, FR-USR-017 a, b, d, e | `src/features/access/hooks.ts` (`useAccess`, `useProcessTabs`), `guards.tsx`, `screens.ts`; `app/(app)/settings.tsx`; every screen in `app/(app)`; unit test `access.test.mjs` (every screen listed with its guard; tab fallback) |
+| Home rows by access | FR-USR-017 c | Not built: follows Home V2 (PR #58) |
+
 ## Pipe making — DEC-044, PROP-014
 
 | Feature | Requirement IDs | Code, migration and tests |

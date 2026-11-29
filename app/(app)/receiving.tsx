@@ -11,7 +11,8 @@ import { SupabaseReceivingRepository } from '@/src/features/receiving/repositori
 import { formatDateTime, formatDecimal, formatLongDate, formatShortDate, kgToTonnes } from '@/src/features/receiving/services/receiving-format';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
 import { CountBar } from '@/src/features/slitting/ui';
-import { useAccess } from '@/src/lib/access';
+import { Operation, RequireAccess } from '@/src/features/access/guards';
+import { useProcessTabs } from '@/src/features/access/hooks';
 
 /**
  * Receiving V2 (docs/25 section 12): two tabs.
@@ -22,18 +23,24 @@ import { useAccess } from '@/src/lib/access';
 type Tab = 'available' | 'history';
 const mono = Platform.select({ android: 'monospace', ios: 'Menlo' });
 
-export default function ReceivingScreen() {
+/** FR-USR-017: opens with any receiving view; each tab needs its own view. */
+export default function ReceivingRoute() {
+  return <RequireAccess process="receiving"><ReceivingScreen /></RequireAccess>;
+}
+
+function ReceivingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ savedId?: string; savedCoil?: string; notice?: 'saved' | 'unposted' }>();
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
   const register = useReceivingRegister(service);
   const finish = useFinishReceiving(service);
-  const showHistory = useAccess().canViewHistory('receiving');
 
   const [search, setSearch] = useState('');
   const [tabChoice, setTab] = useState<Tab>('available');
-  const tab: Tab = showHistory ? tabChoice : 'available';
+  const { tab, allowed } = useProcessTabs('receiving', tabChoice, ['available', 'history']);
+  // FR-REC-024: without the History view the tab bar becomes a single count line.
+  const showHistory = allowed('history');
   const [selected, setSelected] = useState<ReceivingRegisterEntry | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
@@ -67,15 +74,17 @@ export default function ReceivingScreen() {
 
   const header = (
     <View style={s.headerBlock}>
-      <Button mode="contained" icon="plus" onPress={() => router.push('/receive-coil')} contentStyle={s.primaryBtn} labelStyle={s.btnLabel} style={s.btnShape}>
-        Receive new coil
-      </Button>
+      <Operation op="receiving.receive_coil">
+        <Button mode="contained" icon="plus" onPress={() => router.push('/receive-coil')} contentStyle={s.primaryBtn} labelStyle={s.btnLabel} style={s.btnShape}>
+          Receive new coil
+        </Button>
+      </Operation>
       <Searchbar placeholder="Search coil ID" value={search} onChangeText={setSearch} style={s.search} inputStyle={s.searchInput} autoCapitalize="characters" />
       {showHistory ? (
         <CountBar<Tab> loading={register.isLoading} selected={tab} onSelect={setTab} items={[
           { key: 'available', label: 'Available', count: availableCount },
           { key: 'history', label: 'History', count: entries.length },
-        ]} />
+        ]} show={allowed} />
       ) : (
         <View style={s.countLine}>
           <Text style={s.countLineText}><Text style={s.countLineNum}>{register.isLoading ? '–' : availableCount}</Text> coil{availableCount === 1 ? '' : 's'} available</Text>

@@ -32,6 +32,14 @@ No production deployment is configured. The development project is the one the l
 
 Repository configuration used by the deploy job: secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and variable `SUPABASE_PROJECT_REF`. All three were set at repository level on 2026-11-20. The access token is scoped to this one project, with migrations read-write and no data, key or secret access.
 
+## Edge Functions and users (PROP-015)
+
+- `supabase/functions/admin-users` (create user, reset password, disable / enable) is type-checked with `deno check` in the validation job. The deploy job deploys it with `supabase functions deploy admin-users` only when **apply** is on, after the migrations.
+- The function reads `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from the secrets Supabase gives every function. Nothing is added to GitHub, and the app never holds the service-role key. It runs the database checks as the signed-in caller; the service role is used only for `auth.admin`.
+- Migration order: `20261129120000_app_users` (tables and functions), `20261129125000_access_catalog` (generated catalog), `20261129130000_app_users_switch` (back-fill of existing accounts, checks added to every save function). They apply together in one run.
+- The app can ship before the migrations: while `my_access` is missing it keeps full work access with no admin screens.
+- Changing the access catalog: edit `src/features/access/catalog.ts`, run `npm run access:sql` (writes a new migration and the snapshot), commit both. `npm test` fails until the snapshot matches.
+
 ## Local developer workflow
 
 ```bash
@@ -43,6 +51,14 @@ npx supabase db reset             # local database only
 npx supabase db lint --fail-on error
 npx supabase test db
 ```
+
+After `db reset` there are no users. To sign in locally, create a user in the local Auth (Studio or the invite flow), then make it the admin with one statement (replace the id):
+
+```sql
+with u as (insert into public.app_users (user_id, first_name, last_name, username) values ('<auth user id>', 'Local', 'Admin', 'admin') returning user_id) insert into public.app_user_roles (user_id, role_id) select u.user_id, r.id from u, public.app_roles r where r.is_admin;
+```
+
+pgTAP tests create their own users inside each test and roll back, so no seed file holds user data.
 
 ## Safety
 

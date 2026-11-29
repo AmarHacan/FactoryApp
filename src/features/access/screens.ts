@@ -1,0 +1,46 @@
+import type { AccessKey, ProcessId } from './catalog.ts';
+
+/**
+ * Every signed-in screen and what opens it (FR-USR-017). access.test.mjs checks that each file in app/(app) is listed
+ * here and wraps itself in the guard listed, so a new screen can't ship without deciding its access.
+ * - process: any view of the process (RequireAccess process=…)
+ * - op: one operation key (RequireAccess op=…)
+ * - admin: Admin only (RequireAdmin)
+ * - open: every signed-in user; the screen hides its own rows (Home, Settings)
+ */
+export type ScreenAccess =
+  | { kind: 'process'; process: ProcessId }
+  | { kind: 'op'; op: AccessKey }
+  | { kind: 'admin' }
+  | { kind: 'open' };
+
+export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
+  dashboard: { kind: 'open' },
+  settings: { kind: 'open' },
+  roles: { kind: 'admin' },
+  'role-edit': { kind: 'admin' },
+  receiving: { kind: 'process', process: 'receiving' },
+  'receive-coil': { kind: 'op', op: 'receiving.receive_coil' },
+  'big-slitting': { kind: 'process', process: 'big_slitting' },
+  'big-slitting-operation': { kind: 'process', process: 'big_slitting' },
+  'slitting-record': { kind: 'op', op: 'big_slitting.slit_coil' },
+  washing: { kind: 'process', process: 'washing' },
+  'washing-start': { kind: 'op', op: 'washing.start' },
+  'washing-weigh': { kind: 'op', op: 'washing.weigh_out' },
+  rolling: { kind: 'process', process: 'cold_rolling' },
+  'rolling-start': { kind: 'op', op: 'cold_rolling.start' },
+  'rolling-finish': { kind: 'op', op: 'cold_rolling.finish' },
+  'small-slitting': { kind: 'process', process: 'small_slitting' },
+  'small-slitting-operation': { kind: 'process', process: 'small_slitting' },
+  'small-slitting-record': { kind: 'op', op: 'small_slitting.slit_coil' },
+};
+
+/** The guard JSX a screen file must contain for its entry (checked as text by the test). */
+export function guardMarkup(entry: ScreenAccess): string | null {
+  switch (entry.kind) {
+    case 'process': return `<RequireAccess process="${entry.process}">`;
+    case 'op': return `<RequireAccess op="${entry.op}">`;
+    case 'admin': return '<RequireAdmin>';
+    case 'open': return null;
+  }
+}

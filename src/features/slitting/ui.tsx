@@ -41,12 +41,14 @@ export function StatusLine({ dot, text }: { dot: string; text: string }) {
   );
 }
 
-export function CountBar<K extends string>({ items, selected, onSelect, loading }: {
+/** Status tabs with counts. `show` hides tabs the user has no view for (FR-USR-017 d). */
+export function CountBar<K extends string>({ items, selected, onSelect, loading, show }: {
   items: { key: K; label: string; count: number }[]; selected: K; onSelect: (key: K) => void; loading: boolean;
+  show?: (key: K) => boolean;
 }) {
   return (
     <View style={s.countBar} accessibilityRole="tablist" accessibilityLabel="Filter by status">
-      {items.map(({ key, label, count }, index) => {
+      {items.filter((item) => !show || show(item.key)).map(({ key, label, count }, index) => {
         const on = key === selected;
         return (
           <Pressable key={key} onPress={() => onSelect(key)} accessibilityRole="tab" accessibilityState={{ selected: on }}

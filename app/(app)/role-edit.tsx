@@ -1,0 +1,158 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Appbar, Button, HelperText, Text, TextInput } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { hasView, keysToSave, roleNameError, usersText } from '@/src/features/access/access-logic';
+import { AccessPicker } from '@/src/features/access/access-picker';
+import type { AccessKey } from '@/src/features/access/catalog';
+import { RequireAdmin } from '@/src/features/access/guards';
+import { useDeleteRole, useRoles, useSaveRole } from '@/src/features/access/hooks';
+import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
+import { flowStyles as f } from '@/src/features/slitting/ui';
+
+/** Settings → Roles → Add role / a role (FR-ACC-002, FR-ACC-003). Admin only; the Admin role itself can't be opened. */
+export default function RoleEditRoute() {
+  return <RequireAdmin><RoleEditScreen /></RequireAdmin>;
+}
+
+const NAME_ERRORS = ['Enter a role name.', 'Use at most 30 characters.'];
+const has = (message: string, part: string) => message.includes(part);
+
+/** Where a database refusal shows: under the name, under the ticks, or above Save. */
+function placeError(message: string): 'name' | 'access' | 'form' {
+  if (NAME_ERRORS.includes(message) || has(message, 'is already a role')) return 'name';
+  if (has(message, 'Tick at least one view') || has(message, 'needs the') || has(message, 'Unknown access')) return 'access';
+  return 'form';
+}
+
+const userHave = (n: number) => `${usersText(n)} ${n === 1 ? 'has' : 'have'} this role.`;
+
+function RoleEditScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const roles = useRoles();
+  const save = useSaveRole();
+  const remove = useDeleteRole();
+
+  const role = id ? roles.data?.find((item) => item.id === id && !item.isAdmin) : undefined;
+  const editing = Boolean(id);
+  const others = useMemo(() => (roles.data ?? []).filter((item) => item.id !== id).map((item) => item.name), [roles.data, id]);
+
+  const [name, setName] = useState('');
+  const [keys, setKeys] = useState<Set<AccessKey>>(new Set());
+  const [loaded, setLoaded] = useState(!editing);
+  const [tried, setTried] = useState(false);
+  const [serverError, setServerError] = useState<{ place: 'name' | 'access' | 'form'; message: string } | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (loaded || !role) return;
+    setName(role.name);
+    setKeys(new Set(role.keys as AccessKey[]));
+    setLoaded(true);
+  }, [loaded, role]);
+
+  const back = (notice?: string) => router.navigate(notice ? { pathname: '/roles', params: { notice } } : '/roles');
+
+  const nameError = (tried ? roleNameError(name, others) : null) ?? (serverError?.place === 'name' ? serverError.message : null);
+  const accessError = (tried && !hasView(keys) ? 'Tick at least one view.' : null) ?? (serverError?.place === 'access' ? serverError.message : null);
+
+  const onSave = () => {
+    setTried(true);
+    setServerError(null);
+    if (roleNameError(name, others) || !hasView(keys) || save.isPending) return;
+    save.mutate({ id: id ?? null, name: name.trim(), keys: keysToSave(keys) }, {
+      onSuccess: () => back(editing && role ? `Saved. ${userHave(role.userCount)}` : 'Saved.'),
+      onError: (error) => {
+        const message = error instanceof Error ? error.message : String((error as { message?: string }).message ?? error);
+        const place = placeError(message);
+        setServerError({ place, message: place === 'form' && !message ? 'Couldn’t save. Check your connection and try again.' : message });
+      },
+    });
+  };
+
+  const onDelete = () => {
+    if (!role) return;
+    setDeleteError(null);
+    remove.mutate(role.id, {
+      onSuccess: () => { setConfirm(false); back(`Deleted “${role.name}”.`); },
+      onError: (error) => setDeleteError(error instanceof Error ? error.message : 'Couldn’t delete. Try again.'),
+    });
+  };
+
+  const header = (
+    <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
+      <Appbar.BackAction onPress={() => back()} />
+      <Appbar.Content title={editing ? (role?.name ?? 'Role') : 'Add role'} titleStyle={f.title} />
+    </Appbar.Header>
+  );
+
+  if (editing && !role) {
+    return (
+      <View style={f.screen}>
+        {header}
+        <View style={s.content}>
+          {roles.isLoading ? <Text style={s.info}>Loading role…</Text> : null}
+          {roles.isError ? (
+            <>
+              <Text style={s.info}>Couldn&apos;t load the role. Check your connection.</Text>
+              <Button mode="outlined" onPress={() => void roles.refetch()} style={s.start}>Retry</Button>
+            </>
+          ) : null}
+          {roles.data ? <Text style={s.info}>This role no longer exists.</Text> : null}
+        </View>
+      </View>
+    );
+  }
+
+  const inUse = (role?.userCount ?? 0) > 0;
+
+  return (
+    <View style={f.screen}>
+      {header}
+      <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+          <View>
+            <TextInput mode="outlined" label="Role name" value={name} maxLength={30} disabled={!loaded}
+              onChangeText={(text) => { setName(text); if (serverError?.place === 'name') setServerError(null); }}
+              error={Boolean(nameError)} />
+            <HelperText type={nameError ? 'error' : 'info'} visible>
+              {nameError ?? 'e.g. Coil receiver, Washing supervisor'}
+            </HelperText>
+          </View>
+          {role ? <Text style={s.info}>{userHave(role.userCount)}</Text> : null}
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>Access</Text>
+            <Text style={s.info}>Tick what people with this role can see and do. An operation needs its view.</Text>
+            {accessError ? <HelperText type="error" visible style={s.noPad}>{accessError}</HelperText> : null}
+            <AccessPicker value={keys} disabled={!loaded}
+              onChange={(next) => { setKeys(next); if (serverError?.place === 'access') setServerError(null); }} />
+          </View>
+          {role ? (
+            <View style={s.section}>
+              <Button mode="outlined" icon="delete-outline" textColor={c.err} disabled={inUse}
+                onPress={() => { setDeleteError(null); setConfirm(true); }} style={s.start}>Delete role</Button>
+              {inUse ? <Text style={s.info}>{userHave(role.userCount)} Change their roles first.</Text> : null}
+            </View>
+          ) : null}
+        </ScrollView>
+        <SaveFooter label="Save role" busy={save.isPending} onPress={onSave}
+          error={serverError?.place === 'form' ? serverError.message : null} />
+      </KeyboardAvoidingView>
+      <ConfirmDialog visible={confirm} title={`Delete “${role?.name ?? ''}”?`} body="No user has this role. This can't be undone."
+        action="Delete" busy={remove.isPending} error={deleteError} onCancel={() => setConfirm(false)} onConfirm={onDelete} />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  content: { gap: 14, padding: 14, paddingBottom: 32 },
+  info: { color: c.muted, fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
+  section: { gap: 8 },
+  sectionTitle: { color: c.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.5, paddingHorizontal: 4, textTransform: 'uppercase' },
+  noPad: { paddingHorizontal: 4 },
+  start: { alignSelf: 'flex-start', borderRadius: 13 },
+});

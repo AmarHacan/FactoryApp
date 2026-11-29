@@ -1,0 +1,173 @@
+import { ACCESS_CATALOG, ALL_KEYS, catalogRows, type AccessKey, type CatalogProcess, type ProcessId } from './catalog.ts';
+
+/**
+ * Pure access rules shared by the hooks, the access picker and the role list (unit-tested in access.test.mjs).
+ * The database is the authority (FR-USR-016); these only decide what the app shows.
+ */
+
+/** One row of my_access() (PROP-015). */
+export interface MyAccessRow {
+  is_admin: boolean;
+  roles: string[] | null;
+  extra_keys: string[] | null;
+  access_keys: string[] | null;
+  is_active: boolean;
+  first_name: string | null;
+  last_name: string | null;
+  username: string | null;
+}
+
+export interface Access {
+  /** 'legacy': the database has no roles yet (PROP-015 not applied), so everyone keeps full work access. */
+  mode: 'roles' | 'legacy';
+  isAdmin: boolean;
+  isActive: boolean;
+  roles: string[];
+  keys: ReadonlySet<AccessKey>;
+  firstName: string | null;
+  lastName: string | null;
+  username: string | null;
+}
+
+const known = new Set<string>(catalogRows().map((row) => row.key));
+const onlyKnown = (keys: readonly string[] | null | undefined) => (keys ?? []).filter((key): key is AccessKey => known.has(key));
+
+/** Before PROP-015 is applied: everything the app had before roles, and no admin screens. */
+export const LEGACY_ACCESS: Access = {
+  mode: 'legacy', isAdmin: false, isActive: true, roles: [], keys: new Set(ALL_KEYS),
+  firstName: null, lastName: null, username: null,
+};
+
+export function toAccess(row: MyAccessRow | null): Access {
+  // No app_users row yet (an account made outside the app): active, with no access ("No access yet").
+  if (!row) return { ...LEGACY_ACCESS, mode: 'roles', keys: new Set() };
+  const active = row.is_active !== false;
+  return {
+    mode: 'roles',
+    isAdmin: Boolean(row.is_admin) && active,
+    isActive: active,
+    roles: row.roles ?? [],
+    keys: new Set(active ? onlyKnown(row.access_keys) : []),
+    firstName: row.first_name, lastName: row.last_name, username: row.username,
+  };
+}
+
+/** PostgREST "function not found" (PGRST202) or Postgres undefined_function (42883): PROP-015 isn't applied yet. */
+export function isMissingFunction(error: { code?: string } | null | undefined): boolean {
+  return error?.code === 'PGRST202' || error?.code === '42883';
+}
+
+export const can = (access: Access, key: AccessKey) => access.keys.has(key);
+
+export function processById(id: ProcessId): CatalogProcess {
+  const found = ACCESS_CATALOG.find((process) => process.id === id);
+  if (!found) throw new Error(`Unknown process ${id}`);
+  return found;
+}
+
+/** FR-USR-017 (a, c): a process opens with any of its views. */
+export const canAnyView = (access: Access, process: ProcessId) =>
+  processById(process).views.some((view) => access.keys.has(view.key as AccessKey));
+
+/** FR-USR-017 (d): the selected tab if allowed, else the first allowed tab, else null. */
+export function allowedTab<K extends string>(items: { key: K; accessKey: AccessKey }[], selected: K, keys: ReadonlySet<AccessKey>): K | null {
+  const allowed = items.filter((item) => keys.has(item.accessKey));
+  if (allowed.some((item) => item.key === selected)) return selected;
+  return allowed[0]?.key ?? null;
+}
+
+// ---- Access picker (FR-ACC-002, FR-USR-005) ----------------------------------------------------------------------
+
+export interface LockedKey { key: AccessKey; roleName: string }
+
+export interface TickState {
+  checked: boolean;
+  /** Can't be changed here: given by a role (locked), or an operation whose view isn't on. */
+  disabled: boolean;
+  /** The role that gives it, shown beside a locked tick. */
+  lockedBy: string | null;
+}
+
+export function tickState(key: AccessKey, value: ReadonlySet<AccessKey>, locked: readonly LockedKey[] = []): TickState {
+  const lock = locked.find((item) => item.key === key);
+  if (lock) return { checked: true, disabled: true, lockedBy: lock.roleName };
+  const needs = catalogRows().find((row) => row.key === key)?.needsKey ?? null;
+  const viewOn = needs === null || value.has(needs) || locked.some((item) => item.key === needs);
+  return { checked: viewOn && value.has(key), disabled: !viewOn, lockedBy: null };
+}
+
+/** Tick or untick one box. Unticking a view also unticks the operations that need it (unless a role gives the view). */
+export function toggleKey(value: ReadonlySet<AccessKey>, key: AccessKey, locked: readonly LockedKey[] = []): Set<AccessKey> {
+  const next = new Set(value);
+  if (next.has(key)) {
+    next.delete(key);
+    if (!locked.some((item) => item.key === key)) {
+      for (const row of catalogRows()) if (row.needsKey === key) next.delete(row.key);
+    }
+  } else {
+    next.add(key);
+  }
+  return next;
+}
+
+/** The keys to save: only active keys, no operation without its view, nothing a role already gives. */
+export function keysToSave(value: ReadonlySet<AccessKey>, locked: readonly LockedKey[] = []): AccessKey[] {
+  const lockedKeys = new Set(locked.map((item) => item.key));
+  return catalogRows()
+    .filter((row) => row.isActive && value.has(row.key) && !lockedKeys.has(row.key))
+    .filter((row) => row.needsKey === null || value.has(row.needsKey) || lockedKeys.has(row.needsKey))
+    .map((row) => row.key);
+}
+
+export const hasView = (keys: Iterable<AccessKey>) => {
+  const views = new Set(catalogRows().filter((row) => row.kind === 'section').map((row) => row.key));
+  for (const key of keys) if (views.has(key)) return true;
+  return false;
+};
+
+/** Ticked / total counts for a process card header. */
+export function processCount(process: CatalogProcess, value: ReadonlySet<AccessKey>, locked: readonly LockedKey[] = []) {
+  const keys = [...process.views, ...process.operations].map((item) => item.key as AccessKey);
+  const on = keys.filter((key) => tickState(key, value, locked).checked).length;
+  return { on, total: keys.length };
+}
+
+// ---- Roles list (FR-ACC-001) -------------------------------------------------------------------------------------
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const usersText = (n: number) => plural(n, 'user');
+
+/**
+ * The one-line summary under a role: "Everything" for Admin; "Views all" when it has every view; then the processes
+ * it covers (with "Views all": only those where it has an operation); Pipe making setup processes become "Pipe making
+ * setup". Example: "Views all · Pipe making setup".
+ */
+export function roleSummary(keys: readonly string[], isAdmin = false): string {
+  if (isAdmin) return 'Everything';
+  const set = new Set(keys);
+  const rows = catalogRows().filter((row) => row.isActive);
+  const allViews = rows.filter((row) => row.kind === 'section').every((row) => set.has(row.key));
+  const parts: string[] = allViews ? ['Views all'] : [];
+  let setup = false;
+  for (const process of ACCESS_CATALOG as readonly CatalogProcess[]) {
+    const covered = allViews
+      ? process.operations.some((op) => set.has(op.key))
+      : [...process.views, ...process.operations].some((item) => set.has(item.key));
+    if (!covered) continue;
+    if (process.setup) setup = true;
+    else parts.push(process.name);
+  }
+  if (setup) parts.push('Pipe making setup');
+  return parts.length > 0 ? parts.join(' · ') : 'No access';
+}
+
+/** FR-ACC-002 name rules, checked before saving (the database checks again). */
+export function roleNameError(name: string, otherNames: readonly string[]): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) return 'Enter a role name.';
+  if (trimmed.length > 30) return 'Use at most 30 characters.';
+  if (otherNames.some((other) => other.toLowerCase() === trimmed.toLowerCase())) return `“${trimmed}” is already a role.`;
+  return null;
+}
+
+export const initials = (name: string) => name.trim().slice(0, 2).toUpperCase();

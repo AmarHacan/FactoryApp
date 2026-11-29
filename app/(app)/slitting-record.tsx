@@ -13,6 +13,7 @@ import {
   toleranceKgMilli, toMilli, validateLines, type LineErrors, type SlittingLine, type SlittingLineType,
 } from '@/src/features/slitting/slitting-math';
 import { BalancePanel, CompleteToleranceDialog, flowStyles as f, mono, slittingColors as c } from '@/src/features/slitting/ui';
+import { RequireAccess } from '@/src/features/access/guards';
 
 registerTranslation('en', en);
 
@@ -27,7 +28,12 @@ const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) 
 let lineCounter = 0;
 const nextKey = () => `line-${(lineCounter += 1)}`;
 
-export default function RecordOutputsScreen() {
+/** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
+export default function RecordOutputsRoute() {
+  return <RequireAccess op="big_slitting.slit_coil"><RecordOutputsScreen /></RequireAccess>;
+}
+
+function RecordOutputsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { parentId } = useLocalSearchParams<{ parentId?: string }>();

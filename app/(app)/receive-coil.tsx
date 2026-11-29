@@ -11,6 +11,7 @@ import { SupabaseReceivingRepository } from '@/src/features/receiving/repositori
 import { formatDecimal, formatLongDate, formatShortDate, fromIsoDate, kgToTonnes, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { firstProblemLabel, validateReceivingFields, type ReceivingField } from '@/src/features/receiving/services/receiving-validation';
 import { DuplicateCoilIdError, ReceivingPostError, ReceivingService } from '@/src/features/receiving/services/receiving.service';
+import { RequireAccess } from '@/src/features/access/guards';
 
 registerTranslation('en', en);
 
@@ -35,7 +36,12 @@ const nextForm = (last: Form): Form => ({
 });
 const clockTime = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 
-export default function ReceiveCoilScreen() {
+/** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
+export default function ReceiveCoilRoute() {
+  return <RequireAccess op="receiving.receive_coil"><ReceiveCoilScreen /></RequireAccess>;
+}
+
+function ReceiveCoilScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);

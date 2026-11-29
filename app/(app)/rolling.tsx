@@ -10,6 +10,8 @@ import type { RollCandidate, RollingRun } from '@/src/features/rolling/models';
 import { RollingRepository } from '@/src/features/rolling/repository';
 import { formatMilli, storedToMilli } from '@/src/features/rolling/rolling-math';
 import { CountBar, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 
 type Tab = 'ready' | 'in_rolling' | 'inventory';
 type Item =
@@ -29,15 +31,22 @@ const dateOf = (iso: string) => formatShortDate(toIsoDate(new Date(iso)));
  * - Inventory (FR-ROL-017): rolled coils waiting for Small slitting, newest first. Read-only.
  * kg is always the weight after washing; rolling doesn't weigh (FR-ROL-013).
  */
-export default function RollingScreen() {
+/** FR-USR-017: opens with any cold_rolling view; each tab needs its own view. */
+export default function RollingRoute() {
+  return <RequireAccess process="cold_rolling"><RollingScreen /></RequireAccess>;
+}
+
+function RollingScreen() {
   const router = useRouter();
+  const { can } = useAccess();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: Tab; notice?: string; tone?: 'ok' | 'error' }>();
   const repository = useMemo(() => new RollingRepository(), []);
   const runs = useRollingRuns(repository);
   const candidates = useRollCandidates(repository);
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<Tab>('ready');
+  const [picked, setTab] = useState<Tab>('ready');
+  const { tab, allowed } = useProcessTabs('cold_rolling', picked, ['ready', 'in_rolling', 'inventory']);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
 
   useEffect(() => {
@@ -75,7 +84,7 @@ export default function RollingScreen() {
         { key: 'ready', label: 'Ready to roll', count: ready.length },
         { key: 'in_rolling', label: 'In rolling', count: onMill.length },
         { key: 'inventory', label: 'Inventory', count: rolled.length },
-      ]} />
+      ]} show={allowed} />
       <View style={[f.grid, f.th]}>
         <Text style={[f.thText, f.colMain]}>{tab === 'ready' ? 'Coil · washed' : tab === 'in_rolling' ? 'Coil · on the mill since' : 'Coil · rolled'}</Text>
         <Text style={[f.thText, f.right, s.colSize]}>T × W mm</Text>
@@ -136,7 +145,7 @@ export default function RollingScreen() {
       ? router.push({ pathname: '/rolling-start', params: { childId: item.coil.childId } })
       : router.push({ pathname: '/rolling-finish', params: { id: item.run.id } }));
     return (
-      <Pressable onPress={open} accessibilityRole="button" accessibilityHint={isReady ? 'Opens Start rolling' : 'Opens Finish'}
+      <Pressable onPress={can(isReady ? 'cold_rolling.start' : 'cold_rolling.finish') ? open : undefined} accessibilityRole="button" accessibilityHint={isReady ? 'Opens Start rolling' : 'Opens Finish'}
         accessibilityLabel={`${code}, ${sub}, ${formatDecimal(thickness)} by ${formatDecimal(width, false)} millimetres, ${formatDecimal(kg)} kilograms`}
         style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>

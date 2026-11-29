@@ -13,6 +13,7 @@ import {
 } from '@/src/features/rolling/rolling-math';
 import { flowStyles as f, slittingColors as c } from '@/src/features/slitting/ui';
 import { formatDuration } from '@/src/features/washing/washing-math';
+import { RequireAccess } from '@/src/features/access/guards';
 
 registerTranslation('en', en);
 
@@ -28,7 +29,12 @@ const hhmm = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${Stri
  * FR-ROL-005–010: finish one coil on the mill. Thickness in at the top; end time, actual thickness (thinner than
  * the thickness in) and width after rolling (prefilled). No weight: the weight after washing carries forward.
  */
-export default function FinishRollingScreen() {
+/** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
+export default function FinishRollingRoute() {
+  return <RequireAccess op="cold_rolling.finish"><FinishRollingScreen /></RequireAccess>;
+}
+
+function FinishRollingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string }>();
