@@ -4,7 +4,7 @@
 // Every database step runs as the calling user (their JWT), so the database still decides: the functions it calls
 // refuse anyone but an active admin and enforce the safety rules (FR-USR-009).
 //
-// POST { action: 'create', first_name, last_name, username, password }   -> { user_id }
+// POST { action: 'create', first_name, last_name, username, password, role_ids, extra_keys }   -> { user_id }
 // POST { action: 'reset_password', user_id, password }                  -> { ok: true }
 // POST { action: 'set_active', user_id, active }                        -> { ok: true }
 import { createClient } from 'jsr:@supabase/supabase-js@2';
@@ -44,6 +44,7 @@ Deno.serve(async (request) => {
   try { body = await request.json(); } catch { return fail('Send JSON.'); }
   const text = (key: string) => (typeof body[key] === 'string' ? (body[key] as string) : '');
   const password = text('password');
+  const list = (key: string) => (Array.isArray(body[key]) ? (body[key] as unknown[]).filter((item) => typeof item === 'string') : []);
 
   if (body.action === 'create') {
     const username = text('username').trim();
@@ -61,10 +62,15 @@ Deno.serve(async (request) => {
     const { error: rowError } = await asCaller.rpc('register_app_user', {
       p_user_id: created.user.id, p_first_name: firstName, p_last_name: lastName, p_username: username,
     });
-    if (rowError) {
-      // No half-made accounts: remove the auth account if its app_users row failed.
+    // Roles and extra access in the same create (USR-006), so a new user never exists without access.
+    const { error: accessError } = rowError ? { error: null } : await asCaller.rpc('save_app_user', {
+      p_user_id: created.user.id, p_first_name: firstName, p_last_name: lastName,
+      p_role_ids: list('role_ids'), p_extra_keys: list('extra_keys'),
+    });
+    if (rowError || accessError) {
+      // No half-made accounts: removing the auth account also removes its app_users row (on delete cascade).
       await admin.auth.admin.deleteUser(created.user.id);
-      return fail(rowError.message);
+      return fail((rowError ?? accessError)!.message);
     }
     return reply(200, { user_id: created.user.id });
   }
