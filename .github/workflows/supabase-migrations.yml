@@ -59,7 +59,8 @@ jobs:
           deno-version: v2.x
 
       - name: Type-check Edge Functions
-        run: deno check supabase/functions/*/index.ts
+        # The app's package.json would make Deno look for npm packages in node_modules, which this job doesn't install.
+        run: deno check --node-modules-dir=none supabase/functions/*/index.ts
 
   deploy-development:
     name: Deploy migrations to development
