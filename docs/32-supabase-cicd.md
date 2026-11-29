@@ -10,6 +10,8 @@ Never edit an already-applied migration. Add a forward migration instead.
 
 `.github/workflows/supabase-migrations.yml` starts a clean local Supabase stack, applies all migrations, runs database lint, and executes pgTAP tests under `supabase/tests/`. The validation job does not connect to or modify the hosted development project.
 
+A new push to a pull request cancels that pull request's older validation run (`concurrency`). Runs on `main` and manual deploys are never stopped while running; one that is still queued can be replaced by a newer one of the same kind.
+
 ## Development deployment
 
 The deployment job is manual-only, runs only from `main`, and uses the protected GitHub Environment named `development`.
