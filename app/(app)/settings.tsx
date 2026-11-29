@@ -12,12 +12,11 @@ import { SlittingRepository } from '@/src/features/slitting/repository';
 import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-math';
 import { supabase } from '@/src/lib/supabase';
 
-/** Pipe making setup rows (FR-USR-017 b): each shows only with its list key. The screens come with the Pipe making app work. */
-const SETUP_ROWS: { title: string; icon: 'cog-outline' | 'shape-outline' | 'ruler' | 'account-hard-hat-outline'; key: AccessKey }[] = [
-  { title: 'Machines', icon: 'cog-outline', key: 'machines.list' },
-  { title: 'Molds', icon: 'shape-outline', key: 'molds.list' },
-  { title: 'Gauges', icon: 'ruler', key: 'gauges.list' },
-  { title: 'Manage operators', icon: 'account-hard-hat-outline', key: 'operators.list' },
+/** Pipe making setup rows (FR-USR-017 c): each shows with one of its operations. The screens come with the Pipe making app work. */
+const SETUP_ROWS: { title: string; icon: 'cog-outline' | 'shape-outline' | 'ruler'; keys: AccessKey[] }[] = [
+  { title: 'Machines', icon: 'cog-outline', keys: ['machines.set_mold_gauge', 'machines.edit'] },
+  { title: 'Molds', icon: 'shape-outline', keys: ['molds.edit'] },
+  { title: 'Gauges', icon: 'ruler', keys: ['gauges.edit'] },
 ];
 
 export default function SettingsScreen() {
@@ -34,7 +33,7 @@ export default function SettingsScreen() {
     : tolerance.isError || tolerance.data === undefined ? "Couldn't load. Check your connection."
     : `${formatPctMilli(pctToMilli(tolerance.data))}% of the parent weight · read-only`;
   const version = `${String(Constants.expoConfig?.version ?? 'Unknown')} · Build ${String(Constants.expoConfig?.android?.versionCode ?? 'Unknown')}`;
-  const setup = SETUP_ROWS.filter((row) => can(row.key));
+  const setup = SETUP_ROWS.filter((row) => row.keys.some(can));
   const fullName = [access.firstName, access.lastName].filter(Boolean).join(' ');
   const signedInAs = fullName ? `${fullName}${access.username ? ` · ${access.username}` : ''}` : (session?.user.email ?? 'Unknown');
   const roleCount = roles.data ? `${roles.data.length} role${roles.data.length === 1 ? '' : 's'}` : undefined;
@@ -63,7 +62,7 @@ export default function SettingsScreen() {
         {setup.length > 0 ? (
           <AdminGroup title="Pipe making">
             {setup.map((row, index) => (
-              <AdminRow key={row.key} icon={row.icon} title={row.title} last={index === setup.length - 1}
+              <AdminRow key={row.title} icon={row.icon} title={row.title} last={index === setup.length - 1}
                 onPress={() => setToast(`${row.title} isn't in the app yet.`)} />
             ))}
           </AdminGroup>

@@ -82,8 +82,7 @@
 | Every save function checks access in the database; existing accounts keep their work access (back-fill); pipe making uses keys plus machine assignment | FR-USR-016 | `supabase/migrations/20261129130000_app_users_switch.sql` (`private.require_access` in each stage function, `private.pipe_require_operate`, back-fill); pgTAP `supabase/tests/app_users.test.sql` (every security-definer save calls a check) and the stage tests |
 | Create user, reset password, disable / enable (service role only on the server) | FR-USR-003, 009, 010 | Edge Function `supabase/functions/admin-users/index.ts` (`deno check` in CI); screens: WorkLog USR-006 |
 | Roles list and role editor (access picker, delete only with no users) | FR-ACC-001–003 | `app/(app)/roles.tsx`, `app/(app)/role-edit.tsx`, `src/features/access/access-picker.tsx`, `ui.tsx`, `repository.ts`, `hooks.ts`; unit test `access.test.mjs` (summary, ticks, name rules) |
-| One access module; screens, tabs, rows and buttons follow access; Settings groups by access | FR-USR-013, FR-USR-017 a, b, d, e | `src/features/access/hooks.ts` (`useAccess`, `useProcessTabs`), `guards.tsx`, `screens.ts`; `app/(app)/settings.tsx`; every screen in `app/(app)`; unit test `access.test.mjs` (every screen listed with its guard; tab fallback) |
-| Home rows by access | FR-USR-017 c | Not built: follows Home V2 (PR #58) |
+| One access module; screens, tabs, rows and buttons follow access; Home rows and Settings groups by access | FR-USR-013, FR-USR-017, FR-APP-012 | `src/features/access/hooks.ts` (`useAccess`, `useProcessTabs`), `guards.tsx`, `screens.ts`; `app/(app)/dashboard.tsx`, `app/(app)/settings.tsx`; every screen in `app/(app)`; unit test `access.test.mjs` (every screen listed with its guard; tab fallback) |
 
 ## Pipe making — DEC-044, PROP-014
 
