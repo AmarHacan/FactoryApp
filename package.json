@@ -8,7 +8,8 @@
     "android": "expo start --android",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test"
+    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test",
+    "access:sql": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/access-sql.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

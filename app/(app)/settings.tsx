@@ -1,22 +1,46 @@
 import { useMemo, useState } from 'react';
 import Constants from 'expo-constants';
-import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Card, Divider, List, Text } from 'react-native-paper';
+import { useRouter } from 'expo-router';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Portal, Snackbar, Text } from 'react-native-paper';
+import type { AccessKey } from '@/src/features/access/catalog';
+import { useAccess, useRoles } from '@/src/features/access/hooks';
+import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { useSlittingTolerance } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-math';
 import { supabase } from '@/src/lib/supabase';
 
+/**
+ * Pipe making setup rows (FR-USR-017 c; roles-flow Settings, which adds Manage operators): each shows with one of its
+ * operations. The screens come with the Pipe making app work.
+ */
+const SETUP_ROWS: { title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler' | 'account-group-outline'; keys: AccessKey[] }[] = [
+  { title: 'Machines', subtitle: 'Add, edit, set mold & gauge', icon: 'cog-outline', keys: ['machines.set_mold_gauge', 'machines.edit'] },
+  { title: 'Molds', subtitle: 'Add, edit', icon: 'shape-outline', keys: ['molds.edit'] },
+  { title: 'Gauges', subtitle: 'Add, edit', icon: 'ruler', keys: ['gauges.edit'] },
+  { title: 'Manage operators', subtitle: 'Who works on which machine', icon: 'account-group-outline', keys: ['operators.assign'] },
+];
+
 export default function SettingsScreen() {
+  const router = useRouter();
   const { session } = useAuth();
+  const { access, can } = useAccess();
+  const roles = useRoles(access.isAdmin);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const slitting = useMemo(() => new SlittingRepository(), []);
   const tolerance = useSlittingTolerance(slitting);
-  // FR-SLT-026 / DEC-033: read-only until roles exist; it changes only through a reviewed database migration.
+  // FR-SLT-026 / DEC-033: read-only; it changes only through a reviewed database migration.
   const toleranceText = tolerance.isLoading ? 'Loading…'
     : tolerance.isError || tolerance.data === undefined ? "Couldn't load. Check your connection."
     : `${formatPctMilli(pctToMilli(tolerance.data))}% of the parent weight · read-only`;
+  const version = `${String(Constants.expoConfig?.version ?? 'Unknown')} · Build ${String(Constants.expoConfig?.android?.versionCode ?? 'Unknown')}`;
+  const setup = SETUP_ROWS.filter((row) => row.keys.some(can));
+  const fullName = [access.firstName, access.lastName].filter(Boolean).join(' ');
+  const signedInAs = fullName ? `${fullName}${access.username ? ` · ${access.username}` : ''}` : (session?.user.email ?? 'Unknown');
+  const roleCount = roles.data ? `${roles.data.length} role${roles.data.length === 1 ? '' : 's'}` : undefined;
 
   async function signOut() {
     setIsSigningOut(true);
@@ -31,34 +55,47 @@ export default function SettingsScreen() {
   }
 
   return (
-    <View style={styles.content}>
-      <View style={styles.intro}>
-        <Text variant="headlineMedium" style={styles.title}>Settings</Text>
-        <Text variant="bodyMedium" style={styles.subtitle}>Application preferences and account access.</Text>
-      </View>
-      <Card mode="outlined" style={styles.card}>
-        <List.Item title="Appearance" description="Material Design 3 · Light theme" left={(props) => <List.Icon {...props} icon="palette-outline" />} />
-        <Divider />
-        <List.Item title="Application" description="FactoryApp · Android preview" left={(props) => <List.Icon {...props} icon="factory" />} />
-        <Divider />
-        <List.Item title="Big Slitting tolerance" description={toleranceText} left={(props) => <List.Icon {...props} icon="scale-balance" />} />
-        <Divider />
-        <List.Item title="Release version" description={String(Constants.expoConfig?.version ?? 'Unknown') + ' · Build ' + String(Constants.expoConfig?.android?.versionCode ?? 'Unknown')} left={(props) => <List.Icon {...props} icon="tag-outline" />} />
-      </Card>
-      <Card mode="outlined" style={styles.card}>
-        <Card.Content style={styles.account}>
-          <Text variant="titleMedium" style={styles.title}>Account</Text>
-          <Text variant="bodyMedium" style={styles.email}>{session?.user.email ?? 'Email unavailable'}</Text>
-          <Button icon="logout" mode="outlined" onPress={signOut} loading={isSigningOut} disabled={isSigningOut} style={styles.signOut}>Sign out</Button>
-        </Card.Content>
-      </Card>
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {access.isAdmin ? (
+          <AdminGroup title="Admin">
+            <AdminRow icon="shield-account-outline" title="Roles" subtitle="What each kind of job can see and do"
+              right={roleCount} last onPress={() => router.push('/roles')} />
+          </AdminGroup>
+        ) : null}
+        {setup.length > 0 ? (
+          <AdminGroup title="Pipe making">
+            {setup.map((row, index) => (
+              <AdminRow key={row.title} icon={row.icon} title={row.title} subtitle={row.subtitle} last={index === setup.length - 1}
+                onPress={() => setToast(`${row.title} isn't in the app yet.`)} />
+            ))}
+          </AdminGroup>
+        ) : null}
+        <AdminGroup title="App">
+          <AdminRow icon="scale-balance" title="Big Slitting tolerance" subtitle={toleranceText} />
+          <AdminRow icon="tag-outline" title="Release version" subtitle={version} last />
+        </AdminGroup>
+        <AdminGroup title="Account">
+          <View style={styles.account}>
+            <Text style={styles.muted}>Signed in as</Text>
+            <Text style={styles.name}>{signedInAs}</Text>
+            {access.roles.length > 0 ? <Text style={styles.muted}>{access.roles.join(' · ')}</Text> : null}
+            <Button icon="logout" mode="outlined" onPress={signOut} loading={isSigningOut} disabled={isSigningOut} style={styles.signOut}>Sign out</Button>
+          </View>
+        </AdminGroup>
+      </ScrollView>
+      <Portal>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={3000}>{toast ?? ''}</Snackbar>
+      </Portal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { backgroundColor: '#F4F6F8', flex: 1, gap: 20, padding: 16 },
-  intro: { gap: 5, paddingTop: 4 }, title: { color: '#17252D', fontWeight: '700' },
-  subtitle: { color: '#52616B', lineHeight: 20 }, card: { backgroundColor: '#FFFFFF', borderColor: '#D7E0E4' },
-  account: { gap: 10 }, email: { color: '#52616B' }, signOut: { alignSelf: 'flex-start', marginTop: 8 },
+  screen: { backgroundColor: c.screen, flex: 1 },
+  content: { gap: 18, padding: 14, paddingBottom: 32 },
+  account: { gap: 4, padding: 14 },
+  muted: { color: c.muted, fontSize: 13 },
+  name: { color: c.fg, fontSize: 15, fontWeight: '600' },
+  signOut: { alignSelf: 'flex-start', marginTop: 10 },
 });

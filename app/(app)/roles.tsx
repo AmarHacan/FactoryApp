@@ -1,0 +1,82 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { initials, roleSummary, usersText } from '@/src/features/access/access-logic';
+import { RequireAdmin } from '@/src/features/access/guards';
+import { useRoles } from '@/src/features/access/hooks';
+import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
+import { flowStyles as f } from '@/src/features/slitting/ui';
+
+/** Settings → Roles (FR-ACC-001): Admin first and locked, then every role A–Z; Add role at the bottom. Admin only. */
+export default function RolesRoute() {
+  return <RequireAdmin><RolesScreen /></RequireAdmin>;
+}
+
+function RolesScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ notice?: string }>();
+  const roles = useRoles();
+  const [search, setSearch] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!params.notice) return;
+    setToast(params.notice);
+    router.setParams({ notice: undefined });
+  }, [params.notice, router]);
+
+  const all = roles.data ?? [];
+  const admin = all.find((role) => role.isAdmin);
+  const others = all.filter((role) => !role.isAdmin);
+  const term = search.trim().toLowerCase();
+  const shown = others.filter((role) => !term || role.name.toLowerCase().includes(term));
+
+  return (
+    <View style={f.screen}>
+      <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
+        <Appbar.BackAction onPress={() => router.navigate('/settings')} />
+        <Appbar.Content title="Roles" titleStyle={f.title} />
+      </Appbar.Header>
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        {others.length > 0
+          ? <Searchbar placeholder="Search role" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
+          : null}
+        {roles.isLoading ? <Text style={s.info}>Loading roles…</Text> : null}
+        {roles.isError ? (
+          <View style={s.message}>
+            <Text style={s.info}>Couldn&apos;t load roles. Check your connection.</Text>
+            <Button mode="outlined" onPress={() => void roles.refetch()}>Retry</Button>
+          </View>
+        ) : null}
+        {roles.data ? (
+          <AdminGroup>
+            {admin ? <AdminRow initials="AD" title="Admin" subtitle={`Everything · ${usersText(admin.userCount)}`} locked last={shown.length === 0} /> : null}
+            {shown.map((role, index) => (
+              <AdminRow key={role.id} initials={initials(role.name)} title={role.name}
+                subtitle={`${roleSummary(role.keys)} · ${usersText(role.userCount)}`} last={index === shown.length - 1}
+                onPress={() => router.push({ pathname: '/role-edit', params: { id: role.id } })} />
+            ))}
+          </AdminGroup>
+        ) : null}
+        {roles.data && others.length === 0
+          ? <Text style={s.info}>No other roles yet. Add one for each kind of job, e.g. “Coil receiver”.</Text> : null}
+        {roles.data && others.length > 0 && shown.length === 0 ? <Text style={s.info}>Nothing matches. Clear the search.</Text> : null}
+        <Button mode="contained" icon="plus" onPress={() => router.push('/role-edit')} style={s.add} contentStyle={s.addContent}>Add role</Button>
+      </ScrollView>
+      <Portal>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000} style={f.toastOk}>{toast ?? ''}</Snackbar>
+      </Portal>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  content: { gap: 12, padding: 14, paddingBottom: 32 },
+  info: { color: c.muted, fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
+  message: { alignItems: 'flex-start', gap: 10 },
+  add: { borderRadius: 13, marginTop: 4 },
+  addContent: { minHeight: 52 },
+});

@@ -12,6 +12,8 @@ import type { SmallCandidate, SmallOperation, SmallOutput } from '@/src/features
 import { outputLabel } from '@/src/features/small-slitting/output-label';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 
 type Tab = 'available' | 'inventory' | 'history';
 type Sort = 'width' | 'newest';
@@ -32,14 +34,21 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
  * - Inventory (FR-SSL-018, 021–023): strips waiting for Pipe making; Width and Sort dropdowns; grouped by width.
  * - History (FR-SSL-003): every operation with its strips, always open.
  */
-export default function SmallSlittingScreen() {
+/** FR-USR-017: opens with any small_slitting view; each tab needs its own view. */
+export default function SmallSlittingRoute() {
+  return <RequireAccess process="small_slitting"><SmallSlittingScreen /></RequireAccess>;
+}
+
+function SmallSlittingScreen() {
   const router = useRouter();
+  const { can } = useAccess();
   const insets = useSafeAreaInsets();
   const repository = useMemo(() => new SmallSlittingRepository(), []);
   const candidates = useSmallCandidates(repository);
   const operations = useSmallOperations(repository);
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<Tab>('available');
+  const [picked, setTab] = useState<Tab>('available');
+  const { tab, allowed } = useProcessTabs('small_slitting', picked, ['available', 'inventory', 'history']);
   const [width, setWidth] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>('width');
   const [widthOpen, setWidthOpen] = useState(false);
@@ -118,7 +127,7 @@ export default function SmallSlittingScreen() {
         { key: 'available', label: 'Available coils', count: coils.length },
         { key: 'inventory', label: 'Inventory', count: stock.length },
         { key: 'history', label: 'History', count: ops.length },
-      ]} />
+      ]} show={allowed} />
       {tab === 'inventory' ? (
         <View style={s.filters}>
           <Menu visible={widthOpen} onDismiss={() => setWidthOpen(false)} anchor={
@@ -186,7 +195,7 @@ export default function SmallSlittingScreen() {
     if (item.kind === 'coil') {
       const { coil } = item;
       return (
-        <Pressable onPress={() => router.push({ pathname: '/small-slitting-record', params: { childId: coil.childId } })}
+        <Pressable onPress={can('small_slitting.slit_coil') ? () => router.push({ pathname: '/small-slitting-record', params: { childId: coil.childId } }) : undefined}
           accessibilityRole="button" accessibilityHint="Opens Record outputs"
           accessibilityLabel={`${coil.coilCode}, rolled ${dateOf(coil.rolledAt)}, ${formatDecimal(coil.thicknessMm)} by ${formatDecimal(coil.widthMm, false)} millimetres, ${formatDecimal(coil.weightKg)} kilograms`}
           style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>

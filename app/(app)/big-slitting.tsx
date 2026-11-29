@@ -11,6 +11,8 @@ import type { BigSlittingChild, BigSlittingOperation, InventoryCoil, ParentCoil 
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import { completionOutcome, formatMilli, operationBalance, pctToMilli, storedToMilli } from '@/src/features/slitting/slitting-math';
 import { childLabel, CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 
 type Tab = 'available' | 'inventory' | 'history';
 type Item =
@@ -30,8 +32,15 @@ const byChildCode = (a: BigSlittingChild, b: BigSlittingChild) => a.childCode.lo
  * - Inventory (FR-SLT-031): slit coils not yet acid washed, newest slit first. Read-only.
  * - History (FR-SLT-024): every operation grouped with its slit coils, always open. Child rows show the status only.
  */
-export default function BigSlittingScreen() {
+/** FR-USR-017: opens with any big_slitting view; each tab needs its own view. */
+export default function BigSlittingRoute() {
+  return <RequireAccess process="big_slitting"><BigSlittingScreen /></RequireAccess>;
+}
+
+function BigSlittingScreen() {
   const router = useRouter();
+  const { can } = useAccess();
+  const canSlit = can('big_slitting.slit_coil');
   const insets = useSafeAreaInsets();
   const repository = useMemo(() => new SlittingRepository(), []);
   const operations = useBigSlittingOperations(repository);
@@ -46,7 +55,8 @@ export default function BigSlittingScreen() {
     return completionOutcome(balance.weightLeft, balance.parentWeight, toleranceMilli) === 'tolerance';
   };
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<Tab>('available');
+  const [picked, setTab] = useState<Tab>('available');
+  const { tab, allowed } = useProcessTabs('big_slitting', picked, ['available', 'inventory', 'history']);
 
   const allOps = useMemo(() => operations.data ?? [], [operations.data]);
   // Available coils = not-finished operations + coils ready to slit, the same function as Home's figure (FR-APP-011).
@@ -93,7 +103,7 @@ export default function BigSlittingScreen() {
         { key: 'available', label: 'Available coils', count: inProgress.length + readyParents.length },
         { key: 'inventory', label: 'Inventory', count: stock.length },
         { key: 'history', label: 'History', count: allOps.length },
-      ]} />
+      ]} show={allowed} />
       <Searchbar placeholder="Search parent or child coil ID" value={search} onChangeText={setSearch}
         style={f.search} inputStyle={f.searchInput} autoCapitalize="characters" />
       <View style={[f.grid, f.th]}>
@@ -141,7 +151,8 @@ export default function BigSlittingScreen() {
         : `Received ${formatShortDate(item.parent.receivedDate)}`;
       const parentId = isOp ? item.operation.parentCoilId : item.parent.id;
       return (
-        <Pressable onPress={() => record(parentId)} accessibilityRole="button" accessibilityHint="Opens Record outputs"
+        <Pressable onPress={canSlit ? () => record(parentId) : isOp ? () => openOperation(item.operation) : undefined}
+          accessibilityRole="button" accessibilityHint={canSlit ? 'Opens Record outputs' : isOp ? 'Opens the operation' : undefined}
           accessibilityLabel={`${code}, ${isOp ? `not finished, ${kg} kilograms left` : `received ${formatShortDate(item.parent.receivedDate)}, ${kg} kilograms`}, ${formatDecimal(thickness)} by ${formatDecimal(width, false)} millimetres`}
           style={({ pressed }) => [f.grid, f.row, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
           <View style={f.colMain}>

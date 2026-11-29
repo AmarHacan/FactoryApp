@@ -12,6 +12,7 @@ import { WashingRepository } from '@/src/features/washing/repository';
 import {
   checkWeigh, formatDiff, formatDuration, formatMilli, formatPercent, hhmm, storedToMilli, toMilli,
 } from '@/src/features/washing/washing-math';
+import { RequireAccess } from '@/src/features/access/guards';
 
 registerTranslation('en', en);
 
@@ -26,7 +27,12 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message
  * FR-WSH-006, 007, 009, 015, 017: weigh one coil out of the tank, check, and save. Saving finishes its wash
  * in the same transaction (no Finish button). A heavier reading shows an amber warning and never blocks.
  */
-export default function WeighCoilScreen() {
+/** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
+export default function WeighCoilRoute() {
+  return <RequireAccess op="washing.weigh_out"><WeighCoilScreen /></RequireAccess>;
+}
+
+function WeighCoilScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; childId?: string }>();

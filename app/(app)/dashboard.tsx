@@ -8,6 +8,8 @@ import {
   bigSlittingAvailable, bigSlittingToday, formatNow, formatToday, localDay, receivingAvailable, receivingToday, rollingTabs,
   rollingToday, smallSlittingAvailable, smallSlittingToday, washingTabs, washingToday, type NowCounts, type NowPart, type Today,
 } from '@/src/features/home/process-counts';
+import type { ProcessId } from '@/src/features/access/catalog';
+import { useAccess } from '@/src/features/access/hooks';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
@@ -30,6 +32,8 @@ type Q = { isLoading: boolean; isError: boolean; dataUpdatedAt: number; refetch:
 interface Row {
   n: number;
   name: string;
+  /** FR-USR-017 c: the row shows when the user has any view of this process. */
+  process: ProcessId;
   /** Route of the process screen, or null while it isn't built (Pipe making until PROP-014). */
   href: Href | null;
   queries: Q[];
@@ -46,6 +50,7 @@ interface Row {
  */
 export default function HomeScreen() {
   const router = useRouter();
+  const access = useAccess();
   const receivingService = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
   const slitting = useMemo(() => new SlittingRepository(), []);
   const washingRepo = useMemo(() => new WashingRepository(), []);
@@ -72,18 +77,18 @@ export default function HomeScreen() {
   const roll = rollingTabs(rollRuns.data ?? [], rollCandidates.data ?? []);
   const entries = register.data ?? [];
   const rows: Row[] = [
-      { n: 1, name: 'Raw coil receiving', href: '/receiving', queries: [register], unit: 'coil',
+      { n: 1, name: 'Raw coil receiving', process: 'receiving', href: '/receiving', queries: [register], unit: 'coil',
         now: { process: 'receiving', available: receivingAvailable(entries).length }, today: receivingToday(entries, day) },
-      { n: 2, name: 'Big slitting', href: '/big-slitting', queries: [operations, readyParents], unit: 'coil',
+      { n: 2, name: 'Big slitting', process: 'big_slitting', href: '/big-slitting', queries: [operations, readyParents], unit: 'coil',
         now: { process: 'big-slitting', toSlit: big.ready.length, notFinished: big.inProgress.length }, today: bigSlittingToday(ops, day) },
-      { n: 3, name: 'Washing', href: '/washing', queries: [washRuns, washCandidates], unit: 'coil',
+      { n: 3, name: 'Washing', process: 'washing', href: '/washing', queries: [washRuns, washCandidates], unit: 'coil',
         now: { process: 'washing', ready: wash.ready.length, inProcess: wash.inTank.length }, today: washingToday(washRuns.data ?? [], day) },
-      { n: 4, name: 'Cold rolling', href: '/rolling', queries: [rollRuns, rollCandidates], unit: 'coil',
+      { n: 4, name: 'Cold rolling', process: 'cold_rolling', href: '/rolling', queries: [rollRuns, rollCandidates], unit: 'coil',
         now: { process: 'rolling', ready: roll.ready.length, inProcess: roll.onMill.length }, today: rollingToday(rollRuns.data ?? [], day) },
-      { n: 5, name: 'Small slitting', href: '/small-slitting', queries: [smallCandidates, smallOperations], unit: 'strip',
+      { n: 5, name: 'Small slitting', process: 'small_slitting', href: '/small-slitting', queries: [smallCandidates, smallOperations], unit: 'strip',
         now: { process: 'small-slitting', toSlit: smallSlittingAvailable(smallCandidates.data ?? []).length },
         today: smallSlittingToday(smallOperations.data ?? [], day) },
-      { n: 6, name: 'Pipe making', href: null, queries: [], unit: 'pipe', now: null, today: null },
+      { n: 6, name: 'Pipe making', process: 'pipe_making', href: null, queries: [], unit: 'pipe', now: null, today: null },
   ];
 
   const all: Q[] = [register, operations, readyParents, washRuns, washCandidates, rollRuns, rollCandidates, smallCandidates, smallOperations];
@@ -95,8 +100,10 @@ export default function HomeScreen() {
   useFocusEffect(useCallback(() => { void refetchAll(); }, [refetchAll]));
   const onRefresh = async () => { setRefreshing(true); try { await refetchAll(); } finally { setRefreshing(false); } };
 
-  const built = rows.filter((row) => row.queries.length > 0);
-  const allFailed = built.every((row) => row.queries.some((query) => query.isError));
+  // Rows wait for access so nothing flashes (FR-USR-017 e).
+  const shown = access.ready ? rows.filter((row) => access.canProcess(row.process)) : [];
+  const built = shown.filter((row) => row.queries.length > 0);
+  const allFailed = built.length > 0 && built.every((row) => row.queries.some((query) => query.isError));
   const updatedMs = Math.max(0, ...all.filter((query) => !query.isError).map((query) => query.dataUpdatedAt));
 
   return (
@@ -115,8 +122,8 @@ export default function HomeScreen() {
           <Text style={[s.headText, s.headToday]}>Today</Text>
           <View style={s.chevSpace} />
         </View>
-        {rows.map((row, index) => (
-          <ProcessRow key={row.n} row={row} last={index === rows.length - 1}
+        {shown.map((row, index) => (
+          <ProcessRow key={row.n} row={row} last={index === shown.length - 1}
             onPress={() => (row.href ? router.push(row.href) : setNotice(`${row.name} isn't in the app yet.`))} />
         ))}
       </View>

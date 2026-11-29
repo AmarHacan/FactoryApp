@@ -1,0 +1,154 @@
+/**
+ * Access catalog (docs/03 §3a.2, FR-USR-014, 015): the one source of every view (tab or section) and operation
+ * (action) per process. The database list (public.app_access_catalog) is generated from this file by
+ * `npm run access:sql` and checked against the snapshot supabase/tests/access_catalog.expected.sql.
+ *
+ * Rules:
+ * - A key is `<process>.<item>`. Never type a key inside a screen; use `AccessKey`, so typecheck catches typos.
+ * - A new tab or operation gets an entry here in the same change. It is off in every role except Admin.
+ * - Keys are never deleted: set `inactive: true` instead (FR-USR-014).
+ * - An operation names the view it needs (`needs`).
+ */
+
+export interface CatalogView { key: string; label: string; inactive?: boolean }
+export interface CatalogOperation { key: string; label: string; needs: string; inactive?: boolean }
+export interface CatalogProcess {
+  id: string;
+  name: string;
+  /** Pipe making setup (Machines, Molds, Gauges, Manage operators): summarised as "setup" in the roles list. */
+  setup?: boolean;
+  views: readonly CatalogView[];
+  operations: readonly CatalogOperation[];
+}
+
+export const ACCESS_CATALOG = [
+  {
+    id: 'receiving', name: 'Receiving',
+    views: [{ key: 'receiving.available', label: 'Available' }, { key: 'receiving.history', label: 'History' }],
+    operations: [{ key: 'receiving.receive_coil', label: 'Receive coil', needs: 'receiving.available' }],
+  },
+  {
+    id: 'big_slitting', name: 'Big slitting',
+    views: [
+      { key: 'big_slitting.available', label: 'Available coils' },
+      { key: 'big_slitting.inventory', label: 'Inventory' },
+      { key: 'big_slitting.history', label: 'History' },
+    ],
+    operations: [{ key: 'big_slitting.slit_coil', label: 'Slit coil', needs: 'big_slitting.available' }],
+  },
+  {
+    id: 'washing', name: 'Washing',
+    views: [
+      { key: 'washing.ready', label: 'Ready to wash' },
+      { key: 'washing.in_washing', label: 'In washing' },
+      { key: 'washing.inventory', label: 'Inventory' },
+    ],
+    operations: [
+      { key: 'washing.start', label: 'Start washing', needs: 'washing.ready' },
+      { key: 'washing.weigh_out', label: 'Weigh out', needs: 'washing.in_washing' },
+    ],
+  },
+  {
+    id: 'cold_rolling', name: 'Cold rolling',
+    views: [
+      { key: 'cold_rolling.ready', label: 'Ready to roll' },
+      { key: 'cold_rolling.in_rolling', label: 'In rolling' },
+      { key: 'cold_rolling.inventory', label: 'Inventory' },
+    ],
+    operations: [
+      { key: 'cold_rolling.start', label: 'Start rolling', needs: 'cold_rolling.ready' },
+      { key: 'cold_rolling.finish', label: 'Finish rolling', needs: 'cold_rolling.in_rolling' },
+    ],
+  },
+  {
+    id: 'small_slitting', name: 'Small slitting',
+    views: [
+      { key: 'small_slitting.available', label: 'Available coils' },
+      { key: 'small_slitting.inventory', label: 'Inventory' },
+      { key: 'small_slitting.history', label: 'History' },
+    ],
+    operations: [{ key: 'small_slitting.slit_coil', label: 'Slit coil', needs: 'small_slitting.available' }],
+  },
+  {
+    id: 'pipe_making', name: 'Pipe making',
+    views: [
+      { key: 'pipe_making.my_machines', label: 'My machines' },
+      { key: 'pipe_making.on_machine', label: 'On machine' },
+      { key: 'pipe_making.inventory', label: 'Inventory' },
+    ],
+    operations: [
+      { key: 'pipe_making.load_strip', label: 'Load strip', needs: 'pipe_making.my_machines' },
+      { key: 'pipe_making.add_bundle', label: 'Add bundle', needs: 'pipe_making.my_machines' },
+      { key: 'pipe_making.end_complete', label: 'End & complete', needs: 'pipe_making.my_machines' },
+      { key: 'pipe_making.correct_bundle', label: 'Correct bundle', needs: 'pipe_making.inventory' },
+    ],
+  },
+  {
+    id: 'machines', name: 'Machines', setup: true,
+    views: [{ key: 'machines.list', label: 'Machines list' }],
+    operations: [
+      { key: 'machines.edit', label: 'Add / edit machines', needs: 'machines.list' },
+      { key: 'machines.set_mold_gauge', label: 'Set mold & gauge', needs: 'machines.list' },
+    ],
+  },
+  {
+    id: 'molds', name: 'Molds', setup: true,
+    views: [{ key: 'molds.list', label: 'Molds list' }],
+    operations: [{ key: 'molds.edit', label: 'Add / edit molds', needs: 'molds.list' }],
+  },
+  {
+    id: 'gauges', name: 'Gauges', setup: true,
+    views: [{ key: 'gauges.list', label: 'Gauges list' }],
+    operations: [{ key: 'gauges.edit', label: 'Add / edit gauges', needs: 'gauges.list' }],
+  },
+  {
+    id: 'operators', name: 'Manage operators', setup: true,
+    views: [{ key: 'operators.list', label: 'Operators list' }],
+    operations: [{ key: 'operators.assign', label: 'Assign operators', needs: 'operators.list' }],
+  },
+] as const satisfies readonly CatalogProcess[];
+
+type Catalog = typeof ACCESS_CATALOG;
+export type ProcessId = Catalog[number]['id'];
+export type ViewKey = Catalog[number]['views'][number]['key'];
+export type OperationKey = Catalog[number]['operations'][number]['key'];
+export type AccessKey = ViewKey | OperationKey;
+
+export interface CatalogRow {
+  key: AccessKey;
+  process: ProcessId;
+  kind: 'section' | 'operation';
+  label: string;
+  needsKey: AccessKey | null;
+  isActive: boolean;
+  sort: number;
+}
+
+/** Every key as one flat list, in screen order (process, then views, then operations). */
+export function catalogRows(catalog: readonly CatalogProcess[] = ACCESS_CATALOG): CatalogRow[] {
+  const rows: CatalogRow[] = [];
+  for (const process of catalog) {
+    for (const view of process.views) {
+      rows.push({ key: view.key as AccessKey, process: process.id as ProcessId, kind: 'section', label: view.label,
+        needsKey: null, isActive: !view.inactive, sort: (rows.length + 1) * 10 });
+    }
+    for (const op of process.operations) {
+      rows.push({ key: op.key as AccessKey, process: process.id as ProcessId, kind: 'operation', label: op.label,
+        needsKey: op.needs as AccessKey, isActive: !op.inactive, sort: (rows.length + 1) * 10 });
+    }
+  }
+  return rows;
+}
+
+export const ALL_KEYS: readonly AccessKey[] = catalogRows().filter((row) => row.isActive).map((row) => row.key);
+
+/** The view an operation needs, or null for a view. */
+export function neededView(key: AccessKey): AccessKey | null {
+  return catalogRows().find((row) => row.key === key)?.needsKey ?? null;
+}
+
+export function processOf(key: AccessKey): CatalogProcess {
+  const found = ACCESS_CATALOG.find((process) => key.startsWith(`${process.id}.`));
+  if (!found) throw new Error(`Unknown access key ${key}`);
+  return found;
+}

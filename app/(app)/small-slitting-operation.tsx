@@ -11,12 +11,18 @@ import type { SmallOutput } from '@/src/features/small-slitting/models';
 import { outputLabel } from '@/src/features/small-slitting/output-label';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
+import { RequireAccess } from '@/src/features/access/guards';
 
 const hhmm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const sumKg = (outputs: SmallOutput[]) => formatMilli(outputs.reduce((sum, output) => sum + storedToMilli(output.weightKg), 0));
 
 /** FR-SSL-011: a completed Small slitting operation, read-only (coil, weight bar, ledger, summary). */
-export default function SmallSlittingOperationScreen() {
+/** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
+export default function SmallSlittingOperationRoute() {
+  return <RequireAccess process="small_slitting"><SmallSlittingOperationScreen /></RequireAccess>;
+}
+
+function SmallSlittingOperationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; saved?: string }>();

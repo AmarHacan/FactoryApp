@@ -53,6 +53,15 @@ jobs:
       - name: Run database tests
         run: supabase test db
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Edge Functions
+        # The app's package.json would make Deno look for npm packages in node_modules, which this job doesn't install.
+        run: deno check --node-modules-dir=none supabase/functions/*/index.ts
+
   deploy-development:
     name: Deploy migrations to development
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
@@ -111,6 +120,12 @@ jobs:
         # --yes: the CLI's interactive confirmation can't be answered in CI. The workflow's `apply`
         # input is the explicit confirmation, and the dry run above lists exactly what is applied.
         run: supabase db push --remote --yes
+
+      - name: Deploy Edge Functions
+        if: ${{ inputs.apply }}
+        # Uses the function's own Supabase secrets (SUPABASE_SERVICE_ROLE_KEY is provided by Supabase); no key is
+        # passed from here.
+        run: supabase functions deploy admin-users --project-ref "$SUPABASE_PROJECT_REF"
 
       - name: Summarize deployment mode
         shell: bash

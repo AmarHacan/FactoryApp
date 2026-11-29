@@ -53,6 +53,8 @@ export default function AppLayout() {
       <Tabs.Screen name="small-slitting" options={{ href: null, title: 'Small slitting', headerShown: false }} />
       <Tabs.Screen name="small-slitting-record" options={{ href: null, title: 'Record outputs', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="small-slitting-operation" options={{ href: null, title: 'Small slitting operation', headerShown: false }} />
+      <Tabs.Screen name="roles" options={{ href: null, title: 'Roles', headerShown: false }} />
+      <Tabs.Screen name="role-edit" options={{ href: null, title: 'Role', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{

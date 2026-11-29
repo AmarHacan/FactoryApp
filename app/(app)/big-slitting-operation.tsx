@@ -12,6 +12,8 @@ import {
 import {
   BalancePanel, childLabel, CompleteToleranceDialog, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine,
 } from '@/src/features/slitting/ui';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useCan } from '@/src/features/access/hooks';
 
 function timeOf(timestamp: string): string {
   const date = new Date(timestamp);
@@ -26,8 +28,14 @@ function joinNames(names: string[]): string {
  * FR-SLT-019: parent, balance and child ledger. The only Complete button is for an operation already within the
  * tolerance (FR-SLT-027); otherwise completion happens on the save that reaches 0 kg or the tolerance (FR-SLT-016).
  */
-export default function OperationScreen() {
+/** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
+export default function OperationRoute() {
+  return <RequireAccess process="big_slitting"><OperationScreen /></RequireAccess>;
+}
+
+function OperationScreen() {
   const router = useRouter();
+  const canSlit = useCan('big_slitting.slit_coil');
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; saved?: string }>();
   const repository = useMemo(() => new SlittingRepository(), []);
@@ -170,7 +178,7 @@ export default function OperationScreen() {
         )}
       </ScrollView>
 
-      {!completed ? (
+      {!completed && canSlit ? (
         <View style={[f.foot, { paddingBottom: 14 + insets.bottom }]}>
           {withinTolerance ? (
             <Button mode="contained" icon="check" contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}

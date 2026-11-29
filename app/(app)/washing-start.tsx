@@ -9,6 +9,7 @@ import { flowStyles as f, slittingColors as c } from '@/src/features/slitting/ui
 import { useStartWashing, useWashCandidates } from '@/src/features/washing/hooks';
 import { WashingRepository } from '@/src/features/washing/repository';
 import { hhmm } from '@/src/features/washing/washing-math';
+import { RequireAccess } from '@/src/features/access/guards';
 
 registerTranslation('en', en);
 
@@ -23,7 +24,12 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message
  * FR-WSH-005, 018: Start washing one coil, opened by tapping it in Ready to wash. The start time defaults to now
  * and can be set earlier; reference and remarks are optional. The weight before is the slitting weight.
  */
-export default function StartWashingScreen() {
+/** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
+export default function StartWashingRoute() {
+  return <RequireAccess op="washing.start"><StartWashingScreen /></RequireAccess>;
+}
+
+function StartWashingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ childId?: string }>();

@@ -14,6 +14,7 @@ import {
   allocateStripWeights, completionOutcome, firstSmallProblem, formatMilli, storedToMilli, suggestOutputCode, toMilli,
   type SmallLine, type SmallLineType,
 } from '@/src/features/small-slitting/small-slitting-math';
+import { RequireAccess } from '@/src/features/access/guards';
 
 registerTranslation('en', en);
 
@@ -38,7 +39,12 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message
  * Record outputs for Small slitting (docs/29, FR-SSL-004–010, 019, 020). One save records the whole rolled coil.
  * The waste is weighed first; strip weights are worked out from the widths and can be typed over.
  */
-export default function SmallSlittingRecordScreen() {
+/** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
+export default function SmallSlittingRecordRoute() {
+  return <RequireAccess op="small_slitting.slit_coil"><SmallSlittingRecordScreen /></RequireAccess>;
+}
+
+function SmallSlittingRecordScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { childId } = useLocalSearchParams<{ childId?: string }>();

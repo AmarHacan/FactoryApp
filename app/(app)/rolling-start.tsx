@@ -8,6 +8,7 @@ import { formatDecimal, formatLongDate, formatShortDate, toIsoDate } from '@/src
 import { useRollCandidates, useStartRolling } from '@/src/features/rolling/hooks';
 import { RollingRepository } from '@/src/features/rolling/repository';
 import { flowStyles as f, slittingColors as c } from '@/src/features/slitting/ui';
+import { RequireAccess } from '@/src/features/access/guards';
 
 registerTranslation('en', en);
 
@@ -23,7 +24,12 @@ const hhmm = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${Stri
  * FR-ROL-004: Start rolling one coil, opened by tapping it in Ready to roll. Only the start time (defaults to now),
  * reference and remarks. No target thickness (DEC-040).
  */
-export default function StartRollingScreen() {
+/** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
+export default function StartRollingRoute() {
+  return <RequireAccess op="cold_rolling.start"><StartRollingScreen /></RequireAccess>;
+}
+
+function StartRollingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ childId?: string }>();

@@ -11,6 +11,8 @@ import { useWashCandidates, useWashingRuns } from '@/src/features/washing/hooks'
 import type { WashCandidate, WashingRun, WashingRunCoil } from '@/src/features/washing/models';
 import { WashingRepository } from '@/src/features/washing/repository';
 import { formatDiff, formatMilli, hhmm, storedToMilli } from '@/src/features/washing/washing-math';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 
 type Tab = 'ready' | 'in_washing' | 'inventory';
 type Item =
@@ -29,15 +31,22 @@ const diffMilliOf = (coil: WashingRunCoil) => storedToMilli(coil.weightAfterKg ?
  * - In washing (FR-WSH-019): coils in the tank, oldest first; tap to weigh it out.
  * - Inventory (FR-WSH-020): washed coils waiting for Cold rolling, newest wash first. Read-only.
  */
-export default function WashingScreen() {
+/** FR-USR-017: opens with any washing view; each tab needs its own view. */
+export default function WashingRoute() {
+  return <RequireAccess process="washing"><WashingScreen /></RequireAccess>;
+}
+
+function WashingScreen() {
   const router = useRouter();
+  const { can } = useAccess();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: Tab; notice?: string; tone?: 'ok' | 'error' }>();
   const repository = useMemo(() => new WashingRepository(), []);
   const runs = useWashingRuns(repository);
   const candidates = useWashCandidates(repository);
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<Tab>('ready');
+  const [picked, setTab] = useState<Tab>('ready');
+  const { tab, allowed } = useProcessTabs('washing', picked, ['ready', 'in_washing', 'inventory']);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
 
   // A start or save arrives as params: switch to the tab it names and show the toast.
@@ -75,7 +84,7 @@ export default function WashingScreen() {
         { key: 'ready', label: 'Ready to wash', count: ready.length },
         { key: 'in_washing', label: 'In washing', count: inTank.length },
         { key: 'inventory', label: 'Inventory', count: washed.length },
-      ]} />
+      ]} show={allowed} />
       <View style={[f.grid, f.th]}>
         <Text style={[f.thText, f.colMain]}>{tab === 'ready' ? 'Coil · from' : tab === 'in_washing' ? 'Coil · in tank since' : 'Coil · washed'}</Text>
         <Text style={[f.thText, f.right, s.colSize]}>T × W mm</Text>
@@ -134,7 +143,7 @@ export default function WashingScreen() {
       ? router.push({ pathname: '/washing-start', params: { childId: item.coil.childId } })
       : router.push({ pathname: '/washing-weigh', params: { id: item.run.id, childId: item.coil.childId } }));
     return (
-      <Pressable onPress={open} accessibilityRole="button" accessibilityHint={isReady ? 'Opens Start washing' : 'Opens Weigh'}
+      <Pressable onPress={can(isReady ? 'washing.start' : 'washing.weigh_out') ? open : undefined} accessibilityRole="button" accessibilityHint={isReady ? 'Opens Start washing' : 'Opens Weigh'}
         accessibilityLabel={`${coil.childCode}, ${sub}, ${sizeSpoken}, ${formatDecimal(coil.weightBeforeKg)} kilograms`}
         style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>

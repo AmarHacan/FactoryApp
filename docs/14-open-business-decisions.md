@@ -34,7 +34,7 @@ The six-stage route and field requirements in `docs/19-coil-to-pipe-production-w
 - Stock locations and work-in-progress ownership.
 - Approval limits and separation of duties.
 - Returns, cancellations and reversal authorization.
-- User provisioning, employee lifecycle and access review.
+- User provisioning, employee lifecycle and access review. **Closed 2026-11-28:** DEC-047 (admin builds roles and adds users with roles plus extra access; disable instead of delete; access per process in docs/03 §3a).
 - Backup frequency, retention, recovery point and recovery time objectives.
 - Data retention and export requirements.
 
@@ -44,7 +44,7 @@ The six-stage route and field requirements in `docs/19-coil-to-pipe-production-w
 
 ## 5. Foundation implementation questions
 
-- **Authentication provisioning:** Decide whether user accounts are provisioned only by administrators, by invitation, or through another controlled process. The initial client exposes sign-in only and does not enable self-registration.
+- **Authentication provisioning:** Decide whether user accounts are provisioned only by administrators, by invitation, or through another controlled process. The initial client exposes sign-in only and does not enable self-registration. **Closed 2026-11-28:** DEC-047 — accounts are created only by an admin in the app (username and password); no self-registration, no invitation email.
 - **Supabase Auth policy:** Confirm approved sign-in methods, password policy, MFA requirements, session duration and account-recovery process.
 
 Record each decision with owner, date, approved answer and affected requirements/schema/workflows.

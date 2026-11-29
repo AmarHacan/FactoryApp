@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  allowedTab, canAnyView, isMissingFunction, keysToSave, LEGACY_ACCESS, processCount, roleNameError, roleSummary, tickState,
+  toAccess, toggleKey,
+} from './access-logic.ts';
+import { ACCESS_CATALOG, ALL_KEYS, catalogRows } from './catalog.ts';
+import { catalogSnapshotSql } from './catalog-sql.ts';
+import { guardMarkup, SCREEN_ACCESS } from './screens.ts';
+
+const root = join(import.meta.dirname, '..', '..', '..');
+const norm = (text) => text.replace(/\r\n/g, '\n').trimEnd();
+const row = (over = {}) => ({
+  is_admin: false, roles: [], extra_keys: [], access_keys: [], is_active: true, first_name: 'Ali', last_name: 'Khan', username: 'ali', ...over,
+});
+const VIEWS = catalogRows().filter((r) => r.kind === 'section' && r.isActive).map((r) => r.key);
+
+describe('access registry', () => {
+  it('equals the committed database snapshot (run npm run access:sql after changing catalog.ts)', () => {
+    const committed = readFileSync(join(root, 'supabase', 'tests', 'access_catalog.expected.sql'), 'utf8');
+    assert.equal(norm(catalogSnapshotSql()), norm(committed));
+  });
+
+  it('has unique keys named <process>.<item>, and every operation needs a view of its own process', () => {
+    const rows = catalogRows();
+    assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
+    for (const r of rows) {
+      assert.ok(r.key.startsWith(`${r.process}.`), r.key);
+      if (r.kind === 'operation') {
+        const needs = rows.find((other) => other.key === r.needsKey);
+        assert.ok(needs && needs.kind === 'section' && needs.process === r.process, r.key);
+      } else assert.equal(r.needsKey, null);
+    }
+  });
+});
+
+describe('screen inventory (FR-USR-017)', () => {
+  const dir = join(root, 'app', '(app)');
+  const files = readdirSync(dir).filter((name) => name.endsWith('.tsx') && !name.startsWith('_')).map((name) => name.slice(0, -4));
+
+  it('lists every signed-in screen, and nothing else', () => {
+    assert.deepEqual([...files].sort(), Object.keys(SCREEN_ACCESS).sort());
+  });
+
+  it('each screen wraps itself in its listed guard', () => {
+    for (const name of files) {
+      const markup = guardMarkup(SCREEN_ACCESS[name]);
+      if (markup) assert.ok(readFileSync(join(dir, `${name}.tsx`), 'utf8').includes(markup), `${name}.tsx needs ${markup}`);
+    }
+  });
+});
+
+describe('toAccess', () => {
+  it('unions role and extra keys as the database returns them, and drops unknown keys', () => {
+    const access = toAccess(row({ roles: ['Washer'], access_keys: ['washing.ready', 'washing.start', 'old.key'] }));
+    assert.equal(access.mode, 'roles');
+    assert.deepEqual([...access.keys].sort(), ['washing.ready', 'washing.start']);
+    assert.equal(canAnyView(access, 'washing'), true);
+    assert.equal(canAnyView(access, 'receiving'), false);
+  });
+
+  it('a disabled user has no keys and is not admin', () => {
+    const access = toAccess(row({ is_admin: true, is_active: false, access_keys: ALL_KEYS }));
+    assert.equal(access.isActive, false);
+    assert.equal(access.isAdmin, false);
+    assert.equal(access.keys.size, 0);
+  });
+
+  it('no app_users row means signed in with no access', () => {
+    const access = toAccess(null);
+    assert.equal(access.mode, 'roles');
+    assert.equal(access.isActive, true);
+    assert.equal(access.keys.size, 0);
+  });
+
+  it('legacy mode (PROP-015 not applied) keeps every key but no admin screens', () => {
+    assert.equal(LEGACY_ACCESS.mode, 'legacy');
+    assert.equal(LEGACY_ACCESS.isAdmin, false);
+    assert.equal(LEGACY_ACCESS.keys.size, ALL_KEYS.length);
+    assert.equal(isMissingFunction({ code: 'PGRST202' }), true);
+    assert.equal(isMissingFunction({ code: '42883' }), true);
+    assert.equal(isMissingFunction({ code: '42501' }), false);
+    assert.equal(isMissingFunction(null), false);
+  });
+});
+
+describe('tabs (FR-USR-017 d)', () => {
+  const items = [{ key: 'ready', accessKey: 'washing.ready' }, { key: 'in_washing', accessKey: 'washing.in_washing' }];
+  it('keeps the picked tab when allowed, else falls back to the first allowed one', () => {
+    assert.equal(allowedTab(items, 'in_washing', new Set(['washing.ready', 'washing.in_washing'])), 'in_washing');
+    assert.equal(allowedTab(items, 'ready', new Set(['washing.in_washing'])), 'in_washing');
+    assert.equal(allowedTab(items, 'ready', new Set()), null);
+  });
+});
+
+describe('access picker (FR-ACC-002, FR-USR-005)', () => {
+  it('an operation is greyed until its view is on', () => {
+    assert.deepEqual(tickState('washing.start', new Set()), { checked: false, disabled: true, lockedBy: null });
+    assert.deepEqual(tickState('washing.start', new Set(['washing.ready', 'washing.start'])), { checked: true, disabled: false, lockedBy: null });
+  });
+
+  it('a key a role gives is ticked, locked and labelled; it also unlocks the operations that need it', () => {
+    const locked = [{ key: 'washing.ready', roleName: 'Washer' }];
+    assert.deepEqual(tickState('washing.ready', new Set(), locked), { checked: true, disabled: true, lockedBy: 'Washer' });
+    assert.equal(tickState('washing.start', new Set(), locked).disabled, false);
+  });
+
+  it('unticking a view unticks its operations', () => {
+    const next = toggleKey(new Set(['washing.ready', 'washing.start', 'washing.in_washing']), 'washing.ready');
+    assert.deepEqual([...next].sort(), ['washing.in_washing']);
+    assert.deepEqual([...toggleKey(new Set(), 'receiving.history')], ['receiving.history']);
+  });
+
+  it('saves only keys that make sense and are not already given by a role', () => {
+    const value = new Set(['washing.start', 'receiving.available', 'receiving.receive_coil']);
+    assert.deepEqual(keysToSave(value), ['receiving.available', 'receiving.receive_coil']);
+    const locked = [{ key: 'washing.ready', roleName: 'Washer' }];
+    assert.deepEqual(keysToSave(new Set(['washing.ready', 'washing.start']), locked), ['washing.start']);
+  });
+
+  it('counts ticks per process card', () => {
+    const washing = ACCESS_CATALOG.find((p) => p.id === 'washing');
+    assert.deepEqual(processCount(washing, new Set(['washing.ready', 'washing.start'])), { on: 2, total: 5 });
+  });
+});
+
+describe('roles list (FR-ACC-001)', () => {
+  it('summarises a role in one line', () => {
+    assert.equal(roleSummary([], true), 'Everything');
+    assert.equal(roleSummary([]), 'No access');
+    const name = (id) => ACCESS_CATALOG.find((p) => p.id === id).name;
+    assert.equal(roleSummary(['receiving.available', 'receiving.receive_coil', 'washing.ready']), `${name('receiving')} · ${name('washing')}`);
+    assert.equal(roleSummary(['machines.list', 'molds.list']), 'Pipe making setup');
+    assert.equal(roleSummary([...VIEWS]), 'Views all');
+    assert.equal(roleSummary([...VIEWS, 'machines.edit']), 'Views all · Pipe making setup');
+  });
+
+  it('checks the role name', () => {
+    assert.equal(roleNameError('  ', []), 'Enter a role name.');
+    assert.equal(roleNameError('x'.repeat(31), []), 'Use at most 30 characters.');
+    assert.equal(roleNameError(' washer ', ['Washer']), '“washer” is already a role.');
+    assert.equal(roleNameError('Washer', ['Receiver']), null);
+  });
+});
