@@ -28,7 +28,7 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 
 ## 2a. Home (V2)
 
-Design page: `User Flow Design/23-11-2026-V2/home-flow.html` (outside the repo). Home is the first screen for admin and DGM users. Machine Operators skip it and land on Pipe making (FR-PIP-016c, when Pipe making is built).
+Design page: `User Flow Design/home/home-flow.html` (outside the repo). Home is the first screen for admin and DGM users. Machine Operators skip it and land on Pipe making (FR-PIP-016c, when Pipe making is built).
 
 | ID | Requirement | Priority | Verification |
 |---|---|---:|---|
