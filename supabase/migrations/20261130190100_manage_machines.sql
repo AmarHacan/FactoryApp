@@ -1,6 +1,9 @@
 -- PROP-019 (PIP-024 with USR-008; docs/38 FR-SET-010, FR-PIP-021, 023, FR-SET-003, 008): Manage machines.
 -- Runs after 20261130190000_access_catalog_manage_machines (generated), which puts operators.assign under the process
 -- Manage machines with machines.list as its view, and makes operators.list inactive.
+
+begin;
+
 -- 1. Grants -----------------------------------------------------------------------------------------------------------
 -- Moves every role and user extra grant of one key to another (no duplicates) and removes the old rows. Kept (not
 -- dropped) so pgTAP can prove it on fixture grants; callable by no app user.
