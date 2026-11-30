@@ -15,7 +15,7 @@ export interface CatalogOperation { key: string; label: string; needs: string; i
 export interface CatalogProcess {
   id: string;
   name: string;
-  /** Pipe making setup (Machines, Molds, Gauges, Manage operators): summarised as "setup" in the roles list. */
+  /** Pipe making setup (Molds, Gauges, Manage machines): summarised as "setup" in the roles list. */
   setup?: boolean;
   views: readonly CatalogView[];
   operations: readonly CatalogOperation[];
@@ -84,14 +84,6 @@ export const ACCESS_CATALOG = [
     ],
   },
   {
-    id: 'machines', name: 'Machines', setup: true,
-    views: [{ key: 'machines.list', label: 'Machines list' }],
-    operations: [
-      { key: 'machines.edit', label: 'Add / edit machines', needs: 'machines.list' },
-      { key: 'machines.set_mold_gauge', label: 'Set mold & gauge', needs: 'machines.list' },
-    ],
-  },
-  {
     id: 'molds', name: 'Molds', setup: true,
     views: [{ key: 'molds.list', label: 'Molds list' }],
     operations: [{ key: 'molds.edit', label: 'Add / edit molds', needs: 'molds.list' }],
@@ -102,9 +94,15 @@ export const ACCESS_CATALOG = [
     operations: [{ key: 'gauges.edit', label: 'Add / edit gauges', needs: 'gauges.list' }],
   },
   {
-    id: 'operators', name: 'Manage operators', setup: true,
-    views: [{ key: 'operators.list', label: 'Operators list' }],
-    operations: [{ key: 'operators.assign', label: 'Assign operators', needs: 'operators.list' }],
+    // USR-008 (docs/38): Machines and Manage operators are one process; operators.assign keeps its key. The old view
+    // operators.list left the registry: the database keeps it inactive with no grants (moved to machines.list).
+    id: 'machines', name: 'Manage machines', setup: true,
+    views: [{ key: 'machines.list', label: 'Machines list' }],
+    operations: [
+      { key: 'machines.edit', label: 'Add / edit machines', needs: 'machines.list' },
+      { key: 'machines.set_mold_gauge', label: 'Set mold & gauge', needs: 'machines.list' },
+      { key: 'operators.assign', label: 'Assign operators', needs: 'machines.list' },
+    ],
   },
 ] as const satisfies readonly CatalogProcess[];
 
@@ -147,8 +145,10 @@ export function neededView(key: AccessKey): AccessKey | null {
   return catalogRows().find((row) => row.key === key)?.needsKey ?? null;
 }
 
+/** The process that lists the key (by membership: operators.assign belongs to Manage machines, USR-008). */
 export function processOf(key: AccessKey): CatalogProcess {
-  const found = ACCESS_CATALOG.find((process) => key.startsWith(`${process.id}.`));
+  const found = (ACCESS_CATALOG as readonly CatalogProcess[]).find((process) =>
+    process.views.some((view) => view.key === key) || process.operations.some((op) => op.key === key));
   if (!found) throw new Error(`Unknown access key ${key}`);
   return found;
 }

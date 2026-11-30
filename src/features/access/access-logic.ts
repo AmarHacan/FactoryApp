@@ -1,4 +1,4 @@
-import { ACCESS_CATALOG, ALL_KEYS, catalogRows, type AccessKey, type CatalogProcess, type ProcessId } from './catalog.ts';
+import { ACCESS_CATALOG, ALL_KEYS, catalogRows, type AccessKey, type CatalogProcess, type CatalogView, type ProcessId } from './catalog.ts';
 
 /**
  * Pure access rules shared by the hooks, the access picker and the role list (unit-tested in access.test.mjs).
@@ -65,9 +65,9 @@ export function processById(id: ProcessId): CatalogProcess {
   return found;
 }
 
-/** FR-USR-017 (a, c): a process opens with any of its views. */
+/** FR-USR-017 (a, c): a process opens with any of its active views. */
 export const canAnyView = (access: Access, process: ProcessId) =>
-  processById(process).views.some((view) => access.keys.has(view.key as AccessKey));
+  (processById(process).views as readonly CatalogView[]).some((view) => !view.inactive && access.keys.has(view.key as AccessKey));
 
 /** FR-USR-017 (d): the selected tab if allowed, else the first allowed tab, else null. */
 export function allowedTab<K extends string>(items: { key: K; accessKey: AccessKey }[], selected: K, keys: ReadonlySet<AccessKey>): K | null {
@@ -127,7 +127,8 @@ export const hasView = (keys: Iterable<AccessKey>) => {
 
 /** Ticked / total counts for a process card header. */
 export function processCount(process: CatalogProcess, value: ReadonlySet<AccessKey>, locked: readonly LockedKey[] = []) {
-  const keys = [...process.views, ...process.operations].map((item) => item.key as AccessKey);
+  // Inactive keys (USR-008: operators.list) are not shown, so they aren't counted.
+  const keys = [...process.views, ...process.operations].filter((item) => !item.inactive).map((item) => item.key as AccessKey);
   const on = keys.filter((key) => tickState(key, value, locked).checked).length;
   return { on, total: keys.length };
 }
