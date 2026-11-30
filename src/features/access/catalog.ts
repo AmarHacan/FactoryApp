@@ -78,7 +78,9 @@ export const ACCESS_CATALOG = [
     ],
     operations: [
       { key: 'pipe_making.load_strip', label: 'Load strip', needs: 'pipe_making.my_machines' },
+      { key: 'pipe_making.start_process', label: 'Start process', needs: 'pipe_making.my_machines' },
       { key: 'pipe_making.add_bundle', label: 'Add bundle', needs: 'pipe_making.my_machines' },
+      { key: 'pipe_making.add_production', label: 'Add pipe production', needs: 'pipe_making.on_machine' },
       { key: 'pipe_making.end_complete', label: 'End & complete', needs: 'pipe_making.my_machines' },
       { key: 'pipe_making.correct_bundle', label: 'Correct bundle', needs: 'pipe_making.inventory' },
     ],
