@@ -1,9 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { leaveBlocked } from '@/src/lib/leave-guard';
 
 export default function AppLayout() {
   return (
     <Tabs
+      // A screen with unsaved changes (src/lib/leave-guard) asks before a tab press leaves it.
+      screenListeners={({ navigation, route }) => ({
+        tabPress: (event) => { if (leaveBlocked(() => navigation.navigate(route.name))) event.preventDefault(); },
+      })}
       screenOptions={{
         headerStyle: { backgroundColor: '#FFFFFF' },
         headerShadowVisible: false,
@@ -63,6 +68,9 @@ export default function AppLayout() {
       <Tabs.Screen name="mold-edit" options={{ href: null, title: 'Mold', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="gauges" options={{ href: null, title: 'Gauges', headerShown: false }} />
       <Tabs.Screen name="gauge-edit" options={{ href: null, title: 'Gauge', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="manage-machines" options={{ href: null, title: 'Manage machines', headerShown: false }} />
+      <Tabs.Screen name="machine-setup" options={{ href: null, title: 'Machine', headerShown: false }} />
+      <Tabs.Screen name="machine-edit" options={{ href: null, title: 'Machine', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{

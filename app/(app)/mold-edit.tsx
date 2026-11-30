@@ -12,6 +12,7 @@ import {
   type MoldField,
 } from '@/src/features/molds/molds-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 
 /**
  * Settings → Molds → Add mold / a mold (docs/36 FR-PIP-031, FR-SET-001, 004): one screen for add and edit. Without
@@ -21,9 +22,6 @@ export default function MoldEditRoute() {
   return <RequireAccess process="molds"><MoldEditScreen /></RequireAccess>;
 }
 
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? '');
-const CONNECTION = 'Couldn’t save. Check your connection and try again.';
 const ORDER: Exclude<MoldField, 'form'>[] = ['code', 'width', 'length', 'strip', 'active'];
 
 function MoldEditScreen() {
@@ -116,7 +114,7 @@ function MoldEditScreen() {
       }),
       onError: (error) => {
         const message = errorText(error);
-        if (!message) { setServerError({ place: 'form', message: CONNECTION }); return; }
+        if (!message) { setServerError({ place: 'form', message: SAVE_CONNECTION_ERROR }); return; }
         const place = moldErrorPlace(message);
         setServerError({ place, message: message === 'This code already exists.' ? `“${saved}” is already a mold.` : message });
       },

@@ -78,7 +78,7 @@ The admin builds **roles** (a name plus views and operations under every process
 | FR-USR-014 | **Access catalog:** one list of sections and operations per process (`../roles/roles-frd.md` §2). The role screen, `useAccess()` and the database all read it.<br>- A new tab or operation gets a catalog entry in the same change, off in every role except Admin.<br>- Keys are never deleted; a removed key is made inactive. | P0 | DB / Unit |
 | FR-USR-015 | **Catalog kept automatically** (developer design):<br>1. The code registry `src/features/access/catalog.ts` is the one source; `AccessKey` is a const union generated from it.<br>2. **Sections:** process tabs come from the shared `CountBar` (src/features/slitting/ui.tsx), with a `process` prop and a required `accessKey` per item, filtered by `useAccess()`.<br>3. **Operations:**<br>&nbsp;&nbsp;- Operation screens (slitting-record, washing-start, washing-weigh, rolling-start, rolling-finish, small-slitting-record) guard themselves with `<RequireAccess op>`, which also covers deep links.<br>&nbsp;&nbsp;- List rows use `useCan(op)`.<br>&nbsp;&nbsp;- `<Operation>` is only for in-screen buttons (Receive coil, Record more).<br>&nbsp;&nbsp;- Pipe making uses `useCan` on the machine screen.<br>4. **CI:**<br>&nbsp;&nbsp;- typecheck fails on a missing or misspelled key;<br>&nbsp;&nbsp;- a route-inventory test fails if an `app/(app)/*.tsx` is neither a registered operation nor allowlisted, or if an operation screen lacks `<RequireAccess>`.<br>5. **Database:**<br>&nbsp;&nbsp;- `npm run access:sql` writes a **new** migration only when the registry changes (upserts; removed keys set inactive), plus the snapshot `supabase/tests/access_catalog.expected.sql`;<br>&nbsp;&nbsp;- a unit test checks registry = snapshot, and pgTAP checks DB = snapshot.<br>6. Every save function calls `private.require_access('<operation key>')`. pgTAP checks that every active operation key is checked by at least one function. | P0 | Unit / DB / CI |
 | FR-USR-016 | **Security boundary.** App guards are for the user experience only. The database is the protection:<br>- roles, role access and user extra access are written only by the admin functions;<br>- every save function calls `private.require_access()` from this first build;<br>- reads become per-process in USR-004 (RLS), required before go-live.<br>Existing accounts keep full work access as extra access until the admin changes it (back-fill), so nothing breaks on the day this ships. | P0 | DB |
-| FR-USR-017 | **Access edge cases** (PM):<br>(a) Detail screens reached from lists (big-slitting-operation, small-slitting-operation) open with **any section** of that process.<br>(b) Receiving audit history belongs to the History section.<br>(c) **Home** shows a process row when the user has any section of it (FR-APP-012). Settings rows follow access: Users and Roles for an admin; **Machines**, **Molds**, **Gauges** and **Manage operators** each when the user has that process's list view (`machines.list`, `molds.list`, `gauges.list`, `operators.list`; owner 28 Nov, Pipe making decisions 63–64).<br>(d) **Tab fallback:** open the usual first tab if allowed, else the first allowed tab; with none, "You don't have access to this screen."<br>(e) **Loading:** tabs render only after access is loaded (no flash). | P0 | UI / Unit |
+| FR-USR-017 | **Access edge cases** (PM):<br>(a) Detail screens reached from lists (big-slitting-operation, small-slitting-operation) open with **any section** of that process.<br>(b) Receiving audit history belongs to the History section.<br>(c) **Home** shows a process row when the user has any section of it (FR-APP-012). Settings rows follow access: Users and Roles for an admin; **Molds**, **Gauges** and **Manage machines** each when the user has that process's list view (`molds.list`, `gauges.list`, `machines.list`; owner 28 and 30 Nov, Pipe making decisions 63–67).<br>(d) **Tab fallback:** open the usual first tab if allowed, else the first allowed tab; with none, "You don't have access to this screen."<br>(e) **Loading:** tabs render only after access is loaded (no flash). | P0 | UI / Unit |
 | FR-USR-018 | **Withdrawn** (28 Nov): job presets, then starting roles, were replaced by roles the admin builds plus per-user extra access (decision 11). | – | – |
 
 ### 3a.1 Roles
@@ -86,7 +86,7 @@ The admin builds **roles** (a name plus views and operations under every process
 | ID | Requirement | Priority | Verify by |
 |---|---|---|---|
 | FR-ACC-001 | **Roles list** (Settings → Roles, admin only):<br>- **Admin** first and locked;<br>- every other role A–Z, each row: name, a one-line summary (process names, "Views all" when it has every view and no operation, plus "setup" for Pipe making setup), "{n} users";<br>- with no other roles yet, the empty state reads "No other roles yet. Add one for each kind of job, e.g. “Coil receiver”.";<br>- search by name;<br>- **Add role** at the bottom. | P0 | UI |
-| FR-ACC-002 | **Add / edit role:**<br>- **Name:** 1–30 characters, unique ignoring case.<br>- **Every process is listed by name** (Receiving, Big slitting, Washing, Cold rolling, Small slitting, Pipe making, Machines, Molds, Gauges, Manage operators), always open, each with its **Views** and **Operations** tick boxes from the catalog (§2), ticked one by one (owner 28 Nov). Nothing is ticked on a new role.<br>- An operation needs its view (greyed until the view is ticked). At least one view is required.<br>- Messages: "“{name}” is already a role.", "Enter a role name.", "Tick at least one view."<br>- Save → toast "Saved. {n} users have this role." Users get the change at their next app start or pull-to-refresh. | P0 | UI / DB |
+| FR-ACC-002 | **Add / edit role:**<br>- **Name:** 1–30 characters, unique ignoring case.<br>- **Every process is listed by name** (Receiving, Big slitting, Washing, Cold rolling, Small slitting, Pipe making, Molds, Gauges, Manage machines), always open, each with its **Views** and **Operations** tick boxes from the catalog (§2), ticked one by one (owner 28 Nov). Nothing is ticked on a new role.<br>- An operation needs its view (greyed until the view is ticked). At least one view is required.<br>- Messages: "“{name}” is already a role.", "Enter a role name.", "Tick at least one view."<br>- Save → toast "Saved. {n} users have this role." Users get the change at their next app start or pull-to-refresh. | P0 | UI / DB |
 | FR-ACC-003 | **Delete role:**<br>- only when no user has it: dialog "Delete “{name}”?" / "No user has this role. This can't be undone.";<br>- with users, the button is disabled with "{n} users have this role. Change their roles first.";<br>- **Admin** can't be edited, renamed or deleted. | P0 | UI / DB |
 | FR-ACC-004 | **Starting roles:** only **Admin** (locked: everything, plus Users and Roles). No ready-made job roles (owner 28 Nov, decision 11); the admin builds them. | P0 | DB |
 | FR-ACC-005 | **A user's access** = the union of the keys of their roles **plus** their extra keys. An Admin-role user has every active key. `my_access()` returns `is_admin`, `roles` (names), `extra_keys` and `access_keys` (the union). | P0 | DB / Unit |
@@ -104,10 +104,9 @@ The starting content of the code registry (FR-USR-015). After build, the registr
 | Cold rolling | Ready to roll, In rolling, Inventory | Start rolling (Ready to roll), Finish rolling (In rolling) |
 | Small slitting | Available coils, Inventory, History | Slit coil (Available coils) |
 | Pipe making | My machines, On machine, Inventory | Load strip, Add bundle, End & complete (My machines); Correct bundle (Inventory) |
-| Machines | Machines list | Add / edit machines, Set mold & gauge |
 | Molds | Molds list | Add / edit molds |
 | Gauges | Gauges list | Add / edit gauges |
-| Manage operators | Operators list | Assign operators |
+| Manage machines | Machines list | Add / edit machines, Set mold & gauge, Assign operators |
 
 ## 3. Master data
 
@@ -346,12 +345,22 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-018 | Actions record the signed-in user; any operator of the machine can act. | [docs/35](35-pipe-making.md) |
 | FR-PIP-019 | Operator machine screen. | [docs/35](35-pipe-making.md) |
 | FR-PIP-020 | Permissions: admin, DGM, Machine Operator. | [docs/35](35-pipe-making.md) |
-| FR-PIP-021 | Settings → Machines list. | [docs/35](35-pipe-making.md) |
-| FR-PIP-022 | Machine form (admin). | [docs/35](35-pipe-making.md) |
-| FR-PIP-023 | Operators of a machine (DGM, admin). | [docs/35](35-pipe-making.md) |
+| FR-PIP-021 | Settings → Manage machines list (mold, gauge, operators, status); tapping a machine opens its setup. | [docs/38](38-manage-machines.md) |
+| FR-PIP-022 | Machine form (Add / edit machines). | [docs/38](38-manage-machines.md) |
+| FR-PIP-023 | Operators on machine setup (Assign operators). | [docs/38](38-manage-machines.md) |
+| FR-PIP-025 | Mold of a machine, as a dropdown (Set mold & gauge). | [docs/38](38-manage-machines.md) |
+| FR-PIP-026 | Gauge of a machine, a dropdown of the selected mold's gauges (Set mold & gauge). | [docs/38](38-manage-machines.md) |
+| FR-PIP-040 | Changes to machines, molds and assignments are logged. | [docs/38](38-manage-machines.md) |
+| FR-SET-003 | Machine list shows mold with size, gauge, operators and status. | [docs/38](38-manage-machines.md) |
+| FR-SET-006 | Setup changes are kept on the phone until Save {machine}. | [docs/38](38-manage-machines.md) |
+| FR-SET-007 | Confirm before leaving a machine with no operator. | [docs/38](38-manage-machines.md) |
+| FR-SET-008 | Busy machine: note that the process keeps running. | [docs/38](38-manage-machines.md) |
+| FR-SET-009 | Message when nobody can load strips. | [docs/38](38-manage-machines.md) |
+| FR-SET-010 | Inactive machine: setup locked, only Edit machine. | [docs/38](38-manage-machines.md) |
+| FR-SET-011 | After Save the screen stays on the machine. | [docs/38](38-manage-machines.md) |
+| FR-SET-012 | Messages for empty Gauge and Assign operator pickers. | [docs/38](38-manage-machines.md) |
+| FR-SET-013 | Ask before leaving machine setup with unsaved changes. | [docs/38](38-manage-machines.md) |
 | FR-PIP-024 | Operator with no machine. | [docs/35](35-pipe-making.md) |
-| FR-PIP-025 | Mold attached to a machine (DGM, admin). | [docs/35](35-pipe-making.md) |
-| FR-PIP-026 | Gauge on the machine (DGM, admin). | [docs/35](35-pipe-making.md) |
 | FR-PIP-027 | Weight left in the process: loaded − in bundles. | [docs/35](35-pipe-making.md) |
 | FR-PIP-028 | Bundles use up strips in load order. | [docs/35](35-pipe-making.md) |
 | FR-PIP-029 | Weight left at completion stays loaded on the machine. | [docs/35](35-pipe-making.md) |
@@ -359,11 +368,10 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-031 | Mold form (Add / edit molds). | [docs/36](36-molds.md) |
 | FR-PIP-032 | Each process copies the mold and gauge values at start. | [docs/36](36-molds.md) |
 | FR-SET-001 | A mold attached to a machine can't be made inactive. | [docs/36](36-molds.md) |
-| FR-SET-004 | After Add mold the list highlights it with a toast. | [docs/36](36-molds.md), [docs/37](37-gauges.md) |
+| FR-SET-004 | After Add mold the list highlights it with a toast. | [docs/36](36-molds.md), [docs/37](37-gauges.md), [docs/38](38-manage-machines.md) |
 | FR-PIP-033 | Settings → Gauges list. | [docs/37](37-gauges.md) |
 | FR-PIP-034 | Gauge form (Add / edit gauges): mold, limits, optional standard weight and tolerance. | [docs/37](37-gauges.md) |
 | FR-SET-002 | A gauge set on a machine can't be made inactive; a saved gauge's mold can't change. | [docs/37](37-gauges.md) |
-| FR-PIP-040 | Changes to machines, molds and assignments are logged. | [docs/35](35-pipe-making.md) |
 
 ## Opening stock (docs/39)
 

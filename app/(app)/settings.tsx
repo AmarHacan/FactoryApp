@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Portal, Snackbar, Text } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 import type { AccessKey } from '@/src/features/access/catalog';
 import { useAccess, useRoles, useUsers } from '@/src/features/access/hooks';
 import { useOpeningSummary } from '@/src/features/opening/hooks';
@@ -14,18 +14,16 @@ import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-mat
 import { supabase } from '@/src/lib/supabase';
 
 /**
- * Pipe making setup rows (FR-USR-017 c): each shows with that process's list view (owner 28 Nov, Pipe making decisions
- * 63–64). Molds and Gauges open their screens (docs/36, 37); the others come with their own tasks.
+ * Pipe making setup rows (FR-USR-017 c): each shows with that process's list view (owner 28 and 30 Nov, Pipe making
+ * decisions 63–67). Molds, Gauges and Manage machines (last, USR-008) open their screens (docs/36, 37, 38).
  */
 const SETUP_ROWS: {
-  title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler' | 'account-group-outline'; key: AccessKey;
-  /** The screen it opens; rows without one aren't built yet. */
-  route?: '/molds' | '/gauges';
+  title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler'; key: AccessKey;
+  route: '/molds' | '/gauges' | '/manage-machines';
 }[] = [
-  { title: 'Machines', subtitle: 'Add, edit, set mold & gauge', icon: 'cog-outline', key: 'machines.list' },
   { title: 'Molds', subtitle: 'Add, edit', icon: 'shape-outline', key: 'molds.list', route: '/molds' },
   { title: 'Gauges', subtitle: 'Add, edit', icon: 'ruler', key: 'gauges.list', route: '/gauges' },
-  { title: 'Manage operators', subtitle: 'Who works on which machine', icon: 'account-group-outline', key: 'operators.list' },
+  { title: 'Manage machines', subtitle: 'Add, edit, mold, gauge, operators', icon: 'cog-outline', key: 'machines.list', route: '/manage-machines' },
 ];
 
 export default function SettingsScreen() {
@@ -37,7 +35,6 @@ export default function SettingsScreen() {
   // Opening stock (docs/39 FR-OPN-001): admin only, and only once its database part is applied (null before).
   const opening = useOpeningSummary(access.isAdmin);
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
   const slitting = useMemo(() => new SlittingRepository(), []);
   const tolerance = useSlittingTolerance(slitting);
   // FR-SLT-026 / DEC-033: read-only; it changes only through a reviewed database migration.
@@ -82,7 +79,7 @@ export default function SettingsScreen() {
           <AdminGroup title="Pipe making">
             {setup.map((row, index) => (
               <AdminRow key={row.title} icon={row.icon} title={row.title} subtitle={row.subtitle} last={index === setup.length - 1}
-                onPress={() => (row.route ? router.push(row.route) : setToast(`${row.title} isn't in the app yet.`))} />
+                onPress={() => router.push(row.route)} />
             ))}
           </AdminGroup>
         ) : null}
@@ -99,9 +96,6 @@ export default function SettingsScreen() {
           </View>
         </AdminGroup>
       </ScrollView>
-      <Portal>
-        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={3000}>{toast ?? ''}</Snackbar>
-      </Portal>
     </View>
   );
 }

@@ -36,15 +36,14 @@ select results_eq(
     ('pipe_making.add_bundle', 'pipe_making', 'operation', 'Add bundle', 'pipe_making.my_machines', true, 260),
     ('pipe_making.end_complete', 'pipe_making', 'operation', 'End & complete', 'pipe_making.my_machines', true, 270),
     ('pipe_making.correct_bundle', 'pipe_making', 'operation', 'Correct bundle', 'pipe_making.inventory', true, 280),
-    ('machines.list', 'machines', 'section', 'Machines list', null::text, true, 290),
-    ('machines.edit', 'machines', 'operation', 'Add / edit machines', 'machines.list', true, 300),
-    ('machines.set_mold_gauge', 'machines', 'operation', 'Set mold & gauge', 'machines.list', true, 310),
-    ('molds.list', 'molds', 'section', 'Molds list', null::text, true, 320),
-    ('molds.edit', 'molds', 'operation', 'Add / edit molds', 'molds.list', true, 330),
-    ('gauges.list', 'gauges', 'section', 'Gauges list', null::text, true, 340),
-    ('gauges.edit', 'gauges', 'operation', 'Add / edit gauges', 'gauges.list', true, 350),
-    ('operators.list', 'operators', 'section', 'Operators list', null::text, true, 360),
-    ('operators.assign', 'operators', 'operation', 'Assign operators', 'operators.list', true, 370)
+    ('molds.list', 'molds', 'section', 'Molds list', null::text, true, 290),
+    ('molds.edit', 'molds', 'operation', 'Add / edit molds', 'molds.list', true, 300),
+    ('gauges.list', 'gauges', 'section', 'Gauges list', null::text, true, 310),
+    ('gauges.edit', 'gauges', 'operation', 'Add / edit gauges', 'gauges.list', true, 320),
+    ('machines.list', 'machines', 'section', 'Machines list', null::text, true, 330),
+    ('machines.edit', 'machines', 'operation', 'Add / edit machines', 'machines.list', true, 340),
+    ('machines.set_mold_gauge', 'machines', 'operation', 'Set mold & gauge', 'machines.list', true, 350),
+    ('operators.assign', 'machines', 'operation', 'Assign operators', 'machines.list', true, 360)
   $$,
   'database access catalog equals the registry snapshot'
 );

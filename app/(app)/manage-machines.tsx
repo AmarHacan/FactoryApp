@@ -1,0 +1,95 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Operation, RequireAccess } from '@/src/features/access/guards';
+import { AdminGroup, AdminRow } from '@/src/features/access/ui';
+import { useMachines } from '@/src/features/machines/hooks';
+import { machinesHeader, machineSubtitle, matchesMachine, sortMachines } from '@/src/features/machines/machines-logic';
+import { machineStyles as m, statusTag } from '@/src/features/machines/ui';
+import { flowStyles as f } from '@/src/features/slitting/ui';
+
+/**
+ * Settings → Manage machines (docs/38 FR-PIP-021, FR-SET-003, 004): machines A–Z, inactive last; search machine or
+ * operator; Add machine only with Add / edit machines. A row opens the machine's setup (mold, gauge, operators).
+ */
+export default function ManageMachinesRoute() {
+  return <RequireAccess process="machines"><ManageMachinesScreen /></RequireAccess>;
+}
+
+function ManageMachinesScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ notice?: string; highlight?: string }>();
+  const machines = useMachines();
+  const [search, setSearch] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!params.notice && !params.highlight) return;
+    if (params.notice) setToast(params.notice);
+    setHighlight(params.highlight ?? null);
+    router.setParams({ notice: undefined, highlight: undefined });
+  }, [params.notice, params.highlight, router]);
+
+  const all = sortMachines(machines.data ?? []);
+  const shown = all.filter((machine) => matchesMachine(machine, search));
+
+  return (
+    <View style={f.screen}>
+      <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
+        <Appbar.BackAction onPress={() => router.navigate('/settings')} />
+        <Appbar.Content title="Manage machines" titleStyle={f.title} />
+      </Appbar.Header>
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        {all.length > 0
+          ? <Searchbar placeholder="Search machine or operator" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
+          : null}
+        {machines.isLoading ? <Text style={m.muted}>Loading machines…</Text> : null}
+        {machines.isError ? (
+          <View style={s.message}>
+            <Text style={m.muted}>Couldn&apos;t load machines. Check your connection.</Text>
+            <Button mode="outlined" onPress={() => { void machines.refetch(); }}>Retry</Button>
+          </View>
+        ) : null}
+        {machines.data ? (
+          <>
+            <View style={s.header}>
+              <Text style={m.muted}>{all.length === 0 ? 'No machines yet.' : machinesHeader(all)}</Text>
+              {all.length > 1 ? <Text style={m.muted}>A–Z</Text> : null}
+            </View>
+            {shown.length > 0 ? (
+              <AdminGroup>
+                {shown.map((machine, index) => (
+                  <AdminRow key={machine.id} initials={machine.name.slice(0, 3).toUpperCase()} title={machine.name}
+                    subtitle={machineSubtitle(machine)} tag={statusTag(machine)} highlight={machine.id === highlight}
+                    last={index === shown.length - 1}
+                    onPress={() => router.push({ pathname: '/machine-setup', params: { id: machine.id } })} />
+                ))}
+              </AdminGroup>
+            ) : null}
+            {all.length > 0 && shown.length === 0 ? <Text style={m.muted}>Nothing matches. Clear the search.</Text> : null}
+          </>
+        ) : null}
+        <Operation op="machines.edit">
+          <Button mode="contained" icon="plus" onPress={() => router.push('/machine-edit')} style={s.add} contentStyle={s.addContent}>
+            Add machine
+          </Button>
+        </Operation>
+      </ScrollView>
+      <Portal>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={5000} style={f.toastOk}>{toast ?? ''}</Snackbar>
+      </Portal>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  content: { gap: 12, padding: 14, paddingBottom: 32 },
+  header: { flexDirection: 'row', justifyContent: 'space-between' },
+  message: { alignItems: 'flex-start', gap: 10 },
+  add: { borderRadius: 13, marginTop: 4 },
+  addContent: { minHeight: 52 },
+});
