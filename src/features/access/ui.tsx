@@ -58,8 +58,8 @@ export function AdminGroup({ title, children }: { title?: string; children: Reac
 }
 
 /** Title, one sentence, Cancel and a red action (delete role, disable user). */
-export function ConfirmDialog({ visible, title, body, action, busy, error, onCancel, onConfirm }: {
-  visible: boolean; title: string; body: string; action: string; busy?: boolean; error?: string | null;
+export function ConfirmDialog({ visible, title, body, action, cancel = 'Cancel', busy, error, onCancel, onConfirm }: {
+  visible: boolean; title: string; body: string; action: string; cancel?: string; busy?: boolean; error?: string | null;
   onCancel: () => void; onConfirm: () => void;
 }) {
   return (
@@ -71,7 +71,7 @@ export function ConfirmDialog({ visible, title, body, action, busy, error, onCan
           {error ? <HelperText type="error" visible>{error}</HelperText> : null}
         </Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={onCancel} disabled={busy}>Cancel</Button>
+          <Button onPress={onCancel} disabled={busy}>{cancel}</Button>
           <Button onPress={onConfirm} loading={busy} disabled={busy} textColor={c.err}>{action}</Button>
         </Dialog.Actions>
       </Dialog>

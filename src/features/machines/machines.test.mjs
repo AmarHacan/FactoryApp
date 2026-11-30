@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   addOperatorsLabel, busyLine, candidateGroups, chooseMold, deactivateBlocked, draftOf, gaugeHint, gaugeOptions, gaugePickHeader,
-  gaugeValue, hasChanges, inactiveLine, leavesNoOperator, machineAddedNotice, machineErrorPlace, machineLocks, machineSaveLabel,
+  gaugeValue, hasChanges, inactiveLine, leaveBody, leavesNoOperator, leaveTitle, machineAddedNotice, machineErrorPlace, machineLocks, machineSaveLabel,
   machinesByOperator, machinesHeader, machineStatus, machineSubtitle, matchesMachine, moldHint, moldOptions, moldPickHeader, moldValue,
   nameError, nameInitials, noOperatorBody, noOperatorTitle, noteError, operatorLine, personInitials, personName, savedNotice,
   setupSaveLabel, sortMachines,
@@ -117,13 +117,26 @@ describe('operators and Save {machine} (FR-PIP-023, FR-SET-006, 007, 009, 011)',
   it('the Save label counts the changes', () => {
     const m = machine();
     const draft = draftOf(m);
-    const ali = { userId: 'ali', name: 'Ali Hassan', machineIds: [], machineNames: [] };
+    const ali = { userId: 'ali', name: 'Ali Hassan', username: 'ali.hassan', machineIds: [], machineNames: [] };
     assert.equal(hasChanges(m, draft), false);
     assert.equal(setupSaveLabel('M3', m, draft), 'No changes');
     assert.equal(setupSaveLabel('M3', m, { ...draft, gaugeId: 'g18' }), 'Save M3');
     assert.equal(setupSaveLabel('M3', m, { ...draft, added: [ali] }), 'Save M3 (1 operator added)');
     assert.equal(setupSaveLabel('M3', m, { ...draft, removed: ['Hamza-Ali'] }), 'Save M3 (1 operator removed)');
     assert.equal(setupSaveLabel('M3', m, { ...draft, added: [ali, { ...ali, userId: 'k' }], removed: ['Hamza-Ali'] }), 'Save M3 (2 operators added · 1 removed)');
+  });
+  it('says what Leave drops (FR-SET-013, SET-MM-LEAVE)', () => {
+    const m = machine();
+    const draft = draftOf(m);
+    const ali = { userId: 'ali', name: 'Ali Hassan', username: 'ali.hassan', machineIds: [], machineNames: [] };
+    assert.equal(leaveTitle('M3'), 'Leave M3 without saving?');
+    assert.equal(leaveBody(m, { ...draft, added: [ali] }), '1 operator added won’t be saved.');
+    assert.equal(leaveBody(m, { ...draft, removed: ['Hamza-Ali'] }), '1 operator removed won’t be saved.');
+    assert.equal(leaveBody(m, { ...draft, added: [ali, { ...ali, userId: 'k' }], removed: ['Hamza-Ali'] }),
+      '2 operators added · 1 removed won’t be saved.');
+    assert.equal(leaveBody(m, { ...draft, gaugeId: 'g18' }), 'The mold and gauge change won’t be saved.');
+    assert.equal(leaveBody(m, chooseMold(draft, 'other')), 'The mold and gauge change won’t be saved.');
+    assert.equal(leaveBody(m, { ...draft, gaugeId: 'g18', added: [ali] }), 'The mold and gauge change and 1 operator added won’t be saved.');
   });
   it('asks before leaving a machine with nobody', () => {
     const m4 = machine({ name: 'M4', operators: [op('Bilal', 'Aslam')] });

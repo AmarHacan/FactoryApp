@@ -1,9 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { leaveBlocked } from '@/src/lib/leave-guard';
 
 export default function AppLayout() {
   return (
     <Tabs
+      // A screen with unsaved changes (src/lib/leave-guard) asks before a tab press leaves it.
+      screenListeners={({ navigation, route }) => ({
+        tabPress: (event) => { if (leaveBlocked(() => navigation.navigate(route.name))) event.preventDefault(); },
+      })}
       screenOptions={{
         headerStyle: { backgroundColor: '#FFFFFF' },
         headerShadowVisible: false,

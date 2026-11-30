@@ -189,16 +189,31 @@ export const hasChanges = (machine: Pick<Machine, 'mold' | 'gauge'>, draft: Draf
 export const chooseMold = (draft: Draft, moldId: string): Draft =>
   (moldId === draft.moldId ? draft : { ...draft, moldId, gaugeId: null });
 
-/** "No changes"; "Save M3"; "Save M3 (1 operator added)"; "Save M3 (2 operators added · 1 removed)". */
-export function setupSaveLabel(name: string, machine: Pick<Machine, 'mold' | 'gauge'>, draft: Draft): string {
-  if (!hasChanges(machine, draft)) return 'No changes';
+/** "1 operator added"; "1 operator removed"; "2 operators added · 1 removed"; null when the operators didn't change. */
+function operatorChanges(draft: Pick<Draft, 'added' | 'removed'>): string | null {
   const added = draft.added.length;
   const removed = draft.removed.length;
   const parts = [
     added > 0 ? `${plural(added, 'operator')} added` : null,
     removed > 0 ? (added > 0 ? `${removed} removed` : `${plural(removed, 'operator')} removed`) : null,
   ].filter(Boolean);
-  return parts.length > 0 ? `Save ${name} (${parts.join(' · ')})` : `Save ${name}`;
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** "No changes"; "Save M3"; "Save M3 (1 operator added)"; "Save M3 (2 operators added · 1 removed)". */
+export function setupSaveLabel(name: string, machine: Pick<Machine, 'mold' | 'gauge'>, draft: Draft): string {
+  if (!hasChanges(machine, draft)) return 'No changes';
+  const operators = operatorChanges(draft);
+  return operators ? `Save ${name} (${operators})` : `Save ${name}`;
+}
+
+/** FR-SET-013 (SET-MM-LEAVE): leaving machine setup with unsaved changes asks first. */
+export const leaveTitle = (name: string) => `Leave ${name} without saving?`;
+
+/** What Leave drops: "1 operator added won’t be saved."; "The mold and gauge change and 1 operator added won’t be saved." */
+export function leaveBody(machine: Pick<Machine, 'mold' | 'gauge'>, draft: Draft): string {
+  const lost = [setupChanged(machine, draft) ? 'The mold and gauge change' : null, operatorChanges(draft)].filter(Boolean).join(' and ');
+  return `${lost || 'Your changes'} won’t be saved.`;
 }
 
 /** FR-SET-007: the save would leave the machine with nobody (only asked when someone is being removed). */

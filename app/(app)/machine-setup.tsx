@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Modal, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
@@ -10,7 +10,7 @@ import { useGauges } from '@/src/features/gauges/hooks';
 import { useMachines, useOperatorCandidates, useSaveSetup } from '@/src/features/machines/hooks';
 import {
   addOperatorsLabel, busyLine, candidateGroups, chooseMold, draftOf, gaugeHint, gaugeOptions, gaugePickHeader, gaugeValue, hasChanges,
-  inactiveLine, leavesNoOperator, machineLocks, machinesByOperator, moldHint, moldOptions, moldPickHeader, moldValue, nameInitials,
+  inactiveLine, leaveBody, leavesNoOperator, leaveTitle, machineLocks, machinesByOperator, moldHint, moldOptions, moldPickHeader, moldValue, nameInitials,
   NOBODY_LOADS, noOperatorBody, noOperatorTitle, operatorLine, personInitials, personName, savedNotice, setupChanged, setupSaveLabel,
   type Draft, type Machine,
 } from '@/src/features/machines/machines-logic';
@@ -18,12 +18,14 @@ import { Dropdown, MachineCard, machineStyles as m, Notice, OperatorRow, PickRow
 import { useMolds } from '@/src/features/molds/hooks';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { leaveVia, setLeaveGuard } from '@/src/lib/leave-guard';
 
 /**
  * Manage machines → a machine (docs/38 SET-MM-SETUP; FR-PIP-023, 025, 026, FR-SET-006–011): the machine card, Mold and
  * Gauge dropdowns, Operators, Edit machine and one Save {machine}. Each section is editable only with its operation
  * (Set mold & gauge, Assign operators, Add / edit machines); a busy machine locks mold and gauge, an inactive one locks
- * everything but Edit machine. The database checks the same rules (PROP-019).
+ * everything but Edit machine. The database checks the same rules (PROP-019). Leaving with unsaved changes asks first
+ * (FR-SET-013, SET-MM-LEAVE): header Back, Android back, a tab press and Edit machine all go through src/lib/leave-guard.
  */
 export default function MachineSetupRoute() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -48,7 +50,7 @@ function MachineSetupScreen() {
 
   const header = (title: string) => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-      <Appbar.BackAction onPress={() => router.navigate('/manage-machines')} />
+      <Appbar.BackAction onPress={() => leaveVia(() => router.navigate('/manage-machines'))} />
       <Appbar.Content title={title} titleStyle={f.title} />
     </Appbar.Header>
   );
@@ -93,9 +95,25 @@ function Setup({ machine, all, can, onToast }: {
   const [chosen, setChosen] = useState<string[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  // FR-SET-013: where the person was going when Leave was asked (null: no dialog).
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const dirty = useRef(false);
 
-  // FR-SET-006: changes live on the phone only while this screen is open.
-  useFocusEffect(useCallback(() => () => { setDraft(null); setPick(null); setSheet(false); setFormError(null); }, []));
+  // FR-SET-006: changes live on the phone only while this screen is open. FR-SET-013: while it is open, leaving with
+  // changes asks first; Android back goes to the list, like the header Back.
+  useFocusEffect(useCallback(() => {
+    const removeGuard = setLeaveGuard((proceed) => {
+      if (!dirty.current) return false;
+      setLeaving(() => proceed);
+      return true;
+    });
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { leaveVia(() => router.navigate('/manage-machines')); return true; });
+    return () => {
+      removeGuard();
+      back.remove();
+      setDraft(null); setPick(null); setSheet(false); setFormError(null); setLeaving(null);
+    };
+  }, [router]));
 
   // The draft, kept consistent with what is saved now (after a reload or a partly saved change).
   const base = draftOf(machine);
@@ -108,6 +126,7 @@ function Setup({ machine, all, can, onToast }: {
     removed: locks.operators ? raw.removed.filter((userId) => current.has(userId)) : [],
   };
   const update = (next: Draft) => { setDraft(next); setFormError(null); };
+  dirty.current = hasChanges(machine, eff);
 
   const fullMold = eff.moldId === machine.mold?.id ? machine.mold : molds.data?.find((item) => item.id === eff.moldId) ?? null;
   const fullGauge = eff.gaugeId === machine.gauge?.id ? machine.gauge : gauges.data?.find((item) => item.id === eff.gaugeId) ?? null;
@@ -195,7 +214,7 @@ function Setup({ machine, all, can, onToast }: {
           <Button mode="outlined" icon="account-plus-outline" onPress={openSheet} style={s.btn} contentStyle={s.btnContent}>Assign operator</Button>
         ) : null}
         {locks.edit ? (
-          <Button mode="outlined" icon="pencil-outline" onPress={() => router.push({ pathname: '/machine-edit', params: { id: machine.id } })}
+          <Button mode="outlined" icon="pencil-outline" onPress={() => leaveVia(() => router.push({ pathname: '/machine-edit', params: { id: machine.id } }))}
             style={s.btn} contentStyle={s.btnContent}>Edit machine</Button>
         ) : null}
       </ScrollView>
@@ -206,6 +225,8 @@ function Setup({ machine, all, can, onToast }: {
 
       <ConfirmDialog visible={confirm} title={noOperatorTitle(machine.name)} body={noOperatorBody(machine.name)} action="Save"
         onCancel={() => setConfirm(false)} onConfirm={doSave} />
+      <ConfirmDialog visible={leaving !== null} title={leaveTitle(machine.name)} body={leaveBody(machine, eff)} action="Leave" cancel="Stay"
+        onCancel={() => setLeaving(null)} onConfirm={() => { const go = leaving; setLeaving(null); setDraft(null); go?.(); }} />
 
       <Portal>
         <Modal visible={sheet} onDismiss={() => setSheet(false)} contentContainerStyle={s.sheet}>
