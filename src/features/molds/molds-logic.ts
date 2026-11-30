@@ -41,6 +41,11 @@ export function moldSize(mold: Pick<Mold, 'widthMm' | 'lengthMm'>): string | nul
   return mold.lengthMm ? `${mm(mold.widthMm)} × ${mm(mold.lengthMm)} mm` : `Ø ${mm(mold.widthMm)} mm`;
 }
 
+/** A mold as a field value: "RT-4060 · 40 × 60 mm", or the code alone without a size (gauge form, machine setup). */
+export function moldLabel(mold: Pick<Mold, 'code' | 'widthMm' | 'lengthMm'>): string {
+  return [mold.code, moldSize(mold)].filter(Boolean).join(' · ');
+}
+
 /** List row line (FR-PIP-030): "40 × 60 mm · for 200 mm strips". */
 export function moldSubtitle(mold: Pick<Mold, 'widthMm' | 'lengthMm' | 'stripWidthMm'>): string {
   return [moldSize(mold), `for ${mm(mold.stripWidthMm)} mm strips`].filter(Boolean).join(' · ');
