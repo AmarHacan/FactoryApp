@@ -166,7 +166,7 @@ declare
   v_ids uuid[] := '{}';
   v_code text;
 begin
-  if auth.uid() is null or not private.is_admin(auth.uid()) then perform private.raise_no_access(); end if;
+  perform private.require_admin();
   if p_idempotency_key is null then raise exception 'Idempotency key is required'; end if;
   -- Stages shipped so far (part 1).
   if p_stage is null or p_stage not in ('coils') then raise exception 'This stage isn''t in the app yet'; end if;

@@ -28,7 +28,7 @@ set local role authenticated;
 -- 1: Admin only (FR-OPN-001).
 select pg_temp.as_user(2);
 select throws_ok($$ select public.open_stock_save('coils', '[{"code":"OPN-X","thickness_mm":"2.5","width_mm":"1250","weight_kg":"7980"}]', gen_random_uuid()) $$,
-  '42501', 'You don''t have access to do this.', 'a non-admin can''t enter opening stock');
+  '42501', 'Only an admin can do this.', 'a non-admin can''t enter opening stock');
 
 -- 2-6: two coils in one save; parent coils, ledger rows and the items register.
 select pg_temp.as_user(1);
