@@ -81,24 +81,29 @@ end;
 $$;
 
 -- 3. Operator candidates (FR-USR-012): active users with Load strip; Admin needs no machine, so it isn't listed.
-create or replace function public.list_pipe_operator_candidates()
-returns table(user_id uuid, display_name text, machine_ids uuid[], machine_names text[])
+-- The picker shows the username under the name (PM, PIP-024 note 2); never the email. The return type changes, so
+-- the function is dropped first and its grants are given again below.
+drop function public.list_pipe_operator_candidates();
+create function public.list_pipe_operator_candidates()
+returns table(user_id uuid, display_name text, username text, machine_ids uuid[], machine_names text[])
 language plpgsql stable security definer set search_path=''
 as $$
 begin
   if not private.require_access('operators.assign') then perform private.raise_no_access(); end if;
   return query
-  select a.user_id, a.first_name || ' ' || a.last_name,
+  select a.user_id, a.first_name || ' ' || a.last_name, a.username,
     coalesce(array_agg(m.id order by m.name) filter (where m.id is not null), '{}'),
     coalesce(array_agg(m.name order by m.name) filter (where m.id is not null), '{}')
   from public.app_users a
   left join public.pipe_machine_operators o on o.user_id = a.user_id
   left join public.pipe_machines m on m.id = o.machine_id
   where a.is_active and private.user_has_key(a.user_id, 'pipe_making.load_strip') and not private.is_admin(a.user_id)
-  group by a.user_id, a.first_name, a.last_name
+  group by a.user_id, a.first_name, a.last_name, a.username
   order by count(m.id) > 0, 2;
 end;
 $$;
+revoke all on function public.list_pipe_operator_candidates() from public, anon;
+grant execute on function public.list_pipe_operator_candidates() to authenticated;
 
 -- 4. People on machines (FR-SET-003, FR-PIP-023, FR-SET-008): kind 'operator' with assigned_at, and kind 'started_run'
 -- (who started the running process) with started_at. A user with no app_users row shows as null; the app words it.

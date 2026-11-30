@@ -223,7 +223,7 @@ function Setup({ machine, all, can, onToast }: {
             <ScrollView style={s.sheetList}>
               {groups.free.length > 0 ? <Text style={[m.sectionLabel, s.groupTitle]}>Not on a machine</Text> : null}
               {groups.free.map((cand) => (
-                <PickRow key={cand.userId} name={cand.name} sub={null} checked={chosen.includes(cand.userId)} onPress={() => toggle(cand.userId)} />
+                <PickRow key={cand.userId} name={cand.name} sub={cand.sub} checked={chosen.includes(cand.userId)} onPress={() => toggle(cand.userId)} />
               ))}
               {groups.elsewhere.length > 0 ? <Text style={[m.sectionLabel, s.groupTitle]}>On other machines</Text> : null}
               {groups.elsewhere.map((cand) => (

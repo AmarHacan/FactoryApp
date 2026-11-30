@@ -138,11 +138,13 @@ describe('operators and Save {machine} (FR-PIP-023, FR-SET-006, 007, 009, 011)',
     assert.equal(savedNotice('M3', { setup: null, added: ['Ali Hassan'], removed: [] }), 'M3 saved: Ali Hassan added.');
     assert.equal(savedNotice('M3', { setup: null, added: ['Ali Hassan'], removed: ['Hamza Ali'] }), 'M3 saved: Ali Hassan added; Hamza Ali removed.');
   });
-  it('the picker: free people first, others with "stays there", none already here or chosen', () => {
-    const c = (userId, name, names = []) => ({ userId, name, machineIds: names.map((n) => n.toLowerCase()), machineNames: names });
+  it('the picker: free people first with their username, others with "stays there", none already here or chosen', () => {
+    const c = (userId, name, names = []) => ({
+      userId, name, username: name.split(' ')[0].toLowerCase(), machineIds: names.map((n) => n.toLowerCase()), machineNames: names,
+    });
     const groups = candidateGroups([c('n', 'Naveed Iqbal', ['M5']), c('k', 'Kashif Raza'), c('a', 'Ali Hassan'), c('u', 'Usman Farooq', ['M3', 'M1']),
       c('b', 'Bilal Aslam', ['M4'])], 'm3', ['k']);
-    assert.deepEqual(groups.free.map((x) => x.name), ['Ali Hassan']);
+    assert.deepEqual(groups.free.map((x) => [x.name, x.sub]), [['Ali Hassan', 'ali']]);
     assert.deepEqual(groups.elsewhere.map((x) => [x.name, x.sub]), [['Bilal Aslam', 'on M4 · stays there'], ['Naveed Iqbal', 'on M5 · stays there']]);
     assert.equal(addOperatorsLabel(1), 'Add 1 operator');
     assert.equal(addOperatorsLabel(2), 'Add 2 operators');

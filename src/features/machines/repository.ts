@@ -60,9 +60,9 @@ export class MachinesRepository {
   async listCandidates(): Promise<Candidate[]> {
     const { data, error } = await supabase.rpc('list_pipe_operator_candidates');
     if (error) throw error;
-    type Row = { user_id: string; display_name: string; machine_ids: string[] | null; machine_names: string[] | null };
+    type Row = { user_id: string; display_name: string; username: string; machine_ids: string[] | null; machine_names: string[] | null };
     return ((data ?? []) as Row[]).map((row) => ({
-      userId: String(row.user_id), name: String(row.display_name),
+      userId: String(row.user_id), name: String(row.display_name), username: String(row.username),
       machineIds: (row.machine_ids ?? []).map(String), machineNames: (row.machine_names ?? []).map(String),
     }));
   }

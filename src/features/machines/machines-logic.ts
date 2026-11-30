@@ -26,8 +26,8 @@ export interface Machine {
   operators: MachineOperator[];
 }
 
-/** An operator candidate (list_pipe_operator_candidates, FR-USR-012). */
-export interface Candidate { userId: string; name: string; machineIds: string[]; machineNames: string[] }
+/** An operator candidate (list_pipe_operator_candidates, FR-USR-012): name and username, never the email. */
+export interface Candidate { userId: string; name: string; username: string; machineIds: string[]; machineNames: string[] }
 
 export interface MachineInput { id: string | null; name: string; note: string | null; isActive: boolean }
 
@@ -218,12 +218,15 @@ export function savedNotice(name: string, parts: { setup: { mold: string; gauge:
   return `${name} saved: ${said.join('; ')}.`;
 }
 
-/** The Assign operator sheet (FR-PIP-023, FR-USR-012): people not on a machine first, then the rest ("on M4 · stays there"). */
+/**
+ * The Assign operator sheet (SET-MM-OPS-PICK; FR-PIP-023, FR-USR-012): people not on a machine first, with their
+ * username under the name; then the rest, with "on M4 · stays there".
+ */
 export function candidateGroups(candidates: readonly Candidate[], machineId: string, exclude: readonly string[]) {
   const shown = candidates.filter((c) => !c.machineIds.includes(machineId) && !exclude.includes(c.userId))
     .sort((a, b) => byText(a.name, b.name));
   return {
-    free: shown.filter((c) => c.machineIds.length === 0),
+    free: shown.filter((c) => c.machineIds.length === 0).map((c) => ({ ...c, sub: c.username })),
     elsewhere: shown.filter((c) => c.machineIds.length > 0)
       .map((c) => ({ ...c, sub: `on ${[...c.machineNames].sort(byText).join(', ')} · stays there` })),
   };

@@ -1,7 +1,7 @@
 begin;
 
 -- Manage machines (PROP-019 with USR-008; docs/38 FR-SET-010, FR-PIP-021, 023, 025, FR-SET-003, 008).
-select plan(24);
+select plan(26);
 
 -- Users: 1 Admin role; 2 Machines list only; 3 an operator (Load strip); 4 held the old operators.list (extra and role);
 -- 5 Machines list + Assign operators.
@@ -88,14 +88,19 @@ select throws_ok($$ select public.assign_pipe_operator(pg_temp.op(), pg_temp.mac
 select throws_ok($$ select public.set_machine_setup(pg_temp.machine('M2'), pg_temp.mold('SQ-50'), null) $$,
   '42501', 'You don''t have access to do this.', 'Machines list alone can''t set the mold');
 
--- 16-17: the operator picker needs Assign operators.
+-- 16-19: the operator picker needs Assign operators, and shows the username (never the email).
 select throws_ok($$ select * from public.list_pipe_operator_candidates() $$,
   '42501', 'You don''t have access to do this.', 'Machines list alone can''t open the operator picker');
 select pg_temp.as_user(5);
 select ok((select count(*) from public.list_pipe_operator_candidates() where user_id = pg_temp.op()) = 1,
   'Assign operators lists Ali in the picker');
+select is((select display_name || ' / ' || username from public.list_pipe_operator_candidates() where user_id = pg_temp.op()),
+  'Ali Khan / mm_operator', 'The picker gets the username with the name');
+select is(pg_get_function_result('public.list_pipe_operator_candidates()'::regprocedure),
+  'TABLE(user_id uuid, display_name text, username text, machine_ids uuid[], machine_names text[])',
+  'The picker returns names, username and machines only: no email');
 
--- 18-21: people on machines, with Machines list; names only.
+-- 20-23: people on machines, with Machines list; names only.
 select pg_temp.as_user(3);
 select throws_ok($$ select * from public.list_pipe_machine_people() $$,
   '42501', 'You don''t have access to do this.', 'without Machines list the people list is refused');
@@ -109,14 +114,14 @@ select is(pg_get_function_result('public.list_pipe_machine_people()'::regprocedu
 select is((select at from public.list_pipe_machine_people() where kind = 'started_run' and machine_id = pg_temp.machine('M1')),
   '2026-11-30 08:10+05'::timestamptz, 'the running process shows when it started');
 
--- 22: turned on again, M4 can be set up.
+-- 24: turned on again, M4 can be set up.
 select pg_temp.as_user(1);
 select lives_ok($$
   select public.save_pipe_machine(pg_temp.machine('M4'), 'M4', null, true);
   select public.set_machine_setup(pg_temp.machine('M4'), pg_temp.mold('SQ-50'), null);
 $$, 'an active machine can be set up again');
 
--- 23-24: R-66-1, set_machine_setup still reads the mold for share, before the gauge.
+-- 25-26: R-66-1, set_machine_setup still reads the mold for share, before the gauge.
 reset role;
 select ok((select prosrc from pg_catalog.pg_proc where oid = 'public.set_machine_setup(uuid,uuid,uuid)'::regprocedure)
   like '%from public.pipe_molds where id = p_mold_id for share;%', 'set_machine_setup still locks the mold it attaches');
