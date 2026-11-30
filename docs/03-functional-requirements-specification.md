@@ -371,6 +371,25 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-034 | Gauge form (Add / edit gauges): mold, limits, optional standard weight and tolerance. | [docs/37](37-gauges.md) |
 | FR-SET-002 | A gauge set on a machine can't be made inactive; a saved gauge's mold can't change. | [docs/37](37-gauges.md) |
 
+## Opening stock (docs/39)
+
+Full text: `docs/39-opening-stock.md`. Migration PROP-016.
+
+| ID | Summary | Full text |
+|---|---|---|
+| FR-OPN-001 | Settings → Admin group → Opening stock; Admin role only (database checks it too). | [docs/39](39-opening-stock.md) |
+| FR-OPN-002 | Stage list by process; tapping a stage opens its Add screen. | [docs/39](39-opening-stock.md) |
+| FR-OPN-003 | Nine stages and the list each one joins. | [docs/39](39-opening-stock.md) |
+| FR-OPN-004 | Add screen with lines: ID, thickness, width, weight labelled per stage; up to 50 lines. | [docs/39](39-opening-stock.md) |
+| FR-OPN-005 | In the tank / On the mill items join the in-progress lists; finished normally. | [docs/39](39-opening-stock.md) |
+| FR-OPN-006 | Strip on a machine: one line per machine; starts or joins its process. | [docs/39](39-opening-stock.md) |
+| FR-OPN-007 | Pipe bundles: mold and gauge once, lines of ID (optional), pipes, weight; app-form IDs dated today or later refused. | [docs/39](39-opening-stock.md) |
+| FR-OPN-008 | Save {n} items: all lines in one transaction; problems per line. | [docs/39](39-opening-stock.md) |
+| FR-OPN-009 | See {n}: edit and delete until normal work uses the item. | [docs/39](39-opening-stock.md) |
+| FR-OPN-010 | No Finish and no lock; every save is live at once. | [docs/39](39-opening-stock.md) |
+| FR-OPN-011 | Opening tag in every list; no loss or yield before an opening item. | [docs/39](39-opening-stock.md) |
+| FR-OPN-012 | Save protected against double taps (idempotency key). | [docs/39](39-opening-stock.md) |
+
 ## 7. Batch genealogy
 
 | ID | Requirement | Priority | Verification |

@@ -12,6 +12,7 @@ import { SupabaseReceivingRepository } from '@/src/features/receiving/repositori
 import { formatDateTime, formatDecimal, formatLongDate, formatShortDate, kgToTonnes } from '@/src/features/receiving/services/receiving-format';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
 import { CountBar } from '@/src/features/slitting/ui';
+import { OpeningTag } from '@/src/features/opening/ui';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { useProcessTabs } from '@/src/features/access/hooks';
 
@@ -160,7 +161,7 @@ function RegisterRow({ entry, compact, highlighted, last, onPress }: {
   const status = receivingStatusDisplay[entry.status];
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
-      accessibilityLabel={`${entry.coilId}, ${status.label}, ${formatShortDate(entry.entryDate)}, ${formatDecimal(entry.thicknessMm)} by ${formatDecimal(entry.widthMm, false)} millimetres, ${formatDecimal(entry.weightKg)} kilograms`}
+      accessibilityLabel={`${entry.coilId}, ${status.label}${entry.isOpening ? ', opening stock' : ''}, ${formatShortDate(entry.entryDate)}, ${formatDecimal(entry.thicknessMm)} by ${formatDecimal(entry.widthMm, false)} millimetres, ${formatDecimal(entry.weightKg)} kilograms`}
       accessibilityHint="Opens the coil history"
       style={({ pressed }) => [s.grid, s.row, s.rowBg, last ? s.rowLast : null, highlighted ? s.rowNew : null, pressed ? s.rowPressed : null]}>
       <View style={s.colMain}>
@@ -168,7 +169,10 @@ function RegisterRow({ entry, compact, highlighted, last, onPress }: {
         <View style={s.sub}>
           <View style={[s.dot, { backgroundColor: status.dot }]} />
           {/* Available rows are all Available, so they say only when the coil was received (FR-REC-016). */}
-          <Text style={s.subText} numberOfLines={1}>{compact ? `Received ${formatShortDate(entry.entryDate)}` : `${status.label} · ${formatShortDate(entry.entryDate)}`}</Text>
+          {/* Opening stock (FR-OPN-011): the grey tag stands where the received date would be. */}
+          {entry.isOpening && compact ? <OpeningTag />
+            : <Text style={s.subText} numberOfLines={1}>{compact ? `Received ${formatShortDate(entry.entryDate)}` : `${status.label} · ${formatShortDate(entry.entryDate)}`}</Text>}
+          {entry.isOpening && !compact ? <OpeningTag /> : null}
         </View>
       </View>
       <Text style={[s.nv, s.colSize]} numberOfLines={1}>{formatDecimal(entry.thicknessMm)} × {formatDecimal(entry.widthMm, false)}</Text>

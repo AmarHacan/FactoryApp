@@ -21,6 +21,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'role-edit': { kind: 'admin' },
   users: { kind: 'admin' },
   'user-edit': { kind: 'admin' },
+  'opening-stock': { kind: 'admin' },
+  'opening-stock-add': { kind: 'admin' },
   molds: { kind: 'process', process: 'molds' },
   'mold-edit': { kind: 'process', process: 'molds' },
   gauges: { kind: 'process', process: 'gauges' },

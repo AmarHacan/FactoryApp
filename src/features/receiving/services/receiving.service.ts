@@ -28,12 +28,17 @@ export class ReceivingService {
   constructor(private readonly repository: ReceivingRepository) {}
 
   async listRegister(): Promise<ReceivingRegisterEntry[]> {
-    const [drafts, links] = await Promise.all([this.repository.listDrafts(), this.repository.listParentCoilLinks()]);
+    const [drafts, links, opening] = await Promise.all([
+      this.repository.listDrafts(), this.repository.listParentCoilLinks(), this.repository.listOpeningCoils?.() ?? Promise.resolve([]),
+    ]);
     const byDraft = new Map(links.map((link) => [link.receivingDraftId, link]));
-    return drafts.map((draft) => {
+    const received: ReceivingRegisterEntry[] = drafts.map((draft) => {
       const link = byDraft.get(draft.id);
       return { ...draft, status: link?.status ?? 'unposted', parentCoilId: link?.parentCoilId ?? null };
     });
+    // Opening stock coils sit with the received ones, newest first (docs/39 OS-REC-COIL-LIVE).
+    // Same order as the receiving list itself: entry date, then time saved, newest first.
+    return [...received, ...opening].sort((a, b) => b.entryDate.localeCompare(a.entryDate) || b.createdAt.localeCompare(a.createdAt));
   }
 
   /**

@@ -47,6 +47,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Molds](docs/36-molds.md)
 - [Gauges](docs/37-gauges.md)
 - [Manage machines](docs/38-manage-machines.md)
+- [Opening stock](docs/39-opening-stock.md)
 - [Archive](docs/archive/) — superseded documents, history only
 
 ## Current status
