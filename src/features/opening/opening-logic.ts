@@ -30,10 +30,22 @@ export const STAGES: readonly Stage[] = [
 ];
 
 /**
- * Stages in the app so far. Owner 30 Nov: "move step by step for this so we complete incremental working ota in chunks";
- * a stage is listed only once its screens ship (PM: no row opens an unbuilt screen).
+ * The stages each database part adds (PROP-016 parts 1, 2, ...). Owner 30 Nov: "move step by step for this so we complete
+ * incremental working ota in chunks"; a stage is listed only once its screens ship and its part is applied (PM: no row
+ * opens an unbuilt screen).
  */
-export const SHIPPED_STAGES: readonly StageId[] = ['coils'];
+export const STAGES_BY_PART: readonly (readonly StageId[])[] = [['coils'], ['slit', 'in_tank', 'washed', 'on_mill', 'rolled']];
+
+/** The stages that work with database part {part} applied (0: none). */
+export const shippedStages = (part: number): StageId[] => STAGES_BY_PART.slice(0, Math.max(0, part)).flat();
+
+/** FR-OPN-011: "From {parent} · {rest}", or {rest} alone beside the Opening tag for an opening item (no parent). */
+export const fromParent = (parentCode: string, isOpening: boolean, rest: string): string =>
+  (isOpening ? rest : `From ${parentCode} · ${rest}`);
+
+/** The same for a coil strip on a form: "Coil · from {parent}{rest}", or "Coil · opening stock{rest}". */
+export const coilFrom = (parentCode: string, isOpening: boolean, rest = ''): string =>
+  `Coil · ${isOpening ? 'opening stock' : `from ${parentCode}`}${rest}`;
 
 export const stageById = (id: string): Stage | undefined => STAGES.find((stage) => stage.id === id);
 

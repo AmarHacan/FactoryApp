@@ -5,13 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAdmin } from '@/src/features/access/guards';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { useOpeningSummary } from '@/src/features/opening/hooks';
-import { formatKg, SHIPPED_STAGES, STAGES } from '@/src/features/opening/opening-logic';
+import { formatKg, shippedStages, STAGES } from '@/src/features/opening/opening-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 
 /**
  * Settings → Opening stock (docs/39 FR-OPN-002, 003, 010; OS-ALL-STAGES): the stages by process in factory order, each
  * with where its items show up and what has been entered. Tapping a stage opens its Add screen. Admin only.
- * Only the stages shipped so far are listed (owner 30 Nov: step by step; PM: no row opens an unbuilt screen).
+ * Only the stages whose database part is applied are listed (owner 30 Nov: step by step; PM: no row opens an unbuilt screen).
  */
 export default function OpeningStockRoute() {
   return <RequireAdmin><OpeningStockScreen /></RequireAdmin>;
@@ -21,9 +21,10 @@ function OpeningStockScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const summary = useOpeningSummary(true);
-  const stages = STAGES.filter((stage) => SHIPPED_STAGES.includes(stage.id));
+  const shipped = shippedStages(summary.data?.part ?? 0);
+  const stages = STAGES.filter((stage) => shipped.includes(stage.id));
   const processes = [...new Set(stages.map((stage) => stage.process))];
-  const totals = Object.values(summary.data ?? {}).reduce((sum, item) => ({ count: sum.count + item.count, kg: sum.kg + item.kg }), { count: 0, kg: 0 });
+  const totals = Object.values(summary.data?.items ?? {}).reduce((sum, item) => ({ count: sum.count + item.count, kg: sum.kg + item.kg }), { count: 0, kg: 0 });
 
   return (
     <View style={f.screen}>
@@ -51,7 +52,7 @@ function OpeningStockScreen() {
             {processes.map((process) => (
               <AdminGroup key={process} title={process}>
                 {stages.filter((stage) => stage.process === process).map((stage, index, list) => {
-                  const item = summary.data?.[stage.id];
+                  const item = summary.data?.items[stage.id];
                   return (
                     <AdminRow key={stage.id} title={stage.title} subtitle={`Shows in ${stage.joins}`} last={index === list.length - 1}
                       right={item ? `${item.count} · ${formatKg(item.kg)} kg` : '0'}

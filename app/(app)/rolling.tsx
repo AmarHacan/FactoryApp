@@ -13,6 +13,8 @@ import { formatMilli, storedToMilli } from '@/src/features/rolling/rolling-math'
 import { CountBar, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { fromParent } from '@/src/features/opening/opening-logic';
+import { WithOpeningTag } from '@/src/features/opening/ui';
 
 type Tab = 'ready' | 'in_rolling' | 'inventory';
 type Item =
@@ -121,10 +123,10 @@ function RollingScreen() {
       const sub = `Rolled ${dateOf(run.finishedAt ?? run.startedAt)} · ${formatDecimal(run.thicknessInMm)} → ${formatDecimal(after)}`;
       return (
         <View accessible style={[f.grid, f.row, last ? f.rowLast : null]}
-          accessibilityLabel={`${run.childCode}, ${sub}, ${formatDecimal(after)} by ${formatDecimal(run.widthOutMm ?? run.widthInMm, false)} millimetres, ${formatDecimal(run.weightKg)} kilograms`}>
+          accessibilityLabel={`${run.childCode}, ${run.isOpening ? 'opening stock, ' : ''}${sub}, ${formatDecimal(after)} by ${formatDecimal(run.widthOutMm ?? run.widthInMm, false)} millimetres, ${formatDecimal(run.weightKg)} kilograms`}>
           <View style={f.colMain}>
             <Text style={f.id} numberOfLines={1}>{run.childCode}</Text>
-            <StatusLine dot={c.ok} text={sub} />
+            <WithOpeningTag opening={run.isOpening}><StatusLine dot={c.ok} text={sub} /></WithOpeningTag>
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(after)} × {formatDecimal(run.widthOutMm ?? run.widthInMm, false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(run.weightKg)}</Text>
@@ -135,20 +137,21 @@ function RollingScreen() {
     const isReady = item.kind === 'ready';
     const code = isReady ? item.coil.childCode : item.run.childCode;
     const parent = isReady ? item.coil.parentCode : item.run.parentCode;
+    const opening = isReady ? item.coil.isOpening : item.run.isOpening;
     const thickness = isReady ? item.coil.thicknessMm : item.run.thicknessInMm;
     const width = isReady ? item.coil.widthMm : item.run.widthInMm;
     const kg = isReady ? item.coil.weightKg : item.run.weightKg;
-    const sub = isReady ? `From ${parent} · ${dateOf(item.coil.washedAt)}` : `From ${parent} · since ${sinceText(new Date(item.run.startedAt))}`;
+    const sub = fromParent(parent, opening, isReady ? dateOf(item.coil.washedAt) : `since ${sinceText(new Date(item.run.startedAt))}`);
     const open = () => (isReady
       ? router.push({ pathname: '/rolling-start', params: { childId: item.coil.childId } })
       : router.push({ pathname: '/rolling-finish', params: { id: item.run.id } }));
     return (
       <Pressable onPress={can(isReady ? 'cold_rolling.start' : 'cold_rolling.finish') ? open : undefined} accessibilityRole="button" accessibilityHint={isReady ? 'Opens Start rolling' : 'Opens Finish'}
-        accessibilityLabel={`${code}, ${sub}, ${formatDecimal(thickness)} by ${formatDecimal(width, false)} millimetres, ${formatDecimal(kg)} kilograms`}
+        accessibilityLabel={`${code}, ${opening ? 'opening stock, ' : ''}${sub}, ${formatDecimal(thickness)} by ${formatDecimal(width, false)} millimetres, ${formatDecimal(kg)} kilograms`}
         style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
           <Text style={f.id} numberOfLines={1}>{code}</Text>
-          <StatusLine dot={isReady ? c.ok : c.primary} text={sub} />
+          <WithOpeningTag opening={opening}><StatusLine dot={isReady ? c.ok : c.primary} text={sub} /></WithOpeningTag>
         </View>
         <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(thickness)} × {formatDecimal(width, false)}</Text>
         <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(kg)}</Text>
