@@ -12,13 +12,16 @@ import {
   type MoldField,
 } from '@/src/features/molds/molds-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
  * Settings → Molds → Add mold / a mold (docs/36 FR-PIP-031, FR-SET-001, 004): one screen for add and edit. Without
  * Add / edit molds the mold is shown read-only (SET-MOLD-VIEW). save_pipe_mold checks every rule again.
  */
 export default function MoldEditRoute() {
-  return <RequireAccess process="molds"><MoldEditScreen /></RequireAccess>;
+  // A fresh form each time the screen opens (it stays mounted between visits).
+  const formKey = useFreshFormKey();
+  return <RequireAccess process="molds"><MoldEditScreen key={formKey} /></RequireAccess>;
 }
 
 const errorText = (error: unknown) =>

@@ -15,6 +15,7 @@ import { useGauges, useSaveGauge } from '@/src/features/gauges/hooks';
 import { useMolds } from '@/src/features/molds/hooks';
 import { mm, moldSize, sortMolds, type Mold } from '@/src/features/molds/molds-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
  * Settings → Gauges → Add gauge / a gauge (docs/37 FR-PIP-034, FR-SET-002, 004): one screen for add and edit. Mold
@@ -22,7 +23,9 @@ import { flowStyles as f } from '@/src/features/slitting/ui';
  * (SET-GAUGE-VIEW). save_pipe_gauge checks every rule again.
  */
 export default function GaugeEditRoute() {
-  return <RequireAccess process="gauges"><GaugeEditScreen /></RequireAccess>;
+  // A fresh form each time the screen opens (it stays mounted between visits).
+  const formKey = useFreshFormKey();
+  return <RequireAccess process="gauges"><GaugeEditScreen key={formKey} /></RequireAccess>;
 }
 
 const errorText = (error: unknown) =>

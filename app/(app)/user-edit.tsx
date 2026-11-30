@@ -15,13 +15,16 @@ import {
   addedLine, fullName, lockedFromRoles, nameError, passwordError, pickRoles, userErrorPlace, usernameError, type UserField,
 } from '@/src/features/access/users-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
  * Settings → Users → Add user / a user (FR-USR-003–009): one screen for add and edit. Roles' ticks show locked and
  * grey; any other tick is extra access for this person. Admin only; the database and admin-users check everything again.
  */
 export default function UserEditRoute() {
-  return <RequireAdmin><UserEditScreen /></RequireAdmin>;
+  // A fresh form each time the screen opens (it stays mounted between visits).
+  const formKey = useFreshFormKey();
+  return <RequireAdmin><UserEditScreen key={formKey} /></RequireAdmin>;
 }
 
 const errorText = (error: unknown) =>
