@@ -1,9 +1,11 @@
 import type { CoilIdSource } from '@/src/domain/receiving/coil';
 import type {
-  CreateReceivingDraftInput, ParentCoilLink, ReceiptMovement, ReceivingDraft, ReceivingDraftAuditEvent,
+  CreateReceivingDraftInput, ParentCoilLink, ReceiptMovement, ReceivingDraft, ReceivingDraftAuditEvent, ReceivingRegisterEntry,
 } from '@/src/features/receiving/models/receiving-draft';
 import type { ReceivingRepository } from '@/src/features/receiving/repositories/receiving.repository';
+import { isNotApplied } from '@/src/features/opening/repository';
 import { isCoilIdTaken } from '@/src/lib/coil-id-lookup';
+import { factoryDate } from '@/src/lib/factory-time';
 import { supabase } from '@/src/lib/supabase';
 
 type ReceivingDraftRow = {
@@ -62,6 +64,22 @@ export class SupabaseReceivingRepository implements ReceivingRepository {
     return (data ?? []).map((row) => ({
       parentCoilId: String(row.id), receivingDraftId: String(row.source_receiving_draft_id),
       status: row.status as ParentCoilLink['status'],
+    }));
+  }
+  async listOpeningCoils(): Promise<ReceivingRegisterEntry[]> {
+    const { data, error } = await withRequestTimeout(supabase.from('parent_coils')
+      .select('id, coil_code, thickness_mm, width_mm, original_weight_kg, status, created_at, created_by')
+      .eq('is_opening', true).eq('is_deleted', false));
+    if (isNotApplied(error)) return [];
+    if (error) throw error;
+    type Row = { id: string; coil_code: string; thickness_mm: unknown; width_mm: unknown; original_weight_kg: unknown;
+      status: ParentCoilLink['status']; created_at: string; created_by: string };
+    return ((data ?? []) as Row[]).map((row) => ({
+      id: String(row.id), coilId: String(row.coil_code), coilIdSource: 'user', thicknessMm: String(row.thickness_mm),
+      widthMm: String(row.width_mm), weightKg: String(row.original_weight_kg), entryDate: factoryDate(String(row.created_at)),
+      source: null, biltyNumber: null, certificationReference: null, createdAt: String(row.created_at),
+      updatedAt: String(row.created_at), createdBy: String(row.created_by),
+      status: row.status, parentCoilId: String(row.id), isOpening: true,
     }));
   }
   isCoilIdTaken(coilId: string): Promise<boolean> {
