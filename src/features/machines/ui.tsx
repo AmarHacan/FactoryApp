@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { accessColors as c } from '@/src/features/access/ui';
@@ -30,6 +30,9 @@ export function Notice({ text, tone }: { text: string; tone: 'warn' | 'off' }) {
   return <Text style={[s.notice, tone === 'warn' ? s.noticeWarn : s.noticeOff]}>{text}</Text>;
 }
 
+/** The list starts this far below the top of the field (a 56 px field plus a small gap). */
+const PANEL_TOP = 60;
+
 /**
  * A field that opens a list directly under it, floating over the content below (nothing moves; FR-PIP-025, owner
  * 30 Nov: "overflow not pushing content below"). The list scrolls inside, about 5 rows high. Without `onToggle` the
@@ -40,8 +43,12 @@ export function Dropdown({ label, value, hint, open, onToggle, options, selected
   options: readonly PickOption[]; selectedId: string | null; onPick: (id: string) => void; top?: ReactNode; empty?: string;
 }) {
   const editable = Boolean(onToggle);
+  const [panelHeight, setPanelHeight] = useState(0);
+  // Android only delivers touches inside the parent's bounds: while open, the wrapper grows by the list's height
+  // (padding) and gives it back (negative margin), so the list can be tapped and nothing below moves.
+  const reach = open ? PANEL_TOP + panelHeight : 0;
   return (
-    <View style={[s.dropdown, open ? s.dropdownOpen : null]}>
+    <View style={[s.dropdown, open ? s.dropdownOpen : null, { marginBottom: -reach, paddingBottom: reach }]}>
       <Pressable onPress={onToggle} disabled={!editable} accessibilityRole={editable ? 'button' : undefined}
         accessibilityLabel={`${label}, ${value}`} accessibilityState={{ expanded: open }}
         style={({ pressed }) => [s.field, open ? s.fieldOpen : null, pressed && editable ? s.pressed : null]}>
@@ -53,7 +60,7 @@ export function Dropdown({ label, value, hint, open, onToggle, options, selected
       </Pressable>
       {hint ? <Text style={s.hint}>{hint}</Text> : null}
       {open ? (
-        <View style={s.panel}>
+        <View style={s.panel} onLayout={(event) => setPanelHeight(Math.ceil(event.nativeEvent.layout.height))}>
           {top}
           <ScrollView style={s.panelList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
             {options.length === 0 && empty ? <Text style={s.panelEmpty}>{empty}</Text> : null}
@@ -137,7 +144,7 @@ const s = StyleSheet.create({
   hint: { color: c.muted, fontSize: 12, paddingHorizontal: 12, paddingTop: 4 },
   pressed: { backgroundColor: c.newBg },
   panel: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 10, borderWidth: 1, elevation: 8, left: 0, overflow: 'hidden',
-    position: 'absolute', right: 0, shadowColor: '#000', shadowOffset: { height: 4, width: 0 }, shadowOpacity: 0.15, shadowRadius: 8, top: 60 },
+    position: 'absolute', right: 0, shadowColor: '#000', shadowOffset: { height: 4, width: 0 }, shadowOpacity: 0.15, shadowRadius: 8, top: PANEL_TOP },
   panelList: { maxHeight: 280 },
   panelEmpty: { color: c.muted, fontSize: 14, padding: 14 },
   option: { borderBottomColor: c.soft, borderBottomWidth: 1, gap: 2, minHeight: 56, paddingHorizontal: 14, paddingVertical: 8 },
