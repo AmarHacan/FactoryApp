@@ -5,6 +5,7 @@ import type {
 import type { ReceivingRepository } from '@/src/features/receiving/repositories/receiving.repository';
 import { isNotApplied } from '@/src/features/opening/repository';
 import { isCoilIdTaken } from '@/src/lib/coil-id-lookup';
+import { factoryDate } from '@/src/lib/factory-time';
 import { supabase } from '@/src/lib/supabase';
 
 type ReceivingDraftRow = {
@@ -31,8 +32,6 @@ async function withRequestTimeout<T>(request: PromiseLike<T>, timeoutMs = 12000)
     if (timer) clearTimeout(timer);
   }
 }
-/** The factory day (PKT, GMT+5) of a timestamp, as receiving entry dates are kept. */
-const factoryDate = (at: string) => new Date(new Date(at).getTime() + 5 * 3600 * 1000).toISOString().slice(0, 10);
 const draftColumns = 'id, coil_id, coil_id_source, thickness_mm, width_mm, weight_kg, entry_date, source, bilty_number, certification_reference, created_at, updated_at, created_by, deleted_at';
 function mapReceivingDraft(row: ReceivingDraftRow): ReceivingDraft {
   return {

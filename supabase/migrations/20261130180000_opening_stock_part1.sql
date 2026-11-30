@@ -177,6 +177,9 @@ begin
 
   -- One opening save at a time, so two saves can't take the same ID (docs/39 Data).
   perform pg_advisory_xact_lock(hashtextextended('opening_stock', 0));
+  -- A double tap waits on the lock above; once the first save is in, the second returns its result (R-70-2).
+  select * into v_saved from public.opening_stock_saves where idempotency_key = p_idempotency_key;
+  if found then return jsonb_build_object('ids', to_jsonb(v_saved.item_ids), 'count', cardinality(v_saved.item_ids)); end if;
   for v_line in select value from jsonb_array_elements(p_lines) loop
     v_n := v_n + 1;
     v_errors := v_errors || private.opening_check_line(p_stage, v_line, v_n, v_taken);
