@@ -1,7 +1,7 @@
 # Manage machines — canonical requirements (docs/38)
 Stage doc: the one home for the Manage machines requirement text (docs/00 §2a). Copied from the design FRD (User Flow Design/admin-settings/manage-machines/manage-machines-frd.md) as approved for build on 2026-11-30. Design page: User Flow Design/admin-settings/manage-machines/manage-machines-flow.html.
 
-Design: `manage-machines-flow.html` (same folder; one row per sub-flow, each scrolling sideways; screen IDs `SET-MM-…`, 22 screens). Status: **design approved by the owner, 30 Nov 2026** ("done finalized"), 22 screens incl. FR-SET-010, 011.
+Design: `manage-machines-flow.html` (same folder; one row per sub-flow, each scrolling sideways; screen IDs `SET-MM-…`, 23 screens). Status: **design approved by the owner, 30 Nov 2026** ("done finalized"), 23 screens incl. FR-SET-010, 011, 013 (SET-MM-LEAVE).
 
 **One Settings option for machines** (owner 30 Nov: "assign operator will merged as manage machines", "manage machine will be new option in setting", "in manage machine we need to merge that machine setup process along with operator to the machine", then "merge" with Machines). It replaces the separate Machines and Assign operator (Manage operators) options:
 
@@ -30,6 +30,8 @@ Rules moved here from Pipe making (IDs kept: FR-PIP-021, 022, 023, 025, 026, 040
 | FR-SET-009 | When nobody has Pipe making › Load strip, the picker says: "Nobody can load strips yet. In Settings → Users or Roles, tick Pipe making › Load strip for the operators." | P2 |
 | FR-SET-010 | **Inactive machine** (PM review 30 Nov): opening it shows "{machine} is inactive. Turn it on in Edit machine to set it up or use it."; mold, gauge and operators are locked and only **Edit machine** is offered. Its operators stay assigned but don't see it in My machines. The database refuses setup changes and Load strip on an inactive machine. | P1 |
 | FR-SET-011 | **After Save {machine}** the screen stays on that machine with the toast "{machine} saved: …" and the button returns to **No changes**; Back shows the list with the new values. Same for mold, gauge and operator changes (PM review 30 Nov). | P2 |
+| FR-SET-012 | **Empty pickers** (dev note on PR #69, PM confirmed 30 Nov): Gauge when the attached mold has no active gauges: "No active gauges for {mold}. Add one in Settings → Gauges."; Assign operator when every allowed person is already on this machine: "Everyone who may load strips is already on {machine}." | P2 |
+| FR-SET-013 | **Leave without saving** (SET-MM-LEAVE; owner 30 Nov: "yes"): Back, or leaving the screen another way, while machine setup has unsaved changes asks "Leave {machine} without saving?" with what would be lost: operators only "1 operator added won’t be saved." / "2 operators added · 1 removed won’t be saved."; mold or gauge only "The mold and gauge change won’t be saved."; both "The mold and gauge change and 1 operator added won’t be saved." **Stay** / **Leave**: Stay keeps the changes on screen; Leave drops them and goes on to where the user was going. Applies to header Back, Android back, a tab-bar press and Edit machine (PM, 30 Nov, dev question on PR #69). With no changes, Back leaves at once. | P2 |
 
 ## Access (roles catalog, ../../roles/roles-frd.md §2: process **Manage machines**)
 

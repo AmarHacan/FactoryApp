@@ -358,6 +358,8 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-SET-009 | Message when nobody can load strips. | [docs/38](38-manage-machines.md) |
 | FR-SET-010 | Inactive machine: setup locked, only Edit machine. | [docs/38](38-manage-machines.md) |
 | FR-SET-011 | After Save the screen stays on the machine. | [docs/38](38-manage-machines.md) |
+| FR-SET-012 | Messages for empty Gauge and Assign operator pickers. | [docs/38](38-manage-machines.md) |
+| FR-SET-013 | Ask before leaving machine setup with unsaved changes. | [docs/38](38-manage-machines.md) |
 | FR-PIP-024 | Operator with no machine. | [docs/35](35-pipe-making.md) |
 | FR-PIP-027 | Weight left in the process: loaded − in bundles. | [docs/35](35-pipe-making.md) |
 | FR-PIP-028 | Bundles use up strips in load order. | [docs/35](35-pipe-making.md) |
