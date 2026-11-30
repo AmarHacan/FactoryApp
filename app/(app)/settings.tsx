@@ -5,6 +5,7 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Portal, Snackbar, Text } from 'react-native-paper';
 import type { AccessKey } from '@/src/features/access/catalog';
 import { useAccess, useRoles, useUsers } from '@/src/features/access/hooks';
+import { useOpeningSummary } from '@/src/features/opening/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { useSlittingTolerance } from '@/src/features/slitting/hooks';
@@ -33,6 +34,8 @@ export default function SettingsScreen() {
   const { access, can } = useAccess();
   const roles = useRoles(access.isAdmin);
   const users = useUsers(access.isAdmin);
+  // Opening stock (docs/39 FR-OPN-001): admin only, and only once its database part is applied (null before).
+  const opening = useOpeningSummary(access.isAdmin);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const slitting = useMemo(() => new SlittingRepository(), []);
@@ -68,7 +71,11 @@ export default function SettingsScreen() {
               right={users.data ? `${users.data.filter((user) => user.isActive).length} active` : undefined}
               onPress={() => router.push('/users')} />
             <AdminRow icon="shield-account-outline" title="Roles" subtitle="What each kind of job can see and do"
-              right={roleCount} last onPress={() => router.push('/roles')} />
+              right={roleCount} last={!opening.data} onPress={() => router.push('/roles')} />
+            {opening.data ? (
+              <AdminRow icon="package-variant" title="Opening stock" subtitle="Stock already on the floor" last
+                onPress={() => router.push('/opening-stock')} />
+            ) : null}
           </AdminGroup>
         ) : null}
         {setup.length > 0 ? (

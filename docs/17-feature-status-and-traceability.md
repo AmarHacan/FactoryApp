@@ -108,6 +108,18 @@
 | A mold attached to a machine can't be made inactive (form and database); machine setup locks the mold it attaches | FR-SET-001 | `supabase/migrations/20261130120000_molds_deactivate_guard.sql` (`save_pipe_mold`, `set_machine_setup` share lock); pgTAP `supabase/tests/molds.test.sql` (1–12); `mold-edit.tsx` shows it under Active |
 | After Add mold: back on the list, the mold highlighted, toast "{code} added. Add its gauges in Settings → Gauges." | FR-SET-004 | `mold-edit.tsx`, `molds.tsx`; unit test `molds.test.mjs` (toast text) |
 
+## Opening stock — DEC-051, PROP-016
+
+Built step by step (owner 30 Nov: "move step by step for this so we complete incremental working ota in chunks"): part 1 = Coils not slit; parts 2–4 = the slit-coil stages, strips / machines / bundles, and See / edit / delete.
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| Settings → Opening stock (Admin group, admin only; shown once the database part is applied) | FR-OPN-001 | `app/(app)/settings.tsx`, `src/features/opening/hooks.ts` (`useOpeningSummary`); RLS on `opening_stock_items`; pgTAP `supabase/tests/opening_stock.test.sql` (1) |
+| Stage list by process with counts and kg; only shipped stages listed; tapping a stage opens its Add screen | FR-OPN-002, 003, 010 | `app/(app)/opening-stock.tsx`, `src/features/opening/opening-logic.ts` (`STAGES`, `SHIPPED_STAGES`); unit test `src/features/opening/opening.test.mjs` |
+| Add screen with lines (ID, thickness, width, weight named per stage; Add line copies size and suggests the next ID; up to 50); Save {n} items names the first problem; problems per line; saved together | FR-OPN-004, 008 | `app/(app)/opening-stock-add.tsx`; `supabase/migrations/20261130180000_opening_stock_part1.sql` (`open_stock_save`, `private.opening_check_line`, `private.opening_write_line`); unit test `opening.test.mjs`; pgTAP `opening_stock.test.sql` (2–12) |
+| Coils not slit join Receiving › Available with the grey Opening tag and go through Big Slitting as usual | FR-OPN-003, 011 | `parent_coils.is_opening`, movement `opening`; `src/features/receiving/` (`listOpeningCoils`, register merge), `app/(app)/receiving.tsx`, `src/features/opening/ui.tsx`; pgTAP `opening_stock.test.sql` (13–14) |
+| Save protected against double taps | FR-OPN-012 | `opening_stock_saves`; one key per attempt in `opening-stock-add.tsx`; pgTAP `opening_stock.test.sql` (6–7) |
+
 ## Gauges — DEC-049, PROP-018
 
 | Feature | Requirement IDs | Code, migration and tests |
