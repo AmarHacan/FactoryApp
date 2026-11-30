@@ -45,6 +45,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Small slitting](docs/29-small-slitting.md)
 - [Pipe making](docs/35-pipe-making.md)
 - [Molds](docs/36-molds.md)
+- [Gauges](docs/37-gauges.md)
 - [Archive](docs/archive/) — superseded documents, history only
 
 ## Current status

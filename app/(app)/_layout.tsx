@@ -59,6 +59,8 @@ export default function AppLayout() {
       <Tabs.Screen name="user-edit" options={{ href: null, title: 'User', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="molds" options={{ href: null, title: 'Molds', headerShown: false }} />
       <Tabs.Screen name="mold-edit" options={{ href: null, title: 'Mold', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="gauges" options={{ href: null, title: 'Gauges', headerShown: false }} />
+      <Tabs.Screen name="gauge-edit" options={{ href: null, title: 'Gauge', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{

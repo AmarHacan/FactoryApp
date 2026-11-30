@@ -14,16 +14,16 @@ import { supabase } from '@/src/lib/supabase';
 
 /**
  * Pipe making setup rows (FR-USR-017 c): each shows with that process's list view (owner 28 Nov, Pipe making decisions
- * 63–64). Molds opens its screens (docs/36); the others come with their own tasks.
+ * 63–64). Molds and Gauges open their screens (docs/36, 37); the others come with their own tasks.
  */
 const SETUP_ROWS: {
   title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler' | 'account-group-outline'; key: AccessKey;
   /** The screen it opens; rows without one aren't built yet. */
-  route?: '/molds';
+  route?: '/molds' | '/gauges';
 }[] = [
   { title: 'Machines', subtitle: 'Add, edit, set mold & gauge', icon: 'cog-outline', key: 'machines.list' },
   { title: 'Molds', subtitle: 'Add, edit', icon: 'shape-outline', key: 'molds.list', route: '/molds' },
-  { title: 'Gauges', subtitle: 'Add, edit', icon: 'ruler', key: 'gauges.list' },
+  { title: 'Gauges', subtitle: 'Add, edit', icon: 'ruler', key: 'gauges.list', route: '/gauges' },
   { title: 'Manage operators', subtitle: 'Who works on which machine', icon: 'account-group-outline', key: 'operators.list' },
 ];
 

@@ -23,6 +23,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'user-edit': { kind: 'admin' },
   molds: { kind: 'process', process: 'molds' },
   'mold-edit': { kind: 'process', process: 'molds' },
+  gauges: { kind: 'process', process: 'gauges' },
+  'gauge-edit': { kind: 'process', process: 'gauges' },
   receiving: { kind: 'process', process: 'receiving' },
   'receive-coil': { kind: 'op', op: 'receiving.receive_coil' },
   'big-slitting': { kind: 'process', process: 'big_slitting' },
