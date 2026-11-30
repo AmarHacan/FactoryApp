@@ -22,6 +22,9 @@ export function useSaveMold() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: MoldInput) => repository.saveMold(input),
-    onSuccess: () => client.invalidateQueries({ queryKey: moldsQueryKeys.all }),
+    // Gauge rows show the mold code, so they reload too (['gauges'] = gaugesQueryKeys.all; not imported, to avoid a cycle).
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: moldsQueryKeys.all }), client.invalidateQueries({ queryKey: ['gauges'] }),
+    ]),
   });
 }

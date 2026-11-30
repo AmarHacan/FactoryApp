@@ -108,6 +108,15 @@
 | A mold attached to a machine can't be made inactive (form and database); machine setup locks the mold it attaches | FR-SET-001 | `supabase/migrations/20261130120000_molds_deactivate_guard.sql` (`save_pipe_mold`, `set_machine_setup` share lock); pgTAP `supabase/tests/molds.test.sql` (1–12); `mold-edit.tsx` shows it under Active |
 | After Add mold: back on the list, the mold highlighted, toast "{code} added. Add its gauges in Settings → Gauges." | FR-SET-004 | `mold-edit.tsx`, `molds.tsx`; unit test `molds.test.mjs` (toast text) |
 
+## Gauges — DEC-049, PROP-018
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| Settings → Gauges list: "{mold} · {name}", range, standard weight per pipe, machines using it, Active / Inactive; by mold then thickness; search; Add gauge only with Add / edit gauges | FR-PIP-033 | `app/(app)/gauges.tsx`, `app/(app)/settings.tsx` (Gauges row), `src/features/gauges/gauges-logic.ts`, `repository.ts`, `hooks.ts`; unit test `src/features/gauges/gauges.test.mjs` (text, sort) |
+| Gauge form (add and edit; read-only without Add / edit gauges): mold first (active molds), name, limits, standard weight and tolerance, Active, preview; field errors (overlap within the mold, lower ≤ upper, tolerance only with a standard, low ≤ standard ≤ high) | FR-PIP-034 | `app/(app)/gauge-edit.tsx`; `save_pipe_gauge`; unit test `gauges.test.mjs` (overlap, form rules); pgTAP `supabase/tests/pipe_making.test.sql` (4–9) |
+| A gauge set on a machine can't be made inactive; a saved gauge's mold can't change (form and database) | FR-SET-002 | `supabase/migrations/20261130150000_gauges_guard.sql` (`save_pipe_gauge`; relies on the `set_machine_setup` share lock on the mold from PROP-017); pgTAP `supabase/tests/gauges.test.sql` (1–12); `gauge-edit.tsx` shows it under Active and locks the mold on edit |
+| After Add gauge: back on the list, the gauge highlighted, toast "{mold} · {name} added. Pick it on a machine in Settings → Manage machines." | FR-SET-004 | `gauge-edit.tsx`, `gauges.tsx`; unit test `gauges.test.mjs` (toast text) |
+
 ## Small slitting — DEC-041, PROP-013
 
 | Feature | Requirement IDs | Code, migration and tests |
