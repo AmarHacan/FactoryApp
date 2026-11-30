@@ -359,9 +359,10 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-031 | Mold form (Add / edit molds). | [docs/36](36-molds.md) |
 | FR-PIP-032 | Each process copies the mold and gauge values at start. | [docs/36](36-molds.md) |
 | FR-SET-001 | A mold attached to a machine can't be made inactive. | [docs/36](36-molds.md) |
-| FR-SET-004 | After Add mold the list highlights it with a toast. | [docs/36](36-molds.md) |
-| FR-PIP-033 | Settings → Gauges list. | [docs/35](35-pipe-making.md) |
-| FR-PIP-034 | Gauge form (admin): mold, limits, optional standard weight and tolerance. | [docs/35](35-pipe-making.md) |
+| FR-SET-004 | After Add mold the list highlights it with a toast. | [docs/36](36-molds.md), [docs/37](37-gauges.md) |
+| FR-PIP-033 | Settings → Gauges list. | [docs/37](37-gauges.md) |
+| FR-PIP-034 | Gauge form (Add / edit gauges): mold, limits, optional standard weight and tolerance. | [docs/37](37-gauges.md) |
+| FR-SET-002 | A gauge set on a machine can't be made inactive; a saved gauge's mold can't change. | [docs/37](37-gauges.md) |
 | FR-PIP-040 | Changes to machines, molds and assignments are logged. | [docs/35](35-pipe-making.md) |
 
 ## 7. Batch genealogy
