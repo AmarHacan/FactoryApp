@@ -100,12 +100,12 @@ select pg_temp.as_user(3);
 select throws_ok($$ select * from public.list_pipe_machine_people() $$,
   '42501', 'You don''t have access to do this.', 'without Machines list the people list is refused');
 select pg_temp.as_user(2);
-select results_eq($$ select m.name, p.name, p.kind from public.list_pipe_machine_people() p join public.pipe_machines m on m.id = p.machine_id
+select results_eq($$ select m.name, p.first_name || ' ' || p.last_name, p.kind from public.list_pipe_machine_people() p join public.pipe_machines m on m.id = p.machine_id
   where m.name in ('M1','M4') order by 1, 3 $$,
   $$ values ('M1'::text, 'Mm Admin'::text, 'started_run'::text), ('M4', 'Ali Khan', 'operator') $$,
   'Machines list reads operator names and who started the running process');
 select is(pg_get_function_result('public.list_pipe_machine_people()'::regprocedure),
-  'TABLE(machine_id uuid, user_id uuid, name text, kind text, at timestamp with time zone)', 'the people list returns no email or username');
+  'TABLE(machine_id uuid, user_id uuid, first_name text, last_name text, kind text, at timestamp with time zone)', 'the people list returns no email or username');
 select is((select at from public.list_pipe_machine_people() where kind = 'started_run' and machine_id = pg_temp.machine('M1')),
   '2026-11-30 08:10+05'::timestamptz, 'the running process shows when it started');
 

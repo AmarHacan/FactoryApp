@@ -100,16 +100,16 @@ $$;
 -- 4. People on machines (FR-SET-003, FR-PIP-023, FR-SET-008): kind 'operator' with assigned_at, and kind 'started_run'
 -- (who started the running process) with started_at. A user with no app_users row shows as null; the app words it.
 create or replace function public.list_pipe_machine_people()
-returns table(machine_id uuid, user_id uuid, name text, kind text, at timestamptz)
+returns table(machine_id uuid, user_id uuid, first_name text, last_name text, kind text, at timestamptz)
 language plpgsql stable security definer set search_path=''
 as $$
 begin
   if not private.require_access('machines.list') then perform private.raise_no_access(); end if;
   return query
-  select o.machine_id, o.user_id, a.first_name || ' ' || a.last_name, 'operator'::text, o.assigned_at
+  select o.machine_id, o.user_id, a.first_name, a.last_name, 'operator'::text, o.assigned_at
   from public.pipe_machine_operators o left join public.app_users a on a.user_id = o.user_id
   union all
-  select r.machine_id, r.started_by, a.first_name || ' ' || a.last_name, 'started_run'::text, r.started_at
+  select r.machine_id, r.started_by, a.first_name, a.last_name, 'started_run'::text, r.started_at
   from public.pipe_runs r left join public.app_users a on a.user_id = r.started_by
   where r.status = 'in_process';
 end;
