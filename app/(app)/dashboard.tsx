@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useNavigation, useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Banner, Snackbar, Text } from 'react-native-paper';
 import {
@@ -10,6 +10,9 @@ import {
 } from '@/src/features/home/process-counts';
 import type { ProcessId } from '@/src/features/access/catalog';
 import { useAccess } from '@/src/features/access/hooks';
+import { useMyMachines } from '@/src/features/pipe-making/hooks';
+import { landsOnMyMachines } from '@/src/features/pipe-making/pipe-logic';
+import { MyMachines } from '@/src/features/pipe-making/ui';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
@@ -34,7 +37,7 @@ interface Row {
   name: string;
   /** FR-USR-017 c: the row shows when the user has any view of this process. */
   process: ProcessId;
-  /** Route of the process screen, or null while it isn't built (Pipe making until PROP-014). */
+  /** Route of the process screen, or null while it isn't built (Pipe making supervision until PIP-023). */
   href: Href | null;
   queries: Q[];
   /** Null when the figures aren't available (not built yet). */
@@ -44,11 +47,31 @@ interface Row {
 }
 
 /**
- * Home V2 (docs/03 §2a, FR-APP-002–012; DEC-045): one row per process in route order with the now line (the
- * process's first-tab counts, from the same functions as its tabs) and today's output. Anything that can't load
- * shows "–", never 0. Pipe making shows "–" until PROP-014 and its screens exist.
+ * The Home tab. A person who lands on My machines (FR-USR-010, FR-PIP-016c; readings a and b: not Admin, Pipe making
+ * is the only process they can view, and they have Load strip) gets My machines here, at sign-in and when the app opens
+ * with a saved session, since both open Home; with one machine, that machine's screen with no back arrow. Everyone
+ * else gets the process list.
  */
 export default function HomeScreen() {
+  const access = useAccess();
+  return access.ready && landsOnMyMachines(access.access) ? <OperatorHome /> : <ProcessHome />;
+}
+
+function OperatorHome() {
+  const router = useRouter();
+  const navigation = useNavigation();
+  const machines = useMyMachines();
+  const solo = machines.data?.length === 1;
+  useLayoutEffect(() => { navigation.setOptions({ title: solo ? 'Pipe making' : 'My machines' }); }, [navigation, solo]);
+  return <MyMachines landing onOpen={(id) => router.push({ pathname: '/pipe-machine', params: { id } })} />;
+}
+
+/**
+ * Home V2 (docs/03 §2a, FR-APP-002–012; DEC-045): one row per process in route order with the now line (the
+ * process's first-tab counts, from the same functions as its tabs) and today's output. Anything that can't load
+ * shows "–", never 0. Pipe making opens My machines (with that view); its figures show "–" until PIP-025.
+ */
+function ProcessHome() {
   const router = useRouter();
   const access = useAccess();
   const receivingService = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
@@ -88,7 +111,8 @@ export default function HomeScreen() {
       { n: 5, name: 'Small slitting', process: 'small_slitting', href: '/small-slitting', queries: [smallCandidates, smallOperations], unit: 'strip',
         now: { process: 'small-slitting', toSlit: smallSlittingAvailable(smallCandidates.data ?? []).length },
         today: smallSlittingToday(smallOperations.data ?? [], day) },
-      { n: 6, name: 'Pipe making', process: 'pipe_making', href: null, queries: [], unit: 'pipe', now: null, today: null },
+      { n: 6, name: 'Pipe making', process: 'pipe_making', href: access.can('pipe_making.my_machines') ? '/my-machines' : null, queries: [],
+        unit: 'pipe', now: null, today: null },
   ];
 
   const all: Q[] = [register, operations, readyParents, washRuns, washCandidates, rollRuns, rollCandidates, smallCandidates, smallOperations];
