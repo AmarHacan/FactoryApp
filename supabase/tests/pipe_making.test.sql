@@ -162,17 +162,18 @@ select throws_ok($$ select public.load_pipe_strip(pg_temp.strip('PM-C2'),pg_temp
 select throws_ok($$ select public.load_pipe_strip(pg_temp.strip('PM-E1'),pg_temp.machine('M3'),'f9000000-0000-4000-8000-000000000003') $$,
   'P0001', 'Gauge 16 G takes 1.45 to 1.65 mm strips', 'a 1.80 mm strip is refused by gauge 16 G');
 select is((select public.load_pipe_strip(pg_temp.strip('PM-C1'),pg_temp.machine('M3'),'f9000000-0000-4000-8000-000000000004') - 'run_id' - 'run_strip_id'),
-  '{"seq": 1, "started": true}'::jsonb, 'the first Load strip starts the process with the strip as strip 1');
+  '{"seq": 1, "status": "waiting"}'::jsonb, 'the first Load strip puts the strip on the machine as strip 1, waiting (PROP-021)');
 select is((select status from public.small_slitting_outputs where code='PM-C1'), 'in_process', 'a loaded strip is in_process');
 select throws_ok($$ select public.load_pipe_strip(pg_temp.strip('PM-C1'),pg_temp.machine('M3'),'f9000000-0000-4000-8000-000000000005') $$,
   'P0001', 'PM-C1 was just used by someone else.', 'a strip can be loaded only once');
 
--- 23-25: retry and the second strip (FR-PIP-004a, 018).
+-- 23-25: retry, Start, and the second strip (FR-PIP-004a, 018, 041).
 select is((select (public.load_pipe_strip(pg_temp.strip('PM-C1'),pg_temp.machine('M3'),'f9000000-0000-4000-8000-000000000004')->>'seq')::integer), 1,
   'a retried load with the same key returns the same strip');
+do $$ begin perform public.start_pipe_run(pg_temp.machine('M3'),'fd000000-0000-4000-8000-000000000001'); end $$;
 select pg_temp.as_user(4);
 select is((select public.load_pipe_strip(pg_temp.strip('PM-D1'),pg_temp.machine('M3'),'f9000000-0000-4000-8000-000000000006') - 'run_id' - 'run_strip_id'),
-  '{"seq": 2, "started": false}'::jsonb, 'Worker D adds PM-D1 to the running process as strip 2');
+  '{"seq": 2, "status": "in_process"}'::jsonb, 'Worker D adds PM-D1 to the running process as strip 2');
 select is((select count(*)::integer from public.pipe_runs where machine_id = pg_temp.machine('M3') and status = 'in_process'), 1,
   'one running process per machine');
 
@@ -240,8 +241,9 @@ select throws_ok($$ select public.correct_pipe_bundle(pg_temp.bundle(1),48,720,'
 
 -- 50-52: the next process starts from the carry-over; corrections while running (FR-PIP-029, 016a).
 select pg_temp.as_user(3);
+do $$ begin perform public.start_pipe_run(pg_temp.machine('M3'),'fd000000-0000-4000-8000-000000000002'); end $$;
 select is((select public.add_pipe_bundle(pg_temp.machine('M3'),10,100,'fa000000-0000-4000-8000-000000000006')->>'bundle_code'), pg_temp.code(5),
-  'Add bundle on a machine with a strip still loaded starts the next process and uses that strip first');
+  'after Start, the next process uses the strip still loaded first');
 select throws_ok($$ select public.remove_pipe_strip((select id from public.pipe_run_strips where run_id = pg_temp.running('M3') and seq = 1)) $$,
   'P0001', 'PM-D1 stays loaded on this machine', 'a carried-over strip cannot be removed');
 select pg_temp.as_user(2);
@@ -261,11 +263,14 @@ select is((select 1326 - sum(case when movement_type = 'pipe_making_correction_i
 -- 56-58: no process to add to; cancel; guards (FR-PIP-008; RLS).
 select pg_temp.as_user(1);
 select throws_ok($$ select public.add_pipe_bundle(pg_temp.machine('M5'),10,100,'fa000000-0000-4000-8000-000000000007') $$,
-  'P0001', 'Load a strip first', 'Add bundle with no running process and nothing loaded is refused');
+  'P0001', 'Start the process first.', 'Add bundle with no running process is refused');
 select pg_temp.as_user(3);
 select lives_ok($$ select public.load_pipe_strip(pg_temp.strip('PM-E1'),pg_temp.machine('M4'),'f9000000-0000-4000-8000-000000000007') $$,
   'M4 without a gauge takes the 1.80 mm strip (width rule only)');
-do $$ begin perform public.cancel_pipe_run(pg_temp.running('M4')); end $$;
+do $$ begin
+  perform public.start_pipe_run(pg_temp.machine('M4'),'fd000000-0000-4000-8000-000000000003');
+  perform public.cancel_pipe_run(pg_temp.running('M4'));
+end $$;
 select is((select status from public.small_slitting_outputs where code='PM-E1'), 'available', 'cancelling returns the loaded strip to Ready strips');
 select throws_ok($$ update public.pipe_bundles set weight_kg = 1 where id = pg_temp.bundle(1) $$, '42501', null,
   'bundles cannot be changed directly');

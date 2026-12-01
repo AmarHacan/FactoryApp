@@ -321,10 +321,10 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 
 | ID | Summary | Full text |
 |---|---|---|
-| FR-PIP-001 | Admin / DGM view: tabs Ready strips, On machine, Inventory. | [docs/35](35-pipe-making.md) |
+| FR-PIP-001 | Supervision tabs Ready strips, On machine, Inventory, each with its view. | [docs/35](35-pipe-making.md) |
 | FR-PIP-002 | Ready strips: available Small slitting strips the machine can take. | [docs/35](35-pipe-making.md) |
-| FR-PIP-003 | Load strip screen: strip, machine and mold locked. | [docs/35](35-pipe-making.md) |
-| FR-PIP-004 | Load strip starts the process or adds a strip to it. | [docs/35](35-pipe-making.md) |
+| FR-PIP-003 | Replaced 30 Nov by FR-PIP-004 / FR-PIP-041 (Load never starts the process). | [docs/35](35-pipe-making.md) |
+| FR-PIP-004 | Load strip puts a strip on the machine at once, with Undo; never starts the process. | [docs/35](35-pipe-making.md) |
 | FR-PIP-004a | Load button on each ready strip, with Undo until the next bundle. | [docs/35](35-pipe-making.md) |
 | FR-PIP-005 | One running process per machine for the whole day. | [docs/35](35-pipe-making.md) |
 | FR-PIP-006 | On machine tab lists running processes. | [docs/35](35-pipe-making.md) |
@@ -338,7 +338,7 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-014 | Bundle ID DDMMYY-n (Asia/Karachi date, counted across all machines). | [docs/35](35-pipe-making.md) |
 | FR-PIP-015 | Completing in one transaction. | [docs/35](35-pipe-making.md) |
 | FR-PIP-016 | Inventory tab: pipe bundles, newest first. | [docs/35](35-pipe-making.md) |
-| FR-PIP-016a | Bundle corrections by DGM and admin, with a reason. | [docs/35](35-pipe-making.md) |
+| FR-PIP-016a | Bundle corrections with Correct bundle, with a reason. | [docs/35](35-pipe-making.md) |
 | FR-PIP-016b | Bundle history kept and shown. | [docs/35](35-pipe-making.md) |
 | FR-PIP-016c | Operator landing: My machines cards. | [docs/35](35-pipe-making.md) |
 | FR-PIP-017 | Discard confirmation on close. | [docs/35](35-pipe-making.md) |
@@ -351,6 +351,8 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-025 | Mold of a machine, as a dropdown (Set mold & gauge). | [docs/38](38-manage-machines.md) |
 | FR-PIP-026 | Gauge of a machine, a dropdown of the selected mold's gauges (Set mold & gauge). | [docs/38](38-manage-machines.md) |
 | FR-PIP-040 | Changes to machines, molds and assignments are logged. | [docs/38](38-manage-machines.md) |
+| FR-PIP-041 | Start process starts the day's process; Unload strip until Start. | [docs/35](35-pipe-making.md) |
+| FR-PIP-042 | Add pipe production: add bundles on any running machine from On machine. | [docs/35](35-pipe-making.md) |
 | FR-SET-003 | Machine list shows mold with size, gauge, operators and status. | [docs/38](38-manage-machines.md) |
 | FR-SET-006 | Setup changes are kept on the phone until Save {machine}. | [docs/38](38-manage-machines.md) |
 | FR-SET-007 | Confirm before leaving a machine with no operator. | [docs/38](38-manage-machines.md) |
