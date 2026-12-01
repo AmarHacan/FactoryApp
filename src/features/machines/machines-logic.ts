@@ -274,7 +274,8 @@ export function deactivateBlocked(machine: Pick<Machine, 'name' | 'isActive' | '
 
 /** Where a save_pipe_machine refusal is shown. */
 export function machineErrorPlace(message: string): MachineField {
-  if (message.includes('process running')) return 'active';
+  // FR-PIP-022: a running process, or strips waiting or still loaded on the machine.
+  if (message.includes('process running') || message.includes('strips loaded')) return 'active';
   if (/^name|this name/i.test(message)) return 'name';
   if (/note/i.test(message)) return 'note';
   return 'form';
