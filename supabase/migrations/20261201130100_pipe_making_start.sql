@@ -10,7 +10,6 @@ begin;
 alter table public.pipe_runs alter column started_at drop not null;
 alter table public.pipe_runs alter column started_at drop default;
 alter table public.pipe_runs alter column started_by drop not null;
-alter table public.pipe_runs alter column status set default 'waiting';
 alter table public.pipe_runs drop constraint pipe_runs_status_check;
 alter table public.pipe_runs add constraint pipe_runs_status_check check (status in ('waiting','in_process','finished','cancelled'));
 alter table public.pipe_runs drop constraint pipe_runs_status_fields;
@@ -133,6 +132,7 @@ declare
   v_gauge public.pipe_gauges%rowtype;
   v_strip public.small_slitting_outputs%rowtype;
   v_run public.pipe_runs%rowtype;
+  v_run_id uuid;
   v_seq integer;
   v_bundles integer;
   v_existing public.pipe_run_strips%rowtype;
@@ -168,7 +168,9 @@ begin
   perform private.pipe_write(true);
   select * into v_run from public.pipe_runs where machine_id = p_machine_id and status in ('waiting','in_process') for update;
   if not found then
-    select * into v_run from public.pipe_runs where id = private.pipe_open_run(v_machine);
+    -- Two statements: a query can't see a row inserted by a function it calls (same snapshot).
+    v_run_id := private.pipe_open_run(v_machine);
+    select * into v_run from public.pipe_runs where id = v_run_id;
   end if;
   select coalesce(max(seq), 0) + 1 into v_seq from public.pipe_run_strips where run_id = v_run.id;
   select count(*) into v_bundles from public.pipe_bundles where run_id = v_run.id;
@@ -190,6 +192,7 @@ as $$
 declare
   v_machine public.pipe_machines%rowtype;
   v_run public.pipe_runs%rowtype;
+  v_run_id uuid;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if p_idempotency_key is null then raise exception 'Idempotency key is required'; end if;
@@ -208,7 +211,8 @@ begin
     if not exists(select 1 from public.pipe_machine_carryover where machine_id = p_machine_id and picked_up_at is null) then
       raise exception 'Load a strip first';
     end if;
-    select * into v_run from public.pipe_runs where id = private.pipe_open_run(v_machine);
+    v_run_id := private.pipe_open_run(v_machine);
+    select * into v_run from public.pipe_runs where id = v_run_id;
   end if;
   perform private.pipe_copy_setup(v_run.id, v_machine);
   update public.pipe_runs set status = 'in_process', started_at = now(), started_by = auth.uid(),
