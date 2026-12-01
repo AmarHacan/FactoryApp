@@ -1,5 +1,5 @@
 -- PROP-021 (PIP-021; docs/35 FR-PIP-004, 004a, 029, 041, 042, §5 "30 Nov changes"): Start process, Unload strip and
--- Add pipe production. Runs after 20261201120000_access_catalog_pipe_making_start (generated), which adds the keys
+-- Add pipe production. Runs after 20261201130000_access_catalog_pipe_making_start (generated), which adds the keys
 -- pipe_making.start_process and pipe_making.add_production. Functions replaced here start from their latest definition
 -- on main (20261128120000_pipe_making as patched by 20261129130000_app_users_switch); set_machine_setup is patched in
 -- place so the R-66-1 mold share lock stays.
@@ -30,14 +30,22 @@ create unique index pipe_runs_one_open_uidx on public.pipe_runs(machine_id) wher
 create or replace function private.pipe_guard()
 returns trigger language plpgsql set search_path=''
 as $$
+declare v_deletable boolean;
 begin
   -- Current-state rows (assignments, a bundle's share of a strip, a leftover still on a machine) may be removed by
-  -- their functions; a waiting run (and its strip rows) only when Unload empties it (PROP-021).
-  if tg_op = 'DELETE' and not (tg_table_name in ('pipe_machine_operators','pipe_bundle_allocations','pipe_machine_carryover')
-      or (tg_table_name = 'pipe_runs' and old.status = 'waiting')
-      or (tg_table_name = 'pipe_run_strips'
-          and exists(select 1 from public.pipe_runs r where r.id = old.run_id and r.status = 'waiting'))) then
-    raise exception 'Pipe making records cannot be deleted';
+  -- their functions; a waiting run (and its strip rows) only when Unload empties it (PROP-021). OLD's columns are
+  -- read only in the branch for its own table: this trigger runs on every pipe table.
+  if tg_op = 'DELETE' then
+    if tg_table_name in ('pipe_machine_operators','pipe_bundle_allocations','pipe_machine_carryover') then
+      v_deletable := true;
+    elsif tg_table_name = 'pipe_runs' then
+      v_deletable := old.status = 'waiting';
+    elsif tg_table_name = 'pipe_run_strips' then
+      v_deletable := exists(select 1 from public.pipe_runs r where r.id = old.run_id and r.status = 'waiting');
+    else
+      v_deletable := false;
+    end if;
+    if not v_deletable then raise exception 'Pipe making records cannot be deleted'; end if;
   end if;
   if coalesce(current_setting('factoryapp.pipe_write', true), 'off') <> 'on' then
     raise exception 'Pipe making records change only through their functions';
@@ -348,7 +356,25 @@ begin
 end;
 $$;
 
--- 10. Grants ---------------------------------------------------------------------------------------------------------------
+-- 10. Deactivate while loaded (FR-PIP-022, 1 Dec): a machine with strips waiting on it, or still loaded from an
+-- earlier process, can't be made inactive (patched in place before the update, next to the running-process check).
+do $$
+declare
+  v_def text := pg_get_functiondef('public.save_pipe_machine(uuid,text,text,boolean)'::regprocedure);
+  v_old text := 'update public.pipe_machines set name = v_name, note = v_note, is_active = coalesce(p_is_active, true),';
+  v_new text := replace(v_def, v_old,
+    'if not coalesce(p_is_active, true) and v_old.is_active' || chr(10)
+    || '      and (exists(select 1 from public.pipe_runs where machine_id = v_id and status = ''waiting'')' || chr(10)
+    || '        or exists(select 1 from public.pipe_machine_carryover where machine_id = v_id and picked_up_at is null)) then' || chr(10)
+    || '      raise exception ''% has strips loaded. Unload them first.'', v_old.name;' || chr(10)
+    || '    end if;' || chr(10) || '    ' || v_old);
+begin
+  if v_new = v_def then raise exception 'save_pipe_machine: machine update not found'; end if;
+  execute v_new;
+end;
+$$;
+
+-- 11. Grants ---------------------------------------------------------------------------------------------------------------
 revoke all on function public.start_pipe_run(uuid, uuid), public.unload_pipe_strip(uuid) from public, anon;
 grant execute on function public.start_pipe_run(uuid, uuid), public.unload_pipe_strip(uuid) to authenticated;
 

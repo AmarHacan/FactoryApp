@@ -48,7 +48,7 @@ describe('machine card (FR-PIP-016c, 019)', () => {
     assert.deepEqual(statusLabel(day({ run: waiting }), now), { text: 'Loaded, waiting', amber: false });
     const running = { ...waiting, status: 'in_process', startedAt: at(1, 9, 12) };
     assert.deepEqual(statusLabel(day({ run: running }), now), { text: 'Running since 09:12', amber: false });
-    assert.deepEqual(statusLabel(day({ run: { ...running, startedAt: nov(30, 22, 40) } }), now), { text: 'Since yesterday 22:40', amber: true });
+    assert.deepEqual(statusLabel(day({ run: { ...running, startedAt: nov(30, 12, 0) } }), now), { text: 'Since yesterday 12:00', amber: true });
   });
   it('a leftover waits from the next day; on the day it ended the machine is free with "Still loaded"', () => {
     const left = { stripId: 'd', code: 'DDD-B1', leftKg: '73.000', weightKg: '1326.000', since: at(1, 10, 5) };

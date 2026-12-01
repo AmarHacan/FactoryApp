@@ -2,7 +2,7 @@ begin;
 
 -- PROP-021 (PIP-021; docs/35 FR-PIP-004, 004a, 029, 041, 042): waiting runs, Start process, Unload strip, Add pipe
 -- production, and Setup while waiting.
-select plan(22);
+select plan(24);
 
 -- Users: 1 Admin; 3 operator A (with Start process); 4 operator B (no Start process); 7 recorder R (On machine + Add
 -- pipe production, no machine).
@@ -78,7 +78,7 @@ begin
 end
 $$;
 
--- 1-6: Load never starts; a waiting run (FR-PIP-004, 004a, 041; Setup while waiting).
+-- 1-7: Load never starts; a waiting run (FR-PIP-004, 004a, 041; Setup and deactivation while waiting).
 select pg_temp.as_user(3);
 select is((select public.load_pipe_strip(pg_temp.strip('PS-S1'),pg_temp.machine('M1'),'f9100000-0000-4000-8000-000000000001')->>'status'),
   'waiting', 'Load strip puts PS-S1 on M1 without starting a process');
@@ -91,11 +91,13 @@ select throws_ok($$ select public.remove_pipe_strip((select id from public.pipe_
 select pg_temp.as_user(1);
 select throws_ok($$ select public.set_machine_setup(pg_temp.machine('M1'),null,null) $$,
   'P0001', 'Unload the strips on M1 before changing the mold.', 'the mold cannot change while strips wait on the machine');
+select throws_ok($$ select public.save_pipe_machine(pg_temp.machine('M1'),'M1',null,false) $$,
+  'P0001', 'M1 has strips loaded. Unload them first.', 'a machine with strips waiting can''t be made inactive (FR-PIP-022)');
 select pg_temp.as_user(7);
 select throws_ok($$ select public.add_pipe_bundle(pg_temp.machine('M1'),10,100,'fa100000-0000-4000-8000-000000000002') $$,
   'P0001', 'Start the process first.', 'Add pipe production cannot add on a waiting run');
 
--- 7-9: Unload of the last waiting strip frees the machine; Start needs something loaded.
+-- 8-10: Unload of the last waiting strip frees the machine; Start needs something loaded.
 select pg_temp.as_user(3);
 select lives_ok($$ select public.unload_pipe_strip(pg_temp.strip('PS-S1')) $$, 'operator A unloads PS-S1 (Undo before Start)');
 select is((select (pg_temp.open_run('M1') is null, (select count(*) from public.pipe_run_strips where strip_id = pg_temp.strip('PS-S1')),
@@ -104,7 +106,7 @@ select is((select (pg_temp.open_run('M1') is null, (select count(*) from public.
 select throws_ok($$ select public.start_pipe_run(pg_temp.machine('M1'),'fd100000-0000-4000-8000-000000000001') $$,
   'P0001', 'Load a strip first', 'Start with nothing loaded is refused');
 
--- 10-14: Start process (FR-PIP-041) and Add pipe production (FR-PIP-042).
+-- 11-15: Start process (FR-PIP-041) and Add pipe production (FR-PIP-042).
 do $$ begin
   perform public.load_pipe_strip(pg_temp.strip('PS-S1'),pg_temp.machine('M1'),'f9100000-0000-4000-8000-000000000002');
   perform public.load_pipe_strip(pg_temp.strip('PS-S2'),pg_temp.machine('M1'),'f9100000-0000-4000-8000-000000000003');
@@ -126,7 +128,7 @@ select is((select b.created_by::text from public.pipe_bundles b where b.idempote
 select throws_ok($$ select public.add_pipe_bundle(pg_temp.machine('M2'),10,100,'fa100000-0000-4000-8000-000000000004') $$,
   'P0001', 'Start the process first.', 'Add pipe production needs a running process');
 
--- 15-16: the leftover is strip 1 after Start (FR-PIP-029): PS-S1 used up, PS-S2 700 kg stays on M1.
+-- 16-17: the leftover is strip 1 after Start (FR-PIP-029): PS-S1 used up, PS-S2 700 kg stays on M1.
 select pg_temp.as_user(3);
 do $$ begin perform pg_temp.finish('M1','fb100000-0000-4000-8000-000000000001'); end $$;
 do $$ begin perform public.start_pipe_run(pg_temp.machine('M1'),'fd100000-0000-4000-8000-000000000004'); end $$;
@@ -140,7 +142,7 @@ do $$ begin perform pg_temp.finish('M1','fb100000-0000-4000-8000-000000000002');
 select is((select remaining_kg from public.pipe_machine_carryover where strip_id = pg_temp.strip('PS-S2') and picked_up_at is null),
   600.000::numeric(18,3), 'PS-S2 stays on M1 with 600 kg');
 
--- 17-19: Unload of a leftover in a waiting run.
+-- 18-20: Unload of a leftover in a waiting run.
 select is((select public.load_pipe_strip(pg_temp.strip('PS-S3'),pg_temp.machine('M1'),'f9100000-0000-4000-8000-000000000004')->>'seq'),
   '2', 'loading PS-S3 opens a waiting run with the leftover PS-S2 as strip 1');
 do $$ begin perform public.unload_pipe_strip(pg_temp.strip('PS-S2')); end $$;
@@ -151,12 +153,15 @@ select is((select (count(c.id) filter (where c.picked_up_at is null or c.picked_
 select is((select array_agg(rs.strip_code order by rs.seq) from public.pipe_run_strips rs
   where rs.run_id = pg_temp.open_run('M1') and rs.removed_at is null), array['PS-S3'], 'the waiting run keeps PS-S3');
 
--- 20-22: Unload of a leftover with no run (carry-over only).
+-- 21-24: Unload of a leftover with no run (carry-over only); deactivation waits for it.
 do $$ begin
   perform public.start_pipe_run(pg_temp.machine('M1'),'fd100000-0000-4000-8000-000000000005');
   perform public.add_pipe_bundle(pg_temp.machine('M1'),10,100,'fa100000-0000-4000-8000-000000000006');
   perform pg_temp.finish('M1','fb100000-0000-4000-8000-000000000003');
 end $$;
+select pg_temp.as_user(1);
+select throws_ok($$ select public.save_pipe_machine(pg_temp.machine('M1'),'M1',null,false) $$,
+  'P0001', 'M1 has strips loaded. Unload them first.', 'a machine with a leftover and no run can''t be made inactive (FR-PIP-022)');
 select pg_temp.as_user(7);
 select throws_ok($$ select public.unload_pipe_strip(pg_temp.strip('PS-S3')) $$,
   '42501', 'You don''t have access to do this.', 'Unload needs the Load strip operation');
