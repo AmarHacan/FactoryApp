@@ -15,6 +15,7 @@ import {
   addedLine, fullName, lockedFromRoles, nameError, passwordError, pickRoles, userErrorPlace, usernameError, type UserField,
 } from '@/src/features/access/users-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
@@ -27,9 +28,6 @@ export default function UserEditRoute() {
   return <RequireAdmin><UserEditScreen key={formKey} /></RequireAdmin>;
 }
 
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? '');
-const CONNECTION = 'Couldn’t save. Check your connection and try again.';
 
 function UserEditScreen() {
   const router = useRouter();
@@ -98,7 +96,7 @@ function UserEditScreen() {
 
   const onFailed = (error: unknown) => {
     const message = errorText(error);
-    setServerError(message ? { place: userErrorPlace(message, firstName), message } : { place: 'form', message: CONNECTION });
+    setServerError(message ? { place: userErrorPlace(message, firstName), message } : { place: 'form', message: SAVE_CONNECTION_ERROR });
   };
 
   const onSave = () => {
@@ -150,7 +148,7 @@ function UserEditScreen() {
     setResetError(null);
     reset.mutate({ userId: id, password: newPassword }, {
       onSuccess: () => { setResetOpen(false); setNewPassword(''); setToast(`Password changed. Give it to ${firstName.trim()}.`); },
-      onError: (error) => setResetError(errorText(error) || CONNECTION),
+      onError: (error) => setResetError(errorText(error) || SAVE_CONNECTION_ERROR),
     });
   };
 
@@ -159,7 +157,7 @@ function UserEditScreen() {
     setActiveError(null);
     setActive.mutate({ userId: id, active }, {
       onSuccess: () => { setDisableOpen(false); setToast(active ? `${fullName({ firstName, lastName })} can sign in again.` : `${fullName({ firstName, lastName })} is disabled.`); },
-      onError: (error) => setActiveError(errorText(error) || CONNECTION),
+      onError: (error) => setActiveError(errorText(error) || SAVE_CONNECTION_ERROR),
     });
   };
 

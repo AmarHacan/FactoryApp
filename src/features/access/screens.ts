@@ -27,6 +27,9 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'mold-edit': { kind: 'process', process: 'molds' },
   gauges: { kind: 'process', process: 'gauges' },
   'gauge-edit': { kind: 'process', process: 'gauges' },
+  'manage-machines': { kind: 'process', process: 'machines' },
+  'machine-setup': { kind: 'process', process: 'machines' },
+  'machine-edit': { kind: 'process', process: 'machines' },
   receiving: { kind: 'process', process: 'receiving' },
   'receive-coil': { kind: 'op', op: 'receiving.receive_coil' },
   'big-slitting': { kind: 'process', process: 'big_slitting' },
@@ -41,6 +44,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'small-slitting': { kind: 'process', process: 'small_slitting' },
   'small-slitting-operation': { kind: 'process', process: 'small_slitting' },
   'small-slitting-record': { kind: 'op', op: 'small_slitting.slit_coil' },
+  'my-machines': { kind: 'op', op: 'pipe_making.my_machines' },
+  'pipe-machine': { kind: 'op', op: 'pipe_making.my_machines' },
 };
 
 /** The guard JSX a screen file must contain for its entry (checked as text by the test). */

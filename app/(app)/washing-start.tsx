@@ -10,6 +10,7 @@ import { useStartWashing, useWashCandidates } from '@/src/features/washing/hooks
 import { WashingRepository } from '@/src/features/washing/repository';
 import { hhmm } from '@/src/features/washing/washing-math';
 import { RequireAccess } from '@/src/features/access/guards';
+import { coilFrom } from '@/src/features/opening/opening-logic';
 
 registerTranslation('en', en);
 
@@ -116,7 +117,7 @@ function StartWashingScreen() {
           <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
             <View style={f.strip}>
               <View style={f.flex}>
-                <Text style={f.small}>Coil · from {coil.parentCode}</Text>
+                <Text style={f.small}>{coilFrom(coil.parentCode, coil.isOpening)}</Text>
                 <Text style={[f.id, s.stripId]}>{coil.childCode}</Text>
               </View>
               <Text style={f.stripMeta}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)} mm{'\n'}Before <Text style={s.strong}>{formatDecimal(coil.weightBeforeKg)} kg</Text></Text>

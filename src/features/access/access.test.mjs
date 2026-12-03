@@ -6,7 +6,7 @@ import {
   allowedTab, canAnyView, isMissingFunction, keysToSave, LEGACY_ACCESS, processCount, roleNameError, roleSummary, tickState,
   toAccess, toggleKey,
 } from './access-logic.ts';
-import { ACCESS_CATALOG, ALL_KEYS, catalogRows } from './catalog.ts';
+import { ACCESS_CATALOG, ALL_KEYS, catalogRows, processOf } from './catalog.ts';
 import { catalogSnapshotSql } from './catalog-sql.ts';
 import { guardMarkup, SCREEN_ACCESS } from './screens.ts';
 
@@ -27,7 +27,9 @@ describe('access registry', () => {
     const rows = catalogRows();
     assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
     for (const r of rows) {
-      assert.ok(r.key.startsWith(`${r.process}.`), r.key);
+      // The key's prefix is where it was born; USR-008 moved operators.* into Manage machines, so membership decides.
+      assert.match(r.key, /^[a-z_]+\.[a-z_]+$/);
+      assert.equal(processOf(r.key).id, r.process, r.key);
       if (r.kind === 'operation') {
         const needs = rows.find((other) => other.key === r.needsKey);
         assert.ok(needs && needs.kind === 'section' && needs.process === r.process, r.key);
@@ -142,5 +144,33 @@ describe('roles list (FR-ACC-001)', () => {
     assert.equal(roleNameError('x'.repeat(31), []), 'Use at most 30 characters.');
     assert.equal(roleNameError(' washer ', ['Washer']), '“washer” is already a role.');
     assert.equal(roleNameError('Washer', ['Receiver']), null);
+  });
+});
+
+describe('Manage machines process (USR-008)', () => {
+  const machines = ACCESS_CATALOG.find((p) => p.id === 'machines');
+  it('is one process after Gauges, with Assign operators on the Machines list view', () => {
+    assert.equal(machines.name, 'Manage machines');
+    assert.deepEqual(ACCESS_CATALOG.slice(-3).map((p) => p.id), ['molds', 'gauges', 'machines']);
+    assert.ok(!ACCESS_CATALOG.some((p) => p.id === 'operators'));
+    assert.deepEqual(machines.operations.map((op) => [op.key, op.needs]), [
+      ['machines.edit', 'machines.list'], ['machines.set_mold_gauge', 'machines.list'], ['operators.assign', 'machines.list'],
+    ]);
+  });
+  it('drops the view operators.list (the generated migration makes it inactive in the database)', () => {
+    assert.ok(!catalogRows().some((r) => r.key === 'operators.list'));
+    assert.ok(!ALL_KEYS.includes('operators.list'));
+  });
+  it('finds a key\'s process by membership, not by its prefix', () => {
+    assert.equal(processOf('operators.assign').id, 'machines');
+    assert.equal(processOf('molds.edit').id, 'molds');
+    assert.throws(() => processOf('old.key'), /Unknown access key old\.key/);
+  });
+  it('counts its four keys and opens only with Machines list', () => {
+    assert.deepEqual(processCount(machines, new Set(['machines.list', 'operators.list'])), { on: 1, total: 4 });
+    const stale = toAccess(row({ access_keys: ['operators.list'] }));
+    assert.equal(stale.keys.has('operators.list'), false);
+    assert.equal(canAnyView(stale, 'machines'), false);
+    assert.equal(canAnyView(toAccess(row({ access_keys: ['machines.list'] })), 'machines'), true);
   });
 });

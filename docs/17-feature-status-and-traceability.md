@@ -98,7 +98,7 @@
 | End & complete (rejects with reason, waste from the latest strips), carry-over on the machine, next process starts from it; Cancel only without bundles | FR-PIP-008, 009, 011–015, 029 | `finish_pipe_run`, `cancel_pipe_run`, `pipe_machine_carryover`; pgTAP `supabase/tests/pipe_making.test.sql` (37–43, 50, 58) |
 | Bundle corrections with reason and history; booked to the weight left or, after completion, to waste | FR-PIP-016a, 016b | `correct_pipe_bundle`, `pipe_bundle_corrections`; pgTAP `supabase/tests/pipe_making.test.sql` (45–49, 52, 54) |
 | Movement ledger: `pipe_making`, `pipe_making_waste`, `pipe_making_correction_in` / `_out`; read-only tables (RLS select, no direct writes), guard triggers | FR-PIP-015, 016b; NFR-SEC-001 | `coil_movements` (`pipe_run_id`, `pipe_bundle_id`, `pipe_bundle_correction_id`), `private.pipe_guard`; pgTAP `supabase/tests/pipe_making.test.sql` (55, 59) |
-| Screens (operator, DGM / admin, settings, Home) | FR-PIP-001, 006, 010, 013, 016, 016c, 017, 019, 021, 024 | Not built: WorkLog PIP-020–026. |
+| Screens (operator, DGM / admin, settings, Home) | FR-PIP-001, 006, 010, 013, 016, 016c, 017, 019, 024 | Not built: WorkLog PIP-020–026. Settings → Manage machines: see below. |
 
 ## Molds — DEC-048, PROP-017
 
@@ -111,14 +111,16 @@
 
 ## Opening stock — DEC-051, PROP-016
 
-Built step by step (owner 30 Nov: "move step by step for this so we complete incremental working ota in chunks"): part 1 = Coils not slit; parts 2–4 = the slit-coil stages, strips / machines / bundles, and See / edit / delete.
+Built step by step (owner 30 Nov: "move step by step for this so we complete incremental working ota in chunks"): part 1 = Coils not slit; part 2 = the slit-coil stages (Slit, In the tank, Washed, On the mill, Rolled); parts 3–4 = strips / machines / bundles, and See / edit / delete.
 
 | Feature | Requirement IDs | Code, migration and tests |
 |---|---|---|
 | Settings → Opening stock (Admin group, admin only; shown once the database part is applied) | FR-OPN-001 | `app/(app)/settings.tsx`, `src/features/opening/hooks.ts` (`useOpeningSummary`); RLS on `opening_stock_items`; pgTAP `supabase/tests/opening_stock.test.sql` (1) |
-| Stage list by process with counts and kg; only shipped stages listed; tapping a stage opens its Add screen | FR-OPN-002, 003, 010 | `app/(app)/opening-stock.tsx`, `src/features/opening/opening-logic.ts` (`STAGES`, `SHIPPED_STAGES`); unit test `src/features/opening/opening.test.mjs` |
+| Stage list by process with counts and kg; only the stages whose database part is applied are listed (the part is read from the column it adds); tapping a stage opens its Add screen | FR-OPN-002, 003, 010 | `app/(app)/opening-stock.tsx`, `src/features/opening/opening-logic.ts` (`STAGES`, `STAGES_BY_PART`, `shippedStages`), `repository.ts` (`summary`); unit test `src/features/opening/opening.test.mjs` |
 | Add screen with lines (ID, thickness, width, weight named per stage; Add line copies size and suggests the next ID; up to 50); Save {n} items names the first problem; problems per line; saved together | FR-OPN-004, 008 | `app/(app)/opening-stock-add.tsx`; `supabase/migrations/20261130180000_opening_stock_part1.sql` (`open_stock_save`, `private.opening_check_line`, `private.opening_write_line`); unit test `opening.test.mjs`; pgTAP `opening_stock.test.sql` (2–12) |
 | Coils not slit join Receiving › Available with the grey Opening tag and go through Big Slitting as usual | FR-OPN-003, 011 | `parent_coils.is_opening`, movement `opening`; `src/features/receiving/` (`listOpeningCoils`, register merge), `app/(app)/receiving.tsx`, `src/features/opening/ui.tsx`; pgTAP `opening_stock.test.sql` (13–14) |
+| Slit coils at five stages join Ready to wash, In washing, Ready to roll, In rolling and Small slitting › Available coils, and go on through Weigh out, Start / Finish rolling and Small slitting as usual | FR-OPN-003, 005 | `supabase/migrations/20261203120000_opening_stock_part2.sql` (`big_slitting_children.is_opening`, `thickness_mm`; opening washing and rolling runs; `private.opening_write_line`, `private.opening_stage_shipped`; `start_rolling` thickness fallback); pgTAP `supabase/tests/opening_stock_part2.test.sql` (1–19) |
+| Grey Opening tag in place of "From {parent}" in Washing, Cold rolling and Small slitting lists, and "Coil · opening stock" on Start washing, Weigh and Start rolling; thickness from the coil itself when it has no parent; lists keep working before part 2 is applied | FR-OPN-011 | `src/features/opening/ui.tsx` (`WithOpeningTag`), `opening-logic.ts` (`fromParent`, `coilFrom`), `repository.ts` (`withOpeningColumns`, `childThickness`); `src/features/{washing,rolling,small-slitting}/repository.ts`; `app/(app)/washing.tsx`, `washing-start.tsx`, `washing-weigh.tsx`, `rolling.tsx`, `rolling-start.tsx`, `small-slitting.tsx`; unit test `opening.test.mjs` |
 | Save protected against double taps | FR-OPN-012 | `opening_stock_saves`; one key per attempt in `opening-stock-add.tsx`; pgTAP `opening_stock.test.sql` (6–7) |
 
 ## Gauges — DEC-049, PROP-018
@@ -129,6 +131,22 @@ Built step by step (owner 30 Nov: "move step by step for this so we complete inc
 | Gauge form (add and edit; read-only without Add / edit gauges): mold first (active molds), name, limits, standard weight and tolerance, Active, preview; field errors (overlap within the mold, lower ≤ upper, tolerance only with a standard, low ≤ standard ≤ high) | FR-PIP-034 | `app/(app)/gauge-edit.tsx`; `save_pipe_gauge`; unit test `gauges.test.mjs` (overlap, form rules); pgTAP `supabase/tests/pipe_making.test.sql` (4–9) |
 | A gauge set on a machine can't be made inactive; a saved gauge's mold can't change (form and database) | FR-SET-002 | `supabase/migrations/20261130150000_gauges_guard.sql` (`save_pipe_gauge`; relies on the `set_machine_setup` share lock on the mold from PROP-017); pgTAP `supabase/tests/gauges.test.sql` (1–12); `gauge-edit.tsx` shows it under Active and locks the mold on edit |
 | After Add gauge: back on the list, the gauge highlighted, toast "{mold} · {name} added. Pick it on a machine in Settings → Manage machines." | FR-SET-004 | `gauge-edit.tsx`, `gauges.tsx`; unit test `gauges.test.mjs` (toast text) |
+
+## Manage machines — DEC-050, PROP-019
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| Settings → Manage machines (one row, last in Pipe making, with Machines list): list A–Z, inactive last; "{mold and size} · {gauge} · {operators}" or "No mold" / "no operator"; Free / Busy / Inactive; header "{n} machines · {b} busy · {k} without operator"; search machine or operator; Add machine only with Add / edit machines | FR-PIP-021, FR-SET-003 | `app/(app)/manage-machines.tsx`, `app/(app)/settings.tsx`, `src/features/machines/machines-logic.ts`, `repository.ts`, `hooks.ts`, `ui.tsx`; `list_pipe_machine_people` (names only); unit test `src/features/machines/machines.test.mjs` (sub-line, sort, header, search) |
+| Machine form (add and edit, Add / edit machines): name, note, Active; field errors; a busy machine can't be turned off | FR-PIP-022 | `app/(app)/machine-edit.tsx`; `save_pipe_machine`; unit test `machines.test.mjs` (form rules) |
+| After Add machine: back on the list, the machine highlighted, toast "{name} added. Set its mold, gauge and operators next." | FR-SET-004 | `machine-edit.tsx`, `manage-machines.tsx`; unit test `machines.test.mjs` (toast text) |
+| Machine setup: Mold and Gauge dropdowns floating over the content (Mold searchable, by strip width; Gauge only the chosen mold's active gauges, thinnest first; changing the mold clears the gauge) | FR-PIP-025, 026 | `app/(app)/machine-setup.tsx`, `src/features/machines/ui.tsx` (`Dropdown`); `set_machine_setup`; unit test `machines.test.mjs` (options, gauge filter) |
+| Operators on the machine: since {date} · also on {machines}; × with Undo; Assign operator sheet (not on a machine first with their username under the name, never the email; others "on M2 · stays there"); message when nobody can load strips | FR-PIP-023, FR-SET-009 | `machine-setup.tsx`; `assign_pipe_operator`, `unassign_pipe_operator`, `list_pipe_operator_candidates` (Assign operators; returns the username); pgTAP `manage_machines.test.sql` (16–19); unit test `machines.test.mjs` (picker groups) |
+| One Save {machine} counting the changes; confirm before leaving no operator; after Save the screen stays with a toast and "No changes" | FR-SET-006, 007, 011 | `machine-setup.tsx`, `hooks.ts` (`useSaveSetup`); unit test `machines.test.mjs` (Save label, confirm, toast) |
+| Leave without saving (SET-MM-LEAVE): "Leave {machine} without saving?", what would be lost, Stay / Leave; header Back, Android back, tab bar and Edit machine ask; no changes leaves at once | FR-SET-013 | `machine-setup.tsx`; `src/lib/leave-guard.ts` (tab press in `app/(app)/_layout.tsx`); `ConfirmDialog` `cancel` label; unit test `machines.test.mjs` (leave text) |
+| Busy machine: mold and gauge locked with "Process running since {HH:mm} (started by {name})"; operators still change | FR-SET-008 | `machine-setup.tsx`; `set_machine_setup`; pgTAP `supabase/tests/manage_machines.test.sql` (11–13); unit test `machines.test.mjs` (locks) |
+| Inactive machine: setup locked, only Edit machine; the database refuses mold, gauge and operator changes | FR-SET-010 | `supabase/migrations/20261130190100_manage_machines.sql`; pgTAP `manage_machines.test.sql` (7–10, 24); `machine-setup.tsx` |
+| Each section only with its operation; read-only with Machines list alone | FR-PIP-021, 023, 025 | `machine-setup.tsx` (`machineLocks`); pgTAP `manage_machines.test.sql` (14–17, 20) |
+| Access catalog: Machines and Manage operators merged into Manage machines; operators.list grants moved to machines.list | FR-ACC-002, FR-USR-017 | `src/features/access/catalog.ts`; `supabase/migrations/20261130190000_access_catalog_manage_machines.sql` (generated), `20261130190100_manage_machines.sql` (`move_access_grants`); pgTAP `manage_machines.test.sql` (1–5); unit test `access.test.mjs` |
 
 ## Small slitting — DEC-041, PROP-013
 

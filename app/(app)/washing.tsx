@@ -13,6 +13,8 @@ import { WashingRepository } from '@/src/features/washing/repository';
 import { formatDiff, formatMilli, hhmm, storedToMilli } from '@/src/features/washing/washing-math';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { fromParent } from '@/src/features/opening/opening-logic';
+import { WithOpeningTag } from '@/src/features/opening/ui';
 
 type Tab = 'ready' | 'in_washing' | 'inventory';
 type Item =
@@ -126,10 +128,10 @@ function WashingScreen() {
       const diff = formatDiff(diffMilliOf(item.coil));
       return (
         <View accessible style={[f.grid, f.row, last ? f.rowLast : null]}
-          accessibilityLabel={`${coil.childCode}, washed ${washedOn}, change ${diff} kilograms, ${sizeSpoken}, ${formatDecimal(item.coil.weightAfterKg ?? '0')} kilograms after washing`}>
+          accessibilityLabel={`${coil.childCode}, ${coil.isOpening ? 'opening stock, ' : ''}washed ${washedOn}, change ${diff} kilograms, ${sizeSpoken}, ${formatDecimal(item.coil.weightAfterKg ?? '0')} kilograms after washing`}>
           <View style={f.colMain}>
             <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
-            <StatusLine dot={c.ok} text={`Washed ${washedOn} · ${diff} kg`} />
+            <WithOpeningTag opening={coil.isOpening}><StatusLine dot={c.ok} text={`Washed ${washedOn} · ${diff} kg`} /></WithOpeningTag>
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{size}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(item.coil.weightAfterKg ?? '0')}</Text>
@@ -138,17 +140,17 @@ function WashingScreen() {
     }
 
     const isReady = item.kind === 'ready';
-    const sub = isReady ? `From ${coil.parentCode} · not washed` : `From ${coil.parentCode} · in tank since ${sinceText(new Date(item.run.startedAt))}`;
+    const sub = fromParent(coil.parentCode, coil.isOpening, isReady ? 'not washed' : `in tank since ${sinceText(new Date(item.run.startedAt))}`);
     const open = () => (isReady
       ? router.push({ pathname: '/washing-start', params: { childId: item.coil.childId } })
       : router.push({ pathname: '/washing-weigh', params: { id: item.run.id, childId: item.coil.childId } }));
     return (
       <Pressable onPress={can(isReady ? 'washing.start' : 'washing.weigh_out') ? open : undefined} accessibilityRole="button" accessibilityHint={isReady ? 'Opens Start washing' : 'Opens Weigh'}
-        accessibilityLabel={`${coil.childCode}, ${sub}, ${sizeSpoken}, ${formatDecimal(coil.weightBeforeKg)} kilograms`}
+        accessibilityLabel={`${coil.childCode}, ${coil.isOpening ? 'opening stock, ' : ''}${sub}, ${sizeSpoken}, ${formatDecimal(coil.weightBeforeKg)} kilograms`}
         style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
           <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
-          <StatusLine dot={isReady ? c.ok : c.primary} text={sub} />
+          <WithOpeningTag opening={coil.isOpening}><StatusLine dot={isReady ? c.ok : c.primary} text={sub} /></WithOpeningTag>
         </View>
         <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{size}</Text>
         <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(coil.weightBeforeKg)}</Text>

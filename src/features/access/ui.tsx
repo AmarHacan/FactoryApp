@@ -14,8 +14,8 @@ export function AdminRow({ title, subtitle, icon, initials, locked, right, last,
   title: string; subtitle?: string; icon?: IconName; initials?: string; locked?: boolean; right?: string; last?: boolean;
   /** Users list (FR-USR-002): green dot active, grey dot disabled. */
   status?: 'active' | 'disabled';
-  /** Settings lists (Molds, FR-PIP-030): a tag after the title, green when on, grey when off. */
-  tag?: { label: string; on: boolean };
+  /** Settings lists (Molds, FR-PIP-030): a tag after the title, green when on, grey when off; amber when busy (Manage machines). */
+  tag?: { label: string; on: boolean; busy?: boolean };
   /** Just added (FR-SET-004). */
   highlight?: boolean;
   onPress?: () => void;
@@ -35,7 +35,7 @@ export function AdminRow({ title, subtitle, icon, initials, locked, right, last,
       <View style={s.main}>
         <View style={s.titleLine}>
           <Text style={[s.title, s.titleText, status === 'disabled' || tag?.on === false ? s.titleOff : null]} numberOfLines={1}>{title}</Text>
-          {tag ? <Text style={[s.tag, tag.on ? s.tagOn : s.tagOff]}>{tag.label}</Text> : null}
+          {tag ? <Text style={[s.tag, tag.busy ? s.tagBusy : tag.on ? s.tagOn : s.tagOff]}>{tag.label}</Text> : null}
         </View>
         {subtitle ? <Text style={s.subtitle} numberOfLines={2}>{subtitle}</Text> : null}
       </View>
@@ -58,8 +58,8 @@ export function AdminGroup({ title, children }: { title?: string; children: Reac
 }
 
 /** Title, one sentence, Cancel and a red action (delete role, disable user). */
-export function ConfirmDialog({ visible, title, body, action, busy, error, onCancel, onConfirm }: {
-  visible: boolean; title: string; body: string; action: string; busy?: boolean; error?: string | null;
+export function ConfirmDialog({ visible, title, body, action, cancel = 'Cancel', busy, error, onCancel, onConfirm }: {
+  visible: boolean; title: string; body: string; action: string; cancel?: string; busy?: boolean; error?: string | null;
   onCancel: () => void; onConfirm: () => void;
 }) {
   return (
@@ -71,7 +71,7 @@ export function ConfirmDialog({ visible, title, body, action, busy, error, onCan
           {error ? <HelperText type="error" visible>{error}</HelperText> : null}
         </Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={onCancel} disabled={busy}>Cancel</Button>
+          <Button onPress={onCancel} disabled={busy}>{cancel}</Button>
           <Button onPress={onConfirm} loading={busy} disabled={busy} textColor={c.err}>{action}</Button>
         </Dialog.Actions>
       </Dialog>
@@ -79,13 +79,18 @@ export function ConfirmDialog({ visible, title, body, action, busy, error, onCan
   );
 }
 
-/** Fixed Save button at the bottom; a form-level error shows above it (field errors sit under their fields). */
-export function SaveFooter({ label, busy, error, onPress }: { label: string; busy?: boolean; error?: string | null; onPress: () => void }) {
+/**
+ * Fixed Save button at the bottom; a form-level error shows above it (field errors sit under their fields).
+ * `disabled`: nothing to save ("No changes", machine setup FR-SET-011).
+ */
+export function SaveFooter({ label, busy, error, disabled, onPress }: {
+  label: string; busy?: boolean; error?: string | null; disabled?: boolean; onPress: () => void;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[s.footer, { paddingBottom: 12 + insets.bottom }]}>
       {error ? <HelperText type="error" visible style={s.footerError}>{error}</HelperText> : null}
-      <Button mode="contained" onPress={onPress} loading={busy} disabled={busy} style={s.saveBtn} contentStyle={s.saveContent}>{label}</Button>
+      <Button mode="contained" onPress={onPress} loading={busy} disabled={busy || disabled} style={s.saveBtn} contentStyle={s.saveContent}>{label}</Button>
     </View>
   );
 }
@@ -102,6 +107,7 @@ const s = StyleSheet.create({
   tag: { borderRadius: 6, fontSize: 11, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 1 },
   tagOn: { backgroundColor: '#DDF0E5', color: c.ok },
   tagOff: { backgroundColor: c.soft, color: c.muted },
+  tagBusy: { backgroundColor: c.warnBg, color: c.warnFg },
   icon: { width: 26 },
   avatar: { alignItems: 'center', backgroundColor: c.tonal, borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
   avatarText: { color: c.onTonal, fontSize: 13, fontWeight: '700' },

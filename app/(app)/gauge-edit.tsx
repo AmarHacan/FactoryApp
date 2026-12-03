@@ -13,8 +13,9 @@ import {
 } from '@/src/features/gauges/gauges-logic';
 import { useGauges, useSaveGauge } from '@/src/features/gauges/hooks';
 import { useMolds } from '@/src/features/molds/hooks';
-import { mm, moldSize, sortMolds, type Mold } from '@/src/features/molds/molds-logic';
+import { mm, moldLabel, sortMolds } from '@/src/features/molds/molds-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
@@ -28,11 +29,7 @@ export default function GaugeEditRoute() {
   return <RequireAccess process="gauges"><GaugeEditScreen key={formKey} /></RequireAccess>;
 }
 
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? '');
-const CONNECTION = 'Couldn’t save. Check your connection and try again.';
 const ORDER: Exclude<GaugeField, 'form'>[] = ['mold', 'name', 'lower', 'upper', 'std', 'min', 'max', 'active'];
-const moldLabel = (mold: Pick<Mold, 'code' | 'widthMm' | 'lengthMm'>) => [mold.code, moldSize(mold)].filter(Boolean).join(' · ');
 const kgText = (value: string | null) => (value ? decimals(value) : '');
 
 function GaugeEditScreen() {
@@ -146,7 +143,7 @@ function GaugeEditScreen() {
       }),
       onError: (error) => {
         const message = errorText(error);
-        if (!message) { setServerError({ place: 'form', message: CONNECTION }); return; }
+        if (!message) { setServerError({ place: 'form', message: SAVE_CONNECTION_ERROR }); return; }
         const place = gaugeErrorPlace(message);
         setServerError({ place, message: message === 'This name already exists.' ? `“${saved}” is already a gauge of ${mold.code}.` : message });
       },

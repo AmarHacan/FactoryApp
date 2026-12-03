@@ -1,3 +1,4 @@
+import { childThickness, withOpeningColumns } from '@/src/features/opening/repository';
 import { supabase } from '@/src/lib/supabase';
 import type { FinishRollingInput, RollCandidate, RollingRun, StartRollingInput } from './models';
 
@@ -25,7 +26,7 @@ function mapRun(row: Row): RollingRun {
   const wash = latestWash(child);
   return {
     id: String(row.id), childId: String(row.child_id), childCode: String(child?.child_code ?? '—'),
-    parentCode: String(parentOf(child)?.coil_code ?? '—'), childStatus: String(child?.status ?? ''),
+    parentCode: String(parentOf(child)?.coil_code ?? '—'), isOpening: Boolean(child?.is_opening), childStatus: String(child?.status ?? ''),
     thicknessInMm: String(row.thickness_in_mm), widthInMm: String(row.width_in_mm),
     actualThicknessMm: text(row.actual_thickness_mm), widthOutMm: text(row.width_out_mm),
     weightKg: String(wash?.weight_after_kg ?? '0'),
@@ -38,9 +39,9 @@ function mapRun(row: Row): RollingRun {
 export class RollingRepository {
   /** Ready to roll (FR-ROL-003, 016): available coils with a finished wash, no open wash and no rolling record. */
   async listCandidates(): Promise<RollCandidate[]> {
-    const { data, error } = await supabase.from('big_slitting_children')
-      .select(`id,child_code,width_mm,${parentEmbed},washing_run_coils(weight_after_kg,out_at),rolling_runs(id)`)
-      .eq('child_type', 'coil').eq('status', 'available').eq('is_deleted', false);
+    const { data, error } = await withOpeningColumns((opening) => supabase.from('big_slitting_children')
+      .select(`id,child_code,width_mm${opening},${parentEmbed},washing_run_coils(weight_after_kg,out_at),rolling_runs(id)`)
+      .eq('child_type', 'coil').eq('status', 'available').eq('is_deleted', false));
     if (error) throw error;
     return (data ?? []).flatMap((raw) => {
       const row = raw as unknown as Row;
@@ -51,7 +52,7 @@ export class RollingRepository {
       const parent = parentOf(row);
       return [{
         childId: String(row.id), childCode: String(row.child_code), parentCode: String(parent?.coil_code ?? '—'),
-        thicknessMm: String(parent?.thickness_mm ?? '0'), widthMm: String(row.width_mm),
+        isOpening: Boolean(row.is_opening), thicknessMm: childThickness(parent, row), widthMm: String(row.width_mm),
         weightKg: String(wash?.weight_after_kg ?? '0'), washedAt: String(wash?.out_at ?? ''),
       }];
     }).sort((a, b) => b.washedAt.localeCompare(a.washedAt) || a.childCode.localeCompare(b.childCode, undefined, { numeric: true }));
@@ -59,10 +60,10 @@ export class RollingRepository {
 
   /** Every rolling with its coil; the screen splits it into In rolling and Inventory. */
   async listRuns(): Promise<RollingRun[]> {
-    const { data, error } = await supabase.from('rolling_runs')
+    const { data, error } = await withOpeningColumns((opening) => supabase.from('rolling_runs')
       .select(`id,child_id,thickness_in_mm,width_in_mm,actual_thickness_mm,width_out_mm,status,started_at,finished_at,reference,remarks,`
-        + `big_slitting_children(child_code,status,${parentEmbed},washing_run_coils(weight_after_kg,out_at))`)
-      .order('started_at', { ascending: false });
+        + `big_slitting_children(child_code,status${opening},${parentEmbed},washing_run_coils(weight_after_kg,out_at))`)
+      .order('started_at', { ascending: false }));
     if (error) throw error;
     return (data ?? []).map((row) => mapRun(row as unknown as Row));
   }

@@ -2,6 +2,8 @@
 export interface SmallCandidate {
   childId: string;
   coilCode: string;
+  /** Opening stock (docs/39 FR-OPN-011): no parent; shows the Opening tag in its place. */
+  isOpening: boolean;
   /** Actual thickness after rolling. */
   thicknessMm: string;
   /** Width after rolling. */
