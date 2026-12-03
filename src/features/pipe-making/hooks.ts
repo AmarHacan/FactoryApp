@@ -8,6 +8,7 @@ export const pipeQueryKeys = {
   all: ['pipe-making'] as const,
   myMachines: (userId: string | null) => ['pipe-making', 'my-machines', userId] as const,
   ready: () => ['pipe-making', 'ready'] as const,
+  lastBundleNo: () => ['pipe-making', 'last-bundle-no'] as const,
 };
 
 const repository = new PipeMakingRepository();
@@ -63,4 +64,30 @@ export function useUnloadStrip() {
 export function useRemoveStrip() {
   const invalidate = useInvalidatePipe();
   return useMutation({ mutationFn: (runStripId: string) => repository.removeStrip(runStripId), onSettled: invalidate });
+}
+
+/** Today's last bundle number, read when the Add bundle dialog opens. */
+export function useLastBundleNo(enabled: boolean) {
+  return useQuery({ queryKey: pipeQueryKeys.lastBundleNo(), queryFn: () => repository.lastBundleNo(), enabled, staleTime: 0 });
+}
+
+export function useAddBundle() {
+  const invalidate = useInvalidatePipe();
+  return useMutation({
+    mutationFn: (input: { machineId: string; pipes: number; weightKg: string; key: string }) => repository.addBundle(input),
+    onSettled: invalidate,
+  });
+}
+
+export function useFinishRun() {
+  const invalidate = useInvalidatePipe();
+  return useMutation({
+    mutationFn: (input: Parameters<PipeMakingRepository['finishRun']>[0]) => repository.finishRun(input),
+    onSettled: invalidate,
+  });
+}
+
+export function useCancelRun() {
+  const invalidate = useInvalidatePipe();
+  return useMutation({ mutationFn: (runId: string) => repository.cancelRun(runId), onSettled: invalidate });
 }

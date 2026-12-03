@@ -46,6 +46,7 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'small-slitting-record': { kind: 'op', op: 'small_slitting.slit_coil' },
   'my-machines': { kind: 'op', op: 'pipe_making.my_machines' },
   'pipe-machine': { kind: 'op', op: 'pipe_making.my_machines' },
+  'pipe-complete': { kind: 'op', op: 'pipe_making.end_complete' },
 };
 
 /** The guard JSX a screen file must contain for its entry (checked as text by the test). */

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { toAccess } from '../access/access-logic.ts';
 import {
+  afterBundleLine, bundleSavedNotice, CANCEL_ACTIONS, cancelBody, completedNotice, completeProblem, completeSummary, emptyCompleteForm, nextBundleCode,
+  perPipeCheck, pipesError, rejectedLine, staysLoaded, weightError,
   canShowStart, canShowUnload, cardLoadLine, landsOnMyMachines, leftLine, loadedNotice, machineState, matchesStrip, noReadyLine, processBalance,
   readyFor, readyHeader, readyRow, setupLine, startedNotice, statusLabel, stillLoadedLines, stripLine, todayLine, unloadBody, unloadedNotice,
   unloadTitle, waitingStrips,
@@ -140,5 +142,73 @@ describe('ready strips (FR-PIP-002, 019)', () => {
     assert.deepEqual(readyRow(all[1]), { sub: 'Back from M3 · 73 of 1,326 kg', size: '1.49 × 200', kg: '73' });
     assert.ok(matchesStrip(all[0], 'ccc'));
     assert.ok(!matchesStrip(all[0], 'ddd'));
+  });
+});
+
+describe('Add bundle (FR-PIP-007, 014, 027, 028)', () => {
+  const std = { stdKg: '13.750', minKg: '13.400', maxKg: '14.100' };
+  it('checks pipes and weight against what is left', () => {
+    assert.equal(pipesError(''), 'Enter the pipes');
+    assert.equal(pipesError('0'), 'Pipes must be a whole number above 0');
+    assert.equal(pipesError('4.5'), 'Pipes must be a whole number above 0');
+    assert.equal(pipesError('48'), null);
+    assert.equal(weightError('660', 1268000), null);
+    assert.equal(weightError('0', 1268000), 'Weight must be above 0, at most 3 decimals');
+    assert.equal(weightError('1.2345', 1268000), 'Weight must be above 0, at most 3 decimals');
+    assert.equal(weightError('2000', 693000), 'Only 693 kg left in the process. Load another strip first.');
+  });
+  it('weight per pipe: green within, yellow below, red above; none without a standard', () => {
+    assert.deepEqual(perPipeCheck(660000, 48, std), {
+      formula: 'Per pipe: 660 ÷ 48', value: '13.75 kg', guide: 'Standard 13.75 kg · tolerance 13.4–14.1 kg', state: 'within', message: null });
+    assert.equal(perPipeCheck(130000, 10, std)?.message, 'Below tolerance: 13 kg per pipe, limit 13.4');
+    assert.equal(perPipeCheck(146000, 10, std)?.state, 'above');
+    assert.equal(perPipeCheck(146000, 10, std)?.message, 'Above tolerance: 14.6 kg per pipe, limit 14.1');
+    assert.equal(perPipeCheck(660000, 48, { stdKg: null, minKg: null, maxKg: null }), null);
+  });
+  it('the process after the bundle, the next ID and the toast', () => {
+    assert.equal(afterBundleLine([rs('CCC-A1', 1, '1268.000')], 660000), '1,268 − 660 = 608 kg');
+    assert.equal(nextBundleCode(0, new Date(2026, 10, 28, 12, 0)), '281126-1');
+    assert.equal(nextBundleCode(4, new Date(2026, 10, 28, 12, 0)), '281126-5');
+    assert.equal(bundleSavedNotice('281126-1', 48, 660000), 'Bundle 281126-1 saved to inventory: 48 pipes · 660 kg.');
+  });
+});
+
+describe('End & complete (FR-PIP-008, 009, 011–013, 029)', () => {
+  const strips = [rs('CCC-A1', 1, '1268.000', '1268.000'), rs('DDD-B1', 2, '1326.000', '1213.000')];
+  const bundles = [48, 40, 50, 42].map((pipes, i) => ({ id: `b${i}`, code: `281126-${i + 1}`, createdAt: at(1, 10 + i, 0), pipes,
+    weightKg: ['660.000', '551.000', '690.000', '580.000'][i] }));
+  const run = { id: 'r', status: 'in_process', startedAt: at(1, 9, 12), stdKg: null, minKg: null, maxKg: null, strips, bundles };
+  it('form: waste required and within what is left; a reason with rejects; Other needs a note', () => {
+    const form = (over) => ({ ...emptyCompleteForm(), ...over });
+    assert.equal(completeProblem(form({}), 113000), 'Enter the waste weight (0 if none)');
+    assert.equal(completeProblem(form({ waste: '120' }), 113000), 'Only 113 kg left in the process');
+    assert.equal(completeProblem(form({ waste: '40', rejected: '3' }), 113000), 'Choose a reason for the rejected pipes');
+    assert.equal(completeProblem(form({ waste: '40', rejected: '3', reason: 'Other' }), 113000), 'Describe the reason');
+    assert.equal(completeProblem(form({ waste: '40', rejected: '3', reason: 'Weld' }), 113000), null);
+    assert.equal(completeProblem(form({ waste: '0' }), 113000), null);
+    assert.equal(rejectedLine(form({ rejected: '3', reason: 'Weld' })), '3 pipes · Weld');
+    assert.equal(rejectedLine(form({})), 'None');
+  });
+  it('waste comes off the last loaded strip; what is left stays loaded', () => {
+    assert.deepEqual(staysLoaded(strips, 40000), [{ code: 'DDD-B1', text: 'DDD-B1 113 − 40 = 73 kg', leftMilli: 73000 }]);
+    assert.deepEqual(staysLoaded(strips, 113000), []);
+  });
+  it('summary and check rows (acceptance 4a)', () => {
+    const sum = completeSummary({ name: 'M3', mold: sq50 }, run, new Date(2026, 11, 1, 18, 5));
+    assert.equal(sum.machine, 'M3 · SQ-50 · 50 × 50 mm');
+    assert.equal(sum.time, '09:12–18:05 · 8 h 53 min');
+    assert.equal(sum.strips, 'CCC-A1, DDD-B1 · 2,594 kg');
+    assert.equal(sum.bundles, '4 · 180 pipes · 2,481 kg');
+    assert.equal(sum.bundleRange, '281126-1 … 281126-4');
+    assert.equal(sum.left, '2,594 − 2,481 = 113 kg');
+    assert.equal(completedNotice('M3', 4, 180), 'Process on M3 completed: 4 bundles · 180 pipes in inventory.');
+  });
+  it('Cancel process says what goes back and what stays', () => {
+    const mixed = [rs('DDD-B1', 1, '73.000', '0.000', { leftoverSince: nov(30, 18, 5) }), rs('EEE-B2', 2, '1210.000')];
+    assert.equal(cancelBody('M3', mixed), 'EEE-B2 goes back to Ready strips. DDD-B1 stays loaded on M3. No bundle was saved.');
+    // A sentence with nothing to name is left out (PM, 3 Dec).
+    assert.equal(cancelBody('M3', [rs('EEE-B2', 1, '1210.000')]), 'EEE-B2 goes back to Ready strips. No bundle was saved.');
+    assert.equal(cancelBody('M3', [mixed[0]]), 'DDD-B1 stays loaded on M3. No bundle was saved.');
+    assert.deepEqual(CANCEL_ACTIONS, { keep: 'Keep process', cancel: 'Cancel process' });
   });
 });

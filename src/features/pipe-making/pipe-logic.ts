@@ -4,7 +4,7 @@ import { decimals, gaugeRange } from '../gauges/gauges-logic.ts';
 import { mm, moldLabel } from '../molds/molds-logic.ts';
 import { formatShortDate } from '../receiving/services/receiving-format.ts';
 import { formatMilli, storedToMilli } from '../slitting/slitting-math.ts';
-import { hhmm } from '../washing/washing-math.ts';
+import { formatDuration, hhmm } from '../washing/washing-math.ts';
 import { factoryDate } from '../../lib/factory-time.ts';
 
 /**
@@ -36,11 +36,16 @@ export interface RunStrip {
   leftoverSince: string | null;
 }
 
-export interface OpenRun {
+/** The gauge's standard weight per pipe and tolerance, copied onto the process at Start (FR-PIP-007, 032). */
+export interface Standard { stdKg: string | null; minKg: string | null; maxKg: string | null }
+
+export interface OpenRun extends Standard {
   id: string;
   status: 'waiting' | 'in_process';
   startedAt: string | null;
   strips: RunStrip[];
+  /** Every bundle of this process (it may have started yesterday), oldest first. */
+  bundles: Bundle[];
 }
 
 /** A strip left on the machine by a completed process, with no run yet (FR-PIP-029). */
@@ -254,3 +259,149 @@ export const noReadyLine = (machine: string) => `No more strips ready for ${mach
 
 /** Bundles today row: ID, time, pipes, kg (newest first). */
 export const bundleRow = (bundle: Bundle) => ({ code: bundle.code, time: hhmm(new Date(bundle.createdAt)), pipes: String(bundle.pipes), kg: kg(storedToMilli(bundle.weightKg)) });
+
+// ---- Add bundle (FR-PIP-007, 014, 027, 028; flow step 5) -------------------------------------------------------------
+
+const KG = /^\d+(\.\d{1,3})?$/;
+/** kg typed by the user, in grams: null unless it is a number with at most 3 decimals (0 allowed). */
+export const typedKg = (value: string): number | null => (KG.test(value.trim()) ? storedToMilli(value.trim()) : null);
+
+export function pipesError(value: string): string | null {
+  if (!value.trim()) return 'Enter the pipes';
+  return /^\d+$/.test(value.trim()) && Number(value) > 0 ? null : 'Pipes must be a whole number above 0';
+}
+
+export function weightError(value: string, leftMilli: number): string | null {
+  if (!value.trim()) return 'Enter the weight';
+  const milli = typedKg(value);
+  if (milli === null || milli === 0) return 'Weight must be above 0, at most 3 decimals';
+  return milli > leftMilli ? `Only ${kg(leftMilli)} kg left in the process. Load another strip first.` : null;
+}
+
+export type ToleranceState = 'within' | 'below' | 'above';
+
+/** Weight per pipe against the process's standard (rounded to 3 decimals, as the database does); null without one. */
+export function perPipeCheck(weightMilli: number, pipes: number, standard: Standard): {
+  formula: string; value: string; guide: string; state: ToleranceState; message: string | null;
+} | null {
+  if (!standard.stdKg || pipes <= 0 || weightMilli <= 0) return null;
+  const per = Math.round(weightMilli / pipes);
+  const min = standard.minKg ? storedToMilli(standard.minKg) : null;
+  const max = standard.maxKg ? storedToMilli(standard.maxKg) : null;
+  const state: ToleranceState = min !== null && per < min ? 'below' : max !== null && per > max ? 'above' : 'within';
+  const tolerance = min !== null || max !== null ? ` · tolerance ${min !== null ? kg(min) : '…'}–${max !== null ? kg(max) : '…'} kg` : '';
+  return {
+    formula: `Per pipe: ${kg(weightMilli)} ÷ ${pipes}`,
+    value: `${kg(per)} kg`,
+    guide: `Standard ${kg(storedToMilli(standard.stdKg))} kg${tolerance}`,
+    state,
+    message: state === 'below' ? `Below tolerance: ${kg(per)} kg per pipe, limit ${kg(min ?? 0)}`
+      : state === 'above' ? `Above tolerance: ${kg(per)} kg per pipe, limit ${kg(max ?? 0)}` : null,
+  };
+}
+
+/** "1,268 − 660 = 608 kg": the process after this bundle (loaded − in bundles = left). */
+export function afterBundleLine(strips: readonly Pick<RunStrip, 'startKg' | 'usedKg' | 'wasteKg'>[], weightMilli: number): string {
+  const { loaded, inBundles, left } = processBalance(strips);
+  return `${kg(loaded)} − ${kg(inBundles + weightMilli)} = ${kg(left - weightMilli)} kg`;
+}
+
+/** The ID the next bundle gets: DDMMYY of the factory day, then the day's next number (display only). */
+export function nextBundleCode(lastNo: number, now: Date = new Date()): string {
+  const [year = '', month = '', day = ''] = factoryDate(now).split('-');
+  return `${day}${month}${year.slice(2)}-${lastNo + 1}`;
+}
+
+export const bundleSavedNotice = (code: string, pipes: number, weightMilli: number) =>
+  `Bundle ${code} saved to inventory: ${plural(pipes, 'pipe')} · ${kg(weightMilli)} kg.`;
+
+// ---- End & complete (FR-PIP-008, 009, 011–013, 015, 029; flow steps 8, 9) ----------------------------------------------
+
+export const REJECT_REASONS = ['Dent', 'Weld', 'Size', 'Other'] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+export const NOTE_MAX = 200;
+
+export interface CompleteForm { waste: string; rejected: string; reason: RejectReason | null; note: string; reference: string; remarks: string }
+export const emptyCompleteForm = (): CompleteForm => ({ waste: '', rejected: '', reason: null, note: '', reference: '', remarks: '' });
+export const formTouched = (form: CompleteForm) =>
+  form.reason !== null || [form.waste, form.rejected, form.note, form.reference, form.remarks].some((value) => value.trim() !== '');
+
+const rejectedCount = (form: CompleteForm) => (form.rejected.trim() ? Number(form.rejected.trim()) : 0);
+
+/** The first problem, used as the button label; null when the form can be reviewed. */
+export function completeProblem(form: CompleteForm, leftMilli: number): string | null {
+  if (!form.waste.trim()) return 'Enter the waste weight (0 if none)';
+  const waste = typedKg(form.waste);
+  if (waste === null) return 'Waste: a number, at most 3 decimals';
+  if (waste > leftMilli) return `Only ${kg(leftMilli)} kg left in the process`;
+  if (form.rejected.trim() && !/^\d+$/.test(form.rejected.trim())) return 'Rejected pipes: a whole number';
+  if (rejectedCount(form) > 0) {
+    if (!form.reason) return 'Choose a reason for the rejected pipes';
+    if (form.reason === 'Other' && !form.note.trim()) return 'Describe the reason';
+  }
+  if (form.note.trim().length > NOTE_MAX) return `Keep the note to ${NOTE_MAX} characters`;
+  return null;
+}
+
+/** Waste is taken from the open strips, last loaded first; what is left stays loaded on the machine (FR-PIP-029). */
+export function staysLoaded(strips: readonly RunStrip[], wasteMilli: number): { code: string; text: string; leftMilli: number }[] {
+  let rest = wasteMilli;
+  const lines: { code: string; text: string; leftMilli: number; seq: number }[] = [];
+  for (const strip of [...strips].sort((a, b) => b.seq - a.seq)) {
+    const left = processBalance([strip]).left;
+    if (left <= 0) continue;
+    const take = Math.min(rest, left);
+    rest -= take;
+    if (left - take > 0) lines.push({ code: strip.code, text: `${strip.code} ${kg(left)} − ${kg(take)} = ${kg(left - take)} kg`, leftMilli: left - take, seq: strip.seq });
+  }
+  return lines.sort((a, b) => a.seq - b.seq).map(({ code, text, leftMilli }) => ({ code, text, leftMilli }));
+}
+
+/** End & complete summary (step 8) and the check rows (step 9). */
+export function completeSummary(machine: Pick<PipeMachine, 'name' | 'mold'>, run: OpenRun, now: Date = new Date()) {
+  const started = new Date(run.startedAt ?? now);
+  const took = formatDuration(now.getTime() - started.getTime());
+  const balance = processBalance(run.strips);
+  const pipes = run.bundles.reduce((n, b) => n + b.pipes, 0);
+  const bundleKg = sum(run.bundles.map((b) => b.weightKg));
+  const ordered = [...run.strips].sort((a, b) => a.seq - b.seq);
+  const first = run.bundles[0]?.code ?? '';
+  const last = run.bundles[run.bundles.length - 1]?.code ?? '';
+  return {
+    machine: [machine.name, machine.mold ? moldLabel(machine.mold) : null].filter(Boolean).join(' · '),
+    running: `${hhmm(started)} → now · ${took}`,
+    time: `${hhmm(started)}–${hhmm(now)} · ${took}`,
+    strips: `${ordered.map((strip) => strip.code).join(', ')} · ${kg(balance.loaded)} kg`,
+    stripCount: `${ordered.length} · ${kg(balance.loaded)} kg`,
+    bundles: `${run.bundles.length} · ${plural(pipes, 'pipe')} · ${kg(bundleKg)} kg`,
+    bundleRange: run.bundles.length === 0 ? 'None' : first === last ? first : `${first} … ${last}`,
+    pipes: `${pipes} · ${kg(bundleKg)} kg`,
+    left: `${kg(balance.loaded)} − ${kg(balance.inBundles)} = ${kg(balance.left)} kg`,
+    leftMilli: balance.left,
+    bundleCount: run.bundles.length,
+    pipeCount: pipes,
+  };
+}
+
+export function rejectedLine(form: CompleteForm): string {
+  const n = rejectedCount(form);
+  if (n === 0) return 'None';
+  return `${plural(n, 'pipe')} · ${form.reason === 'Other' ? `Other: ${form.note.trim()}` : form.reason ?? ''}`;
+}
+
+export const COMPLETE_WARNING = 'Waste and rejects can’t be edited after completing. Bundles are already in inventory.';
+export const completedNotice = (machine: string, bundles: number, pipes: number) =>
+  `Process on ${machine} completed: ${plural(bundles, 'bundle')} · ${plural(pipes, 'pipe')} in inventory.`;
+
+/** Cancel process (FR-PIP-008): only with no bundle; strips loaded in it go back, a leftover stays on the machine. */
+export const cancelTitle = (machine: string) => `Cancel the process on ${machine}?`;
+/** The dialog's buttons (PM, 3 Dec): keep it, or cancel it. */
+export const CANCEL_ACTIONS = { keep: 'Keep process', cancel: 'Cancel process' } as const;
+export function cancelBody(machine: string, strips: readonly RunStrip[]): string {
+  const back = strips.filter((strip) => !strip.leftoverSince).map((strip) => strip.code);
+  const stay = strips.filter((strip) => strip.leftoverSince).map((strip) => strip.code);
+  return [back.length > 0 ? `${back.join(', ')} ${back.length === 1 ? 'goes' : 'go'} back to Ready strips.` : null,
+    stay.length > 0 ? `${stay.join(', ')} ${stay.length === 1 ? 'stays' : 'stay'} loaded on ${machine}.` : null,
+    'No bundle was saved.'].filter(Boolean).join(' ');
+}
+export const cancelledNotice = (machine: string) => `Process on ${machine} cancelled.`;
