@@ -121,12 +121,13 @@ export function codeError(code: string, molds: readonly Pick<Mold, 'id' | 'code'
 }
 
 /** A size in mm: above 0, at most 2 decimals. Empty is fine unless `required` (`label` names it: "the strip width"). */
-export function mmError(value: string, label: string, required: boolean): string | null {
+/** A size in mm: above 0, at most `places` decimals (molds 2; gauge thickness limits 3, PROP-020). */
+export function mmError(value: string, label: string, required: boolean, places = 2): string | null {
   const text = value.trim();
   if (!text) return required ? `Enter ${label}.` : null;
   if (!/^\d+(\.\d+)?$/.test(text)) return 'Enter a number in mm.';
   if (Number(text) <= 0) return 'Must be above 0.';
-  if ((text.split('.')[1] ?? '').length > 2) return 'Use at most 2 decimals.';
+  if ((text.split('.')[1] ?? '').length > places) return `Use at most ${places} decimals.`;
   return null;
 }
 
