@@ -123,7 +123,8 @@ export function moldHint(mold: Machine['mold'], state: 'edit' | 'busy' | 'view')
 /** The line under Gauge, only while it can change: "Only RT-4060’s gauges · strips this thick only". */
 export const gaugeHint = (moldCode: string) => `Only ${moldCode}’s gauges · strips this thick only`;
 
-export interface PickOption { id: string; title: string; sub: string }
+/** `disabled`: shown greyed and can't be picked (the Slitting planner's gauges that don't fit, FR-SPL-005). */
+export interface PickOption { id: string; title: string; sub: string; disabled?: boolean }
 
 const elsewhere = (machines: readonly string[], self: string) => {
   const others = machines.filter((name) => name !== self).sort(byText);

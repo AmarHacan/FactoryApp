@@ -68,11 +68,14 @@ export default function SettingsScreen() {
               right={users.data ? `${users.data.filter((user) => user.isActive).length} active` : undefined}
               onPress={() => router.push('/users')} />
             <AdminRow icon="shield-account-outline" title="Roles" subtitle="What each kind of job can see and do"
-              right={roleCount} last={!opening.data} onPress={() => router.push('/roles')} />
+              right={roleCount} onPress={() => router.push('/roles')} />
             {opening.data ? (
-              <AdminRow icon="package-variant" title="Opening stock" subtitle="Stock already on the floor" last
+              <AdminRow icon="package-variant" title="Opening stock" subtitle="Stock already on the floor"
                 onPress={() => router.push('/opening-stock')} />
             ) : null}
+            {/* SPL-001 (docs/40 FR-SPL-002, 012): an admin tool, not linked to any process. */}
+            <AdminRow icon="content-cut" title="Slitting planner" subtitle="Plan a coil into strips · admin only" last
+              onPress={() => router.push('/slitting-planner')} />
           </AdminGroup>
         ) : null}
         {setup.length > 0 ? (
