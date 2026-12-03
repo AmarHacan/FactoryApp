@@ -7,6 +7,22 @@ export type OpeningSummary = Partial<Record<StageId, { count: number; kg: number
 /** What has been entered, and the last applied database part (PROP-016). */
 export interface OpeningState { items: OpeningSummary; part: number }
 
+/** An entered item, as See lists it (FR-OPN-009). */
+export interface OpeningItem {
+  id: string;
+  code: string;
+  thicknessMm: string;
+  widthMm: string;
+  weightKg: string;
+  machineId: string | null;
+  machineName: string | null;
+  createdAt: string;
+  /** Normal work has used it: it can't be changed or deleted here. */
+  inUse: boolean;
+}
+
+export type UpdateResult = { ok: true } | { ok: false; errors: { line: number; field: LineField; message: string }[] };
+
 export type SaveResult = { ok: true; count: number } | { ok: false; errors: { line: number; field: LineField; message: string }[] };
 
 /** PostgREST and Postgres codes for a table, column or function that isn't there yet (migration not applied). */
@@ -76,6 +92,35 @@ export class OpeningRepository {
       return [{ id: String(row.id), name: String(row.name), moldCode: String(mold.code), stripWidthMm: String(mold.strip_width_mm),
         fromMm: String(gauge.thickness_from_mm), toMm: String(gauge.thickness_to_mm) }];
     }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }
+
+  /** FR-OPN-009: the stage's items, newest first; null while PROP-016 part 5 isn't applied (See is then hidden). */
+  async items(stage: StageId): Promise<OpeningItem[] | null> {
+    const { data, error } = await supabase.rpc('open_stock_items', { p_stage: stage });
+    if (isNotApplied(error)) return null;
+    if (error) throw error;
+    const text = (value: unknown) => (value === null || value === undefined ? '' : String(value));
+    return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+      id: String(row.id), code: String(row.code), thicknessMm: text(row.thickness_mm), widthMm: text(row.width_mm),
+      weightKg: text(row.weight_kg), machineId: row.machine_id ? String(row.machine_id) : null,
+      machineName: row.machine_name ? String(row.machine_name) : null, createdAt: String(row.created_at), inUse: row.in_use === true,
+    }));
+  }
+
+  /** FR-OPN-009: change one item; problems come back for its fields and nothing changes. */
+  async update(id: string, line: Pick<Line, 'code' | 'thicknessMm' | 'widthMm' | 'weightKg'>): Promise<UpdateResult> {
+    const { data, error } = await supabase.rpc('open_stock_update', {
+      p_item_id: id,
+      p_line: { code: line.code.trim(), thickness_mm: line.thicknessMm.trim(), width_mm: line.widthMm.trim(), weight_kg: line.weightKg.trim() },
+    });
+    if (error) throw error;
+    const result = data as { errors?: { line: number; field: LineField; message: string }[] };
+    return result.errors ? { ok: false, errors: result.errors } : { ok: true };
+  }
+
+  async remove(id: string): Promise<void> {
+    const { error } = await supabase.rpc('open_stock_delete', { p_item_id: id });
+    if (error) throw error;
   }
 
   async save(stage: StageId, lines: readonly Line[], idempotencyKey: string): Promise<SaveResult> {

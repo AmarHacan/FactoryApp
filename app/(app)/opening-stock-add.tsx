@@ -5,7 +5,7 @@ import { Appbar, Button, HelperText, IconButton, Menu, Portal, Snackbar, Text, T
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAdmin } from '@/src/features/access/guards';
 import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
-import { useOpeningMachines, useOpeningSave, useOpeningSummary } from '@/src/features/opening/hooks';
+import { useOpeningItems, useOpeningMachines, useOpeningSave, useOpeningSummary } from '@/src/features/opening/hooks';
 import {
   isTyped, lineAfter, lineProblems, machineText, MAX_LINES, saveLabel, savedNotice, shippedStages, stageById, totalLine,
   type Line, type LineField, type LineProblem, type OpeningMachine,
@@ -17,7 +17,7 @@ import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 /**
  * Opening stock → a stage → Add (docs/39 FR-OPN-004, 008, 010, 012; OS-…-FIRST, LINES, SAVED, ERRORS): lines of ID,
  * thickness, width and the stage's weight, saved together in one transaction. A strip on a machine also names its
- * machine (FR-OPN-006; OS-PIP-MACHINE-…). Admin only.
+ * machine (FR-OPN-006; OS-PIP-MACHINE-…). See {n} lists what is saved, to fix or delete (FR-OPN-009). Admin only.
  */
 export default function OpeningStockAddRoute() {
   // A fresh form each time the screen opens (it stays mounted between visits).
@@ -40,19 +40,24 @@ function OpeningStockAddScreen() {
   const onMachine = stage?.id === 'on_machine';
   const machines = useOpeningMachines(onMachine);
   const save = useOpeningSave();
+  // null while the database part for See isn't applied: the link is hidden then.
+  const seen = useOpeningItems(stage?.id);
   const [lines, setLines] = useState<Line[]>(() => [lineAfter(undefined, uuid())]);
   const [tried, setTried] = useState(false);
   const [serverErrors, setServerErrors] = useState<LineProblem[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [discardOpen, setDiscardOpen] = useState(false);
+  // Where to go once the typed lines are discarded: back to the stages, or to See.
+  const [discardTo, setDiscardTo] = useState<'back' | 'see' | null>(null);
   // FR-OPN-012: one key per attempt; it changes only after a save went through.
   const attemptKey = useRef(uuid());
 
   const typed = lines.filter(isTyped).length;
   const back = useCallback(() => router.navigate('/opening-stock'), [router]);
   const busy = save.isPending;
-  const close = useCallback(() => { if (typed > 0 && !busy) setDiscardOpen(true); else back(); }, [typed, busy, back]);
+  const see = useCallback(() => router.push({ pathname: '/opening-stock-items', params: { stage: stageId ?? '' } }), [router, stageId]);
+  const close = useCallback(() => { if (typed > 0 && !busy) setDiscardTo('back'); else back(); }, [typed, busy, back]);
+  const openSee = () => { if (typed > 0 && !busy) setDiscardTo('see'); else see(); };
 
   // Android back asks too ("Discard {n} lines?"), only while this screen is shown (tab screens stay mounted).
   useBackTo(close);
@@ -117,7 +122,15 @@ function OpeningStockAddScreen() {
       </Appbar.Header>
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-          <Text style={s.info}>Joins {stage.joins} · {entered} entered here</Text>
+          <Text style={s.info}>
+            Joins {stage.joins} · {entered} entered here
+            {seen.data && entered > 0 ? (
+              <>
+                {' · '}
+                <Text style={s.link} onPress={openSee} accessibilityRole="link">See {entered}</Text>
+              </>
+            ) : null}
+          </Text>
           {lines.map((line, index) => {
             const n = index + 1;
             return (
@@ -155,9 +168,9 @@ function OpeningStockAddScreen() {
         </ScrollView>
         <SaveFooter label={label} busy={save.isPending} onPress={onSave} error={formError} />
       </KeyboardAvoidingView>
-      <ConfirmDialog visible={discardOpen} title={`Discard ${typed} line${typed === 1 ? '' : 's'}?`}
-        body="They aren't saved yet." action="Discard" onCancel={() => setDiscardOpen(false)}
-        onConfirm={() => { setDiscardOpen(false); back(); }} />
+      <ConfirmDialog visible={discardTo !== null} title={`Discard ${typed} line${typed === 1 ? '' : 's'}?`}
+        body="They aren't saved yet." action="Discard" onCancel={() => setDiscardTo(null)}
+        onConfirm={() => { const to = discardTo; setDiscardTo(null); if (to === 'see') see(); else back(); }} />
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000} style={f.toastOk}>{toast ?? ''}</Snackbar>
       </Portal>
@@ -190,6 +203,7 @@ function MachinePicker({ machines, loading, failed, value, error, onPick }: {
 const s = StyleSheet.create({
   content: { gap: 12, padding: 14, paddingBottom: 32 },
   info: { color: c.muted, fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
+  link: { color: c.primary, fontWeight: '700' },
   line: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, gap: 8, padding: 10 },
   lineTop: { alignItems: 'center', flexDirection: 'row', gap: 8 },
   lineNo: { color: c.muted, fontSize: 14, fontWeight: '700', minWidth: 18, textAlign: 'center' },

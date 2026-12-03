@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  coilFrom, formatKg, fromParent, isTyped, lineAfter, lineProblems, machineText, nextId, saveLabel, savedNotice, shippedStages, stageById, STAGES, totalLine,
+  coilFrom, deleteBody, deleteTitle, formatKg, itemLine, lineChanged, lineFromItem, fromParent, isTyped, lineAfter, lineProblems, machineText, nextId, saveLabel, savedNotice, shippedStages, stageById, STAGES, totalLine,
 } from './opening-logic.ts';
 
 const line = (over = {}) => ({ key: 'k', code: 'KKK', thicknessMm: '2.00', widthMm: '1250', weightKg: '18400', ...over });
@@ -70,6 +70,36 @@ describe('Save (FR-OPN-008)', () => {
     assert.equal(savedNotice(3, stageById('coils')), '3 items saved in Coils not slit yet. They are live now.');
     assert.ok(isTyped(line()));
     assert.ok(!isTyped(line({ code: '', weightKg: '' })));
+  });
+});
+
+describe('See, edit and delete (FR-OPN-009)', () => {
+  const coils = stageById('coils');
+  const onMachine = stageById('on_machine');
+  const saved = { code: 'KKK', thicknessMm: '2.000', widthMm: '1250.000', weightKg: '18400.000', machineId: null, machineName: null };
+
+  it('lists an item with its size and kg', () => {
+    assert.equal(itemLine(saved, coils), '2.00 × 1,250 mm · 18,400 kg');
+    assert.equal(itemLine({ ...saved, thicknessMm: '1.5', widthMm: '200', weightKg: '420', machineName: 'Machine 3' }, onMachine),
+      'Machine 3 · 1.50 × 200 mm · 420 kg left');
+  });
+
+  it('fills the form from the saved item, without trailing zeros', () => {
+    assert.deepEqual(lineFromItem(saved), { key: 'edit', code: 'KKK', thicknessMm: '2', widthMm: '1250', weightKg: '18400', machineId: '' });
+  });
+
+  it('offers Save only when something changed', () => {
+    const form = lineFromItem(saved);
+    assert.equal(lineChanged(form, form), false);
+    assert.equal(lineChanged({ ...form, weightKg: '18400.0' }, form), false);
+    assert.equal(lineChanged({ ...form, weightKg: '18500' }, form), true);
+    assert.equal(lineChanged({ ...form, code: 'KKK-1' }, form), true);
+    assert.equal(lineChanged({ ...form, widthMm: '' }, form), true);
+  });
+
+  it('asks before deleting', () => {
+    assert.equal(deleteTitle('KKK'), 'Delete KKK?');
+    assert.equal(deleteBody(coils), 'It is removed from Coils not slit yet. This can’t be undone.');
   });
 });
 

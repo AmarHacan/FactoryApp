@@ -23,6 +23,7 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'user-edit': { kind: 'admin' },
   'opening-stock': { kind: 'admin' },
   'opening-stock-add': { kind: 'admin' },
+  'opening-stock-items': { kind: 'admin' },
   'slitting-planner': { kind: 'admin' },
   molds: { kind: 'process', process: 'molds' },
   'mold-edit': { kind: 'process', process: 'molds' },
