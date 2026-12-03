@@ -395,6 +395,8 @@ export const completedNotice = (machine: string, bundles: number, pipes: number)
 
 /** Cancel process (FR-PIP-008): only with no bundle; strips loaded in it go back, a leftover stays on the machine. */
 export const cancelTitle = (machine: string) => `Cancel the process on ${machine}?`;
+/** The dialog's buttons (PM, 3 Dec): keep it, or cancel it. */
+export const CANCEL_ACTIONS = { keep: 'Keep process', cancel: 'Cancel process' } as const;
 export function cancelBody(machine: string, strips: readonly RunStrip[]): string {
   const back = strips.filter((strip) => !strip.leftoverSince).map((strip) => strip.code);
   const stay = strips.filter((strip) => strip.leftoverSince).map((strip) => strip.code);

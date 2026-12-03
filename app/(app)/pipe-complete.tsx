@@ -8,7 +8,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { ConfirmDialog } from '@/src/features/access/ui';
 import { useCancelRun, useFinishRun, useMyMachines } from '@/src/features/pipe-making/hooks';
 import {
-  cancelBody, cancelledNotice, cancelTitle, COMPLETE_WARNING, completedNotice, completeProblem, completeSummary, emptyCompleteForm,
+  CANCEL_ACTIONS, cancelBody, cancelledNotice, cancelTitle, COMPLETE_WARNING, completedNotice, completeProblem, completeSummary, emptyCompleteForm,
   formTouched, NOTE_MAX, REJECT_REASONS, rejectedLine, staysLoaded, typedKg, type CompleteForm,
 } from '@/src/features/pipe-making/pipe-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -192,7 +192,7 @@ function PipeCompleteScreen() {
         <View style={[f.foot, { paddingBottom: 14 + insets.bottom }]}>
           {summary.bundleCount === 0 ? (
             <Button mode="outlined" textColor={c.err} onPress={() => { setError(null); setConfirmCancel(true); }}
-              contentStyle={f.btn} style={f.btnShape}>Cancel process</Button>
+              contentStyle={f.btn} style={f.btnShape}>{CANCEL_ACTIONS.cancel}</Button>
           ) : step === 'form' ? (
             <Button mode="contained" disabled={problem !== null} onPress={() => { setError(null); setStep('check'); }}
               contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>{problem ?? 'Review and complete'}</Button>
@@ -206,7 +206,7 @@ function PipeCompleteScreen() {
       </KeyboardAvoidingView>
 
       <ConfirmDialog visible={confirmCancel} title={cancelTitle(day.machine.name)} body={cancelBody(day.machine.name, run.strips)}
-        action="Cancel process" cancel="Keep running" busy={cancel.isPending} error={error}
+        action={CANCEL_ACTIONS.cancel} cancel={CANCEL_ACTIONS.keep} busy={cancel.isPending} error={error}
         onCancel={() => setConfirmCancel(false)} onConfirm={() => void cancelRun()} />
       <Portal>
         <Dialog visible={discard} onDismiss={() => setDiscard(false)}>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { toAccess } from '../access/access-logic.ts';
 import {
-  afterBundleLine, bundleSavedNotice, cancelBody, completedNotice, completeProblem, completeSummary, emptyCompleteForm, nextBundleCode,
+  afterBundleLine, bundleSavedNotice, CANCEL_ACTIONS, cancelBody, completedNotice, completeProblem, completeSummary, emptyCompleteForm, nextBundleCode,
   perPipeCheck, pipesError, rejectedLine, staysLoaded, weightError,
   canShowStart, canShowUnload, cardLoadLine, landsOnMyMachines, leftLine, loadedNotice, machineState, matchesStrip, noReadyLine, processBalance,
   readyFor, readyHeader, readyRow, setupLine, startedNotice, statusLabel, stillLoadedLines, stripLine, todayLine, unloadBody, unloadedNotice,
@@ -206,5 +206,9 @@ describe('End & complete (FR-PIP-008, 009, 011–013, 029)', () => {
   it('Cancel process says what goes back and what stays', () => {
     const mixed = [rs('DDD-B1', 1, '73.000', '0.000', { leftoverSince: nov(30, 18, 5) }), rs('EEE-B2', 2, '1210.000')];
     assert.equal(cancelBody('M3', mixed), 'EEE-B2 goes back to Ready strips. DDD-B1 stays loaded on M3. No bundle was saved.');
+    // A sentence with nothing to name is left out (PM, 3 Dec).
+    assert.equal(cancelBody('M3', [rs('EEE-B2', 1, '1210.000')]), 'EEE-B2 goes back to Ready strips. No bundle was saved.');
+    assert.equal(cancelBody('M3', [mixed[0]]), 'DDD-B1 stays loaded on M3. No bundle was saved.');
+    assert.deepEqual(CANCEL_ACTIONS, { keep: 'Keep process', cancel: 'Cancel process' });
   });
 });
