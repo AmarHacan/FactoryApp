@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Menu, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useAccess } from '@/src/features/access/hooks';
@@ -8,6 +9,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { uuid } from '@/src/lib/uuid';
+import { AddBundleDialog } from './bundle-dialog';
 import { useLoadStrip, useMyMachines, useReadyStrips, useRemoveStrip, useStartRun, useUnloadStrip } from './hooks';
 import {
   bundleRow, canShowStart, canShowUnload, cardLoadLine, leftLine, loadedNotice, machineState, matchesStrip, NO_MACHINE_BODY, NO_MACHINE_TITLE,
@@ -54,7 +56,7 @@ export function MyMachines({ landing, onOpen }: { landing: boolean; onOpen: (mac
   if (machines.isError) return <Message body="Couldn't load your machines. Check your connection." onRetry={refetch} />;
   if (!machines.data) return <View style={f.message}><ActivityIndicator color={c.primary} /></View>;
   const only = machines.data.length === 1 ? machines.data[0] : undefined;
-  if (landing && only) return <MachinePanel machineId={only.machine.id} />;
+  if (landing && only) return <MachinePanel machineId={only.machine.id} landing />;
   return (
     <ScrollView style={f.screen} contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
@@ -84,9 +86,13 @@ export function MyMachines({ landing, onOpen }: { landing: boolean; onOpen: (mac
  * gauge, today, loaded strips with Start and Unload strip, or the running strips and Left in process), search, the
  * ready strips with Load (Undo in the toast) and today's bundles.
  */
-export function MachinePanel({ machineId }: { machineId: string }) {
+export function MachinePanel({ machineId, landing = false }: { machineId: string; landing?: boolean }) {
   const { can } = useAccess();
+  const router = useRouter();
+  // End & complete and Cancel process come back here with their toast (as Manage machines does).
+  const { notice } = useLocalSearchParams<{ notice?: string }>();
   const { machines, ready, refetch } = useMachineData();
+  const [adding, setAdding] = useState(false);
   const load = useLoadStrip();
   const start = useStartRun();
   const unload = useUnloadStrip();
@@ -100,6 +106,11 @@ export function MachinePanel({ machineId }: { machineId: string }) {
   const [refreshing, setRefreshing] = useState(false);
   // One key per Start attempt: a retry after a lost answer can't start twice.
   const startKey = useRef(uuid());
+  useEffect(() => {
+    if (!notice) return;
+    setToast({ text: notice });
+    router.setParams({ notice: undefined });
+  }, [notice, router]);
 
   const day = machines.data?.find((item) => item.machine.id === machineId);
   if (machines.isError) return <Message body="Couldn't load the machine. Check your connection." onRetry={refetch} />;
@@ -175,6 +186,15 @@ export function MachinePanel({ machineId }: { machineId: string }) {
             return <KgLine key={strip.id} text={line.text} kg={line.usedUp ? `used up · ${line.left}` : line.left} />;
           })}
           {running.length > 0 ? <KgLine text={leftLine(running).text} kg={leftLine(running).left} bold /> : null}
+          {state === 'running' && can('pipe_making.add_bundle') ? (
+            <Button mode="contained" icon="plus" onPress={() => setAdding(true)} style={f.btnShape} contentStyle={f.btn} labelStyle={f.btnLabel}>
+              Add bundle
+            </Button>
+          ) : null}
+          {state === 'running' && can('pipe_making.end_complete') ? (
+            <Button mode="outlined" onPress={() => router.push({ pathname: '/pipe-complete', params: { id: machine.id, from: landing ? 'home' : 'machine' } })}
+              style={f.btnShape} contentStyle={f.btnSecondary}>End &amp; complete</Button>
+          ) : null}
           {canShowStart(state, can('pipe_making.start_process')) && machine.isActive ? (
             <Button mode="contained" onPress={() => void onStart()} loading={start.isPending} disabled={start.isPending}
               style={f.btnShape} contentStyle={f.btn} labelStyle={f.btnLabel}>Start</Button>
@@ -245,6 +265,10 @@ export function MachinePanel({ machineId }: { machineId: string }) {
         ) : null}
       </ScrollView>
 
+      {day.run && state === 'running' ? (
+        <AddBundleDialog machine={machine} run={day.run} visible={adding} onClose={() => setAdding(false)}
+          onSaved={(notice) => { setAdding(false); setToast({ text: notice }); }} />
+      ) : null}
       <ConfirmDialog visible={confirm !== null} title={confirm ? unloadTitle(confirm.code) : ''} action="Unload"
         body={confirm ? unloadBody(machine.name, confirm, waiting.length === 1) : ''} busy={unload.isPending} error={unloadError}
         onCancel={() => setConfirm(null)} onConfirm={() => void onUnload()} />
