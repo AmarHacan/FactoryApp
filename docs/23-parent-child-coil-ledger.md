@@ -119,3 +119,10 @@ Integrity: every write is a `security definer` function with `search_path=''`, r
 - `parent_coils.is_opening`: a coil entered through Opening stock ([docs/39](39-opening-stock.md)) has no receiving entry (`source_receiving_draft_id` null, checked) and is otherwise a normal available parent coil; Big Slitting uses it with the normal rules.
 - `coil_movements` accepts `movement_type = 'opening'` (one row per opening coil, parent or slit coil) and `'opening_reversal'` (for deleting one; used from part 4).
 - `opening_stock_items` records each entered item (stage, entered values, link) and `opening_stock_saves` the idempotency key of each Save; both are written only by `open_stock_save` (Admin only). Part 1 ships the stage "Coils not slit"; parts 2–4 add the other stages and edit / delete.
+
+### Part 2: slit coils (2026-12-01, PROP-016 part 2)
+
+- `big_slitting_children.is_opening` and `thickness_mm`; `operation_id` is nullable, checked as `is_opening = (operation_id is null)`, and an opening row is a coil with its own thickness. It has no parent coil, so nothing before it counts in loss or yield.
+- `washing_runs.is_opening` and `rolling_runs.is_opening`: the run rows written for the stages In the tank, Washed, On the mill and Rolled (reference "Opening", started and finished by the admin at the save time). `rolling_runs_thinner` allows actual thickness = thickness in for an opening rolling.
+- `opening_stock_items.child_id` links the slit-coil stages; `private.opening_stage_shipped` lists the stages `open_stock_save` takes.
+- `start_rolling` takes the coil's own `thickness_mm` when it has no parent coil.

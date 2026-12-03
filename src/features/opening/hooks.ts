@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { receivingQueryKeys } from '@/src/features/receiving/hooks/use-receiving-drafts';
+import { rollingQueryKeys } from '@/src/features/rolling/hooks';
 import { slittingQueryKeys } from '@/src/features/slitting/hooks';
+import { smallSlittingQueryKeys } from '@/src/features/small-slitting/hooks';
+import { washingQueryKeys } from '@/src/features/washing/hooks';
 import type { Line, StageId } from './opening-logic';
 import { OpeningRepository } from './repository';
 
@@ -8,7 +11,7 @@ export const openingQueryKeys = { all: ['opening'] as const, summary: () => ['op
 
 const repository = new OpeningRepository();
 
-/** Admin only; null while the database part isn't applied. */
+/** Admin only; null while database part 1 isn't applied; `part` is the last applied part. */
 export function useOpeningSummary(enabled: boolean) {
   return useQuery({ queryKey: openingQueryKeys.summary(), queryFn: () => repository.summary(), enabled });
 }
@@ -24,6 +27,9 @@ export function useOpeningSave() {
         client.invalidateQueries({ queryKey: openingQueryKeys.all }),
         client.invalidateQueries({ queryKey: receivingQueryKeys.all }),
         client.invalidateQueries({ queryKey: slittingQueryKeys.all }),
+        client.invalidateQueries({ queryKey: washingQueryKeys.all }),
+        client.invalidateQueries({ queryKey: rollingQueryKeys.all }),
+        client.invalidateQueries({ queryKey: smallSlittingQueryKeys.all }),
       ]);
     },
   });

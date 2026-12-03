@@ -3,6 +3,8 @@ export interface RollCandidate {
   childId: string;
   childCode: string;
   parentCode: string;
+  /** Opening stock (docs/39 FR-OPN-011): no parent; shows the Opening tag in its place. */
+  isOpening: boolean;
   /** From the parent coil. */
   thicknessMm: string;
   /** The slitting width. */
@@ -18,6 +20,8 @@ export interface RollingRun {
   childId: string;
   childCode: string;
   parentCode: string;
+  /** Opening stock (docs/39 FR-OPN-011): no parent; shows the Opening tag in its place. */
+  isOpening: boolean;
   /** Child coil status: `available` until Small slitting consumes it. */
   childStatus: string;
   thicknessInMm: string;

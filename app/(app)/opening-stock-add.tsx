@@ -7,7 +7,7 @@ import { RequireAdmin } from '@/src/features/access/guards';
 import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { useOpeningSave, useOpeningSummary } from '@/src/features/opening/hooks';
 import {
-  isTyped, lineAfter, lineProblems, MAX_LINES, saveLabel, savedNotice, SHIPPED_STAGES, stageById, totalLine,
+  isTyped, lineAfter, lineProblems, MAX_LINES, saveLabel, savedNotice, shippedStages, stageById, totalLine,
   type Line, type LineField, type LineProblem,
 } from '@/src/features/opening/opening-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
@@ -53,7 +53,8 @@ function OpeningStockAddScreen() {
     return () => sub.remove();
   }, [close]));
 
-  if (!stage || !SHIPPED_STAGES.includes(stage.id)) {
+  // A stage whose database part isn't applied yet (open_stock_save refuses it too).
+  if (!stage || (summary.isSuccess && !shippedStages(summary.data?.part ?? 0).includes(stage.id))) {
     return (
       <View style={f.screen}>
         <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
@@ -69,7 +70,7 @@ function OpeningStockAddScreen() {
   const shown = [...(tried ? problems : []), ...serverErrors];
   const errorsFor = (n: number) => shown.filter((problem) => problem.line === n);
   const hasError = (n: number, field: LineField) => shown.some((problem) => problem.line === n && problem.field === field);
-  const entered = summary.data?.[stage.id]?.count ?? 0;
+  const entered = summary.data?.items[stage.id]?.count ?? 0;
 
   const update = (index: number, change: Partial<Line>) => {
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...change } : line)));
