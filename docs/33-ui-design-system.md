@@ -37,7 +37,7 @@ Use React Native Paper components for common controls, including Text, TextInput
 
 Use shared theme tokens rather than introducing screen-specific colors and spacing values without a reason. Avoid mixing in web-only Material UI packages such as @mui/material.
 
-Form screens open empty (or with the saved values when editing) every time. Screens under `app/(app)/` stay mounted after you leave them, so a form route passes `useFreshFormKey()` (`src/lib/use-fresh-form.ts`) as its form's `key`: leaving the screen gives the next opening a fresh form. Used by the mold, gauge, user, role and opening stock forms (owner 30 Nov: "new mold shows previous entery values on new mold add").
+Form screens open empty (or with the saved values when editing) every time. Screens under `app/(app)/` stay mounted after you leave them, so a form route passes `useFreshFormKey()` (`src/lib/use-fresh-form.ts`) as its form's `key`: leaving the screen gives the next opening a fresh form. Used by the mold, gauge, user, role, opening stock, machine and machine setup forms (owner 30 Nov: "new mold shows previous entery values on new mold add").
 
 ## Scope and boundaries
 
