@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { toAccess } from '../access/access-logic.ts';
 import {
+  bundleHistory, bundleHeadLine, bundleSetup, bundleWeightLine, bundleWhen, correctedNotice, correctionEffect, correctionProblem,
+  inventoryFooter, inventoryRow, matchesBundle, onMachineRow, runningDays, runTotalsLine, supervisionReady, whoName,
   afterBundleLine, bundleSavedNotice, CANCEL_ACTIONS, cancelBody, completedNotice, completeProblem, completeSummary, emptyCompleteForm, nextBundleCode,
   perPipeCheck, pipesError, rejectedLine, staysLoaded, weightError,
   canShowStart, canShowUnload, cardLoadLine, landsOnMyMachines, leftLine, loadedNotice, machineState, matchesStrip, noReadyLine, processBalance,
@@ -210,5 +212,73 @@ describe('End & complete (FR-PIP-008, 009, 011–013, 029)', () => {
     assert.equal(cancelBody('M3', [rs('EEE-B2', 1, '1210.000')]), 'EEE-B2 goes back to Ready strips. No bundle was saved.');
     assert.equal(cancelBody('M3', [mixed[0]]), 'DDD-B1 stays loaded on M3. No bundle was saved.');
     assert.deepEqual(CANCEL_ACTIONS, { keep: 'Keep process', cancel: 'Cancel process' });
+  });
+});
+
+describe('supervision (FR-PIP-001, 002, 006, 016, 016a, 016b, 042)', () => {
+  const people = new Map([['u-c', { userId: 'u-c', firstName: 'Worker', lastName: 'C' }], ['u-k', { userId: 'u-k', firstName: 'Kashif', lastName: null }],
+    ['u-s', { userId: 'u-s', firstName: 'Sana', lastName: 'Khan' }]]);
+  it('names: first name, else last name, else a dash', () => {
+    assert.equal(whoName(people, 'u-k'), 'Kashif');
+    assert.equal(whoName(new Map([['x', { userId: 'x', firstName: null, lastName: 'Ali' }]]), 'x'), 'Ali');
+    assert.equal(whoName(people, 'nobody'), '—');
+    assert.equal(whoName(people, null), '—');
+  });
+  it('ready strips: newest first; a width no active machine takes is marked', () => {
+    const strips = [strip('CCC-A1', '1.520', '200.000', '1268.000', '2026-11-21'), strip('CCC-A2', '1.520', '250.000', '1382.000', '2026-11-22')];
+    const rows = supervisionReady(strips, [m3, { ...m3, isActive: false, mold: { ...sq50, stripWidthMm: '250.00' } }]);
+    assert.deepEqual(rows.map((row) => [row.strip.code, row.noMachine]), [['CCC-A2', 'No machine for 250 mm'], ['CCC-A1', null]]);
+  });
+  it('On machine row and the running card line (step 12a)', () => {
+    const run = { id: 'r', status: 'in_process', startedAt: at(1, 9, 12), startedBy: 'u-c', stdKg: null, minKg: null, maxKg: null,
+      strips: [rs('CCC-A1', 1, '1268.000', '1268.000'), rs('DDD-B1', 2, '1326.000', '493.000')],
+      bundles: [{ id: 'b1', code: '301126-1', createdAt: at(1, 9, 55), createdBy: 'u-c', pipes: 48, weightKg: '660.000' },
+        { id: 'b2', code: '301126-2', createdAt: at(1, 10, 5), createdBy: 'u-c', pipes: 40, weightKg: '551.000' },
+        { id: 'b3', code: '301126-3', createdAt: at(1, 10, 40), createdBy: 'u-k', pipes: 40, weightKg: '550.000' }] };
+    const d = day({ run });
+    assert.deepEqual(onMachineRow(d, people, new Date(2026, 11, 1, 10, 22)),
+      { title: 'M3 · 2 strips', sub: 'Worker · SQ-50 · since 09:12', running: '1 h 10 min', kg: '2,594' });
+    assert.equal(runTotalsLine(run, people), '3 bundles · 128 pipes · 1,761 kg · started by Worker');
+    assert.equal(bundleWhen(run.bundles[2], people), '10:40 · Kashif');
+    assert.deepEqual(runningDays([day(), d]).map((x) => x.machine.id), ['m3']);
+  });
+  const bundle = (over = {}) => ({
+    id: 'b5', code: '281126-5', createdAt: at(1, 18, 10), createdBy: 'u-c', pipes: 30, weightKg: '438.000', perPipeKg: '14.600',
+    tolerance: 'above', corrected: false, runId: 'r1', runStatus: 'in_process', machine: 'M1', moldCode: 'RT-4060', gaugeName: '16 G',
+    standard: { stdKg: '14.100', minKg: '13.700', maxKg: '14.500' }, corrections: [], leftMilli: 612000, wasteMilli: null, ...over,
+  });
+  it('Inventory rows, search and the footer (step 13)', () => {
+    assert.deepEqual(inventoryRow(bundle()), { tag: 'Above', corrected: false, sub: 'M1 · RT-4060 · 18:10 · 14.6 kg/pipe', pipes: '30', kg: '438' });
+    assert.equal(inventoryRow(bundle({ tolerance: 'within' })).sub, 'M1 · RT-4060 · 18:10');
+    assert.equal(inventoryRow(bundle({ machine: null, moldCode: null })).sub, 'Opening · 18:10 · 14.6 kg/pipe');
+    assert.ok(matchesBundle(bundle(), 'm1'));
+    assert.ok(matchesBundle(bundle(), '281126-5'));
+    assert.ok(!matchesBundle(bundle(), 'm3'));
+    assert.equal(inventoryFooter([bundle(), bundle({ id: 'b6', tolerance: 'below', pipes: 36, weightKg: '356.000' })], new Date(2026, 11, 1, 18, 30)),
+      'Today: 2 bundles · 66 pipes · 794 kg. 1 below tolerance (yellow), 1 above (red).');
+    assert.equal(bundleWeightLine(bundle({ perPipeKg: '14.130', weightKg: '438.000', tolerance: 'within' })), '438 kg · 14.13 kg/pipe ✓');
+    assert.equal(bundleSetup(bundle()), 'M1 · RT-4060 · 16 G');
+  });
+  it('Correct bundle: problems and the effect while running and after completion (step 14)', () => {
+    assert.equal(correctionProblem(bundle(), '30', '438', 'x'), 'Change the pipes or the weight');
+    assert.equal(correctionProblem(bundle(), '31', '438', ''), 'Give a reason');
+    assert.equal(correctionProblem(bundle(), '31', '438', 'Pipes miscounted'), null);
+    assert.deepEqual(correctionEffect(bundle(), 438000),
+      { label: 'Left in process on M1', text: 'Weight unchanged, so no change', value: '612 kg', refused: null });
+    assert.equal(correctionEffect(bundle(), 458000).text, '612 − 20');
+    assert.equal(correctionProblem(bundle(), '30', '1100', 'r'), 'Only 612 kg left in the process');
+    const done = bundle({ runStatus: 'finished', leftMilli: null, wasteMilli: 20000 });
+    assert.deepEqual(correctionEffect(done, 418000), { label: 'Waste on this process', text: '20 + 20', value: '40 kg', refused: null });
+    assert.equal(correctionProblem(done, '30', '480', 'r'), 'Waste would go below 0: only 20 kg waste on this process');
+    assert.equal(correctedNotice('281126-5', 31, 438000), '281126-5 corrected: 31 pipes · 438 kg.');
+  });
+  it('history, newest first, then the original save (step 15)', () => {
+    const b = bundle({ pipes: 31, corrected: true, corrections: [
+      { at: at(1, 18, 22), by: 'u-s', oldPipes: 30, newPipes: 31, oldKg: '438.000', newKg: '438.000', reason: 'Pipes miscounted: 31 in the bundle' }] });
+    assert.deepEqual(bundleHistory(b, people), [
+      { title: 'Corrected pipes 30 → 31', sub: '1 Dec 18:22 · Sana · “Pipes miscounted: 31 in the bundle”' },
+      { title: 'Saved 30 pipes · 438 kg', sub: '1 Dec 18:10 · Worker' },
+    ]);
+    assert.equal(bundleHeadLine(b, people), 'M1 · RT-4060 · 16 G · saved 18:10 by Worker · process running');
   });
 });

@@ -14,7 +14,8 @@ import { useLoadStrip, useMyMachines, useReadyStrips, useRemoveStrip, useStartRu
 import {
   bundleRow, canShowStart, canShowUnload, cardLoadLine, leftLine, loadedNotice, machineState, matchesStrip, NO_MACHINE_BODY, NO_MACHINE_TITLE,
   noMoldLine, noReadyLine, readyFor, readyHeader, readyRow, setupLine, startedNotice, statusLabel, stillLoadedLines, stripLine, todayLine,
-  unloadBody, unloadedNotice, unloadTitle, waitingStrips, type MachineDay, type ReadyStrip, type WaitingStrip,
+  unloadBody, unloadedNotice, unloadTitle, waitingStrips, bundleWhen, type Bundle, type MachineDay, type People, type ReadyStrip,
+  type RunStrip, type WaitingStrip,
 } from './pipe-logic';
 
 type Toast = { text: string; error?: boolean; undo?: () => void };
@@ -38,7 +39,8 @@ function useMachineData() {
   return { machines, ready, refetch };
 }
 
-function StatusTag({ day }: { day: MachineDay }) {
+/** Free (tonal), Loaded waiting / Running (blue), Since yesterday (amber). */
+export function StatusTag({ day }: { day: MachineDay }) {
   const status = statusLabel(day);
   const state = machineState(day);
   return <Text style={[s.tag, status.amber ? s.tagAmber : state === 'free' ? s.tagFree : s.tagBusy]}>{status.text}</Text>;
@@ -181,11 +183,7 @@ export function MachinePanel({ machineId, landing = false }: { machineId: string
           {!machine.mold ? <Text style={s.warn}>{noMoldLine(machine.name)}</Text> : null}
           {stillLoadedLines(day).map((line) => <KgLine key={line.text} text={line.text} kg={line.kg} />)}
           {waiting.map((strip) => <KgLine key={strip.stripId} text={strip.text} kg={strip.kg} />)}
-          {running.map((strip) => {
-            const line = stripLine(strip);
-            return <KgLine key={strip.id} text={line.text} kg={line.usedUp ? `used up · ${line.left}` : line.left} />;
-          })}
-          {running.length > 0 ? <KgLine text={leftLine(running).text} kg={leftLine(running).left} bold /> : null}
+          <RunLines strips={running} />
           {state === 'running' && can('pipe_making.add_bundle') ? (
             <Button mode="contained" icon="plus" onPress={() => setAdding(true)} style={f.btnShape} contentStyle={f.btn} labelStyle={f.btnLabel}>
               Add bundle
@@ -243,26 +241,7 @@ export function MachinePanel({ machineId, landing = false }: { machineId: string
           </>
         ) : null}
 
-        {day.bundlesToday.length > 0 ? (
-          <>
-            <Text style={s.listHead}>Bundles today · {day.bundlesToday.length}</Text>
-            <View style={f.card}>
-              {day.bundlesToday.map((bundle, index) => {
-                const row = bundleRow(bundle);
-                return (
-                  <View key={bundle.id} style={[s.stripRow, index < day.bundlesToday.length - 1 ? s.line : null]}>
-                    <View style={f.colMain}>
-                      <Text style={f.id}>{row.code}</Text>
-                      <Text style={s.muted}>{row.time}</Text>
-                    </View>
-                    <Text style={f.nv}>{row.pipes}</Text>
-                    <Text style={[f.nv, s.kgCol]}>{row.kg}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          </>
-        ) : null}
+        <BundleList title={`Bundles today · ${day.bundlesToday.length}`} bundles={day.bundlesToday} />
       </ScrollView>
 
       {day.run && state === 'running' ? (
@@ -278,6 +257,46 @@ export function MachinePanel({ machineId, landing = false }: { machineId: string
           action={toast?.undo ? { label: 'Undo', onPress: toast.undo } : undefined}>{toast?.text ?? ''}</Snackbar>
       </Portal>
     </View>
+  );
+}
+
+/** A running process's strips, one line each, and Left in process (FR-PIP-027). */
+export function RunLines({ strips }: { strips: readonly RunStrip[] }) {
+  if (strips.length === 0) return null;
+  const left = leftLine(strips);
+  return (
+    <>
+      {strips.map((strip) => {
+        const line = stripLine(strip);
+        return <KgLine key={strip.id} text={line.text} kg={line.usedUp ? `used up · ${line.left}` : line.left} />;
+      })}
+      <KgLine text={left.text} kg={left.left} bold />
+    </>
+  );
+}
+
+/** Bundles, newest first: ID, time (with who added it when `people` is given, step 12a), pipes, kg. */
+export function BundleList({ title, bundles, people }: { title: string; bundles: readonly Bundle[]; people?: People }) {
+  if (bundles.length === 0) return null;
+  return (
+    <>
+      <Text style={s.listHead}>{title}</Text>
+      <View style={f.card}>
+        {bundles.map((bundle, index) => {
+          const row = bundleRow(bundle);
+          return (
+            <View key={bundle.id} style={[s.stripRow, index < bundles.length - 1 ? s.line : null]}>
+              <View style={f.colMain}>
+                <Text style={f.id}>{row.code}</Text>
+                <Text style={s.muted}>{people ? bundleWhen(bundle, people) : row.time}</Text>
+              </View>
+              <Text style={f.nv}>{row.pipes}</Text>
+              <Text style={[f.nv, s.kgCol]}>{row.kg}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </>
   );
 }
 
@@ -311,3 +330,6 @@ const s = StyleSheet.create({
   kgCol: { minWidth: 56, textAlign: 'right' },
   messageTitle: { color: c.fg, fontSize: 16, fontWeight: '700' },
 });
+
+/** The card, title and text styles of the machine card, shared by the On machine detail. */
+export const pipeStyles = s;

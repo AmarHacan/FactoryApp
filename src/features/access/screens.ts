@@ -47,6 +47,10 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'my-machines': { kind: 'op', op: 'pipe_making.my_machines' },
   'pipe-machine': { kind: 'op', op: 'pipe_making.my_machines' },
   'pipe-complete': { kind: 'op', op: 'pipe_making.end_complete' },
+  'pipe-making': { kind: 'process', process: 'pipe_making' },
+  'pipe-run': { kind: 'op', op: 'pipe_making.on_machine' },
+  'pipe-bundle': { kind: 'op', op: 'pipe_making.inventory' },
+  'pipe-correct': { kind: 'op', op: 'pipe_making.correct_bundle' },
 };
 
 /** The guard JSX a screen file must contain for its entry (checked as text by the test). */

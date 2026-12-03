@@ -74,6 +74,10 @@ export default function AppLayout() {
       <Tabs.Screen name="my-machines" options={{ href: null, title: 'My machines', headerShown: false }} />
       <Tabs.Screen name="pipe-machine" options={{ href: null, title: 'Pipe making', headerShown: false }} />
       <Tabs.Screen name="pipe-complete" options={{ href: null, title: 'End & complete', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="pipe-making" options={{ href: null, title: 'Pipe making', headerShown: false }} />
+      <Tabs.Screen name="pipe-run" options={{ href: null, title: 'Pipe making', headerShown: false }} />
+      <Tabs.Screen name="pipe-bundle" options={{ href: null, title: 'Bundle', headerShown: false }} />
+      <Tabs.Screen name="pipe-correct" options={{ href: null, title: 'Correct bundle', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{

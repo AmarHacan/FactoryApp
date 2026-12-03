@@ -2,11 +2,12 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Appbar, Button, Chip, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Appbar, Button, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { ConfirmDialog } from '@/src/features/access/ui';
-import { useCancelRun, useFinishRun, useMyMachines } from '@/src/features/pipe-making/hooks';
+import { useCancelRun, useFinishRun, useMachineDays } from '@/src/features/pipe-making/hooks';
+import { DiscardDialog } from '@/src/features/pipe-making/parts';
 import {
   CANCEL_ACTIONS, cancelBody, cancelledNotice, cancelTitle, COMPLETE_WARNING, completedNotice, completeProblem, completeSummary, emptyCompleteForm,
   formTouched, NOTE_MAX, REJECT_REASONS, rejectedLine, staysLoaded, typedKg, type CompleteForm,
@@ -36,7 +37,7 @@ function PipeCompleteScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; from?: string }>();
-  const machines = useMyMachines();
+  const machines = useMachineDays(params.id ? [params.id] : [], Boolean(params.id));
   const finish = useFinishRun();
   const cancel = useCancelRun();
   const [form, setForm] = useState<CompleteForm>(emptyCompleteForm);
@@ -47,12 +48,13 @@ function PipeCompleteScreen() {
   // One key per Complete attempt: a retry after a lost answer can't complete twice.
   const key = useRef(uuid());
 
-  const day = machines.data?.find((item) => item.machine.id === params.id);
+  const day = machines.data?.[0];
   const run = day?.run?.status === 'in_process' ? day.run : null;
 
   const back = useCallback((notice?: string) => {
     const extra = notice ? { notice } : {};
     if (params.from === 'home') router.navigate({ pathname: '/dashboard', params: extra });
+    else if (params.from === 'run') router.navigate({ pathname: '/pipe-run', params: { id: params.id ?? '', ...extra } });
     else router.navigate({ pathname: '/pipe-machine', params: { id: params.id ?? '', ...extra } });
   }, [params.from, params.id, router]);
   const requestClose = useCallback(() => {
@@ -208,16 +210,8 @@ function PipeCompleteScreen() {
       <ConfirmDialog visible={confirmCancel} title={cancelTitle(day.machine.name)} body={cancelBody(day.machine.name, run.strips)}
         action={CANCEL_ACTIONS.cancel} cancel={CANCEL_ACTIONS.keep} busy={cancel.isPending} error={error}
         onCancel={() => setConfirmCancel(false)} onConfirm={() => void cancelRun()} />
-      <Portal>
-        <Dialog visible={discard} onDismiss={() => setDiscard(false)}>
-          <Dialog.Title>Discard this entry?</Dialog.Title>
-          <Dialog.Content><Text>The process keeps running.</Text></Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setDiscard(false)}>Keep editing</Button>
-            <Button textColor={c.err} onPress={() => { setDiscard(false); back(); }}>Discard</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <DiscardDialog visible={discard} body="The process keeps running." onKeep={() => setDiscard(false)}
+        onDiscard={() => { setDiscard(false); back(); }} />
     </View>
   );
 }
