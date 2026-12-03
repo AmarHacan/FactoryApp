@@ -185,6 +185,7 @@ describe('machine form (FR-PIP-022, FR-SET-004)', () => {
     assert.equal(machineSaveLabel('m3', 'name'), 'Fix the name');
     assert.equal(machineSaveLabel('M1', 'active'), 'Fix Active');
     assert.equal(machineErrorPlace('M1 has a process running. Finish or cancel it first.'), 'active');
+    assert.equal(machineErrorPlace('M1 has strips loaded. Unload them first.'), 'active');
     assert.equal(machineErrorPlace('This name already exists.'), 'name');
     assert.equal(machineErrorPlace('Name needs 1 to 10 characters'), 'name');
     assert.equal(machineErrorPlace('The note allows at most 60 characters'), 'note');
