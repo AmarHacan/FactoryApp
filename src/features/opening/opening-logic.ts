@@ -134,12 +134,12 @@ export function lineProblems(lines: readonly Line[], machines?: readonly Opening
       else if (seenMachines.has(machine.id)) problems.push({ line: n, field: 'machine_id', message: `${machine.name} is on another line.` });
       if (machine) seenMachines.add(machine.id);
       if (machine && !measureError(line.widthMm) && line.widthMm.trim() && Number(line.widthMm) !== Number(machine.stripWidthMm)) {
-        problems.push({ line: n, field: 'width_mm', message: `${machine.name} takes ${Number(machine.stripWidthMm)} mm.` });
+        problems.push({ line: n, field: 'width_mm', message: `${machine.name} takes ${Number(machine.stripWidthMm)} mm strips.` });
       }
       const thickness = Number(line.thicknessMm);
       if (machine && !measureError(line.thicknessMm) && line.thicknessMm.trim()
         && (thickness < Number(machine.fromMm) || thickness > Number(machine.toMm))) {
-        problems.push({ line: n, field: 'thickness_mm', message: `${machine.name} takes ${Number(machine.fromMm)} to ${Number(machine.toMm)} mm.` });
+        problems.push({ line: n, field: 'thickness_mm', message: `${machine.name} takes ${Number(machine.fromMm)} to ${Number(machine.toMm)} mm strips.` });
       }
     }
     const code = line.code.trim().toLowerCase();

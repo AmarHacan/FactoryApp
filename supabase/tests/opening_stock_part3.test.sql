@@ -76,8 +76,8 @@ select is(public.open_stock_save('on_machine', jsonb_build_array(pg_temp.line('O
 select is(public.open_stock_save('on_machine', jsonb_build_array(pg_temp.line('OP3-M3', 'OP3-N')), gen_random_uuid())->'errors'->0->>'message',
   'Choose a machine with a mold and gauge set.', 'a machine without a gauge is refused');
 select is(public.open_stock_save('on_machine', jsonb_build_array(pg_temp.line('OP3-M3', 'OP3-B', '180', '2')), gen_random_uuid())->'errors',
-  '[{"line": 1, "field": "width_mm", "message": "OP3-B takes 200 mm."},
-    {"line": 1, "field": "thickness_mm", "message": "OP3-B takes 1.2 to 1.6 mm."}]'::jsonb,
+  '[{"line": 1, "field": "width_mm", "message": "OP3-B takes 200 mm strips."},
+    {"line": 1, "field": "thickness_mm", "message": "OP3-B takes 1.2 to 1.6 mm strips."}]'::jsonb,
   'width must be the mold''s strip width and thickness within the gauge');
 select is(public.open_stock_save('strips', jsonb_build_array(pg_temp.line('op3-s1 ', null)), gen_random_uuid())->'errors'->0->>'message',
   'Already used. Check the tag.', 'an ID used by a strip is refused (case and spaces ignored)');

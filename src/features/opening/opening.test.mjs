@@ -94,8 +94,8 @@ describe('Strip on a machine (FR-OPN-006)', () => {
     assert.deepEqual(lineProblems([line('A', { machineId: 'm3' }), line('B', { machineId: 'm3' })], [m3]),
       [{ line: 2, field: 'machine_id', message: 'Machine 3 is on another line.' }]);
     assert.deepEqual(lineProblems([line('A', { machineId: 'm3', widthMm: '180', thicknessMm: '2' })], [m3]), [
-      { line: 1, field: 'width_mm', message: 'Machine 3 takes 200 mm.' },
-      { line: 1, field: 'thickness_mm', message: 'Machine 3 takes 1.2 to 1.6 mm.' },
+      { line: 1, field: 'width_mm', message: 'Machine 3 takes 200 mm strips.' },
+      { line: 1, field: 'thickness_mm', message: 'Machine 3 takes 1.2 to 1.6 mm strips.' },
     ]);
   });
   it('names the machine problem on the button, and a new line has no machine', () => {

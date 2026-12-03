@@ -122,8 +122,11 @@ function OpeningStockAddScreen() {
             return (
               <View key={line.key} style={s.line}>
                 {onMachine ? (
-                  <MachinePicker machines={machines.data ?? []} loading={machines.isPending} failed={machines.isError}
-                    value={line.machineId} error={hasError(n, 'machine_id')} onPick={(machineId) => update(index, { machineId })} />
+                  <View>
+                    <MachinePicker machines={machines.data ?? []} loading={machines.isPending} failed={machines.isError}
+                      value={line.machineId} error={hasError(n, 'machine_id')} onPick={(machineId) => update(index, { machineId })} />
+                    <HelperText type="info" visible style={s.noPad}>Only machines with a mold and gauge set.</HelperText>
+                  </View>
                 ) : null}
                 <View style={s.lineTop}>
                   <Text style={s.lineNo}>{n}</Text>

@@ -123,11 +123,11 @@ begin
   select * into v_gauge from public.pipe_gauges where id = p_machine.gauge_id;
   if p_width is not null and p_width <> v_mold.strip_width_mm then
     v_errors := v_errors || jsonb_build_object('line', p_n, 'field', 'width_mm', 'message',
-      p_machine.name || ' takes ' || trim_scale(v_mold.strip_width_mm) || ' mm.');
+      p_machine.name || ' takes ' || trim_scale(v_mold.strip_width_mm) || ' mm strips.');
   end if;
   if p_thickness is not null and (p_thickness < v_gauge.thickness_from_mm or p_thickness > v_gauge.thickness_to_mm) then
     v_errors := v_errors || jsonb_build_object('line', p_n, 'field', 'thickness_mm', 'message',
-      p_machine.name || ' takes ' || trim_scale(v_gauge.thickness_from_mm) || ' to ' || trim_scale(v_gauge.thickness_to_mm) || ' mm.');
+      p_machine.name || ' takes ' || trim_scale(v_gauge.thickness_from_mm) || ' to ' || trim_scale(v_gauge.thickness_to_mm) || ' mm strips.');
   end if;
   return v_errors;
 end;
