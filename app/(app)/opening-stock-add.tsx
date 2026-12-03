@@ -1,20 +1,21 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Appbar, Button, HelperText, IconButton, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
+import { Appbar, Button, HelperText, IconButton, Menu, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAdmin } from '@/src/features/access/guards';
 import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
-import { useOpeningSave, useOpeningSummary } from '@/src/features/opening/hooks';
+import { useOpeningMachines, useOpeningSave, useOpeningSummary } from '@/src/features/opening/hooks';
 import {
-  isTyped, lineAfter, lineProblems, MAX_LINES, saveLabel, savedNotice, shippedStages, stageById, totalLine,
-  type Line, type LineField, type LineProblem,
+  isTyped, lineAfter, lineProblems, machineText, MAX_LINES, saveLabel, savedNotice, shippedStages, stageById, totalLine,
+  type Line, type LineField, type LineProblem, type OpeningMachine,
 } from '@/src/features/opening/opening-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 
 /**
  * Opening stock → a stage → Add (docs/39 FR-OPN-004, 008, 010, 012; OS-…-FIRST, LINES, SAVED, ERRORS): lines of ID,
- * thickness, width and the stage's weight, saved together in one transaction. Admin only.
+ * thickness, width and the stage's weight, saved together in one transaction. A strip on a machine also names its
+ * machine (FR-OPN-006; OS-PIP-MACHINE-…). Admin only.
  */
 export default function OpeningStockAddRoute() {
   return <RequireAdmin><OpeningStockAddScreen /></RequireAdmin>;
@@ -32,6 +33,8 @@ function OpeningStockAddScreen() {
   const { stage: stageId } = useLocalSearchParams<{ stage?: string }>();
   const stage = stageById(stageId ?? '');
   const summary = useOpeningSummary(true);
+  const onMachine = stage?.id === 'on_machine';
+  const machines = useOpeningMachines(onMachine);
   const save = useOpeningSave();
   const [lines, setLines] = useState<Line[]>(() => [lineAfter(undefined, uuid())]);
   const [tried, setTried] = useState(false);
@@ -66,7 +69,7 @@ function OpeningStockAddScreen() {
     );
   }
 
-  const problems = lineProblems(lines);
+  const problems = lineProblems(lines, onMachine ? machines.data ?? [] : undefined);
   const shown = [...(tried ? problems : []), ...serverErrors];
   const errorsFor = (n: number) => shown.filter((problem) => problem.line === n);
   const hasError = (n: number, field: LineField) => shown.some((problem) => problem.line === n && problem.field === field);
@@ -118,6 +121,10 @@ function OpeningStockAddScreen() {
             const n = index + 1;
             return (
               <View key={line.key} style={s.line}>
+                {onMachine ? (
+                  <MachinePicker machines={machines.data ?? []} loading={machines.isPending} failed={machines.isError}
+                    value={line.machineId} error={hasError(n, 'machine_id')} onPick={(machineId) => update(index, { machineId })} />
+                ) : null}
                 <View style={s.lineTop}>
                   <Text style={s.lineNo}>{n}</Text>
                   <TextInput mode="outlined" dense label="ID on the tag" value={line.code} maxLength={40} autoCapitalize="characters"
@@ -154,6 +161,28 @@ function OpeningStockAddScreen() {
   );
 }
 
+/** FR-OPN-006: one machine per line, from the active machines with a mold and gauge set. */
+function MachinePicker({ machines, loading, failed, value, error, onPick }: {
+  machines: readonly OpeningMachine[]; loading: boolean; failed: boolean; value: string; error: boolean; onPick: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const chosen = machines.find((machine) => machine.id === value);
+  const label = chosen ? machineText(chosen) : loading ? 'Loading machines…' : failed ? 'Couldn’t load machines' : 'Choose a machine';
+  return (
+    <Menu visible={open} onDismiss={() => setOpen(false)} anchor={
+      <Button mode="outlined" icon="cog-outline" onPress={() => setOpen(true)} disabled={loading} textColor={error ? c.err : undefined}
+        style={[s.pick, error ? s.pickError : null]} contentStyle={s.pickContent} accessibilityLabel={chosen ? `Machine: ${chosen.name}` : label}>
+        {label}
+      </Button>
+    }>
+      {machines.length === 0 ? <Menu.Item title="No machine has a mold and gauge set" disabled /> : null}
+      {machines.map((machine) => (
+        <Menu.Item key={machine.id} title={machineText(machine)} onPress={() => { setOpen(false); onPick(machine.id); }} />
+      ))}
+    </Menu>
+  );
+}
+
 const s = StyleSheet.create({
   content: { gap: 12, padding: 14, paddingBottom: 32 },
   info: { color: c.muted, fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
@@ -164,5 +193,8 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   noPad: { paddingHorizontal: 0, paddingVertical: 0 },
   start: { alignSelf: 'flex-start', borderRadius: 13 },
+  pick: { borderRadius: 10 },
+  pickError: { borderColor: c.err },
+  pickContent: { justifyContent: 'flex-start' },
   total: { color: c.fg, fontSize: 15, fontWeight: '700', paddingHorizontal: 4 },
 });

@@ -34,7 +34,9 @@ export const STAGES: readonly Stage[] = [
  * incremental working ota in chunks"; a stage is listed only once its screens ship and its part is applied (PM: no row
  * opens an unbuilt screen).
  */
-export const STAGES_BY_PART: readonly (readonly StageId[])[] = [['coils'], ['slit', 'in_tank', 'washed', 'on_mill', 'rolled']];
+export const STAGES_BY_PART: readonly (readonly StageId[])[] = [
+  ['coils'], ['slit', 'in_tank', 'washed', 'on_mill', 'rolled'], ['strips', 'on_machine'],
+];
 
 /** The stages that work with database part {part} applied (0: none). */
 export const shippedStages = (part: number): StageId[] => STAGES_BY_PART.slice(0, Math.max(0, part)).flat();
@@ -57,9 +59,11 @@ export interface Line {
   thicknessMm: string;
   widthMm: string;
   weightKg: string;
+  /** Strip on a machine only (FR-OPN-006): the machine it is on; '' until chosen. */
+  machineId: string;
 }
 
-export type LineField = 'code' | 'thickness_mm' | 'width_mm' | 'weight_kg';
+export type LineField = 'code' | 'thickness_mm' | 'width_mm' | 'weight_kg' | 'machine_id';
 export interface LineProblem { line: number; field: LineField; message: string }
 
 /**
@@ -86,10 +90,11 @@ export function nextId(code: string): string {
   return head + (upper ? next : next.toLowerCase());
 }
 
-/** A new line copies thickness and width from the line above and suggests the next ID. */
+/** A new line copies thickness and width from the line above and suggests the next ID (a machine is chosen per line). */
 export function lineAfter(previous: Line | undefined, key: string): Line {
   return {
     key, code: previous ? nextId(previous.code) : '', thicknessMm: previous?.thicknessMm ?? '', widthMm: previous?.widthMm ?? '', weightKg: '',
+    machineId: '',
   };
 }
 
@@ -105,14 +110,38 @@ export function measureError(value: string): string | null {
   return null;
 }
 
-const FIELD_NAMES: Record<LineField, string> = { code: 'the ID', thickness_mm: 'the thickness', width_mm: 'the width', weight_kg: 'the weight' };
+const FIELD_NAMES: Record<LineField, string> = {
+  code: 'the ID', thickness_mm: 'the thickness', width_mm: 'the width', weight_kg: 'the weight', machine_id: 'the machine',
+};
 
-/** The app-side check of every line (the database checks the same and that IDs are free). */
-export function lineProblems(lines: readonly Line[]): LineProblem[] {
+/** A machine a strip can be entered on (FR-OPN-006): active, with a mold and gauge set. */
+export interface OpeningMachine { id: string; name: string; moldCode: string; stripWidthMm: string; fromMm: string; toMm: string }
+
+/**
+ * The app-side check of every line (the database checks the same, that IDs are free, and that a machine has no strips
+ * waiting). For a strip on a machine: the machine is required, once per save, and its mold and gauge set the width and
+ * thickness.
+ */
+export function lineProblems(lines: readonly Line[], machines?: readonly OpeningMachine[]): LineProblem[] {
   const problems: LineProblem[] = [];
   const seen = new Set<string>();
+  const seenMachines = new Set<string>();
   lines.forEach((line, index) => {
     const n = index + 1;
+    if (machines) {
+      const machine = machines.find((item) => item.id === line.machineId);
+      if (!machine) problems.push({ line: n, field: 'machine_id', message: 'Choose the machine.' });
+      else if (seenMachines.has(machine.id)) problems.push({ line: n, field: 'machine_id', message: `${machine.name} is on another line.` });
+      if (machine) seenMachines.add(machine.id);
+      if (machine && !measureError(line.widthMm) && line.widthMm.trim() && Number(line.widthMm) !== Number(machine.stripWidthMm)) {
+        problems.push({ line: n, field: 'width_mm', message: `${machine.name} takes ${Number(machine.stripWidthMm)} mm.` });
+      }
+      const thickness = Number(line.thicknessMm);
+      if (machine && !measureError(line.thicknessMm) && line.thicknessMm.trim()
+        && (thickness < Number(machine.fromMm) || thickness > Number(machine.toMm))) {
+        problems.push({ line: n, field: 'thickness_mm', message: `${machine.name} takes ${Number(machine.fromMm)} to ${Number(machine.toMm)} mm.` });
+      }
+    }
     const code = line.code.trim().toLowerCase();
     if (!code) problems.push({ line: n, field: 'code', message: 'Enter the ID.' });
     else if (code.length > 40) problems.push({ line: n, field: 'code', message: 'Use at most 40 characters.' });
@@ -135,6 +164,7 @@ export function saveLabel(count: number, problems: readonly LineProblem[]): stri
   const first = problems[0];
   if (!first) return `Save ${count} item${count === 1 ? '' : 's'}`;
   if (first.message.startsWith('Enter ')) return `Enter ${FIELD_NAMES[first.field]} on line ${first.line}`;
+  if (first.message.startsWith('Choose ')) return `Choose ${FIELD_NAMES[first.field]} on line ${first.line}`;
   if (first.field === 'code' && first.message.startsWith('Already used')) return `Fix line ${first.line}: ID already used`;
   return `Fix line ${first.line}: ${first.message.replace(/\.$/, '')}`;
 }
@@ -156,4 +186,8 @@ export const savedNotice = (count: number, stage: Stage) =>
   `${count} item${count === 1 ? '' : 's'} saved in ${stage.title}. They are live now.`;
 
 /** A line counts as typed when anything but the copied size is filled. */
-export const isTyped = (line: Line) => Boolean(line.code.trim() || line.weightKg.trim());
+export const isTyped = (line: Line) => Boolean(line.code.trim() || line.weightKg.trim() || line.machineId);
+
+/** The machine picker's text: "Machine 3 · RT-4060 · for 200 mm strips · 1.2–1.6 mm". */
+export const machineText = (machine: OpeningMachine) =>
+  `${machine.name} · ${machine.moldCode} · for ${Number(machine.stripWidthMm)} mm strips · ${Number(machine.fromMm)}–${Number(machine.toMm)} mm`;

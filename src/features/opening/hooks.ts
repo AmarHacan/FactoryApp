@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { receivingQueryKeys } from '@/src/features/receiving/hooks/use-receiving-drafts';
+import { machinesQueryKeys } from '@/src/features/machines/hooks';
+import { pipeQueryKeys } from '@/src/features/pipe-making/hooks';
 import { rollingQueryKeys } from '@/src/features/rolling/hooks';
 import { slittingQueryKeys } from '@/src/features/slitting/hooks';
 import { smallSlittingQueryKeys } from '@/src/features/small-slitting/hooks';
@@ -7,13 +9,20 @@ import { washingQueryKeys } from '@/src/features/washing/hooks';
 import type { Line, StageId } from './opening-logic';
 import { OpeningRepository } from './repository';
 
-export const openingQueryKeys = { all: ['opening'] as const, summary: () => ['opening', 'summary'] as const };
+export const openingQueryKeys = {
+  all: ['opening'] as const, summary: () => ['opening', 'summary'] as const, machines: () => ['opening', 'machines'] as const,
+};
 
 const repository = new OpeningRepository();
 
 /** Admin only; null while database part 1 isn't applied; `part` is the last applied part. */
 export function useOpeningSummary(enabled: boolean) {
   return useQuery({ queryKey: openingQueryKeys.summary(), queryFn: () => repository.summary(), enabled });
+}
+
+/** FR-OPN-006: machines a strip can be entered on (only loaded for that stage). */
+export function useOpeningMachines(enabled: boolean) {
+  return useQuery({ queryKey: openingQueryKeys.machines(), queryFn: () => repository.machines(), enabled });
 }
 
 /** After a save the stage counts and the lists the items join reload (FR-OPN-010: live at once). */
@@ -30,6 +39,8 @@ export function useOpeningSave() {
         client.invalidateQueries({ queryKey: washingQueryKeys.all }),
         client.invalidateQueries({ queryKey: rollingQueryKeys.all }),
         client.invalidateQueries({ queryKey: smallSlittingQueryKeys.all }),
+        client.invalidateQueries({ queryKey: pipeQueryKeys.all }),
+        client.invalidateQueries({ queryKey: machinesQueryKeys.all }),
       ]);
     },
   });

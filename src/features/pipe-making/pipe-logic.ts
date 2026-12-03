@@ -34,6 +34,8 @@ export interface RunStrip {
   loadedAt: string;
   /** Still loaded from an earlier process (FR-PIP-029): when that process ended. */
   leftoverSince: string | null;
+  /** Opening stock (docs/39 FR-OPN-011): shows the Opening tag. */
+  isOpening?: boolean;
 }
 
 export interface OpenRun {
@@ -68,6 +70,8 @@ export interface ReadyStrip {
   slitOn: string;
   /** Unloaded or partly used: the machine it came back from (FR-PIP-029). */
   backFrom: string | null;
+  /** Opening stock (docs/39 FR-OPN-011): no Small slitting date; the Opening tag shows instead. */
+  isOpening?: boolean;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -150,7 +154,7 @@ export function leftLine(strips: readonly Pick<RunStrip, 'startKg' | 'usedKg' | 
 }
 
 /** A strip on a machine that hasn't started (FR-PIP-029, 041): what Start would use, in load order. */
-export interface WaitingStrip { stripId: string; code: string; text: string; kg: string; leftMilli: number; leftover: boolean }
+export interface WaitingStrip { stripId: string; code: string; text: string; kg: string; leftMilli: number; leftover: boolean; isOpening: boolean }
 
 export function waitingStrips(day: Pick<MachineDay, 'run' | 'leftovers'>): WaitingStrip[] {
   const fromYesterday = (code: string) => `${code} from yesterday · used first`;
@@ -159,13 +163,13 @@ export function waitingStrips(day: Pick<MachineDay, 'run' | 'leftovers'>): Waiti
       const leftMilli = processBalance([strip]).left;
       const leftover = strip.leftoverSince !== null;
       const text = leftover ? fromYesterday(strip.code) : `${strip.code} loaded ${hhmm(new Date(strip.loadedAt))}`;
-      return { stripId: strip.stripId, code: strip.code, text, kg: `${kg(leftMilli)} kg`, leftMilli, leftover };
+      return { stripId: strip.stripId, code: strip.code, text, kg: `${kg(leftMilli)} kg`, leftMilli, leftover, isOpening: strip.isOpening === true };
     });
   }
   if (day.run) return [];
   return day.leftovers.map((left) => {
     const leftMilli = storedToMilli(left.leftKg);
-    return { stripId: left.stripId, code: left.code, text: fromYesterday(left.code), kg: `${kg(leftMilli)} kg`, leftMilli, leftover: true };
+    return { stripId: left.stripId, code: left.code, text: fromYesterday(left.code), kg: `${kg(leftMilli)} kg`, leftMilli, leftover: true, isOpening: false };
   });
 }
 
@@ -241,12 +245,12 @@ export function readyHeader(machine: Pick<PipeMachine, 'mold' | 'gauge'>, count:
     machine.gauge ? gaugeRange(machine.gauge) : null, hidden > 0 ? `${hidden} hidden` : null, 'oldest first'].filter(Boolean).join(' · ');
 }
 
-/** Row: "Slit 20 Nov" or "Back from M3 · 73 of 1,326 kg"; "1.49 × 200" and the kg left. */
+/** Row: "Slit 20 Nov" or "Back from M3 · 73 of 1,326 kg" (nothing for an opening strip: the tag shows); size and kg left. */
 export function readyRow(strip: ReadyStrip): { sub: string; size: string; kg: string } {
   const left = storedToMilli(strip.leftKg);
   const sub = strip.backFrom || left < storedToMilli(strip.weightKg)
     ? `${strip.backFrom ? `Back from ${strip.backFrom}` : 'Partly used'} · ${kg(left)} of ${kg(storedToMilli(strip.weightKg))} kg`
-    : `Slit ${formatShortDate(strip.slitOn)}`;
+    : strip.isOpening ? '' : `Slit ${formatShortDate(strip.slitOn)}`;
   return { sub, size: `${decimals(strip.thicknessMm)} × ${mm(strip.widthMm)}`, kg: kg(left) };
 }
 

@@ -1,3 +1,4 @@
+import { withOpeningColumns } from '@/src/features/opening/repository';
 import { factoryDate } from '@/src/lib/factory-time';
 import { supabase } from '@/src/lib/supabase';
 import type { Bundle, Leftover, MachineDay, OpenRun, PipeMachine, ReadyStrip, RunStrip } from './pipe-logic';
@@ -10,7 +11,8 @@ type GaugeRow = { id: string; name: string; thickness_from_mm: unknown; thicknes
 type MachineRow = { id: string; name: string; is_active: boolean; mold: MoldRow | null; gauge: GaugeRow | null };
 type RunRow = { id: string; machine_id: string; status: 'waiting' | 'in_process'; started_at: string | null };
 type RunStripRow = { id: string; run_id: string; strip_id: string; strip_code: string; seq: number; start_kg: unknown; used_kg: unknown;
-  waste_kg: unknown; loaded_at: string; carried_over: boolean };
+  waste_kg: unknown; loaded_at: string; carried_over: boolean;
+  strip?: { is_opening?: boolean } | { is_opening?: boolean }[] | null };
 type CarryRow = { machine_id: string; strip_id: string; remaining_kg: unknown; created_at: string; picked_up_run_id: string | null;
   strip: { code: string; weight_kg: unknown } | { code: string; weight_kg: unknown }[] | null };
 type BundleRow = { id: string; bundle_code: string; created_at: string; pipes_qty: number; weight_kg: unknown; run: { machine_id: string } | { machine_id: string }[] | null };
@@ -50,9 +52,11 @@ export class PipeMakingRepository {
     for (const result of [machines, runs, carry, bundles]) if (result.error) throw result.error;
 
     const runRows = (runs.data ?? []) as RunRow[];
-    const strips = runRows.length === 0 ? { data: [], error: null } : await supabase.from('pipe_run_strips')
-      .select('id, run_id, strip_id, strip_code, seq, start_kg, used_kg, waste_kg, loaded_at, carried_over')
-      .in('run_id', runRows.map((run) => run.id)).is('removed_at', null).is('closed_at', null).order('seq');
+    // The strip's opening flag comes with PROP-016 part 3; asked again without it until then.
+    const strips = runRows.length === 0 ? { data: [], error: null } : await withOpeningColumns((opening) => supabase.from('pipe_run_strips')
+      .select(`id, run_id, strip_id, strip_code, seq, start_kg, used_kg, waste_kg, loaded_at, carried_over${opening}`)
+      .in('run_id', runRows.map((run) => run.id)).is('removed_at', null).is('closed_at', null).order('seq'),
+    ', strip:small_slitting_outputs(is_opening)');
     if (strips.error) throw strips.error;
 
     const carryRows = (carry.data ?? []) as unknown as CarryRow[];
@@ -63,6 +67,7 @@ export class PipeMakingRepository {
       id: String(row.id), stripId: String(row.strip_id), code: String(row.strip_code), seq: Number(row.seq),
       startKg: String(row.start_kg), usedKg: String(row.used_kg), wasteKg: String(row.waste_kg), loadedAt: String(row.loaded_at),
       leftoverSince: row.carried_over ? leftoverSince.get(`${row.run_id}:${row.strip_id}`) ?? String(row.loaded_at) : null,
+      isOpening: one(row.strip ?? null)?.is_opening === true,
     });
     const stripRows = (strips.data ?? []) as RunStripRow[];
     const runByMachine = new Map(runRows.map((run): [string, OpenRun] => [String(run.machine_id), {
@@ -89,11 +94,11 @@ export class PipeMakingRepository {
 
   /** Every ready strip (available, not on a machine); each machine screen filters its own (FR-PIP-002). */
   async listReadyStrips(): Promise<ReadyStrip[]> {
-    const { data, error } = await supabase.from('small_slitting_outputs')
-      .select('id, code, thickness_mm, width_mm, weight_kg, remaining_kg, operation:small_slitting_operations(operation_date)')
-      .eq('output_type', 'strip').eq('status', 'available');
+    const { data, error } = await withOpeningColumns((opening) => supabase.from('small_slitting_outputs')
+      .select(`id, code, thickness_mm, width_mm, weight_kg, remaining_kg${opening}, operation:small_slitting_operations(operation_date)`)
+      .eq('output_type', 'strip').eq('status', 'available'), ', is_opening');
     if (error) throw error;
-    type Row = { id: string; code: string; thickness_mm: unknown; width_mm: unknown; weight_kg: unknown; remaining_kg: unknown;
+    type Row = { id: string; code: string; thickness_mm: unknown; width_mm: unknown; weight_kg: unknown; remaining_kg: unknown; is_opening?: boolean;
       operation: { operation_date: string } | { operation_date: string }[] | null };
     const rows = (data ?? []) as unknown as Row[];
     // Strips that were on a machine before (unloaded, or left over and unloaded): the machine they came back from.
@@ -110,7 +115,7 @@ export class PipeMakingRepository {
     return rows.map((row) => ({
       id: String(row.id), code: String(row.code), thicknessMm: String(row.thickness_mm), widthMm: String(row.width_mm),
       weightKg: String(row.weight_kg), leftKg: String(row.remaining_kg ?? row.weight_kg),
-      slitOn: String(one(row.operation)?.operation_date ?? ''), backFrom: backFrom.get(String(row.id)) ?? null,
+      slitOn: String(one(row.operation)?.operation_date ?? ''), backFrom: backFrom.get(String(row.id)) ?? null, isOpening: row.is_opening === true,
     }));
   }
 

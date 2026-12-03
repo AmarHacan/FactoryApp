@@ -66,7 +66,7 @@ select throws_ok($$ select public.open_stock_save('coils', pg_temp.lines(51), ge
   'P0001', 'At most 50 lines per save', 'more than 50 lines are refused');
 
 -- 12: stages not shipped yet are refused.
-select throws_ok($$ select public.open_stock_save('strips', '[{"code":"OPN-S","thickness_mm":"1.5","width_mm":"200","weight_kg":"10"}]', gen_random_uuid()) $$,
+select throws_ok($$ select public.open_stock_save('bundles', '[{"code":"OPN-S","thickness_mm":"1.5","width_mm":"200","weight_kg":"10"}]', gen_random_uuid()) $$,
   'P0001', 'This stage isn''t in the app yet', 'a stage from a later part is refused');
 
 -- 13-14: an opening coil goes through Big Slitting like a received one (docs/39 Data).

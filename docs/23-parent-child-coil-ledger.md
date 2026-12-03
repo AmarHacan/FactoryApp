@@ -126,3 +126,8 @@ Integrity: every write is a `security definer` function with `search_path=''`, r
 - `washing_runs.is_opening` and `rolling_runs.is_opening`: the run rows written for the stages In the tank, Washed, On the mill and Rolled (reference "Opening", started and finished by the admin at the save time). `rolling_runs_thinner` allows actual thickness = thickness in for an opening rolling.
 - `opening_stock_items.child_id` links the slit-coil stages; `private.opening_stage_shipped` lists the stages `open_stock_save` takes.
 - `start_rolling` takes the coil's own `thickness_mm` when it has no parent coil.
+
+### Part 3: strips (2026-12-03, PROP-016 part 3)
+
+- `small_slitting_outputs.is_opening`; `operation_id` is nullable, checked as `is_opening = (operation_id is null)`, and only strips can be opening. The weight left (`remaining_kg`) starts at the entered weight. No ledger row is posted, as for Pipe making loads.
+- A strip on a machine is loaded like Load strip: `pipe_run_strips` (start kg = the weight left) on the machine's running process, or on a waiting run opened by `private.pipe_open_run` (leftovers first); a machine whose run is waiting is refused. `opening_stock_items.strip_id` and `machine_id` link the item.
