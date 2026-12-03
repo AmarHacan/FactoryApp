@@ -375,6 +375,24 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-034 | Gauge form (Add / edit gauges): mold, limits, optional standard weight and tolerance. | [docs/37](37-gauges.md) |
 | FR-SET-002 | A gauge set on a machine can't be made inactive; a saved gauge's mold can't change. | [docs/37](37-gauges.md) |
 
+## Slitting planner (docs/40)
+
+| ID | Requirement | Details |
+|---|---|---|
+| FR-SPL-002 | Settings › Admin › Slitting planner entry, admin only. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-003 | Pipes = active molds with their active gauges. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-004 | Planner form: coil width, thickness, pipe size, gauge, scrap min / max. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-005 | A gauge fits when thickness and 20 ft weight are inside its limits. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-006 | Plan: most needed strips, rest filled with other fitting sizes, scrap in range. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-007 | Up to 3 plans with cut bar, lines and weight working. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-008 | Left out counts and sizes not usable at this thickness. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-009 | Results footer: Change coil or pipe; nothing saved. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-010 | Last inputs kept on the phone. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-011 | Message when there are no sizes. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-012 | Access: Admin role only. | [docs/40](40-slitting-planner.md) |
+| FR-SPL-013 | Size chart loaded into Molds and Gauges (data migration). | [docs/40](40-slitting-planner.md) |
+| FR-SPL-014 | Gauge weight tolerance % for the other sizes. | [docs/40](40-slitting-planner.md) |
+
 ## Opening stock (docs/39)
 
 Full text: `docs/39-opening-stock.md`. Migration PROP-016.
