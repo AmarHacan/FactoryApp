@@ -99,6 +99,13 @@ export const smallSlittingToday = (operations: readonly SmallOperation[], day: D
   total(operations.flatMap((operation) => operation.outputs)
     .filter((output) => output.outputType === 'strip' && within(output.createdAt, day)), (output) => output.weightKg);
 
+// 6 Pipe making ------------------------------------------------------------------------------------------------------
+/** Pipes and kg of bundles saved today (rejected pipes are never in a bundle; FR-APP-004). Corrections are in the values. */
+export function pipeMakingToday(bundles: readonly { createdAt: string; pipes: number; weightKg: string }[], day: Day): Today {
+  const today = bundles.filter((bundle) => within(bundle.createdAt, day));
+  return { count: today.reduce((n, bundle) => n + bundle.pipes, 0), kgMilli: today.reduce((n, bundle) => n + storedToMilli(bundle.weightKg), 0) };
+}
+
 // Home text (FR-APP-003, FR-APP-004) ------------------------------------------------------------------------------------
 export type NowCounts =
   | { process: 'receiving'; available: number }

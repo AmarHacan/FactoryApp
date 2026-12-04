@@ -8,6 +8,11 @@ export const pipeQueryKeys = {
   all: ['pipe-making'] as const,
   myMachines: (userId: string | null) => ['pipe-making', 'my-machines', userId] as const,
   ready: () => ['pipe-making', 'ready'] as const,
+  lastBundleNo: () => ['pipe-making', 'last-bundle-no'] as const,
+  machines: (ids: readonly string[] | null) => ['pipe-making', 'machines', ids ? [...ids].sort().join(',') : 'all'] as const,
+  people: () => ['pipe-making', 'people'] as const,
+  inventory: () => ['pipe-making', 'inventory'] as const,
+  bundle: (id: string) => ['pipe-making', 'bundle', id] as const,
 };
 
 const repository = new PipeMakingRepository();
@@ -63,4 +68,57 @@ export function useUnloadStrip() {
 export function useRemoveStrip() {
   const invalidate = useInvalidatePipe();
   return useMutation({ mutationFn: (runStripId: string) => repository.removeStrip(runStripId), onSettled: invalidate });
+}
+
+/** Today's last bundle number, read when the Add bundle dialog opens. */
+export function useLastBundleNo(enabled: boolean) {
+  return useQuery({ queryKey: pipeQueryKeys.lastBundleNo(), queryFn: () => repository.lastBundleNo(), enabled, staleTime: 0 });
+}
+
+export function useAddBundle() {
+  const invalidate = useInvalidatePipe();
+  return useMutation({
+    mutationFn: (input: { machineId: string; pipes: number; weightKg: string; key: string }) => repository.addBundle(input),
+    onSettled: invalidate,
+  });
+}
+
+export function useFinishRun() {
+  const invalidate = useInvalidatePipe();
+  return useMutation({
+    mutationFn: (input: Parameters<PipeMakingRepository['finishRun']>[0]) => repository.finishRun(input),
+    onSettled: invalidate,
+  });
+}
+
+export function useCancelRun() {
+  const invalidate = useInvalidatePipe();
+  return useMutation({ mutationFn: (runId: string) => repository.cancelRun(runId), onSettled: invalidate });
+}
+
+/** Machines by id, or every machine (supervision), with their open run, leftovers and today's bundles. */
+export function useMachineDays(ids: readonly string[] | null, enabled = true) {
+  return useQuery({ queryKey: pipeQueryKeys.machines(ids), queryFn: () => repository.listMachineDays(ids), enabled });
+}
+
+/** Names of people in pipe records, as a map by user id (PROP-022). */
+export function usePipePeople() {
+  const query = useQuery({ queryKey: pipeQueryKeys.people(), queryFn: () => repository.listPeople() });
+  return new Map((query.data ?? []).map((person) => [person.userId, person]));
+}
+
+export function useInventory(enabled = true) {
+  return useQuery({ queryKey: pipeQueryKeys.inventory(), queryFn: () => repository.listInventory(), enabled });
+}
+
+export function useBundle(id: string) {
+  return useQuery({ queryKey: pipeQueryKeys.bundle(id), queryFn: () => repository.getBundle(id), enabled: id !== '' });
+}
+
+export function useCorrectBundle() {
+  const invalidate = useInvalidatePipe();
+  return useMutation({
+    mutationFn: (input: Parameters<PipeMakingRepository['correctBundle']>[0]) => repository.correctBundle(input),
+    onSettled: invalidate,
+  });
 }

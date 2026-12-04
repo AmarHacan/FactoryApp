@@ -11,6 +11,7 @@ import {
   type Line, type LineField, type LineProblem, type OpeningMachine,
 } from '@/src/features/opening/opening-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
  * Opening stock → a stage → Add (docs/39 FR-OPN-004, 008, 010, 012; OS-…-FIRST, LINES, SAVED, ERRORS): lines of ID,
@@ -18,7 +19,9 @@ import { flowStyles as f } from '@/src/features/slitting/ui';
  * machine (FR-OPN-006; OS-PIP-MACHINE-…). Admin only.
  */
 export default function OpeningStockAddRoute() {
-  return <RequireAdmin><OpeningStockAddScreen /></RequireAdmin>;
+  // A fresh form each time the screen opens (it stays mounted between visits).
+  const formKey = useFreshFormKey();
+  return <RequireAdmin><OpeningStockAddScreen key={formKey} /></RequireAdmin>;
 }
 
 const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {

@@ -1,7 +1,10 @@
 import { withOpeningColumns } from '@/src/features/opening/repository';
 import { factoryDate } from '@/src/lib/factory-time';
 import { supabase } from '@/src/lib/supabase';
-import type { Bundle, Leftover, MachineDay, OpenRun, PipeMachine, ReadyStrip, RunStrip } from './pipe-logic';
+import { storedToMilli } from '@/src/features/slitting/slitting-math';
+import type {
+  Bundle, BundleDetail, InventoryBundle, Leftover, MachineDay, OpenRun, PipeMachine, PipePerson, ReadyStrip, RunStrip, ToleranceState,
+} from './pipe-logic';
 
 const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
 const one = <T>(value: T | T[] | null): T | null => (Array.isArray(value) ? value[0] ?? null : value);
@@ -9,13 +12,38 @@ const one = <T>(value: T | T[] | null): T | null => (Array.isArray(value) ? valu
 type MoldRow = { id: string; code: string; width_mm: unknown; length_mm: unknown; strip_width_mm: unknown };
 type GaugeRow = { id: string; name: string; thickness_from_mm: unknown; thickness_to_mm: unknown };
 type MachineRow = { id: string; name: string; is_active: boolean; mold: MoldRow | null; gauge: GaugeRow | null };
-type RunRow = { id: string; machine_id: string; status: 'waiting' | 'in_process'; started_at: string | null };
+type RunRow = { id: string; machine_id: string; status: 'waiting' | 'in_process'; started_at: string | null; started_by: string | null;
+  std_weight_per_pipe_kg: unknown; std_weight_min_kg: unknown; std_weight_max_kg: unknown };
 type RunStripRow = { id: string; run_id: string; strip_id: string; strip_code: string; seq: number; start_kg: unknown; used_kg: unknown;
   waste_kg: unknown; loaded_at: string; carried_over: boolean;
   strip?: { is_opening?: boolean } | { is_opening?: boolean }[] | null };
 type CarryRow = { machine_id: string; strip_id: string; remaining_kg: unknown; created_at: string; picked_up_run_id: string | null;
   strip: { code: string; weight_kg: unknown } | { code: string; weight_kg: unknown }[] | null };
-type BundleRow = { id: string; bundle_code: string; created_at: string; pipes_qty: number; weight_kg: unknown; run: { machine_id: string } | { machine_id: string }[] | null };
+type BundleRow = { id: string; bundle_code: string; created_at: string; created_by: string; pipes_qty: number; weight_kg: unknown; run_id?: string;
+  run?: { machine_id: string } | { machine_id: string }[] | null };
+const toBundle = (row: BundleRow): Bundle => ({
+  id: String(row.id), code: String(row.bundle_code), createdAt: String(row.created_at), createdBy: String(row.created_by), pipes: Number(row.pipes_qty),
+  weightKg: String(row.weight_kg),
+});
+
+type InventoryRow = BundleRow & { per_pipe_kg: unknown; tolerance_state: ToleranceState | null; corrected: boolean;
+  run: { id: string; status: InventoryBundle['runStatus']; mold_code: string | null; gauge_name: string | null; std_weight_per_pipe_kg: unknown;
+    std_weight_min_kg: unknown; std_weight_max_kg: unknown; waste_weight_kg?: unknown; machine: { name: string } | { name: string }[] | null }
+    | { id: string }[] | null };
+const INVENTORY_SELECT = 'id, bundle_code, created_at, created_by, pipes_qty, weight_kg, per_pipe_kg, tolerance_state, corrected, '
+  + 'run:pipe_runs(id, status, mold_code, gauge_name, std_weight_per_pipe_kg, std_weight_min_kg, std_weight_max_kg, waste_weight_kg, '
+  + 'machine:pipe_machines(name))';
+const toInventory = (row: InventoryRow): InventoryBundle => {
+  type Run = { id: string; status: InventoryBundle['runStatus']; mold_code: string | null; gauge_name: string | null;
+    std_weight_per_pipe_kg: unknown; std_weight_min_kg: unknown; std_weight_max_kg: unknown; machine: { name: string } | { name: string }[] | null };
+  const run = one(row.run as Run | Run[] | null);
+  return {
+    ...toBundle(row), perPipeKg: String(row.per_pipe_kg), tolerance: row.tolerance_state, corrected: Boolean(row.corrected),
+    runId: run ? String(run.id) : null, runStatus: run?.status ?? null, machine: text(one(run?.machine ?? null)?.name),
+    moldCode: text(run?.mold_code), gaugeName: text(run?.gauge_name),
+    standard: { stdKg: text(run?.std_weight_per_pipe_kg), minKg: text(run?.std_weight_min_kg), maxKg: text(run?.std_weight_max_kg) },
+  };
+};
 
 const toMachine = (row: MachineRow): PipeMachine => ({
   id: String(row.id), name: String(row.name), isActive: Boolean(row.is_active),
@@ -36,28 +64,45 @@ export class PipeMakingRepository {
     const assigned = await supabase.from('pipe_machine_operators').select('machine_id').eq('user_id', userId);
     if (assigned.error) throw assigned.error;
     const ids = (assigned.data ?? []).map((row) => String(row.machine_id));
-    if (ids.length === 0) return [];
+    return ids.length === 0 ? [] : this.listMachineDays(ids);
+  }
 
-    const [machines, runs, carry, bundles] = await Promise.all([
-      // The foreign keys are named: pipe_runs also links machines to molds and gauges.
-      supabase.from('pipe_machines').select('id, name, is_active, '
-        + 'mold:pipe_molds!pipe_machines_mold_id_fkey(id, code, width_mm, length_mm, strip_width_mm), '
-        + 'gauge:pipe_gauges!pipe_machines_gauge_id_fkey(id, name, thickness_from_mm, thickness_to_mm)').in('id', ids),
-      supabase.from('pipe_runs').select('id, machine_id, status, started_at').in('machine_id', ids).in('status', ['waiting', 'in_process']),
-      supabase.from('pipe_machine_carryover').select('machine_id, strip_id, remaining_kg, created_at, picked_up_run_id, '
-        + 'strip:small_slitting_outputs(code, weight_kg)').in('machine_id', ids),
-      supabase.from('pipe_bundles').select('id, bundle_code, created_at, pipes_qty, weight_kg, run:pipe_runs!inner(machine_id)')
-        .eq('bundle_day', factoryDate(new Date())).in('run.machine_id', ids).order('created_at', { ascending: false }),
-    ]);
+  /** Machines (the given ones, or every machine for supervision) with their open run, leftovers and today's bundles. */
+  async listMachineDays(ids: readonly string[] | null): Promise<MachineDay[]> {
+    // The foreign keys are named: pipe_runs also links machines to molds and gauges.
+    let machineQuery = supabase.from('pipe_machines').select('id, name, is_active, '
+      + 'mold:pipe_molds!pipe_machines_mold_id_fkey(id, code, width_mm, length_mm, strip_width_mm), '
+      + 'gauge:pipe_gauges!pipe_machines_gauge_id_fkey(id, name, thickness_from_mm, thickness_to_mm)');
+    let runQuery = supabase.from('pipe_runs')
+      .select('id, machine_id, status, started_at, started_by, std_weight_per_pipe_kg, std_weight_min_kg, std_weight_max_kg')
+      .in('status', ['waiting', 'in_process']);
+    let carryQuery = supabase.from('pipe_machine_carryover').select('machine_id, strip_id, remaining_kg, created_at, picked_up_run_id, '
+      + 'strip:small_slitting_outputs(code, weight_kg)');
+    let bundleQuery = supabase.from('pipe_bundles').select('id, bundle_code, created_at, created_by, pipes_qty, weight_kg, run:pipe_runs!inner(machine_id)')
+      .eq('bundle_day', factoryDate(new Date()));
+    if (ids) {
+      machineQuery = machineQuery.in('id', ids);
+      runQuery = runQuery.in('machine_id', ids);
+      carryQuery = carryQuery.in('machine_id', ids);
+      bundleQuery = bundleQuery.in('run.machine_id', ids);
+    }
+    const [machines, runs, carry, bundles] = await Promise.all([machineQuery, runQuery, carryQuery,
+      bundleQuery.order('created_at', { ascending: false })]);
     for (const result of [machines, runs, carry, bundles]) if (result.error) throw result.error;
 
     const runRows = (runs.data ?? []) as RunRow[];
-    // The strip's opening flag comes with PROP-016 part 3; asked again without it until then.
-    const strips = runRows.length === 0 ? { data: [], error: null } : await withOpeningColumns((opening) => supabase.from('pipe_run_strips')
-      .select(`id, run_id, strip_id, strip_code, seq, start_kg, used_kg, waste_kg, loaded_at, carried_over${opening}`)
-      .in('run_id', runRows.map((run) => run.id)).is('removed_at', null).is('closed_at', null).order('seq'),
-    ', strip:small_slitting_outputs(is_opening)');
+    const runIds = runRows.map((run) => run.id);
+    const [strips, runBundles] = runIds.length === 0 ? [{ data: [], error: null }, { data: [], error: null }] : await Promise.all([
+      // The strip's opening flag comes with PROP-016 part 3; asked again without it until then.
+      withOpeningColumns((opening) => supabase.from('pipe_run_strips')
+        .select(`id, run_id, strip_id, strip_code, seq, start_kg, used_kg, waste_kg, loaded_at, carried_over${opening}`)
+        .in('run_id', runIds).is('removed_at', null).is('closed_at', null).order('seq'),
+      ', strip:small_slitting_outputs(is_opening)'),
+      supabase.from('pipe_bundles').select('id, run_id, bundle_code, created_at, created_by, pipes_qty, weight_kg').in('run_id', runIds).order('created_at'),
+    ]);
     if (strips.error) throw strips.error;
+    if (runBundles.error) throw runBundles.error;
+    const runBundleRows = (runBundles.data ?? []) as BundleRow[];
 
     const carryRows = (carry.data ?? []) as unknown as CarryRow[];
     // A leftover's "since" is when the process that left it ended (the carry-over row was written then).
@@ -71,8 +116,10 @@ export class PipeMakingRepository {
     });
     const stripRows = (strips.data ?? []) as RunStripRow[];
     const runByMachine = new Map(runRows.map((run): [string, OpenRun] => [String(run.machine_id), {
-      id: String(run.id), status: run.status, startedAt: text(run.started_at),
+      id: String(run.id), status: run.status, startedAt: text(run.started_at), startedBy: text(run.started_by),
+      stdKg: text(run.std_weight_per_pipe_kg), minKg: text(run.std_weight_min_kg), maxKg: text(run.std_weight_max_kg),
       strips: stripRows.filter((row) => row.run_id === run.id).map(toStrip),
+      bundles: runBundleRows.filter((row) => row.run_id === run.id).map(toBundle),
     }]));
     const leftovers = (machineId: string): Leftover[] => carryRows
       .filter((row) => row.machine_id === machineId && row.picked_up_run_id === null)
@@ -83,9 +130,8 @@ export class PipeMakingRepository {
       });
     const bundleRows = (bundles.data ?? []) as unknown as BundleRow[];
     const bundlesOf = (machineId: string): Bundle[] => bundleRows
-      .filter((row) => one(row.run)?.machine_id === machineId)
-      .map((row) => ({ id: String(row.id), code: String(row.bundle_code), createdAt: String(row.created_at), pipes: Number(row.pipes_qty),
-        weightKg: String(row.weight_kg) }));
+      .filter((row) => one(row.run ?? null)?.machine_id === machineId)
+      .map(toBundle);
 
     return ((machines.data ?? []) as unknown as MachineRow[]).map(toMachine)
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
@@ -119,6 +165,60 @@ export class PipeMakingRepository {
     }));
   }
 
+  /** Names of people in pipe records (PROP-022; any Pipe making view). */
+  async listPeople(): Promise<PipePerson[]> {
+    const { data, error } = await supabase.rpc('list_pipe_people');
+    if (error) throw error;
+    return ((data ?? []) as { user_id: string; first_name: string | null; last_name: string | null }[])
+      .map((row) => ({ userId: String(row.user_id), firstName: text(row.first_name), lastName: text(row.last_name) }));
+  }
+
+  /** Inventory (FR-PIP-016): every saved bundle, newest first, with its process. */
+  async listInventory(): Promise<InventoryBundle[]> {
+    const { data, error } = await supabase.from('pipe_bundles').select(INVENTORY_SELECT).order('created_at', { ascending: false });
+    if (error) throw error;
+    return ((data ?? []) as unknown as InventoryRow[]).map(toInventory);
+  }
+
+  /** One bundle with its corrections and where a correction is booked (FR-PIP-016a, 016b). */
+  async getBundle(bundleId: string): Promise<BundleDetail | null> {
+    const [bundle, corrections] = await Promise.all([
+      supabase.from('pipe_bundles').select(INVENTORY_SELECT).eq('id', bundleId).maybeSingle(),
+      supabase.from('pipe_bundle_corrections')
+        .select('corrected_at, corrected_by, old_pipes_qty, new_pipes_qty, old_weight_kg, new_weight_kg, reason').eq('bundle_id', bundleId),
+    ]);
+    if (bundle.error) throw bundle.error;
+    if (corrections.error) throw corrections.error;
+    if (!bundle.data) return null;
+    const row = bundle.data as unknown as InventoryRow;
+    const base = toInventory(row);
+    const waste = one(row.run as { waste_weight_kg?: unknown } | { waste_weight_kg?: unknown }[] | null)?.waste_weight_kg;
+    let leftMilli: number | null = null;
+    if (base.runStatus === 'in_process' && base.runId) {
+      const strips = await supabase.from('pipe_run_strips').select('start_kg, used_kg, waste_kg')
+        .eq('run_id', base.runId).is('removed_at', null).is('closed_at', null);
+      if (strips.error) throw strips.error;
+      leftMilli = ((strips.data ?? []) as { start_kg: unknown; used_kg: unknown; waste_kg: unknown }[])
+        .reduce((total, strip) => total + storedToMilli(String(strip.start_kg)) - storedToMilli(String(strip.used_kg)) - storedToMilli(String(strip.waste_kg)), 0);
+    }
+    type CorrectionRow = { corrected_at: string; corrected_by: string; old_pipes_qty: number; new_pipes_qty: number; old_weight_kg: unknown;
+      new_weight_kg: unknown; reason: string };
+    return {
+      ...base, leftMilli, wasteMilli: waste === null || waste === undefined ? null : storedToMilli(String(waste)),
+      corrections: ((corrections.data ?? []) as CorrectionRow[]).map((c) => ({
+        at: String(c.corrected_at), by: String(c.corrected_by), oldPipes: Number(c.old_pipes_qty), newPipes: Number(c.new_pipes_qty),
+        oldKg: String(c.old_weight_kg), newKg: String(c.new_weight_kg), reason: String(c.reason),
+      })),
+    };
+  }
+
+  async correctBundle(input: { bundleId: string; pipes: number; weightKg: string; reason: string; key: string }): Promise<void> {
+    const { error } = await supabase.rpc('correct_pipe_bundle', {
+      p_bundle_id: input.bundleId, p_pipes_qty: input.pipes, p_weight_kg: input.weightKg, p_reason: input.reason, p_idempotency_key: input.key,
+    });
+    if (error) throw error;
+  }
+
   async loadStrip(stripId: string, machineId: string, idempotencyKey: string) {
     const { data, error } = await supabase.rpc('load_pipe_strip', { p_strip_id: stripId, p_machine_id: machineId, p_idempotency_key: idempotencyKey });
     if (error) throw error;
@@ -134,6 +234,35 @@ export class PipeMakingRepository {
 
   async unloadStrip(stripId: string): Promise<void> {
     const { error } = await supabase.rpc('unload_pipe_strip', { p_strip_id: stripId });
+    if (error) throw error;
+  }
+
+  /** The last bundle number of today's factory day (0 before the first), for "This bundle gets …" (display only). */
+  async lastBundleNo(): Promise<number> {
+    const { data, error } = await supabase.from('pipe_bundle_day_counters').select('last_no').eq('day', factoryDate(new Date())).maybeSingle();
+    if (error) throw error;
+    return Number((data as { last_no: number } | null)?.last_no ?? 0);
+  }
+
+  async addBundle(input: { machineId: string; pipes: number; weightKg: string; key: string }): Promise<string> {
+    const { data, error } = await supabase.rpc('add_pipe_bundle', {
+      p_machine_id: input.machineId, p_pipes_qty: input.pipes, p_weight_kg: input.weightKg, p_idempotency_key: input.key,
+    });
+    if (error) throw error;
+    return String((data as { bundle_code: string }).bundle_code);
+  }
+
+  async finishRun(input: { runId: string; rejected: number; reason: string | null; note: string | null; wasteKg: string;
+    reference: string | null; remarks: string | null; key: string }): Promise<void> {
+    const { error } = await supabase.rpc('finish_pipe_run', {
+      p_run_id: input.runId, p_rejected_qty: input.rejected, p_rejection_reason: input.reason, p_rejection_note: input.note,
+      p_waste_weight_kg: input.wasteKg, p_reference: input.reference, p_remarks: input.remarks, p_idempotency_key: input.key,
+    });
+    if (error) throw error;
+  }
+
+  async cancelRun(runId: string): Promise<void> {
+    const { error } = await supabase.rpc('cancel_pipe_run', { p_run_id: runId });
     if (error) throw error;
   }
 
