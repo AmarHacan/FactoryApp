@@ -53,8 +53,7 @@ function PipeCompleteScreen() {
 
   const back = useCallback((notice?: string) => {
     const extra = notice ? { notice } : {};
-    if (params.from === 'home') router.navigate({ pathname: '/dashboard', params: extra });
-    else if (params.from === 'run') router.navigate({ pathname: '/pipe-run', params: { id: params.id ?? '', ...extra } });
+    if (params.from === 'run') router.navigate({ pathname: '/pipe-run', params: { id: params.id ?? '', ...extra } });
     else router.navigate({ pathname: '/pipe-machine', params: { id: params.id ?? '', ...extra } });
   }, [params.from, params.id, router]);
   const requestClose = useCallback(() => {

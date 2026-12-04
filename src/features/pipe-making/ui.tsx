@@ -49,18 +49,15 @@ export function StatusTag({ day }: { day: MachineDay }) {
 
 /**
  * My machines (FR-PIP-016c, 024; flow step 1): one details-only card per assigned machine (Admin: every active machine,
- * PIP-035); tapping opens it. With `landing` and exactly one machine, that machine's screen shows here instead, with no
- * back arrow. `header` (the Pipe making tab bar) scrolls with the cards.
+ * PIP-035); tapping opens it. `header` (the Pipe making tab bar) scrolls with the cards.
  */
-export function MyMachines({ landing, onOpen, header }: { landing: boolean; onOpen: (machineId: string) => void; header?: ReactNode }) {
+export function MyMachines({ onOpen, header }: { onOpen: (machineId: string) => void; header?: ReactNode }) {
   const { machines, ready, refetch } = useMachineData();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => { setRefreshing(true); try { await Promise.all([machines.refetch(), ready.refetch()]); } finally { setRefreshing(false); } };
 
   if (machines.isError) return <Message body="Couldn't load your machines. Check your connection." onRetry={refetch} />;
   if (!machines.data) return <View style={f.message}><ActivityIndicator color={c.primary} /></View>;
-  const only = machines.data.length === 1 ? machines.data[0] : undefined;
-  if (landing && only) return <MachinePanel machineId={only.machine.id} landing />;
   return (
     <ScrollView style={f.screen} contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
@@ -91,7 +88,7 @@ export function MyMachines({ landing, onOpen, header }: { landing: boolean; onOp
  * gauge, today, loaded strips with Start and Unload strip, or the running strips and Left in process), search, the
  * ready strips with Load (Undo in the toast) and today's bundles.
  */
-export function MachinePanel({ machineId, landing = false }: { machineId: string; landing?: boolean }) {
+export function MachinePanel({ machineId }: { machineId: string }) {
   const { can } = useAccess();
   const router = useRouter();
   // End & complete and Cancel process come back here with their toast (as Manage machines does).
@@ -193,7 +190,7 @@ export function MachinePanel({ machineId, landing = false }: { machineId: string
             </Button>
           ) : null}
           {state === 'running' && can('pipe_making.end_complete') ? (
-            <Button mode="outlined" onPress={() => router.push({ pathname: '/pipe-complete', params: { id: machine.id, from: landing ? 'home' : 'machine' } })}
+            <Button mode="outlined" onPress={() => router.push({ pathname: '/pipe-complete', params: { id: machine.id, from: 'machine' } })}
               style={f.btnShape} contentStyle={f.btnSecondary}>End &amp; complete</Button>
           ) : null}
           {canShowStart(state, can('pipe_making.start_process')) && machine.isActive ? (

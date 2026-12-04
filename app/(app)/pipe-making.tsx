@@ -72,13 +72,13 @@ function PipeMakingScreen() {
   ) : null;
 
   if (tab === 'machines') {
-    // Only My machines and one machine: that machine's screen, as the operator's landing (FR-PIP-016c).
+    // Only My machines and one machine: that machine's screen (FR-PIP-001).
     const only = tabs.length === 1 && mine.data?.length === 1 ? mine.data[0] : undefined;
     return (
       <View style={f.screen}>
         {appbar}
         {only ? <MachinePanel key={only.machine.id} machineId={only.machine.id} /> : (
-          <MyMachines landing={false} header={bar}
+          <MyMachines header={bar}
             onOpen={(id) => router.push({ pathname: '/pipe-machine', params: { id } })} />
         )}
       </View>

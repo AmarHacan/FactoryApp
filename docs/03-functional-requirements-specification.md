@@ -28,7 +28,7 @@ A requirement marked Proposed is not permission to invent its detailed behavior.
 
 ## 2a. Home (V2)
 
-Design page: `User Flow Design/home/home-flow.html` (outside the repo). Home is the first screen for admin and DGM users. Machine Operators skip it and land on Pipe making (FR-PIP-016c, when Pipe making is built).
+Design page: `User Flow Design/home/home-flow.html` (outside the repo). Home is the first screen for every user (revised 5 Dec, owner: "Start on Home"; FR-USR-010, FR-PIP-016c).
 
 | ID | Requirement | Priority | Verification |
 |---|---|---:|---|
@@ -71,7 +71,7 @@ The admin builds **roles** (a name plus views and operations under every process
 | FR-USR-007 | **Reset password:** dialog "New password for {first name}" with one password field (≥ 8).<br>- **Set password** signs the person out everywhere.<br>- Toast "Password changed. Give it to {first name}." | P0 | API |
 | FR-USR-008 | **Disable:** dialog "Disable {full name}?" with "They are signed out and can't sign in. Everything they saved stays, with their name. You can enable them again later."<br>- Disabling blocks sign-in, ends sessions and makes every save refuse them.<br>- **Enable** reverses it. | P0 | API / DB |
 | FR-USR-009 | **Safety:** refuses with "There must be at least one admin." when the last active Admin-role user would lose the role or be disabled; "You can't disable yourself."; "You can't remove your own Admin role." | P0 | DB |
-| FR-USR-010 | **Sign in:** Username and Password fields, then **Sign in**.<br>- A username maps to the internal sign-in email; text with "@" is used as an email (existing accounts).<br>- Errors: "Wrong username or password.", "This account is disabled. Ask your admin."<br>- After sign-in: Home, or My machines when the user's only process is Pipe making with Load strip (FR-PIP-016c). | P0 | UI / API |
+| FR-USR-010 | **Sign in:** Username and Password fields, then **Sign in**.<br>- A username maps to the internal sign-in email; text with "@" is used as an email (existing accounts).<br>- Errors: "Wrong username or password.", "This account is disabled. Ask your admin."<br>- After sign-in: Home, for every user (revised 5 Dec, owner: "Start on Home"; was: My machines when the only process is Pipe making with Load strip). | P0 | UI / API |
 | FR-USR-011 | **Audit:** every user create, name change, role change, password reset, disable and enable is logged: who, when, old → new. Role changes are logged too (FR-ACC-006). Passwords are never logged. | P1 | DB |
 | FR-USR-012 | **Pipe making rights from roles:** the Pipe making functions check catalog operations, not lists:<br>- Load strip, Add bundle, End & complete: operator actions (also machine assignment, FR-PIP-018);<br>- Correct bundle, Set mold & gauge, Assign operators: the former DGM rights;<br>- Add / edit machines, Add / edit molds, Add / edit gauges: the former admin right.<br>`my_pipe_access()` derives the view from the keys:<br>- edit setup → admin view;<br>- set setup or assign → DGM view;<br>- Load strip with a machine → operator;<br>- any Pipe making section → viewer.<br>Operator candidates for a machine: active users with Load strip. | P0 | DB |
 | FR-USR-013 | **One access module:** the app loads `my_access()` once after sign-in (one cached query, cleared on user change) into `useAccess()` / `useCan(key)`.<br>- Screens, tabs, buttons and Settings rows show or hide only through it.<br>- No screen is copied per role and no screen checks role names.<br>- Admin-only screens (Users, Roles) are guarded by `<RequireAdmin>`.<br>- A user without access sees "You don't have access to this screen." | P0 | Unit / UI |
@@ -340,7 +340,7 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-016 | Inventory tab: pipe bundles, newest first. | [docs/35](35-pipe-making.md) |
 | FR-PIP-016a | Bundle corrections with Correct bundle, with a reason. | [docs/35](35-pipe-making.md) |
 | FR-PIP-016b | Bundle history kept and shown. | [docs/35](35-pipe-making.md) |
-| FR-PIP-016c | Operator landing: My machines cards. | [docs/35](35-pipe-making.md) |
+| FR-PIP-016c | My machines cards (everyone starts on Home, revised 5 Dec). | [docs/35](35-pipe-making.md) |
 | FR-PIP-017 | Discard confirmation on close. | [docs/35](35-pipe-making.md) |
 | FR-PIP-018 | Actions record the signed-in user; any operator of the machine can act. | [docs/35](35-pipe-making.md) |
 | FR-PIP-019 | Operator machine screen. | [docs/35](35-pipe-making.md) |
