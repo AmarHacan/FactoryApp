@@ -13,13 +13,16 @@ import {
 import { machineStyles as m } from '@/src/features/machines/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
  * Manage machines → Add machine / Edit machine (docs/38 FR-PIP-022, FR-SET-004): name, note, Active. Mold, gauge and
  * operators are set on the machine's setup screen. Needs Add / edit machines; save_pipe_machine checks every rule again.
  */
 export default function MachineEditRoute() {
-  return <RequireAccess process="machines"><MachineEditScreen /></RequireAccess>;
+  // A fresh form each time the screen opens (it stays mounted between visits).
+  const formKey = useFreshFormKey();
+  return <RequireAccess process="machines"><MachineEditScreen key={formKey} /></RequireAccess>;
 }
 
 const ORDER: Exclude<MachineField, 'form'>[] = ['name', 'note', 'active'];
