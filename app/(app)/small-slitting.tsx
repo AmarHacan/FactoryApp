@@ -14,6 +14,7 @@ import { SmallSlittingRepository } from '@/src/features/small-slitting/repositor
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { WithOpeningTag } from '@/src/features/opening/ui';
 
 type Tab = 'available' | 'inventory' | 'history';
 type Sort = 'width' | 'newest';
@@ -197,11 +198,11 @@ function SmallSlittingScreen() {
       return (
         <Pressable onPress={can('small_slitting.slit_coil') ? () => router.push({ pathname: '/small-slitting-record', params: { childId: coil.childId } }) : undefined}
           accessibilityRole="button" accessibilityHint="Opens Record outputs"
-          accessibilityLabel={`${coil.coilCode}, rolled ${dateOf(coil.rolledAt)}, ${formatDecimal(coil.thicknessMm)} by ${formatDecimal(coil.widthMm, false)} millimetres, ${formatDecimal(coil.weightKg)} kilograms`}
+          accessibilityLabel={`${coil.coilCode}, ${coil.isOpening ? 'opening stock, ' : ''}rolled ${dateOf(coil.rolledAt)}, ${formatDecimal(coil.thicknessMm)} by ${formatDecimal(coil.widthMm, false)} millimetres, ${formatDecimal(coil.weightKg)} kilograms`}
           style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>
           <View style={f.colMain}>
             <Text style={f.id} numberOfLines={1}>{coil.coilCode}</Text>
-            <StatusLine dot={c.ok} text={`Rolled ${dateOf(coil.rolledAt)}`} />
+            <WithOpeningTag opening={coil.isOpening}><StatusLine dot={c.ok} text={`Rolled ${dateOf(coil.rolledAt)}`} /></WithOpeningTag>
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(coil.weightKg)}</Text>
