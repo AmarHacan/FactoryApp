@@ -19,6 +19,7 @@ import { useMolds } from '@/src/features/molds/hooks';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { leaveVia, setLeaveGuard } from '@/src/lib/leave-guard';
+import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
  * Manage machines → a machine (docs/38 SET-MM-SETUP; FR-PIP-023, 025, 026, FR-SET-006–011): the machine card, Mold and
@@ -29,8 +30,10 @@ import { leaveVia, setLeaveGuard } from '@/src/lib/leave-guard';
  */
 export default function MachineSetupRoute() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  // Keyed by machine: changes on one machine never carry over to another.
-  return <RequireAccess process="machines"><MachineSetupScreen key={id ?? ''} /></RequireAccess>;
+  // Keyed by machine and by visit: changes never carry over to another machine or the next opening. The leave guard
+  // (FR-SET-013) is asked before the screen loses focus; the new key applies only after, so Leave drops the changes.
+  const formKey = useFreshFormKey();
+  return <RequireAccess process="machines"><MachineSetupScreen key={`${id ?? ''}:${formKey}`} /></RequireAccess>;
 }
 
 function MachineSetupScreen() {

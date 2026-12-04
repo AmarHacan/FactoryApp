@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { moldsQueryKeys } from '@/src/features/molds/hooks';
+import { gaugesQueryKeys, moldsQueryKeys } from '@/src/features/molds/query-keys';
 import type { GaugeInput } from './gauges-logic';
 import { GaugesRepository } from './repository';
 
-export const gaugesQueryKeys = { all: ['gauges'] as const, list: () => ['gauges', 'list'] as const };
+export { gaugesQueryKeys };
 
 const repository = new GaugesRepository();
 
