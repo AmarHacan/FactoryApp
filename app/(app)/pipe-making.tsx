@@ -4,19 +4,23 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Searchbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { AccessKey } from '@/src/features/access/catalog';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useProcessTabs } from '@/src/features/access/hooks';
-import { useInventory, useMachineDays, usePipePeople, useReadyStrips } from '@/src/features/pipe-making/hooks';
+import { useAccess } from '@/src/features/access/hooks';
+import { useInventory, useMachineDays, useMyMachines, usePipePeople, useReadyStrips } from '@/src/features/pipe-making/hooks';
 import {
-  inventoryFooter, inventoryRow, matchesBundle, matchesStrip, onMachineRow, readyRow, runningDays, SUPERVISION_TABS, supervisionReady,
-  TAB_LABELS, type SupervisionTab,
+  inventoryFooter, inventoryRow, matchesBundle, matchesStrip, onMachineRow, pipeTab, pipeTabs, readyRow, runningDays, supervisionReady,
+  TAB_LABELS, type PipeTab,
 } from '@/src/features/pipe-making/pipe-logic';
+import { MachinePanel, MyMachines } from '@/src/features/pipe-making/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { CountBar, flowStyles as f } from '@/src/features/slitting/ui';
 
 /**
- * Pipe making supervision (docs/35 FR-PIP-001, 002, 006, 016; flow steps 12, 13): tabs with counts, each shown with its
- * view: Ready strips (My machines view), On machine and Inventory. Search covers strip ID, bundle ID or machine.
+ * Pipe making (docs/35 FR-PIP-001 revised 5 Dec, 002, 006, 016; V3 flow steps 1a, 12r–15; PIP-035): the same screen
+ * for every role. Tabs with counts, each shown with its view: My machines (opens by default; the machine cards), Ready
+ * strips, On machine and Inventory. With only My machines there is no tab bar, and with one machine its screen shows
+ * here. Search (strip ID, bundle ID or machine) is on the other tabs.
  */
 export default function PipeMakingRoute() {
   return <RequireAccess process="pipe_making"><PipeMakingScreen /></RequireAccess>;
@@ -25,13 +29,16 @@ export default function PipeMakingRoute() {
 function PipeMakingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [picked, setPicked] = useState<SupervisionTab>('my_machines');
-  const { tab, allowed } = useProcessTabs('pipe_making', picked, SUPERVISION_TABS);
+  const { can } = useAccess();
+  const tabs = pipeTabs((key) => can(key as AccessKey));
+  const [picked, setPicked] = useState<PipeTab>('machines');
+  const tab = pipeTab(tabs, picked) ?? 'machines';
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const mine = useMyMachines();
   const ready = useReadyStrips();
   const machines = useMachineDays(null);
-  const inventory = useInventory(allowed('inventory'));
+  const inventory = useInventory(tabs.includes('inventory'));
   const people = usePipePeople();
 
   const readyRows = supervisionReady(ready.data ?? [], (machines.data ?? []).map((day) => day.machine));
@@ -43,26 +50,49 @@ function PipeMakingScreen() {
     || (day.run?.strips ?? []).some((strip) => strip.code.toLowerCase().includes(q)));
   const shownBundles = bundles.filter((bundle) => matchesBundle(bundle, search));
 
-  const current = tab === 'my_machines' ? ready : tab === 'on_machine' ? machines : inventory;
+  const current = tab === 'ready' ? ready : tab === 'on_machine' ? machines : inventory;
   const refetchAll = () => Promise.all([ready.refetch(), machines.refetch(), inventory.refetch()]);
   const onRefresh = async () => { setRefreshing(true); try { await refetchAll(); } finally { setRefreshing(false); } };
   const empty = (text: string) => <Text style={[f.info, s.empty]}>{q ? 'Nothing matches this search.' : text}</Text>;
 
+  const appbar = (
+    <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
+      <Appbar.BackAction onPress={() => router.navigate('/dashboard')} />
+      <Appbar.Content title="Pipe making" titleStyle={f.title} />
+    </Appbar.Header>
+  );
+  const bar = tabs.length > 1 ? (
+    <CountBar<PipeTab> loading={mine.isLoading || ready.isLoading || machines.isLoading} selected={tab} onSelect={setPicked}
+      show={(key) => tabs.includes(key)} items={[
+        { key: 'machines', label: TAB_LABELS.machines, count: (mine.data ?? []).length },
+        { key: 'ready', label: TAB_LABELS.ready, count: readyRows.length },
+        { key: 'on_machine', label: TAB_LABELS.on_machine, count: running.length },
+        { key: 'inventory', label: TAB_LABELS.inventory, count: bundles.length },
+      ]} />
+  ) : null;
+
+  if (tab === 'machines') {
+    // Only My machines and one machine: that machine's screen, as the operator's landing (FR-PIP-016c).
+    const only = tabs.length === 1 && mine.data?.length === 1 ? mine.data[0] : undefined;
+    return (
+      <View style={f.screen}>
+        {appbar}
+        {only ? <MachinePanel key={only.machine.id} machineId={only.machine.id} /> : (
+          <MyMachines landing={false} header={bar}
+            onOpen={(id) => router.push({ pathname: '/pipe-machine', params: { id } })} />
+        )}
+      </View>
+    );
+  }
+
   return (
     <View style={f.screen}>
-      <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/dashboard')} />
-        <Appbar.Content title="Pipe making" titleStyle={f.title} />
-      </Appbar.Header>
+      {appbar}
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
         <Searchbar placeholder="Search strip, bundle or machine" value={search} onChangeText={setSearch} autoCapitalize="characters"
           style={f.search} inputStyle={f.searchInput} />
-        <CountBar<SupervisionTab> loading={ready.isLoading || machines.isLoading} selected={tab} onSelect={setPicked} show={allowed} items={[
-          { key: 'my_machines', label: TAB_LABELS.my_machines, count: readyRows.length },
-          { key: 'on_machine', label: TAB_LABELS.on_machine, count: running.length },
-          { key: 'inventory', label: TAB_LABELS.inventory, count: bundles.length },
-        ]} />
+        {bar}
 
         {current.isError ? (
           <View style={f.message}>
@@ -71,7 +101,7 @@ function PipeMakingScreen() {
           </View>
         ) : null}
 
-        {tab === 'my_machines' && ready.data ? (shownReady.length === 0 ? empty('No strips are ready.') : (
+        {tab === 'ready' && ready.data ? (shownReady.length === 0 ? empty('No strips are ready.') : (
           <View style={f.card}>
             {shownReady.map(({ strip, noMachine }, index) => {
               const row = readyRow(strip);

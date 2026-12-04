@@ -59,8 +59,13 @@ const toMachine = (row: MachineRow): PipeMachine => ({
  * operation keys and the caller's machine (PROP-021).
  */
 export class PipeMakingRepository {
-  /** The caller's machines (Settings → Manage machines) with their open run, leftovers and today's bundles. */
-  async listMyMachines(userId: string): Promise<MachineDay[]> {
+  /**
+   * The caller's machines (Settings → Manage machines) with their open run, leftovers and today's bundles. Admin gets
+   * every active machine without an assignment (PIP-035); the database lets Admin operate any machine
+   * (private.pipe_require_operate).
+   */
+  async listMyMachines(userId: string, everyActive = false): Promise<MachineDay[]> {
+    if (everyActive) return (await this.listMachineDays(null)).filter((day) => day.machine.isActive);
     const assigned = await supabase.from('pipe_machine_operators').select('machine_id').eq('user_id', userId);
     if (assigned.error) throw assigned.error;
     const ids = (assigned.data ?? []).map((row) => String(row.machine_id));

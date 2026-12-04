@@ -5,7 +5,7 @@ import {
   bundleHistory, bundleHeadLine, bundleSetup, bundleWeightLine, bundleWhen, correctedNotice, correctionEffect, correctionProblem,
   inventoryFooter, inventoryRow, matchesBundle, onMachineRow, runningDays, runTotalsLine, supervisionReady, whoName,
   afterBundleLine, bundleSavedNotice, CANCEL_ACTIONS, cancelBody, completedNotice, completeProblem, completeSummary, emptyCompleteForm, nextBundleCode,
-  perPipeCheck, pipesError, rejectedLine, staysLoaded, weightError,
+  perPipeCheck, pipesError, pipeTab, pipeTabs, rejectedLine, staysLoaded, weightError,
   canShowStart, canShowUnload, cardLoadLine, landsOnMyMachines, leftLine, loadedNotice, machineState, matchesStrip, noReadyLine, processBalance,
   readyFor, readyHeader, readyRow, setupLine, startedNotice, statusLabel, stillLoadedLines, stripLine, todayLine, unloadBody, unloadedNotice,
   unloadTitle, waitingStrips,
@@ -37,6 +37,30 @@ describe('landing (FR-USR-010, FR-PIP-016c; readings a and b)', () => {
     assert.equal(landsOnMyMachines(access([...OPERATOR, 'washing.ready'])), false, 'another process view');
     assert.equal(landsOnMyMachines(access([...OPERATOR, 'molds.list'])), false, 'setup processes count as others');
     assert.equal(landsOnMyMachines(access(OPERATOR, true)), false, 'Admin keeps Home');
+  });
+});
+
+describe('Pipe making tabs (FR-PIP-001 revised 5 Dec, PIP-035)', () => {
+  const tabsOf = (keys) => pipeTabs((key) => keys.includes(key));
+  const ALL = ['pipe_making.my_machines', 'pipe_making.on_machine', 'pipe_making.inventory'];
+  it('every view: My machines first, then Ready strips, On machine, Inventory; opens on My machines', () => {
+    const tabs = tabsOf(ALL);
+    assert.deepEqual(tabs, ['machines', 'ready', 'on_machine', 'inventory']);
+    assert.equal(pipeTab(tabs, 'machines'), 'machines');
+    assert.equal(pipeTab(tabs, 'inventory'), 'inventory', 'a picked tab stays while it is shown');
+  });
+  it('only My machines: one tab, so no tab bar and no Ready strips tab', () => {
+    assert.deepEqual(tabsOf(['pipe_making.my_machines', 'pipe_making.load_strip']), ['machines']);
+  });
+  it('a recorder with On machine only opens on On machine; My machines is not shown', () => {
+    const tabs = tabsOf(['pipe_making.on_machine', 'pipe_making.add_production']);
+    assert.deepEqual(tabs, ['on_machine']);
+    assert.equal(pipeTab(tabs, 'machines'), 'on_machine');
+  });
+  it('Ready strips needs the My machines view; no view: no tabs', () => {
+    assert.deepEqual(tabsOf(['pipe_making.inventory']), ['inventory']);
+    assert.deepEqual(tabsOf([]), []);
+    assert.equal(pipeTab([], 'machines'), null);
   });
 });
 

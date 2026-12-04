@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAccess } from '@/src/features/access/hooks';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { machinesQueryKeys } from '@/src/features/machines/hooks';
 import { smallSlittingQueryKeys } from '@/src/features/small-slitting/hooks';
@@ -6,7 +7,7 @@ import { PipeMakingRepository } from './repository';
 
 export const pipeQueryKeys = {
   all: ['pipe-making'] as const,
-  myMachines: (userId: string | null) => ['pipe-making', 'my-machines', userId] as const,
+  myMachines: (userId: string | null, everyActive: boolean) => ['pipe-making', 'my-machines', userId, everyActive] as const,
   ready: () => ['pipe-making', 'ready'] as const,
   lastBundleNo: () => ['pipe-making', 'last-bundle-no'] as const,
   machines: (ids: readonly string[] | null) => ['pipe-making', 'machines', ids ? [...ids].sort().join(',') : 'all'] as const,
@@ -17,12 +18,15 @@ export const pipeQueryKeys = {
 
 const repository = new PipeMakingRepository();
 
+/** My machines: the machines the person is assigned to; for Admin, every active machine (FR-PIP-016c, PIP-035). */
 export function useMyMachines() {
   const { session } = useAuth();
+  const { access } = useAccess();
   const userId = session?.user.id ?? null;
+  const everyActive = access.isAdmin;
   return useQuery({
-    queryKey: pipeQueryKeys.myMachines(userId),
-    queryFn: () => repository.listMyMachines(userId ?? ''),
+    queryKey: pipeQueryKeys.myMachines(userId, everyActive),
+    queryFn: () => repository.listMyMachines(userId ?? '', everyActive),
     enabled: userId !== null,
   });
 }

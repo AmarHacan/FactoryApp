@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Menu, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useAccess } from '@/src/features/access/hooks';
@@ -48,10 +48,11 @@ export function StatusTag({ day }: { day: MachineDay }) {
 }
 
 /**
- * My machines (FR-PIP-016c, 024; flow step 1): one details-only card per assigned machine; tapping opens it. With
- * `landing` and exactly one machine, that machine's screen shows here instead, with no back arrow.
+ * My machines (FR-PIP-016c, 024; flow step 1): one details-only card per assigned machine (Admin: every active machine,
+ * PIP-035); tapping opens it. With `landing` and exactly one machine, that machine's screen shows here instead, with no
+ * back arrow. `header` (the Pipe making tab bar) scrolls with the cards.
  */
-export function MyMachines({ landing, onOpen }: { landing: boolean; onOpen: (machineId: string) => void }) {
+export function MyMachines({ landing, onOpen, header }: { landing: boolean; onOpen: (machineId: string) => void; header?: ReactNode }) {
   const { machines, ready, refetch } = useMachineData();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => { setRefreshing(true); try { await Promise.all([machines.refetch(), ready.refetch()]); } finally { setRefreshing(false); } };
@@ -63,6 +64,7 @@ export function MyMachines({ landing, onOpen }: { landing: boolean; onOpen: (mac
   return (
     <ScrollView style={f.screen} contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
+      {header}
       {machines.data.length === 0 ? <Message title={NO_MACHINE_TITLE} body={NO_MACHINE_BODY} /> : null}
       {machines.data.map((day) => (
         <Pressable key={day.machine.id} onPress={() => onOpen(day.machine.id)} accessibilityRole="button"

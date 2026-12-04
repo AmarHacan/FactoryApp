@@ -423,9 +423,30 @@ export function whoName(people: People, userId: string | null | undefined): stri
   return person?.firstName?.trim() || person?.lastName?.trim() || '—';
 }
 
-export type SupervisionTab = 'my_machines' | 'on_machine' | 'inventory';
-export const SUPERVISION_TABS: readonly SupervisionTab[] = ['my_machines', 'on_machine', 'inventory'];
-export const TAB_LABELS: Record<SupervisionTab, string> = { my_machines: 'Ready strips', on_machine: 'On machine', inventory: 'Inventory' };
+/**
+ * Pipe making tabs (FR-PIP-001, revised 5 Dec; PIP-035, V3 "one process for every user"), in this order, each with its
+ * view: My machines (opens by default), Ready strips (with the My machines view, beside another tab only: a role with
+ * just My machines sees the cards with no tab bar), On machine and Inventory.
+ */
+export type PipeTab = 'machines' | 'ready' | 'on_machine' | 'inventory';
+export const TAB_LABELS: Record<PipeTab, string> = { machines: 'My machines', ready: 'Ready strips', on_machine: 'On machine', inventory: 'Inventory' };
+
+export function pipeTabs(has: (key: string) => boolean): PipeTab[] {
+  const mine = has('pipe_making.my_machines');
+  const onMachine = has('pipe_making.on_machine');
+  const inventory = has('pipe_making.inventory');
+  const tabs: PipeTab[] = [];
+  if (mine) tabs.push('machines');
+  if (mine && (onMachine || inventory)) tabs.push('ready');
+  if (onMachine) tabs.push('on_machine');
+  if (inventory) tabs.push('inventory');
+  return tabs;
+}
+
+/** The picked tab while the person can see it, else their first tab (My machines when they have it). */
+export function pipeTab(tabs: readonly PipeTab[], picked: PipeTab): PipeTab | null {
+  return tabs.includes(picked) ? picked : tabs[0] ?? null;
+}
 
 /** Ready strips for supervision (FR-PIP-002): all of them, newest first; "No machine for {w} mm" when no active machine's mold takes the width. */
 export function supervisionReady(strips: readonly ReadyStrip[], machines: readonly Pick<PipeMachine, 'isActive' | 'mold'>[]) {
