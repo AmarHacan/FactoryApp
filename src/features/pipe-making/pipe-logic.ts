@@ -1,5 +1,3 @@
-import { canAnyView, type Access } from '../access/access-logic.ts';
-import { ACCESS_CATALOG } from '../access/catalog.ts';
 import { decimals, gaugeRange } from '../gauges/gauges-logic.ts';
 import { mm, moldLabel } from '../molds/molds-logic.ts';
 import { formatShortDate } from '../receiving/services/receiving-format.ts';
@@ -9,7 +7,7 @@ import { factoryDate } from '../../lib/factory-time.ts';
 
 /**
  * Pure rules for the Pipe making operator screens (docs/35 FR-PIP-002, 004, 004a, 016c, 019, 024, 027, 029, 041;
- * FR-USR-010 landing; unit-tested in pipe-making.test.mjs). Weights stay decimal strings as the database returns them
+ * unit-tested in pipe-making.test.mjs). Weights stay decimal strings as the database returns them
  * and are summed in grams (slitting-math), so "loaded − in bundles = left" is exact. The database checks every rule
  * again (load_pipe_strip, start_pipe_run, unload_pipe_strip, remove_pipe_strip; PROP-021).
  */
@@ -85,16 +83,6 @@ const kg = (milli: number) => formatMilli(milli);
 const sum = (values: readonly string[]) => values.reduce((total, value) => total + storedToMilli(value), 0);
 
 // ---- Landing (FR-USR-010, FR-PIP-016c; readings a and b, 1 Dec) ---------------------------------------------------
-
-/**
- * True when the user lands on My machines instead of Home: not Admin, Pipe making is the only process they can view
- * (Molds, Gauges and Manage machines count as other processes), and they have Load strip. Used at sign-in and when
- * the app opens with a saved session, since both open Home.
- */
-export function landsOnMyMachines(access: Access): boolean {
-  if (access.isAdmin || !access.keys.has('pipe_making.load_strip')) return false;
-  return ACCESS_CATALOG.every((process) => process.id === 'pipe_making' || !canAnyView(access, process.id));
-}
 
 // ---- Machine card -------------------------------------------------------------------------------------------------
 

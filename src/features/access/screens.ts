@@ -45,7 +45,6 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'small-slitting': { kind: 'process', process: 'small_slitting' },
   'small-slitting-operation': { kind: 'process', process: 'small_slitting' },
   'small-slitting-record': { kind: 'op', op: 'small_slitting.slit_coil' },
-  'my-machines': { kind: 'op', op: 'pipe_making.my_machines' },
   'pipe-machine': { kind: 'op', op: 'pipe_making.my_machines' },
   'pipe-complete': { kind: 'op', op: 'pipe_making.end_complete' },
   'pipe-making': { kind: 'process', process: 'pipe_making' },

@@ -1,20 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { toAccess } from '../access/access-logic.ts';
 import {
   bundleHistory, bundleHeadLine, bundleSetup, bundleWeightLine, bundleWhen, correctedNotice, correctionEffect, correctionProblem,
   inventoryFooter, inventoryRow, matchesBundle, onMachineRow, runningDays, runTotalsLine, supervisionReady, whoName,
   afterBundleLine, bundleSavedNotice, CANCEL_ACTIONS, cancelBody, completedNotice, completeProblem, completeSummary, emptyCompleteForm, nextBundleCode,
   perPipeCheck, pipesError, pipeTab, pipeTabs, rejectedLine, staysLoaded, weightError,
-  canShowStart, canShowUnload, cardLoadLine, landsOnMyMachines, leftLine, loadedNotice, machineState, matchesStrip, noReadyLine, processBalance,
+  canShowStart, canShowUnload, cardLoadLine, leftLine, loadedNotice, machineState, matchesStrip, noReadyLine, processBalance,
   readyFor, readyHeader, readyRow, setupLine, startedNotice, statusLabel, stillLoadedLines, stripLine, todayLine, unloadBody, unloadedNotice,
   unloadTitle, waitingStrips,
 } from './pipe-logic.ts';
-
-const access = (keys, isAdmin = false) => toAccess({
-  is_admin: isAdmin, roles: [], extra_keys: [], access_keys: keys, is_active: true, first_name: null, last_name: null, username: null,
-});
-const OPERATOR = ['pipe_making.my_machines', 'pipe_making.load_strip', 'pipe_making.start_process', 'pipe_making.add_bundle'];
 
 const sq50 = { id: 'sq50', code: 'SQ-50', widthMm: '50.00', lengthMm: '50.00', stripWidthMm: '200.00' };
 const g16 = { id: 'g16', name: '16 G', fromMm: '1.45', toMm: '1.65' };
@@ -28,16 +22,6 @@ const rs = (code, seq, startKg, usedKg = '0.000', over = {}) => ({
 const day = (over = {}) => ({ machine: m3, run: null, leftovers: [], bundlesToday: [], ...over });
 const strip = (code, thicknessMm, widthMm, leftKg, slitOn, over = {}) => ({
   id: code, code, thicknessMm, widthMm, leftKg, weightKg: leftKg, slitOn, backFrom: null, ...over,
-});
-
-describe('landing (FR-USR-010, FR-PIP-016c; readings a and b)', () => {
-  it('lands on My machines only with Pipe making alone and Load strip', () => {
-    assert.equal(landsOnMyMachines(access(OPERATOR)), true);
-    assert.equal(landsOnMyMachines(access(['pipe_making.my_machines'])), false, 'no Load strip');
-    assert.equal(landsOnMyMachines(access([...OPERATOR, 'washing.ready'])), false, 'another process view');
-    assert.equal(landsOnMyMachines(access([...OPERATOR, 'molds.list'])), false, 'setup processes count as others');
-    assert.equal(landsOnMyMachines(access(OPERATOR, true)), false, 'Admin keeps Home');
-  });
 });
 
 describe('Pipe making tabs (FR-PIP-001 revised 5 Dec, PIP-035)', () => {

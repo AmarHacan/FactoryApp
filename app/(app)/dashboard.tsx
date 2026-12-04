@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Banner, Snackbar, Text } from 'react-native-paper';
 import {
@@ -10,9 +10,8 @@ import {
 } from '@/src/features/home/process-counts';
 import type { AccessKey, ProcessId } from '@/src/features/access/catalog';
 import { useAccess } from '@/src/features/access/hooks';
-import { useInventory, useMachineDays, useMyMachines, useReadyStrips } from '@/src/features/pipe-making/hooks';
-import { landsOnMyMachines, pipeTabs, runningDays } from '@/src/features/pipe-making/pipe-logic';
-import { MyMachines } from '@/src/features/pipe-making/ui';
+import { useInventory, useMachineDays, useReadyStrips } from '@/src/features/pipe-making/hooks';
+import { pipeTabs, runningDays } from '@/src/features/pipe-making/pipe-logic';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
@@ -52,31 +51,12 @@ function pipeMakingHref(can: (key: AccessKey) => boolean): Href | null {
 }
 
 /**
- * The Home tab. A person who lands on My machines (FR-USR-010, FR-PIP-016c; readings a and b: not Admin, Pipe making
- * is the only process they can view, and they have Load strip) gets My machines here, at sign-in and when the app opens
- * with a saved session, since both open Home; with one machine, that machine's screen with no back arrow. Everyone
- * else gets the process list.
- */
-export default function HomeScreen() {
-  const access = useAccess();
-  return access.ready && landsOnMyMachines(access.access) ? <OperatorHome /> : <ProcessHome />;
-}
-
-function OperatorHome() {
-  const router = useRouter();
-  const navigation = useNavigation();
-  const machines = useMyMachines();
-  const solo = machines.data?.length === 1;
-  useLayoutEffect(() => { navigation.setOptions({ title: solo ? 'Pipe making' : 'My machines' }); }, [navigation, solo]);
-  return <MyMachines landing onOpen={(id) => router.push({ pathname: '/pipe-machine', params: { id } })} />;
-}
-
-/**
  * Home V2 (docs/03 §2a, FR-APP-002–012; DEC-045): one row per process in route order with the now line (the
  * process's first-tab counts, from the same functions as its tabs) and today's output. Anything that can't load
  * shows "–", never 0. Pipe making (PIP-025): "{a} ready · {b} running" from its first two tabs, and today's pipes and kg.
  */
-function ProcessHome() {
+/** The Home tab, the first screen for every user (FR-USR-010, FR-PIP-016c revised 5 Dec: "Start on Home"; PIP-036). */
+export default function HomeScreen() {
   const router = useRouter();
   const access = useAccess();
   const receivingService = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
