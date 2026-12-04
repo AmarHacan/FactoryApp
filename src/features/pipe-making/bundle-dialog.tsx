@@ -5,6 +5,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { uuid } from '@/src/lib/uuid';
 import { useAddBundle, useLastBundleNo } from './hooks';
+import { DiscardDialog, PerPipeBox } from './parts';
 import {
   afterBundleLine, bundleSavedNotice, nextBundleCode, perPipeCheck, pipesError, processBalance, typedKg, weightError,
   type OpenRun, type PipeMachine,
@@ -35,7 +36,6 @@ export function AddBundleDialog({ machine, run, visible, onClose, onSaved }: {
   const problem = pipesError(pipes) ?? weightError(weight, left);
   const weightMilli = typedKg(weight) ?? 0;
   const check = !pipesError(pipes) && weightMilli > 0 ? perPipeCheck(weightMilli, Number(pipes), run) : null;
-  const tone = check ? { within: s.ok, below: s.below, above: s.above }[check.state] : null;
 
   const save = async () => {
     if (problem || add.isPending) return;
@@ -50,42 +50,32 @@ export function AddBundleDialog({ machine, run, visible, onClose, onSaved }: {
   };
 
   return (
-    <Portal>
-      <Dialog visible={visible && !discard} onDismiss={add.isPending ? undefined : requestClose}>
-        <Dialog.Title>Add bundle</Dialog.Title>
-        <Dialog.Content style={s.body}>
-          <View style={s.row}>
-            <TextInput mode="outlined" label="Pipes" value={pipes} onChangeText={setPipes} keyboardType="number-pad" style={s.field}
-              right={<TextInput.Affix text="pcs" />} error={pipes.trim() !== '' && pipesError(pipes) !== null} />
-            <TextInput mode="outlined" label="Weight" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" style={s.field}
-              right={<TextInput.Affix text="kg" />} error={weight.trim() !== '' && weightError(weight, left) !== null} />
-          </View>
-          {check && tone ? (
-            <View style={[s.check, tone]}>
-              <View style={s.line}><Text style={s.text}>{check.formula}</Text><Text style={s.value}>{check.value}{check.state === 'within' ? ' ✓' : ''}</Text></View>
-              <Text style={s.small}>{check.message ?? check.guide}</Text>
+    <>
+      <Portal>
+        <Dialog visible={visible && !discard} onDismiss={add.isPending ? undefined : requestClose}>
+          <Dialog.Title>Add bundle</Dialog.Title>
+          <Dialog.Content style={s.body}>
+            <View style={s.row}>
+              <TextInput mode="outlined" label="Pipes" value={pipes} onChangeText={setPipes} keyboardType="number-pad" style={s.field}
+                right={<TextInput.Affix text="pcs" />} error={pipes.trim() !== '' && pipesError(pipes) !== null} />
+              <TextInput mode="outlined" label="Weight" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" style={s.field}
+                right={<TextInput.Affix text="kg" />} error={weight.trim() !== '' && weightError(weight, left) !== null} />
             </View>
-          ) : null}
-          <Text style={s.text}>This bundle gets <Text style={s.value}>{last.data !== undefined ? nextBundleCode(last.data) : '…'}</Text></Text>
-          <Text style={s.small}>Left in process after this bundle: {afterBundleLine(run.strips, weightMilli)} (loaded − in bundles)</Text>
-          <Text style={s.small}>Saved at once to pipe inventory, with the time. It can&apos;t be edited afterwards.</Text>
-          {(pipes.trim() || weight.trim()) && problem ? <HelperText type="error" visible>{problem}</HelperText> : null}
-          {error ? <HelperText type="error" visible>{error}</HelperText> : null}
-        </Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={requestClose} disabled={add.isPending}>Cancel</Button>
-          <Button mode="contained" onPress={() => void save()} loading={add.isPending} disabled={problem !== null || add.isPending}>Save bundle</Button>
-        </Dialog.Actions>
-      </Dialog>
-      <Dialog visible={visible && discard} onDismiss={() => setDiscard(false)}>
-        <Dialog.Title>Discard this entry?</Dialog.Title>
-        <Dialog.Content><Text>The process keeps running.</Text></Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={() => setDiscard(false)}>Keep editing</Button>
-          <Button textColor={c.err} onPress={close}>Discard</Button>
-        </Dialog.Actions>
-      </Dialog>
-    </Portal>
+            {check ? <PerPipeBox check={check} /> : null}
+            <Text style={s.text}>This bundle gets <Text style={s.value}>{last.data !== undefined ? nextBundleCode(last.data) : '…'}</Text></Text>
+            <Text style={s.small}>Left in process after this bundle: {afterBundleLine(run.strips, weightMilli)} (loaded − in bundles)</Text>
+            <Text style={s.small}>Saved at once to pipe inventory, with the time. It can&apos;t be edited afterwards.</Text>
+            {(pipes.trim() || weight.trim()) && problem ? <HelperText type="error" visible>{problem}</HelperText> : null}
+            {error ? <HelperText type="error" visible>{error}</HelperText> : null}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={requestClose} disabled={add.isPending}>Cancel</Button>
+            <Button mode="contained" onPress={() => void save()} loading={add.isPending} disabled={problem !== null || add.isPending}>Save bundle</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+      <DiscardDialog visible={visible && discard} body="The process keeps running." onKeep={() => setDiscard(false)} onDiscard={close} />
+    </>
   );
 }
 
@@ -93,11 +83,6 @@ const s = StyleSheet.create({
   body: { gap: 8 },
   row: { flexDirection: 'row', gap: 8 },
   field: { backgroundColor: c.surface, flex: 1 },
-  check: { borderRadius: 10, gap: 2, padding: 10 },
-  ok: { backgroundColor: c.okBg },
-  below: { backgroundColor: c.warnBg },
-  above: { backgroundColor: c.errBg },
-  line: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   text: { color: c.body, fontSize: 14 },
   value: { color: c.fg, fontSize: 14, fontVariant: ['tabular-nums'], fontWeight: '700' },
   small: { color: c.muted, fontSize: 12, lineHeight: 17 },

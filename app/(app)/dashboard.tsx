@@ -8,7 +8,7 @@ import {
   bigSlittingAvailable, bigSlittingToday, formatNow, formatToday, localDay, receivingAvailable, receivingToday, rollingTabs,
   rollingToday, smallSlittingAvailable, smallSlittingToday, washingTabs, washingToday, type NowCounts, type NowPart, type Today,
 } from '@/src/features/home/process-counts';
-import type { ProcessId } from '@/src/features/access/catalog';
+import type { AccessKey, ProcessId } from '@/src/features/access/catalog';
 import { useAccess } from '@/src/features/access/hooks';
 import { useMyMachines } from '@/src/features/pipe-making/hooks';
 import { landsOnMyMachines } from '@/src/features/pipe-making/pipe-logic';
@@ -44,6 +44,12 @@ interface Row {
   now: NowCounts | null;
   today: Today | null;
   unit: 'coil' | 'strip' | 'pipe';
+}
+
+/** Home's Pipe making row: supervision with On machine or Inventory, else My machines, else not yet (FR-PIP-001, 016c). */
+function pipeMakingHref(can: (key: AccessKey) => boolean): Href | null {
+  if (can('pipe_making.on_machine') || can('pipe_making.inventory')) return '/pipe-making';
+  return can('pipe_making.my_machines') ? '/my-machines' : null;
 }
 
 /**
@@ -111,7 +117,7 @@ function ProcessHome() {
       { n: 5, name: 'Small slitting', process: 'small_slitting', href: '/small-slitting', queries: [smallCandidates, smallOperations], unit: 'strip',
         now: { process: 'small-slitting', toSlit: smallSlittingAvailable(smallCandidates.data ?? []).length },
         today: smallSlittingToday(smallOperations.data ?? [], day) },
-      { n: 6, name: 'Pipe making', process: 'pipe_making', href: access.can('pipe_making.my_machines') ? '/my-machines' : null, queries: [],
+      { n: 6, name: 'Pipe making', process: 'pipe_making', href: pipeMakingHref(access.can), queries: [],
         unit: 'pipe', now: null, today: null },
   ];
 
