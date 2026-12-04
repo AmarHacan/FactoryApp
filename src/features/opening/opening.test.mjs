@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  coilFrom, formatKg, fromParent, isTyped, lineAfter, lineProblems, nextId, saveLabel, savedNotice, shippedStages, stageById, STAGES, totalLine,
+  coilFrom, formatKg, fromParent, isTyped, lineAfter, lineProblems, machineText, nextId, saveLabel, savedNotice, shippedStages, stageById, STAGES, totalLine,
 } from './opening-logic.ts';
 
 const line = (over = {}) => ({ key: 'k', code: 'KKK', thicknessMm: '2.00', widthMm: '1250', weightKg: '18400', ...over });
@@ -20,7 +20,8 @@ describe('stages (FR-OPN-003, 004)', () => {
     assert.deepEqual(shippedStages(0), []);
     assert.deepEqual(shippedStages(1), ['coils']);
     assert.deepEqual(shippedStages(2), ['coils', 'slit', 'in_tank', 'washed', 'on_mill', 'rolled']);
-    assert.deepEqual(shippedStages(9), shippedStages(2));
+    assert.deepEqual(shippedStages(3), [...shippedStages(2), 'strips', 'on_machine']);
+    assert.deepEqual(shippedStages(9), shippedStages(3));
   });
 });
 
@@ -39,8 +40,8 @@ describe('Add line (FR-OPN-004)', () => {
   });
   it('copies thickness and width, not the weight', () => {
     assert.deepEqual(lineAfter(line({ code: 'GGG-A3', weightKg: '500' }), 'n'),
-      { key: 'n', code: 'GGG-A4', thicknessMm: '2.00', widthMm: '1250', weightKg: '' });
-    assert.deepEqual(lineAfter(undefined, 'f'), { key: 'f', code: '', thicknessMm: '', widthMm: '', weightKg: '' });
+      { key: 'n', code: 'GGG-A4', thicknessMm: '2.00', widthMm: '1250', weightKg: '', machineId: '' });
+    assert.deepEqual(lineAfter(undefined, 'f'), { key: 'f', code: '', thicknessMm: '', widthMm: '', weightKg: '', machineId: '' });
   });
 });
 
@@ -80,5 +81,40 @@ describe('Opening tag text (FR-OPN-011)', () => {
   it('names an opening coil on a form', () => {
     assert.equal(coilFrom('FST-8532', false), 'Coil · from FST-8532');
     assert.equal(coilFrom('—', true, ' · washed 1 Dec'), 'Coil · opening stock · washed 1 Dec');
+  });
+});
+
+describe('Strip on a machine (FR-OPN-006)', () => {
+  const m3 = { id: 'm3', name: 'Machine 3', moldCode: 'RT-4060', stripWidthMm: '200.00', fromMm: '1.20', toMm: '1.60' };
+  const m5 = { ...m3, id: 'm5', name: 'Machine 5' };
+  const line = (key, change) => ({ ...lineAfter(undefined, key), code: key, thicknessMm: '1.5', widthMm: '200', weightKg: '420', ...change });
+  it('needs a machine, once per save, and its strip width and gauge', () => {
+    assert.deepEqual(lineProblems([line('A', { machineId: 'm3' }), line('B', { machineId: 'm5' })], [m3, m5]), []);
+    assert.deepEqual(lineProblems([line('A', {})], [m3]), [{ line: 1, field: 'machine_id', message: 'Choose the machine.' }]);
+    assert.deepEqual(lineProblems([line('A', { machineId: 'm3' }), line('B', { machineId: 'm3' })], [m3]),
+      [{ line: 2, field: 'machine_id', message: 'Machine 3 is on another line.' }]);
+    assert.deepEqual(lineProblems([line('A', { machineId: 'm3', widthMm: '180', thicknessMm: '2' })], [m3]), [
+      { line: 1, field: 'width_mm', message: 'Machine 3 takes 200 mm strips.' },
+      { line: 1, field: 'thickness_mm', message: 'Machine 3 takes 1.2 to 1.6 mm strips.' },
+    ]);
+  });
+  it('names the machine problem on the button, and a new line has no machine', () => {
+    assert.equal(saveLabel(3, [{ line: 3, field: 'machine_id', message: 'Choose the machine.' }]), 'Choose the machine on line 3');
+    assert.equal(lineAfter(line('A', { machineId: 'm3' }), 'k').machineId, '');
+    assert.equal(machineText(m3), 'Machine 3 · RT-4060 · for 200 mm strips · 1.2–1.6 mm');
+  });
+});
+
+describe('Opening strips in Pipe making (FR-OPN-011)', async () => {
+  const { readyRow, waitingStrips } = await import('../pipe-making/pipe-logic.ts');
+  const strip = { id: 's', code: 'GGG-A3', thicknessMm: '1.5', widthMm: '200', leftKg: '480', weightKg: '480', slitOn: '', backFrom: null };
+  it('shows no Small slitting date for an opening strip (the tag shows instead)', () => {
+    assert.equal(readyRow({ ...strip, isOpening: true }).sub, '');
+    assert.equal(readyRow({ ...strip, isOpening: true, leftKg: '400' }).sub, 'Partly used · 400 of 480 kg');
+  });
+  it('marks an opening strip waiting on a machine', () => {
+    const run = { id: 'r', status: 'waiting', startedAt: null, strips: [{ id: 'rs', stripId: 's', code: 'GGG-A3', seq: 1, startKg: '420',
+      usedKg: '0', wasteKg: '0', loadedAt: '2026-12-03T05:00:00Z', leftoverSince: null, isOpening: true }] };
+    assert.equal(waitingStrips({ run, leftovers: [] })[0]?.isOpening, true);
   });
 });

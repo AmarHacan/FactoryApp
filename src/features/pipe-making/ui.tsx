@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { ActivityIndicator, Button, Menu, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useAccess } from '@/src/features/access/hooks';
 import { ConfirmDialog } from '@/src/features/access/ui';
+import { OpeningTag } from '@/src/features/opening/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
@@ -182,7 +183,7 @@ export function MachinePanel({ machineId, landing = false }: { machineId: string
           <Text style={s.muted}>{todayLine(day)}</Text>
           {!machine.mold ? <Text style={s.warn}>{noMoldLine(machine.name)}</Text> : null}
           {stillLoadedLines(day).map((line) => <KgLine key={line.text} text={line.text} kg={line.kg} />)}
-          {waiting.map((strip) => <KgLine key={strip.stripId} text={strip.text} kg={strip.kg} />)}
+          {waiting.map((strip) => <KgLine key={strip.stripId} text={strip.text} kg={strip.kg} opening={strip.isOpening} />)}
           <RunLines strips={running} />
           {state === 'running' && can('pipe_making.add_bundle') ? (
             <Button mode="contained" icon="plus" onPress={() => setAdding(true)} style={f.btnShape} contentStyle={f.btn} labelStyle={f.btnLabel}>
@@ -226,6 +227,7 @@ export function MachinePanel({ machineId, landing = false }: { machineId: string
                     <View key={strip.id} style={[s.stripRow, index < listed.length - 1 ? s.line : null]}>
                       <View style={f.colMain}>
                         <Text style={f.id}>{strip.code} <Text style={f.small}>{row.sub}</Text></Text>
+                        {strip.isOpening ? <OpeningTag /> : null}
                         <Text style={s.muted}>{row.size}</Text>
                       </View>
                       <Text style={f.nv}>{row.kg}</Text>
@@ -268,7 +270,7 @@ export function RunLines({ strips }: { strips: readonly RunStrip[] }) {
     <>
       {strips.map((strip) => {
         const line = stripLine(strip);
-        return <KgLine key={strip.id} text={line.text} kg={line.usedUp ? `used up · ${line.left}` : line.left} />;
+        return <KgLine key={strip.id} text={line.text} kg={line.usedUp ? `used up · ${line.left}` : line.left} opening={strip.isOpening} />;
       })}
       <KgLine text={left.text} kg={left.left} bold />
     </>
@@ -300,9 +302,10 @@ export function BundleList({ title, bundles, people }: { title: string; bundles:
   );
 }
 
-function KgLine({ text, kg, bold }: { text: string; kg: string; bold?: boolean }) {
+function KgLine({ text, kg, bold, opening }: { text: string; kg: string; bold?: boolean; opening?: boolean }) {
   return (
     <View style={s.kgLine}>
+      {opening ? <OpeningTag /> : null}
       <Text style={[s.body, f.flex, bold ? s.bold : null]}>{text}</Text>
       <Text style={[f.nv, bold ? s.bold : null]}>{kg}</Text>
     </View>

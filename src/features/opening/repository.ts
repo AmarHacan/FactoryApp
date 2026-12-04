@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase';
-import type { Line, LineField, StageId } from './opening-logic';
+import type { Line, LineField, OpeningMachine, StageId } from './opening-logic';
 
 /** Count and kg per stage, from what has been entered so far (FR-OPN-002). */
 export type OpeningSummary = Partial<Record<StageId, { count: number; kg: number }>>;
@@ -14,13 +14,15 @@ const MISSING = new Set(['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703', '
 export const isNotApplied = (error: { code?: string } | null | undefined) => Boolean(error?.code && MISSING.has(error.code));
 
 /**
- * Slit-coil columns added by PROP-016 part 2 (`big_slitting_children.is_opening`, `thickness_mm`). Process lists ask for
- * them and ask again without them until that part is applied, so they keep working before and after.
+ * Opening columns a process list reads: by default the slit-coil ones from PROP-016 part 2 (`big_slitting_children.is_opening`,
+ * `thickness_mm`); strips pass `,is_opening` (part 3). Lists ask for them and ask again without them until that part is
+ * applied, so they keep working before and after.
  */
 export async function withOpeningColumns<T extends { error: { code?: string } | null }>(
   query: (openingColumns: string) => PromiseLike<T>,
+  columns = ',is_opening,thickness_mm',
 ): Promise<T> {
-  const result = await query(',is_opening,thickness_mm');
+  const result = await query(columns);
   return isNotApplied(result.error) ? query('') : result;
 }
 
@@ -37,16 +39,14 @@ export function childThickness(parent: Record<string, unknown> | undefined, chil
 export class OpeningRepository {
   /**
    * null while PROP-016 part 1 isn't applied: Settings then hides Opening stock. `part` is the last applied part, found
-   * from the column it adds (part 2: child_id), so a stage is offered only once the database can save it.
+   * from the column it adds (part 3: strip_id, part 2: child_id), so a stage is offered only once the database can save it.
    */
   async summary(): Promise<OpeningState | null> {
     const read = (columns: string) => supabase.from('opening_stock_items').select(columns).is('deleted_at', null);
-    let part = 2;
-    let result = await read('stage, weight_kg, child_id');
-    if (isNotApplied(result.error)) {
-      part = 1;
-      result = await read('stage, weight_kg');
-    }
+    let part = 3;
+    let result = await read('stage, weight_kg, strip_id');
+    if (isNotApplied(result.error)) { part = 2; result = await read('stage, weight_kg, child_id'); }
+    if (isNotApplied(result.error)) { part = 1; result = await read('stage, weight_kg'); }
     const { data, error } = result;
     if (isNotApplied(error)) return null;
     if (error) throw error;
@@ -60,11 +60,30 @@ export class OpeningRepository {
     return { items, part };
   }
 
+  /** FR-OPN-006: machines a strip can be entered on: active, with a mold and gauge set; by name. */
+  async machines(): Promise<OpeningMachine[]> {
+    const { data, error } = await supabase.from('pipe_machines').select('id, name, is_active, '
+      + 'mold:pipe_molds!pipe_machines_mold_id_fkey(code, strip_width_mm), '
+      + 'gauge:pipe_gauges!pipe_machines_gauge_id_fkey(thickness_from_mm, thickness_to_mm)').eq('is_active', true);
+    if (error) throw error;
+    type Row = { id: string; name: string; mold: Record<string, unknown> | Record<string, unknown>[] | null;
+      gauge: Record<string, unknown> | Record<string, unknown>[] | null };
+    const one = <T>(value: T | T[] | null): T | null => (Array.isArray(value) ? value[0] ?? null : value);
+    return ((data ?? []) as unknown as Row[]).flatMap((row) => {
+      const mold = one(row.mold);
+      const gauge = one(row.gauge);
+      if (!mold || !gauge) return [];
+      return [{ id: String(row.id), name: String(row.name), moldCode: String(mold.code), stripWidthMm: String(mold.strip_width_mm),
+        fromMm: String(gauge.thickness_from_mm), toMm: String(gauge.thickness_to_mm) }];
+    }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }
+
   async save(stage: StageId, lines: readonly Line[], idempotencyKey: string): Promise<SaveResult> {
     const { data, error } = await supabase.rpc('open_stock_save', {
       p_stage: stage,
       p_lines: lines.map((line) => ({
         code: line.code.trim(), thickness_mm: line.thicknessMm.trim(), width_mm: line.widthMm.trim(), weight_kg: line.weightKg.trim(),
+        ...(stage === 'on_machine' ? { machine_id: line.machineId } : {}),
       })),
       p_idempotency_key: idempotencyKey,
     });
