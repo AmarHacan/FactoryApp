@@ -2,7 +2,7 @@ begin;
 
 -- PROP-021 (PIP-021; docs/35 FR-PIP-004, 004a, 029, 041, 042): waiting runs, Start process, Unload strip, Add pipe
 -- production, and Setup while waiting.
-select plan(24);
+select plan(30);
 
 -- Users: 1 Admin; 3 operator A (with Start process); 4 operator B (no Start process); 7 recorder R (On machine + Add
 -- pipe production, no machine).
@@ -172,6 +172,18 @@ select is((select (exists(select 1 from public.pipe_machine_carryover where stri
   '(f,available,400.000)', 'a leftover with no run is unloaded: carry-over row removed, back in Ready strips with 400 kg');
 select pg_temp.as_user(1);
 select lives_ok($$ select public.set_machine_setup(pg_temp.machine('M1'),null,null) $$, 'with nothing loaded, M1''s mold can change');
+
+-- 25-30: Admin operates any machine without an assignment (PIP-035; FR-PIP-001 revised 5 Dec): Load, Unload, Start,
+-- Add bundle, End & complete on M2.
+select is((select count(*)::integer from public.pipe_machine_operators where user_id = auth.uid()), 0, 'the Admin is assigned to no machine');
+select is((select public.load_pipe_strip(pg_temp.strip('PS-S4'),pg_temp.machine('M2'),'f9100000-0000-4000-8000-000000000011')->>'status'),
+  'waiting', 'Admin loads PS-S4 on M2 without an assignment');
+select lives_ok($$ select public.unload_pipe_strip(pg_temp.strip('PS-S4')) $$, 'Admin unloads PS-S4 from M2');
+do $$ begin perform public.load_pipe_strip(pg_temp.strip('PS-S4'),pg_temp.machine('M2'),'f9100000-0000-4000-8000-000000000012'); end $$;
+select lives_ok($$ select public.start_pipe_run(pg_temp.machine('M2'),'fd100000-0000-4000-8000-000000000011') $$, 'Admin starts the process on M2');
+select lives_ok($$ select public.add_pipe_bundle(pg_temp.machine('M2'),10,100,'fa100000-0000-4000-8000-000000000011') $$,
+  'Admin adds a bundle on M2');
+select lives_ok($$ select pg_temp.finish('M2','fb100000-0000-4000-8000-000000000011') $$, 'Admin ends and completes the process on M2');
 
 select * from finish();
 rollback;

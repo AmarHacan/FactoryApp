@@ -11,7 +11,7 @@ import {
 import type { AccessKey, ProcessId } from '@/src/features/access/catalog';
 import { useAccess } from '@/src/features/access/hooks';
 import { useInventory, useMachineDays, useMyMachines, useReadyStrips } from '@/src/features/pipe-making/hooks';
-import { landsOnMyMachines, runningDays } from '@/src/features/pipe-making/pipe-logic';
+import { landsOnMyMachines, pipeTabs, runningDays } from '@/src/features/pipe-making/pipe-logic';
 import { MyMachines } from '@/src/features/pipe-making/ui';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -46,10 +46,9 @@ interface Row {
   unit: 'coil' | 'strip' | 'pipe';
 }
 
-/** Home's Pipe making row: supervision with On machine or Inventory, else My machines, else not yet (FR-PIP-001, 016c). */
+/** Home's Pipe making row: the Pipe making screen, which opens on My machines, for anyone with one of its tabs (FR-PIP-001, PIP-035). */
 function pipeMakingHref(can: (key: AccessKey) => boolean): Href | null {
-  if (can('pipe_making.on_machine') || can('pipe_making.inventory')) return '/pipe-making';
-  return can('pipe_making.my_machines') ? '/my-machines' : null;
+  return pipeTabs((key) => can(key as AccessKey)).length > 0 ? '/pipe-making' : null;
 }
 
 /**

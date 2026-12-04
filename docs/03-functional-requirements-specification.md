@@ -321,7 +321,7 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 
 | ID | Summary | Full text |
 |---|---|---|
-| FR-PIP-001 | Supervision tabs Ready strips, On machine, Inventory, each with its view. | [docs/35](35-pipe-making.md) |
+| FR-PIP-001 | One Pipe making screen for every role: My machines first, then Ready strips, On machine, Inventory, each with its view. | [docs/35](35-pipe-making.md) |
 | FR-PIP-002 | Ready strips: available Small slitting strips the machine can take. | [docs/35](35-pipe-making.md) |
 | FR-PIP-003 | Replaced 30 Nov by FR-PIP-004 / FR-PIP-041 (Load never starts the process). | [docs/35](35-pipe-making.md) |
 | FR-PIP-004 | Load strip puts a strip on the machine at once, with Undo; never starts the process. | [docs/35](35-pipe-making.md) |
