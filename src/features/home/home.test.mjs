@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  bigSlittingAvailable, bigSlittingToday, formatNow, formatToday, localDay, receivingAvailable, receivingToday, rollingTabs,
+  bigSlittingAvailable, bigSlittingToday, formatNow, formatToday, localDay, pipeMakingToday, receivingAvailable, receivingToday, rollingTabs,
   rollingToday, smallSlittingStock, smallSlittingToday, washingTabs, washingToday,
 } from './process-counts.ts';
 
@@ -99,5 +99,17 @@ describe('shared tab counts and today figures (FR-APP-011)', () => {
     ] }];
     assert.equal(smallSlittingStock(operations).length, 2);
     assert.deepEqual(smallSlittingToday(operations, day), { count: 2, kgMilli: 2_650_000 });
+  });
+});
+
+describe('Pipe making row (PIP-025, FR-APP-003, FR-APP-004)', () => {
+  it('today: pipes and kg of bundles saved today, by the phone’s day', () => {
+    const day = localDay(new Date(2026, 11, 1, 12, 0));
+    const at = (d, h) => new Date(2026, 11, d, h, 0).toISOString();
+    const bundles = [{ createdAt: at(1, 9), pipes: 48, weightKg: '660.000' }, { createdAt: at(1, 11), pipes: 40, weightKg: '551.000' },
+      { createdAt: new Date(2026, 10, 30, 23, 0).toISOString(), pipes: 10, weightKg: '100.000' }];
+    assert.deepEqual(pipeMakingToday(bundles, day), { count: 88, kgMilli: 1_211_000 });
+    assert.deepEqual(formatToday(pipeMakingToday(bundles, day), 'pipe'), { main: '88 pipes', sub: '1,211 kg' });
+    assert.deepEqual(formatToday(pipeMakingToday([], day), 'pipe'), { main: '–', sub: 'none yet' });
   });
 });
