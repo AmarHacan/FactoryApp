@@ -90,10 +90,13 @@ export function nameError(name: string, gauges: readonly Pick<Gauge, 'id' | 'mol
   return clash ? `“${clash.name}” is already a gauge of ${clash.moldCode}.` : null;
 }
 
-/** Lower and upper limits: required mm (2 decimals), lower ≤ upper. */
+/** Thickness limits take 3 decimals (1.098; SPL-001, PROP-020). */
+export const LIMIT_DECIMALS = 3;
+
+/** Lower and upper limits: required mm (up to 3 decimals), lower ≤ upper. */
 export function rangeErrors(from: string, to: string): { lower: string | null; upper: string | null } {
-  const lower = mmError(from, 'the lower limit', true);
-  const upper = mmError(to, 'the upper limit', true);
+  const lower = mmError(from, 'the lower limit', true, LIMIT_DECIMALS);
+  const upper = mmError(to, 'the upper limit', true, LIMIT_DECIMALS);
   if (lower || upper) return { lower, upper };
   return { lower: Number(from) > Number(to) ? 'Must not be above the upper limit.' : null, upper: null };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  addedNotice, deactivateBlocked, decimals, gaugeErrorPlace, gaugePreview, gaugesHeader, gaugeSubtitle, gaugeTitle, gaugeUseLine,
+  addedNotice, deactivateBlocked, decimals, gaugeErrorPlace, gaugePreview, gaugeRange, gaugesHeader, gaugeSubtitle, gaugeTitle, gaugeUseLine,
   kgError, matchesGauge, nameError, overlapError, rangeErrors, saveLabel, sortGauges, toleranceErrors,
 } from './gauges-logic.ts';
 
@@ -16,6 +16,9 @@ describe('gauge text (FR-PIP-033, 034)', () => {
     assert.equal(decimals('9.200'), '9.20');
     assert.equal(decimals('13.755'), '13.755');
     assert.equal(decimals('2'), '2.00');
+    // PROP-020: 3-decimal limits show as stored; 2-decimal ones keep their padding.
+    assert.equal(gaugeRange({ fromMm: '1.098', toMm: '1.141' }), '1.098–1.141 mm');
+    assert.equal(gaugeRange({ fromMm: '1.450', toMm: '1.6' }), '1.45–1.60 mm');
   });
   it('title, list line and use line', () => {
     assert.equal(gaugeTitle(gauge()), 'SQ-50 · 16 G');
@@ -81,7 +84,9 @@ describe('form rules (FR-PIP-034, FR-SET-002)', () => {
   });
   it('limits: required, 2 decimals, lower ≤ upper', () => {
     assert.deepEqual(rangeErrors('', '1.6'), { lower: 'Enter the lower limit.', upper: null });
-    assert.deepEqual(rangeErrors('1.234', '1.6'), { lower: 'Use at most 2 decimals.', upper: null });
+    // PROP-020: limits take 3 decimals (1.098), not 4.
+    assert.deepEqual(rangeErrors('1.098', '1.141'), { lower: null, upper: null });
+    assert.deepEqual(rangeErrors('1.0985', '1.6'), { lower: 'Use at most 3 decimals.', upper: null });
     assert.deepEqual(rangeErrors('1.7', '1.6'), { lower: 'Must not be above the upper limit.', upper: null });
     assert.deepEqual(rangeErrors('1.6', '1.6'), { lower: null, upper: null });
   });

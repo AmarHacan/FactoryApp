@@ -65,9 +65,10 @@ export function Dropdown({ label, value, hint, open, onToggle, options, selected
           <ScrollView style={s.panelList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
             {options.length === 0 && empty ? <Text style={s.panelEmpty}>{empty}</Text> : null}
             {options.map((option) => (
-              <Pressable key={option.id} onPress={() => onPick(option.id)} accessibilityRole="radio"
-                accessibilityState={{ selected: option.id === selectedId }}
-                style={({ pressed }) => [s.option, option.id === selectedId ? s.optionOn : null, pressed ? s.pressed : null]}>
+              <Pressable key={option.id} onPress={() => onPick(option.id)} accessibilityRole="radio" disabled={option.disabled}
+                accessibilityState={{ selected: option.id === selectedId, disabled: Boolean(option.disabled) }}
+                style={({ pressed }) => [s.option, option.id === selectedId ? s.optionOn : null, pressed ? s.pressed : null,
+                  option.disabled ? s.optionOff : null]}>
                 <Text style={s.optionTitle}>{option.title}</Text>
                 <Text style={s.optionSub}>{option.sub}</Text>
               </Pressable>
@@ -149,6 +150,7 @@ const s = StyleSheet.create({
   panelEmpty: { color: c.muted, fontSize: 14, padding: 14 },
   option: { borderBottomColor: c.soft, borderBottomWidth: 1, gap: 2, minHeight: 56, paddingHorizontal: 14, paddingVertical: 8 },
   optionOn: { backgroundColor: c.newBg },
+  optionOff: { opacity: 0.45 },
   optionTitle: { color: c.fg, fontSize: 15, fontWeight: '600' },
   optionSub: { color: c.muted, fontSize: 13 },
   opRow: { alignItems: 'center', borderBottomColor: c.soft, borderBottomWidth: 1, flexDirection: 'row', gap: 12, minHeight: 60,
