@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Modal, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
@@ -19,6 +19,7 @@ import { useMolds } from '@/src/features/molds/hooks';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { leaveVia, setLeaveGuard } from '@/src/lib/leave-guard';
+import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
@@ -51,9 +52,12 @@ function MachineSetupScreen() {
     router.setParams({ notice: undefined });
   }, [params.notice, router]);
 
+  const back = () => leaveVia(() => router.navigate('/manage-machines'));
+  useBackTo(back);
+
   const header = (title: string) => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-      <Appbar.BackAction onPress={() => leaveVia(() => router.navigate('/manage-machines'))} />
+      <Appbar.BackAction onPress={back} />
       <Appbar.Content title={title} titleStyle={f.title} />
     </Appbar.Header>
   );
@@ -103,20 +107,18 @@ function Setup({ machine, all, can, onToast }: {
   const dirty = useRef(false);
 
   // FR-SET-006: changes live on the phone only while this screen is open. FR-SET-013: while it is open, leaving with
-  // changes asks first; Android back goes to the list, like the header Back.
+  // changes asks first (header Back and Android back both use `back`, above).
   useFocusEffect(useCallback(() => {
     const removeGuard = setLeaveGuard((proceed) => {
       if (!dirty.current) return false;
       setLeaving(() => proceed);
       return true;
     });
-    const back = BackHandler.addEventListener('hardwareBackPress', () => { leaveVia(() => router.navigate('/manage-machines')); return true; });
     return () => {
       removeGuard();
-      back.remove();
       setDraft(null); setPick(null); setSheet(false); setFormError(null); setLeaving(null);
     };
-  }, [router]));
+  }, []));
 
   // The draft, kept consistent with what is saved now (after a reload or a partly saved change).
   const base = draftOf(machine);

@@ -13,6 +13,7 @@ import { completionOutcome, formatMilli, operationBalance, pctToMilli, storedToM
 import { childLabel, CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 type Tab = 'available' | 'inventory' | 'history';
 type Item =
@@ -39,6 +40,8 @@ export default function BigSlittingRoute() {
 
 function BigSlittingScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/dashboard');
+  useBackTo(back);
   const { can } = useAccess();
   const canSlit = can('big_slitting.slit_coil');
   const insets = useSafeAreaInsets();
@@ -218,7 +221,7 @@ function BigSlittingScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/dashboard')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Big Slitting" titleStyle={f.title} />
       </Appbar.Header>
       <FlatList

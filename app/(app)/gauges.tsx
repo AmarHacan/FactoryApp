@@ -9,6 +9,7 @@ import { gaugesHeader, gaugeSubtitle, gaugeTitle, matchesGauge, sortGauges } fro
 import { useGauges } from '@/src/features/gauges/hooks';
 import { moldBadge } from '@/src/features/molds/molds-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Settings → Gauges (docs/37 FR-PIP-033, FR-SET-004): by mold, then thickness; search; Add gauge only with Add / edit
@@ -20,6 +21,8 @@ export default function GaugesRoute() {
 
 function GaugesScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/settings');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ notice?: string; highlight?: string }>();
   const gauges = useGauges();
@@ -40,7 +43,7 @@ function GaugesScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/settings')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Gauges" titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">

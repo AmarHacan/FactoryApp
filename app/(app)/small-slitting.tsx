@@ -15,6 +15,7 @@ import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 import { WithOpeningTag } from '@/src/features/opening/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 type Tab = 'available' | 'inventory' | 'history';
 type Sort = 'width' | 'newest';
@@ -42,6 +43,8 @@ export default function SmallSlittingRoute() {
 
 function SmallSlittingScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/dashboard');
+  useBackTo(back);
   const { can } = useAccess();
   const insets = useSafeAreaInsets();
   const repository = useMemo(() => new SmallSlittingRepository(), []);
@@ -267,7 +270,7 @@ function SmallSlittingScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/dashboard')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Small slitting" titleStyle={f.title} />
       </Appbar.Header>
       <FlatList

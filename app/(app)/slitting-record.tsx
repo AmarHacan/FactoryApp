@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput as NativeInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput as NativeInput, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
 import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import {
 } from '@/src/features/slitting/slitting-math';
 import { BalancePanel, CompleteToleranceDialog, flowStyles as f, mono, slittingColors as c } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 registerTranslation('en', en);
 
@@ -129,10 +130,7 @@ function RecordOutputsScreen() {
     if (step === 'review') { setStep('form'); setSaveError(null); setAttemptKey(null); return; }
     if (dirty) setConfirmDiscard(true); else leave(isFirstSave ? 'list' : 'operation');
   }, [dirty, isFirstSave, leave, step]);
-  useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { requestClose(); return true; });
-    return () => subscription.remove();
-  }, [requestClose]));
+  useBackTo(requestClose);
 
   function updateLine(key: string, patch: Partial<Line>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));

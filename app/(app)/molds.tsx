@@ -10,6 +10,7 @@ import {
   matchesMold, missingWidthLine, missingWidths, moldBadge, moldsHeader, moldSubtitle, sortMolds,
 } from '@/src/features/molds/molds-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Settings → Molds (docs/36 FR-PIP-030, FR-SET-004): active by strip width then code, inactive last; search; the
@@ -21,6 +22,8 @@ export default function MoldsRoute() {
 
 function MoldsScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/settings');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ notice?: string; highlight?: string }>();
   const molds = useMolds();
@@ -44,7 +47,7 @@ function MoldsScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/settings')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Molds" titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">

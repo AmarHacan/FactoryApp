@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
@@ -16,6 +16,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { formatMilli } from '@/src/features/slitting/slitting-math';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useBackTo } from '@/src/lib/use-back-to';
 import { uuid } from '@/src/lib/uuid';
 
 /**
@@ -60,10 +61,7 @@ function PipeCompleteScreen() {
     if (step === 'check') { setStep('form'); setError(null); return; }
     if (formTouched(form)) setDiscard(true); else back();
   }, [back, form, step]);
-  useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { requestClose(); return true; });
-    return () => subscription.remove();
-  }, [requestClose]));
+  useBackTo(requestClose);
 
   const header = (title: string, icon: 'close' | 'back') => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>

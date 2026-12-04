@@ -17,6 +17,7 @@ import {
 } from '@/src/features/slitting-planner/planner-logic';
 import { formatDecimal } from '@/src/features/receiving/services/receiving-format';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /** FR-SPL-010: the last coil width, thickness, scrap min / max and tolerance stay on this phone. */
 const STORAGE_KEY = 'slitting-planner:last';
@@ -63,6 +64,9 @@ function SlittingPlannerScreen() {
   const problem = formProblem(form, needed);
   const percent = Number(form.tolerance) || 0;
   const set = (patch: Partial<PlannerForm>) => setForm((old) => ({ ...old, ...patch }));
+  // ← on the plans goes back to the form; on the form it goes to Settings. Phone back does the same (PIP-037).
+  const back = result && needed ? () => setResult(null) : () => router.navigate('/settings');
+  useBackTo(back);
 
   // The gauge whose limits take the thickness is picked for you (FR-SPL-004).
   const pick = (sizeId: string | null, thickness: string) => {
@@ -78,9 +82,9 @@ function SlittingPlannerScreen() {
       scrapMin: Number(form.scrapMin), scrapMax: Number(form.scrapMax), percent }));
   };
 
-  const header = (title: string, onBack: () => void) => (
+  const header = (title: string) => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-      <Appbar.BackAction onPress={onBack} />
+      <Appbar.BackAction onPress={back} />
       <Appbar.Content title={title} titleStyle={f.title} />
     </Appbar.Header>
   );
@@ -92,7 +96,7 @@ function SlittingPlannerScreen() {
     const notUsed = notUsedLines(result, form.thickness);
     return (
       <View style={f.screen}>
-        {header(`Plans · ${formatDecimal(form.width)} × ${mm(form.thickness)}`, () => setResult(null))}
+        {header(`Plans · ${formatDecimal(form.width)} × ${mm(form.thickness)}`)}
         <ScrollView contentContainerStyle={s.body}>
           <Text style={f.info}>{resultsHeader(needed.size, needed.gauge, scrapMin, scrapMax, percent)}</Text>
           {result.plans.length === 0 ? <Text style={s.warn}>{noPlanLine(scrapMin, scrapMax)}</Text> : null}
@@ -159,7 +163,7 @@ function SlittingPlannerScreen() {
 
   return (
     <View style={f.screen}>
-      {header('Planner', () => router.navigate('/settings'))}
+      {header('Planner')}
       {loading ? <View style={f.message}><ActivityIndicator color={c.primary} /></View> : failed ? (
         <View style={f.message}>
           <Text style={f.messageText}>Couldn&apos;t load the sizes. Check your connection.</Text>

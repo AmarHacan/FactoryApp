@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Text, TextInput } from 'react-native-paper';
 import { DatePickerModal, en, registerTranslation, TimePickerModal } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { RollingRepository } from '@/src/features/rolling/repository';
 import { flowStyles as f, slittingColors as c } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { coilFrom } from '@/src/features/opening/opening-logic';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 registerTranslation('en', en);
 
@@ -55,10 +56,7 @@ function StartRollingScreen() {
   const backToReady = useCallback((notice?: string) => {
     router.navigate({ pathname: '/rolling', params: notice ? { tab: 'ready', notice, tone: 'error' } : { tab: 'ready' } });
   }, [router]);
-  useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { backToReady(); return true; });
-    return () => subscription.remove();
-  }, [backToReady]));
+  useBackTo(backToReady);
 
   const coil = (candidates.data ?? []).find((item) => item.childId === params.childId);
 

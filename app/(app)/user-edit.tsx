@@ -16,6 +16,7 @@ import {
 } from '@/src/features/access/users-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
@@ -31,6 +32,8 @@ export default function UserEditRoute() {
 
 function UserEditScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/users');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { session } = useAuth();
@@ -163,7 +166,7 @@ function UserEditScreen() {
 
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-      <Appbar.BackAction onPress={() => router.navigate('/users')} />
+      <Appbar.BackAction onPress={back} />
       <Appbar.Content title={editing ? (user ? fullName(user) : 'User') : 'Add user'} titleStyle={f.title} />
     </Appbar.Header>
   );

@@ -12,6 +12,7 @@ import { outputLabel } from '@/src/features/small-slitting/output-label';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
 import { RequireAccess } from '@/src/features/access/guards';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 const hhmm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const sumKg = (outputs: SmallOutput[]) => formatMilli(outputs.reduce((sum, output) => sum + storedToMilli(output.weightKg), 0));
@@ -24,6 +25,8 @@ export default function SmallSlittingOperationRoute() {
 
 function SmallSlittingOperationScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/small-slitting');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; saved?: string }>();
   const repository = useMemo(() => new SmallSlittingRepository(), []);
@@ -44,7 +47,7 @@ function SmallSlittingOperationScreen() {
 
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-      <Appbar.BackAction onPress={() => router.navigate('/small-slitting')} />
+      <Appbar.BackAction onPress={back} />
       <Appbar.Content title={operation?.coilCode ?? 'Small slitting'} titleStyle={f.title} />
     </Appbar.Header>
   );

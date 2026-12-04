@@ -15,6 +15,7 @@ import { CountBar } from '@/src/features/slitting/ui';
 import { OpeningTag } from '@/src/features/opening/ui';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { useProcessTabs } from '@/src/features/access/hooks';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Receiving V2 (docs/25 section 12): two tabs.
@@ -32,6 +33,8 @@ export default function ReceivingRoute() {
 
 function ReceivingScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/dashboard');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ savedId?: string; savedCoil?: string; notice?: 'saved' | 'unposted' }>();
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
@@ -121,7 +124,7 @@ function ReceivingScreen() {
   return (
     <View style={s.screen}>
       <Appbar.Header style={s.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/dashboard')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Receiving" titleStyle={s.title} />
       </Appbar.Header>
       <FlatList

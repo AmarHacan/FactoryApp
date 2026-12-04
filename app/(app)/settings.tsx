@@ -12,6 +12,7 @@ import { useSlittingTolerance } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-math';
 import { supabase } from '@/src/lib/supabase';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Pipe making setup rows (FR-USR-017 c): each shows with that process's list view (owner 28 and 30 Nov, Pipe making
@@ -28,6 +29,7 @@ const SETUP_ROWS: {
 
 export default function SettingsScreen() {
   const router = useRouter();
+  useBackTo(() => router.navigate('/dashboard'));
   const { session } = useAuth();
   const { access, can } = useAccess();
   const roles = useRoles(access.isAdmin);
