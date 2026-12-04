@@ -16,6 +16,7 @@ import { useMolds } from '@/src/features/molds/hooks';
 import { mm, moldLabel, sortMolds } from '@/src/features/molds/molds-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
@@ -71,6 +72,7 @@ function GaugeEditScreen() {
   }, [gauge, loadedFor]);
 
   const back = () => router.navigate('/gauges');
+  useBackTo(back);
   const header = (title: string) => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />

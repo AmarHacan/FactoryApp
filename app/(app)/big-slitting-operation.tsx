@@ -14,6 +14,7 @@ import {
 } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useCan } from '@/src/features/access/hooks';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 function timeOf(timestamp: string): string {
   const date = new Date(timestamp);
@@ -69,6 +70,7 @@ function OperationScreen() {
   }, [operation, operations.isFetching, savedCount]);
 
   const back = () => router.navigate('/big-slitting');
+  useBackTo(back);
   const header = (title: string, status?: keyof typeof operationStatusDisplay) => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />

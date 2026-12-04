@@ -8,6 +8,7 @@ import { useRoles, useUsers } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { fullName, matchesUser, sortUsers, userInitials, usersHeader, userSubtitle } from '@/src/features/access/users-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /** Settings → Users (FR-USR-002): first name A–Z, disabled last; search; Add user at the bottom. Admin only. */
 export default function UsersRoute() {
@@ -16,6 +17,8 @@ export default function UsersRoute() {
 
 function UsersScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/settings');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ notice?: string }>();
   const users = useUsers();
@@ -38,7 +41,7 @@ function UsersScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/settings')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Users" titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">

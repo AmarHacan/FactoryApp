@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
 import { DatePickerModal, en, registerTranslation, TimePickerModal } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import {
 import { flowStyles as f, slittingColors as c } from '@/src/features/slitting/ui';
 import { formatDuration } from '@/src/features/washing/washing-math';
 import { RequireAccess } from '@/src/features/access/guards';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 registerTranslation('en', en);
 
@@ -74,10 +75,7 @@ function FinishRollingScreen() {
     if (step === 'review') { setStep('measure'); setError(null); setAttemptKey(null); return; }
     if (actual.trim()) setConfirmDiscard(true); else backToInRolling();
   }, [actual, backToInRolling, step]);
-  useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { requestClose(); return true; });
-    return () => subscription.remove();
-  }, [requestClose]));
+  useBackTo(requestClose);
 
   function setEndPart(part: { date?: Date; hours?: number; minutes?: number }) {
     const next = new Date(endAt);

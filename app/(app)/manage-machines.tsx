@@ -9,6 +9,7 @@ import { useMachines } from '@/src/features/machines/hooks';
 import { machinesHeader, machineSubtitle, matchesMachine, sortMachines } from '@/src/features/machines/machines-logic';
 import { machineStyles as m, statusTag } from '@/src/features/machines/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Settings → Manage machines (docs/38 FR-PIP-021, FR-SET-003, 004): machines A–Z, inactive last; search machine or
@@ -20,6 +21,8 @@ export default function ManageMachinesRoute() {
 
 function ManageMachinesScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/settings');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ notice?: string; highlight?: string }>();
   const machines = useMachines();
@@ -40,7 +43,7 @@ function ManageMachinesScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/settings')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Manage machines" titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">

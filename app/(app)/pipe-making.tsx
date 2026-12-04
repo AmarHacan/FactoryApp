@@ -15,6 +15,7 @@ import {
 import { MachinePanel, MyMachines } from '@/src/features/pipe-making/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { CountBar, flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Pipe making (docs/35 FR-PIP-001 revised 5 Dec, 002, 006, 016; V3 flow steps 1a, 12r–15; PIP-035): the same screen
@@ -28,6 +29,8 @@ export default function PipeMakingRoute() {
 
 function PipeMakingScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/dashboard');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const { can } = useAccess();
   const tabs = pipeTabs((key) => can(key as AccessKey));
@@ -57,7 +60,7 @@ function PipeMakingScreen() {
 
   const appbar = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-      <Appbar.BackAction onPress={() => router.navigate('/dashboard')} />
+      <Appbar.BackAction onPress={back} />
       <Appbar.Content title="Pipe making" titleStyle={f.title} />
     </Appbar.Header>
   );

@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput as NativeTextInput } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput as NativeTextInput } from 'react-native';
 import { Appbar, Button, Dialog, HelperText, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
 import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { formatDecimal, formatLongDate, formatShortDate, fromIsoDate, kgToTonnes
 import { firstProblemLabel, validateReceivingFields, type ReceivingField } from '@/src/features/receiving/services/receiving-validation';
 import { DuplicateCoilIdError, ReceivingPostError, ReceivingService } from '@/src/features/receiving/services/receiving.service';
 import { RequireAccess } from '@/src/features/access/guards';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 registerTranslation('en', en);
 
@@ -98,10 +99,7 @@ function ReceiveCoilScreen() {
     if (dirty) setConfirmDiscard(true); else leave();
   }, [dirty, leave, step]);
 
-  useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { requestClose(); return true; });
-    return () => subscription.remove();
-  }, [requestClose]));
+  useBackTo(requestClose);
 
   const latestCoilId = useRef(form.coilId);
   latestCoilId.current = form.coilId;

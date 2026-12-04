@@ -10,6 +10,7 @@ import { RequireAdmin } from '@/src/features/access/guards';
 import { useDeleteRole, useRoles, useSaveRole } from '@/src/features/access/hooks';
 import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /** Settings → Roles → Add role / a role (FR-ACC-002, FR-ACC-003). Admin only; the Admin role itself can't be opened. */
@@ -59,6 +60,7 @@ function RoleEditScreen() {
   }, [loaded, role]);
 
   const back = (notice?: string) => router.navigate(notice ? { pathname: '/roles', params: { notice } } : '/roles');
+  useBackTo(back);
 
   const nameError = (tried ? roleNameError(name, others) : null) ?? (serverError?.place === 'name' ? serverError.message : null);
   const accessError = (tried && !hasView(keys) ? 'Tick at least one view.' : null) ?? (serverError?.place === 'access' ? serverError.message : null);

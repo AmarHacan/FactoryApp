@@ -1,6 +1,6 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
@@ -13,6 +13,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { formatMilli, storedToMilli } from '@/src/features/slitting/slitting-math';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useBackTo } from '@/src/lib/use-back-to';
 import { uuid } from '@/src/lib/uuid';
 
 /**
@@ -74,10 +75,7 @@ function CorrectForm({ bundle, headLine, back }: { bundle: BundleDetail; headLin
   const effect = milli !== null ? correctionEffect(bundle, milli) : null;
   const touched = pipes !== String(bundle.pipes) || milli !== storedToMilli(bundle.weightKg) || reason.trim() !== '';
   const requestClose = useCallback(() => (touched ? setDiscard(true) : back()), [back, touched]);
-  useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { requestClose(); return true; });
-    return () => subscription.remove();
-  }, [requestClose]));
+  useBackTo(requestClose);
 
   const save = async () => {
     if (problem || correct.isPending || milli === null) return;

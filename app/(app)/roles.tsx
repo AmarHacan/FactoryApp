@@ -8,6 +8,7 @@ import { RequireAdmin } from '@/src/features/access/guards';
 import { useRoles } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /** Settings → Roles (FR-ACC-001): Admin first and locked, then every role A–Z; Add role at the bottom. Admin only. */
 export default function RolesRoute() {
@@ -16,6 +17,8 @@ export default function RolesRoute() {
 
 function RolesScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/settings');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ notice?: string }>();
   const roles = useRoles();
@@ -37,7 +40,7 @@ function RolesScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/settings')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Roles" titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">

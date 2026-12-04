@@ -12,6 +12,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { hhmm } from '@/src/features/washing/washing-math';
 import { factoryDate } from '@/src/lib/factory-time';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * A bundle from Inventory (docs/35 FR-PIP-016, 016a, 016b; flow step 15): machine, mold and gauge, pipes, weight and
@@ -29,6 +30,8 @@ function Row({ label, value, last }: { label: string; value: string; last?: bool
 
 function PipeBundleScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/pipe-making');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const { can } = useAccess();
   const params = useLocalSearchParams<{ id?: string; notice?: string }>();
@@ -46,7 +49,7 @@ function PipeBundleScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/pipe-making')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title={data?.code ?? 'Bundle'} titleStyle={f.title} />
       </Appbar.Header>
       {!data ? (

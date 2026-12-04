@@ -11,6 +11,7 @@ import { runTotalsLine, setupLine } from '@/src/features/pipe-making/pipe-logic'
 import { BundleList, pipeStyles as p, RunLines, StatusTag } from '@/src/features/pipe-making/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * A running process from On machine (docs/35 FR-PIP-006, 042; flow step 12a): the card with who started it, its strips
@@ -24,6 +25,8 @@ export default function PipeRunRoute() {
 
 function PipeRunScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/pipe-making');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const { can } = useAccess();
   const params = useLocalSearchParams<{ id?: string; notice?: string }>();
@@ -46,7 +49,7 @@ function PipeRunScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/pipe-making')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Pipe making" titleStyle={f.title} />
       </Appbar.Header>
       {!day || !run ? (

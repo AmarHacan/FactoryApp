@@ -1,6 +1,6 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, HelperText, IconButton, Menu, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAdmin } from '@/src/features/access/guards';
@@ -11,6 +11,7 @@ import {
   type Line, type LineField, type LineProblem, type OpeningMachine,
 } from '@/src/features/opening/opening-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
@@ -54,10 +55,7 @@ function OpeningStockAddScreen() {
   const close = useCallback(() => { if (typed > 0 && !busy) setDiscardOpen(true); else back(); }, [typed, busy, back]);
 
   // Android back asks too ("Discard {n} lines?"), only while this screen is shown (tab screens stay mounted).
-  useFocusEffect(useCallback(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
-    return () => sub.remove();
-  }, [close]));
+  useBackTo(close);
 
   // A stage whose database part isn't applied yet (open_stock_save refuses it too).
   if (!stage || (summary.isSuccess && !shippedStages(summary.data?.part ?? 0).includes(stage.id))) {

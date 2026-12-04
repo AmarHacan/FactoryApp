@@ -15,6 +15,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 import { fromParent } from '@/src/features/opening/opening-logic';
 import { WithOpeningTag } from '@/src/features/opening/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 type Tab = 'ready' | 'in_rolling' | 'inventory';
 type Item =
@@ -41,6 +42,8 @@ export default function RollingRoute() {
 
 function RollingScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/dashboard');
+  useBackTo(back);
   const { can } = useAccess();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: Tab; notice?: string; tone?: 'ok' | 'error' }>();
@@ -163,7 +166,7 @@ function RollingScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/dashboard')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Cold rolling" titleStyle={f.title} />
       </Appbar.Header>
       <FlatList

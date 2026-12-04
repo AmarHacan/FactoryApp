@@ -13,6 +13,7 @@ import {
 import { machineStyles as m } from '@/src/features/machines/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
@@ -54,6 +55,7 @@ function MachineEditScreen() {
   }, [machine, loadedFor]);
 
   const back = () => (id ? router.navigate({ pathname: '/machine-setup', params: { id } }) : router.navigate('/manage-machines'));
+  useBackTo(back);
   const header = (title: string) => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />

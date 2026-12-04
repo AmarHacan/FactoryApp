@@ -7,6 +7,7 @@ import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/u
 import { useOpeningSummary } from '@/src/features/opening/hooks';
 import { formatKg, shippedStages, STAGES } from '@/src/features/opening/opening-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Settings → Opening stock (docs/39 FR-OPN-002, 003, 010; OS-ALL-STAGES): the stages by process in factory order, each
@@ -19,6 +20,8 @@ export default function OpeningStockRoute() {
 
 function OpeningStockScreen() {
   const router = useRouter();
+  const back = () => router.navigate('/settings');
+  useBackTo(back);
   const insets = useSafeAreaInsets();
   const summary = useOpeningSummary(true);
   const shipped = shippedStages(summary.data?.part ?? 0);
@@ -29,7 +32,7 @@ function OpeningStockScreen() {
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.BackAction onPress={() => router.navigate('/settings')} />
+        <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Opening stock" titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content}>
