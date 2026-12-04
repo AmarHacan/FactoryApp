@@ -1,4 +1,5 @@
 import { isCoilIdTaken } from '@/src/lib/coil-id-lookup';
+import { withOpeningColumns } from '@/src/features/opening/repository';
 import { supabase } from '@/src/lib/supabase';
 import type { SaveSmallSlittingInput, SmallCandidate, SmallOperation, SmallOutput } from './models';
 
@@ -21,10 +22,10 @@ function mapOutput(row: Row): SmallOutput {
 export class SmallSlittingRepository {
   /** Available coils (FR-SSL-002): finished rollings whose coil is available and not yet small slit, newest first. */
   async listCandidates(): Promise<SmallCandidate[]> {
-    const { data, error } = await supabase.from('rolling_runs')
+    const { data, error } = await withOpeningColumns((opening) => supabase.from('rolling_runs')
       .select('child_id,actual_thickness_mm,width_out_mm,finished_at,'
-        + 'big_slitting_children(child_code,status,is_deleted,small_slitting_operations(id),washing_run_coils(weight_after_kg,out_at))')
-      .eq('status', 'finished');
+        + `big_slitting_children(child_code,status,is_deleted${opening},small_slitting_operations(id),washing_run_coils(weight_after_kg,out_at))`)
+      .eq('status', 'finished'));
     if (error) throw error;
     return (data ?? []).flatMap((raw) => {
       const row = raw as unknown as Row;
@@ -34,7 +35,7 @@ export class SmallSlittingRepository {
         .sort((a, b) => String(b.out_at).localeCompare(String(a.out_at)))[0];
       if (!wash) return [];
       return [{
-        childId: String(row.child_id), coilCode: String(child.child_code), thicknessMm: String(row.actual_thickness_mm),
+        childId: String(row.child_id), coilCode: String(child.child_code), isOpening: Boolean(child.is_opening), thicknessMm: String(row.actual_thickness_mm),
         widthMm: String(row.width_out_mm), weightKg: String(wash.weight_after_kg), rolledAt: String(row.finished_at),
       }];
     }).sort((a, b) => b.rolledAt.localeCompare(a.rolledAt));

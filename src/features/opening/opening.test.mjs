@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  formatKg, isTyped, lineAfter, lineProblems, nextId, saveLabel, savedNotice, SHIPPED_STAGES, stageById, STAGES, totalLine,
+  coilFrom, formatKg, fromParent, isTyped, lineAfter, lineProblems, nextId, saveLabel, savedNotice, shippedStages, stageById, STAGES, totalLine,
 } from './opening-logic.ts';
 
 const line = (over = {}) => ({ key: 'k', code: 'KKK', thicknessMm: '2.00', widthMm: '1250', weightKg: '18400', ...over });
@@ -16,8 +16,11 @@ describe('stages (FR-OPN-003, 004)', () => {
     assert.deepEqual(['coils', 'in_tank', 'washed', 'on_mill', 'rolled'].map((id) => stageById(id)?.weightLabel),
       ['Weight now', 'Before wash', 'After wash', 'Before rolling', 'After rolling']);
   });
-  it('lists only the stages shipped so far (step by step)', () => {
-    assert.deepEqual(SHIPPED_STAGES, ['coils']);
+  it('lists only the stages whose database part is applied (step by step)', () => {
+    assert.deepEqual(shippedStages(0), []);
+    assert.deepEqual(shippedStages(1), ['coils']);
+    assert.deepEqual(shippedStages(2), ['coils', 'slit', 'in_tank', 'washed', 'on_mill', 'rolled']);
+    assert.deepEqual(shippedStages(9), shippedStages(2));
   });
 });
 
@@ -66,5 +69,16 @@ describe('Save (FR-OPN-008)', () => {
     assert.equal(savedNotice(3, stageById('coils')), '3 items saved in Coils not slit yet. They are live now.');
     assert.ok(isTyped(line()));
     assert.ok(!isTyped(line({ code: '', weightKg: '' })));
+  });
+});
+
+describe('Opening tag text (FR-OPN-011)', () => {
+  it('drops "From {parent}" for an opening item, which shows the tag instead', () => {
+    assert.equal(fromParent('FST-8532', false, 'not washed'), 'From FST-8532 · not washed');
+    assert.equal(fromParent('—', true, 'not washed'), 'not washed');
+  });
+  it('names an opening coil on a form', () => {
+    assert.equal(coilFrom('FST-8532', false), 'Coil · from FST-8532');
+    assert.equal(coilFrom('—', true, ' · washed 1 Dec'), 'Coil · opening stock · washed 1 Dec');
   });
 });

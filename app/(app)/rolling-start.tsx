@@ -9,6 +9,7 @@ import { useRollCandidates, useStartRolling } from '@/src/features/rolling/hooks
 import { RollingRepository } from '@/src/features/rolling/repository';
 import { flowStyles as f, slittingColors as c } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
+import { coilFrom } from '@/src/features/opening/opening-logic';
 
 registerTranslation('en', en);
 
@@ -114,7 +115,7 @@ function StartRollingScreen() {
           <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
             <View style={f.strip}>
               <View style={f.flex}>
-                <Text style={f.small}>Coil · from {coil.parentCode} · washed {formatShortDate(toIsoDate(new Date(coil.washedAt)))}</Text>
+                <Text style={f.small}>{coilFrom(coil.parentCode, coil.isOpening, ` · washed ${formatShortDate(toIsoDate(new Date(coil.washedAt)))}`)}</Text>
                 <Text style={[f.id, s.stripId]}>{coil.childCode}</Text>
               </View>
               <Text style={f.stripMeta}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)} mm{'\n'}<Text style={s.strong}>{formatDecimal(coil.weightKg)} kg</Text></Text>

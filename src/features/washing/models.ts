@@ -5,6 +5,8 @@ export interface WashCandidate {
   childId: string;
   childCode: string;
   parentCode: string;
+  /** Opening stock (docs/39 FR-OPN-011): no parent; shows the Opening tag in its place. */
+  isOpening: boolean;
   /** From the parent coil. */
   thicknessMm: string;
   widthMm: string;
@@ -18,6 +20,8 @@ export interface WashingRunCoil {
   childId: string;
   childCode: string;
   parentCode: string;
+  /** Opening stock (docs/39 FR-OPN-011): no parent; shows the Opening tag in its place. */
+  isOpening: boolean;
   /** From the parent coil. */
   thicknessMm: string;
   widthMm: string;
