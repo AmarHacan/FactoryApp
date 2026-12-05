@@ -1,3 +1,4 @@
+import { asLanguage, type Language } from '../../i18n/text.ts';
 import { ACCESS_CATALOG, ALL_KEYS, catalogRows, type AccessKey, type CatalogProcess, type CatalogView, type ProcessId } from './catalog.ts';
 
 /**
@@ -15,6 +16,8 @@ export interface MyAccessRow {
   first_name: string | null;
   last_name: string | null;
   username: string | null;
+  /** PROP-024 (LNG-001): missing before it is applied. */
+  language?: string | null;
 }
 
 export interface Access {
@@ -27,6 +30,8 @@ export interface Access {
   firstName: string | null;
   lastName: string | null;
   username: string | null;
+  /** The user's app language (LNG-001); null when unknown (PROP-024 not applied, legacy): the app keeps its language. */
+  language: Language | null;
 }
 
 const known = new Set<string>(catalogRows().map((row) => row.key));
@@ -35,7 +40,7 @@ const onlyKnown = (keys: readonly string[] | null | undefined) => (keys ?? []).f
 /** Before PROP-015 is applied: everything the app had before roles, and no admin screens. */
 export const LEGACY_ACCESS: Access = {
   mode: 'legacy', isAdmin: false, isActive: true, roles: [], keys: new Set(ALL_KEYS),
-  firstName: null, lastName: null, username: null,
+  firstName: null, lastName: null, username: null, language: null,
 };
 
 export function toAccess(row: MyAccessRow | null): Access {
@@ -48,7 +53,7 @@ export function toAccess(row: MyAccessRow | null): Access {
     isActive: active,
     roles: row.roles ?? [],
     keys: new Set(active ? onlyKnown(row.access_keys) : []),
-    firstName: row.first_name, lastName: row.last_name, username: row.username,
+    firstName: row.first_name, lastName: row.last_name, username: row.username, language: asLanguage(row.language),
   };
 }
 

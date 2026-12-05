@@ -4,7 +4,7 @@
 
 The product owner has confirmed the following coil-to-pipe route as the baseline workflow:
 
-1. Raw coil receiving.
+1. HR coil receiving.
 2. Big slitting.
 3. Acid pickling / washing.
 4. Cold rolling.
@@ -28,7 +28,7 @@ The data model should support:
 
 ## 3. Stage-specific information
 
-### Raw coil receiving
+### HR coil receiving
 Required: unique coil ID, thickness, width, weight and entry date. Optional: source, bilty/delivery number and coil certification reference. Weights are stored in KG; tonnes are a display conversion.
 
 ### Big slitting

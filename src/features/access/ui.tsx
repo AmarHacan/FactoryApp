@@ -4,6 +4,7 @@ import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-nativ
 import { Button, Dialog, HelperText, Portal, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
+import { useText } from '@/src/i18n/language';
 
 /** Shared admin parts (roles-flow "Shared parts"): list row, confirm dialog, save footer. */
 
@@ -111,10 +112,11 @@ export function AdminGroup({ title, children }: { title?: string; children: Reac
 }
 
 /** Title, one sentence, Cancel and a red action (delete role, disable user). */
-export function ConfirmDialog({ visible, title, body, action, cancel = 'Cancel', busy, error, onCancel, onConfirm }: {
+export function ConfirmDialog({ visible, title, body, action, cancel, busy, error, onCancel, onConfirm }: {
   visible: boolean; title: string; body: string; action: string; cancel?: string; busy?: boolean; error?: string | null;
   onCancel: () => void; onConfirm: () => void;
 }) {
+  const { t } = useText();
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={busy ? undefined : onCancel}>
@@ -124,7 +126,7 @@ export function ConfirmDialog({ visible, title, body, action, cancel = 'Cancel',
           {error ? <HelperText type="error" visible>{error}</HelperText> : null}
         </Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={onCancel} disabled={busy}>{cancel}</Button>
+          <Button onPress={onCancel} disabled={busy}>{cancel ?? t('common.cancel')}</Button>
           <Button onPress={onConfirm} loading={busy} disabled={busy} textColor={c.err}>{action}</Button>
         </Dialog.Actions>
       </Dialog>

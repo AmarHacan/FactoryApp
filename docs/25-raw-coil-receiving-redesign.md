@@ -1,4 +1,4 @@
-# Raw Coil Receiving — Functional Requirements (UI redesign)
+# HR Coil Receiving — Functional Requirements (UI redesign)
 
 **Status:** Approved design by product owner, 2026-11-20. Implemented in the app with an interim two-call save (see section 11); PROP-006 migration pending. **V2 (2026-11-23):** Available / History tabs, one-line received date, Save & add next / Save & close, operator view behind an access check; see section 12.
 **Visual reference:** `User Flow Design/23-11-2026-V2/receiving-flow.html` (V2).

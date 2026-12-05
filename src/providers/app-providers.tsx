@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type PropsWithChildren } from 'react';
 
 import { AuthProvider } from '@/src/features/auth/auth-provider';
+import { LanguageProvider } from '@/src/i18n/language';
 import { appTheme } from '@/src/theme/app-theme';
 import { PaperProvider } from 'react-native-paper';
 
@@ -24,7 +25,10 @@ export function AppProviders({ children }: PropsWithChildren) {
   return (
     <QueryClientProvider client={queryClient}>
       <PaperProvider theme={appTheme}>
-        <AuthProvider>{children}</AuthProvider>
+        {/* LNG-001: the language kept on this phone is read before the first screen shows. */}
+        <LanguageProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </LanguageProvider>
       </PaperProvider>
     </QueryClientProvider>
   );

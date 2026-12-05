@@ -2,13 +2,13 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Appbar, Button, Chip, Dialog, HelperText, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
+import { Appbar, Button, Chip, Dialog, HelperText, Portal, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hasView, keysToSave, roleSummary } from '@/src/features/access/access-logic';
 import { AccessPicker } from '@/src/features/access/access-picker';
 import type { AccessKey } from '@/src/features/access/catalog';
 import { RequireAdmin } from '@/src/features/access/guards';
-import { useCreateUser, useResetPassword, useRoles, useSaveUser, useSetUserActive, useUsers } from '@/src/features/access/hooks';
+import { useAccess, useCreateUser, useResetPassword, useRoles, useSaveUser, useSetUserActive, useUsers } from '@/src/features/access/hooks';
 import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import {
@@ -16,6 +16,8 @@ import {
 } from '@/src/features/access/users-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useText } from '@/src/i18n/language';
+import type { Language } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -43,6 +45,9 @@ function UserEditScreen() {
   const save = useSaveUser();
   const reset = useResetPassword();
   const setActive = useSetUserActive();
+  const { t } = useText();
+  // LNG-001: the Language section shows once PROP-024 is applied (my_access then returns a language).
+  const languageReady = useAccess().access.language !== null;
 
   const editing = Boolean(id);
   const user = id ? users.data?.find((item) => item.id === id) : undefined;
@@ -55,6 +60,8 @@ function UserEditScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [extra, setExtra] = useState<Set<AccessKey>>(new Set());
+  /** LNG-001 (FR-LNG-001): English by default; the saved choice in edit mode. */
+  const [language, setLanguage] = useState<Language>('en');
   /** The user whose saved values are in the fields (null in add mode). */
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
@@ -75,6 +82,7 @@ function UserEditScreen() {
     setUsername(user.username);
     setRoleIds(user.roleIds);
     setExtra(new Set(user.extraKeys as AccessKey[]));
+    setLanguage(user.language ?? 'en');
     setLoadedFor(user.id);
   }, [user, loadedFor]);
 
@@ -108,7 +116,11 @@ function UserEditScreen() {
     const invalid = nameError(firstName, 'first') || nameError(lastName, 'last') || accessMissing
       || (!editing && (usernameError(username, takenUsernames) || passwordError(password)));
     if (invalid || busy || !ready) return;
-    const input = { firstName: firstName.trim(), lastName: lastName.trim(), roleIds, extraKeys: keysToSave(extra, locked) };
+    const input = {
+      firstName: firstName.trim(), lastName: lastName.trim(), roleIds, extraKeys: keysToSave(extra, locked),
+      // Sent only while the section shows; otherwise the saved one stays. An admin can set their own (owner 5 Dec).
+      ...(languageReady ? { language } : {}),
+    };
     if (editing && id) {
       save.mutate({ userId: id, input }, { onSuccess: () => setToast('Saved.'), onError: onFailed });
       return;
@@ -219,6 +231,16 @@ function UserEditScreen() {
               <HelperText type={errors.password ? 'error' : 'info'} visible>{errors.password ?? 'At least 8 characters.'}</HelperText>
             </View>
           )}
+
+          {languageReady ? (
+            <View style={s.section}>
+              <Text style={s.sectionTitle}>{t('users.language.title')}</Text>
+              <SegmentedButtons value={language} onValueChange={(value) => setLanguage(value as Language)}
+                buttons={[{ value: 'en', label: t('language.en'), disabled: !ready },
+                  { value: 'zh', label: t('language.zh'), disabled: !ready }]} />
+              <Text style={s.info}>{t('users.language.hint')}</Text>
+            </View>
+          ) : null}
 
           <View style={s.section}>
             <Text style={s.sectionTitle}>Roles</Text>

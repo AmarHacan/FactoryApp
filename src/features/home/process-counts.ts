@@ -2,6 +2,7 @@
  * Tab counts and today's output for each process, shared by the process screens and Home so the two can't differ
  * (FR-APP-003, FR-APP-004, FR-APP-011). Pure functions over the data the process screens already load.
  */
+import { countText, english, type Translate } from '../../i18n/text.ts';
 import type { ReceivingRegisterEntry } from '../receiving/models/receiving-draft.ts';
 import type { RollCandidate, RollingRun } from '../rolling/models.ts';
 import type { BigSlittingOperation, ParentCoil } from '../slitting/models.ts';
@@ -32,7 +33,7 @@ export interface Today { count: number; kgMilli: number }
 const total = <T>(items: T[], kg: (item: T) => string | null): Today =>
   ({ count: items.length, kgMilli: items.reduce((sum, item) => sum + storedToMilli(kg(item) ?? '0'), 0) });
 
-// 1 Raw coil receiving -----------------------------------------------------------------------------------------------
+// 1 HR coil receiving -----------------------------------------------------------------------------------------------
 /** Available tab: parent coils that are available (FR-REC-017). */
 export const receivingAvailable = (entries: readonly ReceivingRegisterEntry[]) => entries.filter((entry) => entry.status === 'available');
 /** Coils received today, by entry date (FR-APP-004). */
@@ -118,31 +119,33 @@ export type NowCounts =
   | { process: 'small-slitting'; toSlit: number }
   | { process: 'pipe-making'; ready: number; running: number };
 
-export interface NowPart { text: string; amber: boolean }
+/** `idle`: the "Nothing waiting" part (no dot), in any language. */
+export interface NowPart { text: string; amber: boolean; idle?: boolean }
 
-const coils = (n: number) => `${n} coil${n === 1 ? '' : 's'}`;
-
-/** The now line: parts with 0 are left out; with nothing left it reads "Nothing waiting" (shown without a dot). */
-export function formatNow(counts: NowCounts): NowPart[] {
+/**
+ * The now line: parts with 0 are left out; with nothing left it reads "Nothing waiting" (shown without a dot,
+ * `idle`). `t`: the app language (LNG-001); English by default.
+ */
+export function formatNow(counts: NowCounts, t: Translate = english): NowPart[] {
   const part = (n: number, text: string, amber = false): NowPart[] => (n > 0 ? [{ text, amber }] : []);
   let parts: NowPart[];
   switch (counts.process) {
-    case 'receiving': parts = part(counts.available, `${coils(counts.available)} available`); break;
+    case 'receiving': parts = part(counts.available, countText(t, 'home.now.available', counts.available)); break;
     case 'big-slitting':
       parts = counts.notFinished > 0
-        ? [...part(counts.toSlit, `${counts.toSlit} to slit`), ...part(counts.notFinished, `${counts.notFinished} not finished`, true)]
-        : part(counts.toSlit, `${coils(counts.toSlit)} to slit`);
+        ? [...part(counts.toSlit, t('home.now.toSlit', { n: counts.toSlit })), ...part(counts.notFinished, t('home.now.notFinished', { n: counts.notFinished }), true)]
+        : part(counts.toSlit, countText(t, 'home.now.coilsToSlit', counts.toSlit));
       break;
-    case 'washing': parts = [...part(counts.ready, `${counts.ready} ready`), ...part(counts.inProcess, `${counts.inProcess} in washing`)]; break;
-    case 'rolling': parts = [...part(counts.ready, `${counts.ready} ready`), ...part(counts.inProcess, `${counts.inProcess} in rolling`)]; break;
-    case 'small-slitting': parts = part(counts.toSlit, `${coils(counts.toSlit)} to slit`); break;
-    case 'pipe-making': parts = [...part(counts.ready, `${counts.ready} ready`), ...part(counts.running, `${counts.running} running`)]; break;
+    case 'washing': parts = [...part(counts.ready, t('home.now.ready', { n: counts.ready })), ...part(counts.inProcess, t('home.now.inWashing', { n: counts.inProcess }))]; break;
+    case 'rolling': parts = [...part(counts.ready, t('home.now.ready', { n: counts.ready })), ...part(counts.inProcess, t('home.now.inRolling', { n: counts.inProcess }))]; break;
+    case 'small-slitting': parts = part(counts.toSlit, countText(t, 'home.now.coilsToSlit', counts.toSlit)); break;
+    case 'pipe-making': parts = [...part(counts.ready, t('home.now.ready', { n: counts.ready })), ...part(counts.running, t('home.now.running', { n: counts.running }))]; break;
   }
-  return parts.length > 0 ? parts : [{ text: 'Nothing waiting', amber: false }];
+  return parts.length > 0 ? parts : [{ text: t('home.now.nothing'), amber: false, idle: true }];
 }
 
-/** The today column: "{n} coils" over "{kg} kg", or "–" over "none yet". */
-export function formatToday(today: Today, unit: 'coil' | 'strip' | 'pipe'): { main: string; sub: string } {
-  if (today.count === 0) return { main: '–', sub: 'none yet' };
-  return { main: `${today.count} ${unit}${today.count === 1 ? '' : 's'}`, sub: `${formatMilli(today.kgMilli)} kg` };
+/** The today column: "{n} coils" over "{kg} kg", or "–" over "none yet". `t`: the app language (LNG-001). */
+export function formatToday(today: Today, unit: 'coil' | 'strip' | 'pipe', t: Translate = english): { main: string; sub: string } {
+  if (today.count === 0) return { main: '–', sub: t('home.today.none') };
+  return { main: countText(t, `home.today.${unit}`, today.count), sub: `${formatMilli(today.kgMilli)} kg` };
 }
