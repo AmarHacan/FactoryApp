@@ -2,8 +2,11 @@
 -- Owner 5 Dec 2026: "NEED TO ADD ACTUAL WEIGHT IN COLD ROLLING END AND DIFFERENCE AS WASTE SHOW WHICH WILL APPEAR IN REPORT
 -- AND DASHBOARD LATER". Small slitting starts from the weight after rolling; heavier than the weight in is refused.
 --  * rolling_runs gains weight_in_kg (the weight after washing, copied at finish), weight_out_kg (typed) and waste_kg
---    (= in − out), all required on a finished row and never changed. DAT-001 (20261207100000) removes the old test data
---    first, so no finished row lacks them; on a database that still has such rows this migration stops.
+--    (= in − out), all required on a finished row and never changed.
+--  * Backfill (owner 6 Dec 2026): rollings finished before this change have no weight. The first apply stopped on
+--    rolling_runs_weight (runs 47565000706, 47565740548); the owner chose to fill them with no waste: weight in = weight
+--    out = the coil's last weight after washing (an opening rolled coil's wash row holds its typed weight), waste 0.
+--    A finished rolling with no such weight stops the migration and names its coils.
 --  * finish_rolling takes p_weight_out_kg; the rolling movement's quantity is the weight after rolling.
 --  * add_small_slitting_outputs starts from rolling_runs.weight_out_kg (was the wash weight).
 --  * An opening rolled coil (docs/39) has its typed weight as weight in and out (no waste).
@@ -14,6 +17,32 @@ alter table public.rolling_runs
   add column weight_in_kg numeric(18,3),
   add column weight_out_kg numeric(18,3),
   add column waste_kg numeric(18,3);
+
+-- Finished rollings with no weight get the weight after washing as weight in and out, no waste (owner 6 Dec 2026).
+-- Kept (private, no grants) so pgTAP can check it; runs before the check below and before the guard covers the
+-- weights (section 3), so the current guard allows the update.
+create function private.fill_rolling_weights()
+returns void language plpgsql set search_path=''
+as $$
+declare v_missing text;
+begin
+  update public.rolling_runs r
+    set weight_in_kg = w.weight_kg, weight_out_kg = w.weight_kg, waste_kg = 0
+    from (select distinct on (child_id) child_id, weight_after_kg as weight_kg from public.washing_run_coils
+          where out_at is not null and weight_after_kg is not null
+          order by child_id, out_at desc, weighed_at desc) w
+    where r.child_id = w.child_id and r.status = 'finished' and r.weight_out_kg is null;
+  select string_agg(c.child_code, ', ' order by c.child_code) into v_missing
+    from public.rolling_runs r join public.big_slitting_children c on c.id = r.child_id
+    where r.status = 'finished' and r.weight_out_kg is null;
+  if v_missing is not null then
+    raise exception 'Finished rollings with no weight after washing, fill them first: %', v_missing;
+  end if;
+end;
+$$;
+revoke all on function private.fill_rolling_weights() from public, anon, authenticated;
+select private.fill_rolling_weights();
+
 alter table public.rolling_runs add constraint rolling_runs_weight check (
   (status = 'rolling' and weight_in_kg is null and weight_out_kg is null and waste_kg is null)
   or (status = 'finished' and weight_in_kg is not null and weight_out_kg is not null and waste_kg is not null

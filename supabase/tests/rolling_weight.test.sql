@@ -1,7 +1,7 @@
 begin;
 
 -- Cold rolling weight at Finish and rolling waste (PROP-025, ROL-001; docs/28 FR-ROL-006, 008, 013, 018).
-select plan(17);
+select plan(22);
 
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at)
 values ('d1100000-0000-4000-8000-000000000001','authenticated','authenticated','rolling-weight@example.test','',now())
@@ -100,6 +100,26 @@ select is(public.open_stock_save('rolled', jsonb_build_array(jsonb_build_object(
   'weight_kg','3000')), gen_random_uuid())->>'count', '1', 'an opening rolled coil is saved');
 select is((select (weight_in_kg, weight_out_kg, waste_kg)::text from public.rolling_runs where child_id = pg_temp.child('RW-OPEN')),
   '(3000.000,3000.000,0.000)', '… with its weight in and out and no waste');
+
+-- 18-22: backfill (owner 6 Dec): rollings finished before PROP-025 get the weight after washing in and out, no waste.
+reset role;
+alter table public.rolling_runs drop constraint rolling_runs_weight;
+alter table public.rolling_runs disable trigger rolling_runs_immutable;
+update public.rolling_runs set weight_in_kg = null, weight_out_kg = null, waste_kg = null
+  where child_id in (pg_temp.child('RW-C2'), pg_temp.child('RW-OPEN'));
+-- The migration fills before the guard covers the weights (section 3); the trigger stays off here to match.
+select lives_ok($$ select private.fill_rolling_weights() $$, 'finished rollings with no weight are filled');
+select is((select (weight_in_kg, weight_out_kg, waste_kg)::text from public.rolling_runs where child_id = pg_temp.child('RW-C2')),
+  '(3931.000,3931.000,0.000)', 'a washed coil gets its weight after washing in and out, no waste');
+select is((select (weight_in_kg, weight_out_kg, waste_kg)::text from public.rolling_runs where child_id = pg_temp.child('RW-OPEN')),
+  '(3000.000,3000.000,0.000)', 'an opening rolled coil gets its typed weight in and out, no waste');
+select lives_ok($$ select private.fill_rolling_weights() $$, 'nothing to fill: no change, no error');
+insert into public.rolling_runs(child_id,thickness_in_mm,width_in_mm,actual_thickness_mm,width_out_mm,status,started_at,
+  finished_at,started_by,finished_by,idempotency_key,finish_idempotency_key)
+values(pg_temp.child('RW-W1'),2.5,620,1.5,620,'finished',now(),now(),auth.uid(),auth.uid(),gen_random_uuid(),gen_random_uuid());
+select throws_ok($$ select private.fill_rolling_weights() $$, 'P0001',
+  'Finished rollings with no weight after washing, fill them first: RW-W1', 'a finished rolling with no wash weight stops it, naming the coil');
+alter table public.rolling_runs enable trigger rolling_runs_immutable;
 
 select * from finish();
 rollback;
