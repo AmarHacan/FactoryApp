@@ -37,3 +37,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** A day and month: "5 Dec" in English, "12月5日" in Chinese (FR-LNG-003). */
 export const dayMonth = (language: Language, date: Date) =>
   (language === 'zh' ? `${date.getMonth() + 1}月${date.getDate()}日` : `${date.getDate()} ${MONTHS[date.getMonth()]}`);
+
+/** A full date: "5 Dec 2026" in English, "2026年12月5日" in Chinese. */
+export const fullDate = (language: Language, date: Date) =>
+  (language === 'zh' ? `${date.getFullYear()}年${dayMonth('zh', date)}` : `${dayMonth('en', date)} ${date.getFullYear()}`);
+
+/** The text before and after `{name}`, so a screen can style the filled-in part ("Received <b>today</b>"). */
+export function around(template: string, name: string): [string, string] {
+  const [before = '', after = ''] = template.split(`{${name}}`);
+  return [before, after];
+}

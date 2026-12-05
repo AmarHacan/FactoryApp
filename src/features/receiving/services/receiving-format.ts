@@ -1,6 +1,5 @@
 /** Display helpers. Values stay decimal strings so NUMERIC precision is never rounded for storage. */
-
-const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+import { dayMonth, fullDate, type Language } from '../../../i18n/text.ts';
 
 function groupThousands(integer: string): string {
   return integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -24,17 +23,11 @@ export function kgToTonnes(kg: string): string | null {
   return `${groupThousands(tonnes.toString())}.${fraction}`;
 }
 
-/** "2026-11-20" → "20 Nov" */
-export function formatShortDate(isoDate: string): string {
-  const [, month, day] = isoDate.split('-');
-  return `${Number(day)} ${months[Number(month) - 1] ?? ''}`;
-}
+/** "2026-11-20" → "20 Nov" (Chinese: "11月20日", LNG-001). */
+export const formatShortDate = (isoDate: string, language: Language = 'en'): string => dayMonth(language, fromIsoDate(isoDate));
 
-/** "2026-11-20" → "20 Nov 2026" */
-export function formatLongDate(isoDate: string): string {
-  const [year] = isoDate.split('-');
-  return `${formatShortDate(isoDate)} ${year}`;
-}
+/** "2026-11-20" → "20 Nov 2026" (Chinese: "2026年11月20日"). */
+export const formatLongDate = (isoDate: string, language: Language = 'en'): string => fullDate(language, fromIsoDate(isoDate));
 
 /** Local calendar date as YYYY-MM-DD (not UTC, so "today" matches the operator's clock). */
 export function toIsoDate(date: Date): string {
@@ -48,10 +41,10 @@ export function fromIsoDate(isoDate: string): Date {
   return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
 }
 
-/** Timestamp → "20 Nov 2026, 09:58" in the device's local time. */
-export function formatDateTime(timestamp: string): string {
+/** Timestamp → "20 Nov 2026, 09:58" in the device's local time (Chinese: "2026年11月20日 09:58"). */
+export function formatDateTime(timestamp: string, language: Language = 'en'): string {
   const date = new Date(timestamp);
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${formatLongDate(toIsoDate(date))}, ${hours}:${minutes}`;
+  return `${formatLongDate(toIsoDate(date), language)}${language === 'zh' ? ' ' : ', '}${hours}:${minutes}`;
 }

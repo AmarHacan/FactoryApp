@@ -58,3 +58,24 @@ describe('screens in Chinese (LNG-HOME-ZH, LNG-SIGNIN)', () => {
     assert.equal(toAccess(null).language, null);
   });
 });
+
+describe('HR coil receiving in Chinese (LNG-001 part 2)', async () => {
+  const { formatDateTime, formatLongDate, formatShortDate } = await import('../features/receiving/services/receiving-format.ts');
+  const { firstProblemLabel, validateReceivingFields } = await import('../features/receiving/services/receiving-validation.ts');
+  const zhText = textFor('zh');
+  it('dates in Chinese form; English unchanged', () => {
+    assert.equal(formatShortDate('2026-11-20', 'zh'), '11月20日');
+    assert.equal(formatLongDate('2026-01-05', 'zh'), '2026年1月5日');
+    assert.equal(formatLongDate('2026-01-05'), '5 Jan 2026');
+    assert.match(formatDateTime('2026-11-20T04:58:00Z', 'zh'), /^2026年11月20日 \d\d:\d\d$/);
+    assert.match(formatDateTime('2026-11-20T04:58:00Z'), /^20 Nov 2026, \d\d:\d\d$/);
+  });
+  it('field errors and the button label', () => {
+    const input = { thicknessMm: '2.8', widthMm: '', weightKg: '81.0505', entryDate: '2026-02-30' };
+    const errors = validateReceivingFields(input, zhText);
+    assert.equal(errors.widthMm, '必填');
+    assert.equal(errors.weightKg, '请输入大于 0 的数字，最多 3 位小数，例如 8105');
+    assert.equal(errors.entryDate, '请选择钢卷到货日期。');
+    assert.equal(firstProblemLabel(input, errors, zhText), '请输入宽度后继续');
+  });
+});
