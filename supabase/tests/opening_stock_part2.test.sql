@@ -70,8 +70,8 @@ select is((select count(*)::integer from public.opening_stock_items where code l
   'every item is in the register with its slit coil');
 select is(public.open_stock_save('washed', pg_temp.line('op2-slit '), gen_random_uuid())->'errors'->0->>'message', 'Already used. Check the tag.',
   'an ID already used by a slit coil is refused (case and spaces ignored)');
-select throws_ok($$ select public.open_stock_save('bundles', pg_temp.line('OP2-STRIP'), gen_random_uuid()) $$,
-  'P0001', 'This stage isn''t in the app yet', 'bundles are not in the app yet');
+select throws_ok($$ select public.open_stock_save('nope', pg_temp.line('OP2-STRIP'), gen_random_uuid()) $$,
+  'P0001', 'This stage isn''t in the app yet', 'an unknown stage is refused (bundles came with part 4)');
 
 select * from finish();
 rollback;

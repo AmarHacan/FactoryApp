@@ -112,4 +112,11 @@ describe('Pipe making row (PIP-025, FR-APP-003, FR-APP-004)', () => {
     assert.deepEqual(formatToday(pipeMakingToday(bundles, day), 'pipe'), { main: '88 pipes', sub: '1,211 kg' });
     assert.deepEqual(formatToday(pipeMakingToday([], day), 'pipe'), { main: '–', sub: 'none yet' });
   });
+  it('today leaves out opening bundles entered today (docs/39 FR-OPN-011)', () => {
+    const day = localDay(new Date(2026, 11, 5, 12, 0));
+    const at = (h) => new Date(2026, 11, 5, h, 0).toISOString();
+    const bundles = [{ createdAt: at(9), pipes: 48, weightKg: '660.000', isOpening: false },
+      { createdAt: at(10), pipes: 48, weightKg: '655.000', isOpening: true }];
+    assert.deepEqual(pipeMakingToday(bundles, day), { count: 48, kgMilli: 660_000 });
+  });
 });

@@ -475,11 +475,15 @@ export function runTotalsLine(run: OpenRun, people: People): string {
 /** Bundle row with who added it: "10:40 · Kashif". */
 export const bundleWhen = (bundle: Bundle, people: People) => `${hhmm(new Date(bundle.createdAt))} · ${whoName(people, bundle.createdBy)}`;
 
-/** A bundle in Inventory (FR-PIP-016) with its process. */
+/**
+ * A bundle in Inventory (FR-PIP-016) with its process. An opening bundle (docs/39 FR-OPN-007) has no process: its mold,
+ * gauge and standard are its own copies, and its rows show the Opening tag instead of a machine (FR-OPN-011).
+ */
 export interface InventoryBundle extends Bundle {
   perPipeKg: string;
   tolerance: ToleranceState | null;
   corrected: boolean;
+  isOpening: boolean;
   runId: string | null;
   runStatus: 'in_process' | 'finished' | 'cancelled' | null;
   machine: string | null;
@@ -497,13 +501,13 @@ export function matchesBundle(bundle: Pick<InventoryBundle, 'code' | 'machine'>,
   return !q || bundle.code.toLowerCase().includes(q) || (bundle.machine ?? '').toLowerCase().includes(q);
 }
 
-/** Inventory row (step 13): tag Below / Above / Corrected; "M2 · SQ-40 · 18:30" (+ "· 9.9 kg/pipe" outside tolerance). */
+/** Inventory row (step 13): tag Below / Above / Corrected; "M2 · SQ-40 · 18:30" (+ "· 9.9 kg/pipe" outside tolerance); no machine beside the Opening tag. */
 export function inventoryRow(bundle: InventoryBundle) {
   const outside = bundle.tolerance === 'below' || bundle.tolerance === 'above';
   return {
     tag: bundle.tolerance === 'below' ? 'Below' : bundle.tolerance === 'above' ? 'Above' : null,
     corrected: bundle.corrected,
-    sub: [bundle.machine ?? 'Opening', bundle.moldCode, hhmm(new Date(bundle.createdAt)),
+    sub: [bundle.isOpening ? null : bundle.machine ?? 'Opening', bundle.moldCode, hhmm(new Date(bundle.createdAt)),
       outside ? `${kg(storedToMilli(bundle.perPipeKg))} kg/pipe` : null].filter(Boolean).join(' · '),
     pipes: String(bundle.pipes),
     kg: kg(storedToMilli(bundle.weightKg)),
@@ -587,7 +591,8 @@ export function sizeBundleRow(bundle: InventoryBundle) {
     id: tone ? `${bundle.code} · ${tone === 'above' ? 'Above' : 'Below'}` : bundle.code,
     tone,
     corrected: bundle.corrected,
-    sub: `${bundle.machine ?? 'Opening'} · ${dayTime(bundle.createdAt)} · ${kg(storedToMilli(bundle.perPipeKg))} kg/pipe`,
+    sub: [bundle.isOpening ? null : bundle.machine ?? 'Opening', dayTime(bundle.createdAt), `${kg(storedToMilli(bundle.perPipeKg))} kg/pipe`]
+      .filter(Boolean).join(' · '),
     pipes: String(bundle.pipes),
     kg: kg(storedToMilli(bundle.weightKg)),
   };
@@ -640,8 +645,12 @@ export function correctionProblem(bundle: BundleDetail, pipes: string, weight: s
   return null;
 }
 
-/** Where the weight change goes: Left in process while running, the waste after completion (refused below 0). */
+/**
+ * Where the weight change goes: Left in process while running, the waste after completion (refused below 0). An opening
+ * bundle has no process, so only the bundle changes (docs/39 decision 5 Dec).
+ */
 export function correctionEffect(bundle: BundleDetail, newMilli: number): { label: string; text: string; value: string; refused: string | null } {
+  if (!bundle.runId) return { label: 'Opening stock', text: 'No process, only this bundle changes', value: '', refused: null };
   const delta = newMilli - storedToMilli(bundle.weightKg);
   const where = bundle.machine ?? 'the machine';
   if (bundle.runStatus === 'in_process' && bundle.leftMilli !== null) {
