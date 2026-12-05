@@ -241,3 +241,54 @@ export const isTyped = (line: Line) => Boolean(line.code.trim() || line.weightKg
 /** The machine picker's text: "Machine 3 · RT-4060 · for 200 mm strips · 1.2–1.6 mm". */
 export const machineText = (machine: OpeningMachine) =>
   `${machine.name} · ${machine.moldCode} · for ${Number(machine.stripWidthMm)} mm strips · ${Number(machine.fromMm)}–${Number(machine.toMm)} mm`;
+
+/** An entered item as See shows it (FR-OPN-009). Bundles carry pipes and their mold and gauge instead of a size. */
+export interface SeenItem {
+  thicknessMm: string; widthMm: string; weightKg: string; machineName: string | null;
+  pipesQty: string; moldCode: string | null; gaugeName: string | null;
+}
+
+/**
+ * See's grey line: "2.00 × 1,250 mm · 18,400 kg"; "Machine 3 · 1.50 × 200 mm · 420 kg left" for a strip on a machine;
+ * "RT-4060 · 16 G · 120 pipes · 1,450 kg" for a bundle.
+ */
+export function itemLine(item: SeenItem, stage: Stage): string {
+  const kg = `${formatKg(Number(item.weightKg))} kg${stage.id === 'on_machine' ? ' left' : ''}`;
+  if (stage.id === 'bundles') {
+    return [item.moldCode, item.gaugeName, `${item.pipesQty} pipe${item.pipesQty === '1' ? '' : 's'}`, kg].filter(Boolean).join(' · ');
+  }
+  const size = `${Number(item.thicknessMm).toFixed(2)} × ${formatKg(Number(item.widthMm))} mm`;
+  return [item.machineName, size, kg].filter(Boolean).join(' · ');
+}
+
+const plain = (value: string) => (value.trim() === '' ? '' : String(Number(value)));
+
+/** The edit form's fields, filled from a saved item (numbers as typed, without trailing zeros). */
+export function lineFromItem(item: SeenItem & { code: string; machineId: string | null }): Line {
+  return {
+    key: 'edit', code: item.code, thicknessMm: plain(item.thicknessMm), widthMm: plain(item.widthMm), weightKg: plain(item.weightKg),
+    machineId: item.machineId ?? '', pipes: plain(item.pipesQty),
+  };
+}
+
+/** True when a field differs from the saved item (Save is then offered); an emptied field counts as changed. */
+export const lineChanged = (line: Line, saved: Line) =>
+  line.code.trim() !== saved.code.trim() || (['thicknessMm', 'widthMm', 'weightKg', 'pipes'] as const)
+    .some((field) => plain(line[field]) !== plain(saved[field]));
+
+/**
+ * The edit form's own check (the database checks again): a bundle's pipes and weight, and its ID unless it is the one
+ * it has (an ID the app gave stays); other stages as a line on the Add screen, without the machine (it is fixed).
+ */
+export function editProblems(line: Line, saved: Line, stage: Stage, today: string): LineProblem[] {
+  if (stage.id === 'bundles') {
+    const same = line.code.trim().toLowerCase() === saved.code.trim().toLowerCase();
+    return bundleProblems([line], { moldId: 'fixed', gaugeId: 'fixed' }, today)
+      .filter((problem) => !(same && problem.field === 'code'));
+  }
+  return lineProblems([line]).filter((problem) => problem.field !== 'machine_id');
+}
+
+/** OS-…-DELETE: "Delete KKK?" and what it does. */
+export const deleteTitle = (code: string) => `Delete ${code}?`;
+export const deleteBody = (stage: Stage) => `It is removed from ${stage.title}. This can’t be undone.`;

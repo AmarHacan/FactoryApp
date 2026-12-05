@@ -117,7 +117,7 @@ Integrity: every write is a `security definer` function with `search_path=''`, r
 ## Opening stock extension (2026-11-30, DEC-051, PROP-016 part 1)
 
 - `parent_coils.is_opening`: a coil entered through Opening stock ([docs/39](39-opening-stock.md)) has no receiving entry (`source_receiving_draft_id` null, checked) and is otherwise a normal available parent coil; Big Slitting uses it with the normal rules.
-- `coil_movements` accepts `movement_type = 'opening'` (one row per opening coil, parent or slit coil) and `'opening_reversal'` (for deleting one; used from part 4).
+- `coil_movements` accepts `movement_type = 'opening'` (one row per opening coil, parent or slit coil) and `'opening_reversal'` (for deleting one; used from part 5).
 - `opening_stock_items` records each entered item (stage, entered values, link) and `opening_stock_saves` the idempotency key of each Save; both are written only by `open_stock_save` (Admin only). Part 1 ships the stage "Coils not slit"; parts 2–4 add the other stages and edit / delete.
 
 ### Part 2: slit coils (2026-12-01, PROP-016 part 2)
@@ -131,3 +131,12 @@ Integrity: every write is a `security definer` function with `search_path=''`, r
 
 - `small_slitting_outputs.is_opening`; `operation_id` is nullable, checked as `is_opening = (operation_id is null)`, and only strips can be opening. The weight left (`remaining_kg`) starts at the entered weight. No ledger row is posted, as for Pipe making loads.
 - A strip on a machine is loaded like Load strip: `pipe_run_strips` (start kg = the weight left) on the machine's running process, or on a waiting run opened by `private.pipe_open_run` (leftovers first); a machine whose run is waiting is refused. `opening_stock_items.strip_id` and `machine_id` link the item.
+
+### Part 5: see, edit and delete (2026-12-05, PROP-016 part 5)
+
+- An opening item can be changed or deleted only until normal work uses it (`private.opening_in_use`: a coil reserved or slit; a slit coil washed, rolled or small slit past its opening stage; a strip loaded; a strip on a machine with weight taken, a bundle since it was loaded, or a later load; a pipe bundle once Correct bundle has changed it).
+- Delete is soft: the parent coil, slit coil or strip gets `is_deleted` (its ID is free again; the case-insensitive ID indexes on `parent_coils` and `small_slitting_outputs` skip deleted rows), a coil or slit coil gets an `opening_reversal` movement for its weight, and the opening washing / rolling rows written for it are removed (their guard triggers let opening functions delete them, flag `factoryapp.opening_write`). A strip on a machine is unloaded (waiting run) or removed (running process; the process is cancelled when nothing else is loaded and it has no bundles). `opening_stock_items.deleted_at` / `deleted_by` record it.
+- `small_slitting_outputs.is_deleted` (opening strips only); the read policy hides deleted strips, and `load_pipe_strip` refuses one.
+- `pipe_bundles.is_deleted` (opening bundles only): the read policy hides deleted bundles and the bundle ID is unique among the others only (`pipe_bundles_bundle_code_uidx` replaces the plain unique constraint). A bundle is edited in place (`private.opening_update_bundle`): ID, pipes and weight, tolerance from its copy of the gauge; its mold and gauge stay, and an ID the app gave is kept unless another is typed (its day number is never given again). `private.pipe_guard_bundle` lets opening functions change an opening bundle's ID and delete it.
+- Edit = delete and write again in one transaction, same stage; a strip on a machine stays on its machine. Problems come back per field and nothing changes.
+- `open_stock_items(stage)`, `open_stock_update(item, line)` and `open_stock_delete(item)` are Admin only and take the same advisory lock as `open_stock_save`.
