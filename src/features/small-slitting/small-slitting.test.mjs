@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { allocateStripWeights, firstSmallProblem, outputStatus, ratioText, suggestOutputCode } from './small-slitting-math.ts';
+import { allocateStripWeights, firstSmallProblem, outputStatus, ratioText, suggestOutputCode, widthBar } from './small-slitting-math.ts';
+import { en } from '../../i18n/en.ts';
+import { zh } from '../../i18n/zh.ts';
 
 const coil = '3931.000';
 const strip = (key, width, weight = '', typed = false) => ({ key, type: 'strip', code: `CCC-1-${key}`, widthMm: width, weightKg: weight, typed });
@@ -97,5 +99,26 @@ describe('status words (FR-SSL-003, 011; DEC-046)', () => {
   it('labels waste and tolerance waste', () => {
     assert.equal(outputStatus(out({ outputType: 'waste', status: 'recorded' })).label, 'Waste');
     assert.equal(outputStatus(out({ outputType: 'waste', status: 'recorded', isToleranceWaste: true })).label, 'Tolerance waste');
+  });
+});
+
+describe('width bar (FR-SSL-024, SSL-004): information only', () => {
+  it('adds strip widths only; waste and empty widths count as 0', () => {
+    assert.deepEqual(widthBar('620.000', [waste('127'), strip('1', '200'), strip('2', '250'), strip('3', '150')]),
+      { used: 600_000, total: 620_000, left: 20_000 });
+    assert.deepEqual(widthBar('620.000', [waste(''), strip('1', ''), strip('2', 'abc'), strip('3', '150')]),
+      { used: 150_000, total: 620_000, left: 470_000 });
+  });
+  it('wider than the coil gives a negative left (mm over)', () => {
+    assert.deepEqual(widthBar('620', [strip('1', '300'), strip('2', '350')]), { used: 650_000, total: 620_000, left: -30_000 });
+  });
+  it('is never a problem: Review stays as it was', () => {
+    const lines = [waste('127'), strip('1', '300'), strip('2', '350')];
+    const allocation = allocateStripWeights(coil, lines);
+    assert.equal(firstSmallProblem(lines, allocation, new Set(), coil, 1000), null);
+  });
+  it('has English and Chinese lines', () => {
+    assert.deepEqual([en['slitting.meter.width'], en['slitting.width.left'], en['slitting.width.over']], ['Width', '{mm} mm left', '{mm} mm over']);
+    assert.deepEqual([zh['slitting.meter.width'], zh['slitting.width.left'], zh['slitting.width.over']], ['宽度', '剩余 {mm} mm', '超出 {mm} mm']);
   });
 });

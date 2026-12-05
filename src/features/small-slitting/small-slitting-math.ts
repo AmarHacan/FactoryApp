@@ -29,6 +29,16 @@ const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\
  * SSL-002), so its strips never read as another number (CCC-11).
  * Waste: {coil}-W{n} (CCC-A-W1, CCC-1-W1), as in Big Slitting (FR-SSL-005).
  */
+/**
+ * Width bar on Record outputs (FR-SSL-024, SSL-004): the strips' widths against the coil width, information only.
+ * Waste has no width and doesn't count; a strip with no (or no valid) width yet counts as 0. Negative left = over.
+ */
+export function widthBar(coilWidthMm: string, lines: readonly SmallLine[]): { used: number; total: number; left: number } {
+  const used = lines.reduce((sum, line) => sum + (line.type === 'strip' ? Math.max(0, toMilli(line.widthMm) ?? 0) : 0), 0);
+  const total = storedToMilli(coilWidthMm);
+  return { used, total, left: total - used };
+}
+
 export function suggestOutputCode(coilCode: string, type: SmallLineType, usedCodes: readonly string[]): string {
   if (type === 'waste') return suggestChildCode(coilCode, 'waste', usedCodes);
   const coil = coilCode.trim();
