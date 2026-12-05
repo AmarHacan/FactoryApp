@@ -1030,6 +1030,7 @@ export const en = {
   'smallSlitting.empty.inventory': 'No strips waiting for Pipe making.',
   'smallSlitting.empty.history': 'No small slitting yet.',
   'smallSlitting.footer.available': 'Tap a coil to slit it. kg is the weight after washing (rolling doesn\'t re-weigh).',
+  'smallSlitting.footer.availableRolled': 'Tap a coil to slit it. kg is the weight after rolling.',
   'smallSlitting.strips.one': '{n} strip',
   'smallSlitting.strips.other': '{n} strips',
   'smallSlitting.widths.one': '{n} width',

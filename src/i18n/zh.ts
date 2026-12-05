@@ -1029,6 +1029,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'smallSlitting.empty.inventory': '没有待制管的钢带。',
   'smallSlitting.empty.history': '还没有小分条记录。',
   'smallSlitting.footer.available': '点钢卷进行分条。kg 为洗后重量（轧制不再称重）。',
+  'smallSlitting.footer.availableRolled': '点钢卷进行分条。kg 为轧后重量。',
   'smallSlitting.strips.one': '{n} 条',
   'smallSlitting.strips.other': '{n} 条',
   'smallSlitting.widths.one': '{n} 种宽度',

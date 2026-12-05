@@ -15,6 +15,8 @@ import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 import { WithOpeningTag } from '@/src/features/opening/ui';
+import { useRollingWeighs } from '@/src/features/rolling/hooks';
+import { RollingRepository } from '@/src/features/rolling/repository';
 import { useText } from '@/src/i18n/language';
 import { countText, type Language } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -53,6 +55,9 @@ function SmallSlittingScreen() {
   const repository = useMemo(() => new SmallSlittingRepository(), []);
   const candidates = useSmallCandidates(repository);
   const operations = useSmallOperations(repository);
+  // kg is the weight after rolling once PROP-025 is applied (FR-ROL-008); the wash weight before that.
+  const rollingRepository = useMemo(() => new RollingRepository(), []);
+  const weighs = useRollingWeighs(rollingRepository).data === true;
   const [search, setSearch] = useState('');
   const [picked, setTab] = useState<Tab>('available');
   const { tab, allowed } = useProcessTabs('small_slitting', picked, ['available', 'inventory', 'history']);
@@ -191,7 +196,7 @@ function SmallSlittingScreen() {
 
   const widthCount = widthOptions.length;
   const footer = items.length === 0 || loading || failed ? null
-    : tab === 'available' ? <Text style={[f.info, s.footer]}>{t('smallSlitting.footer.available')}</Text>
+    : tab === 'available' ? <Text style={[f.info, s.footer]}>{t(weighs ? 'smallSlitting.footer.availableRolled' : 'smallSlitting.footer.available')}</Text>
       : tab === 'inventory'
         ? selected === null
           ? <Text style={[f.info, s.footer]}><Text style={s.strong}>{t('smallSlitting.footer.all', { strips: strips(stock.length), kg: formatMilli(stockKg) })}</Text>{t('smallSlitting.footer.allRest', { widths: countText(t, 'smallSlitting.widths', widthCount) })}</Text>
