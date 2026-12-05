@@ -278,7 +278,7 @@ function ReceiveCoilScreen() {
       <Portal>
         <Dialog visible={confirmDiscard} onDismiss={() => setConfirmDiscard(false)}>
           <Dialog.Title>{t('receiving.discard.title')}</Dialog.Title>
-          <Dialog.Content><Text>{t('receiving.discard.body')}</Text></Dialog.Content>
+          <Dialog.Content><Text>{t('common.discardValues.body')}</Text></Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setConfirmDiscard(false)}>{t('common.keepEditing')}</Button>
             <Button textColor={c.err} onPress={leave}>{t('common.discard')}</Button>

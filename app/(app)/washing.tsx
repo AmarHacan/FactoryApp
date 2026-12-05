@@ -86,7 +86,7 @@ function WashingScreen() {
 
   const header = (
     <View style={s.header}>
-      <Searchbar placeholder={t('washing.search')} value={search} onChangeText={setSearch}
+      <Searchbar placeholder={t('common.searchCodeOrRef')} value={search} onChangeText={setSearch}
         style={f.search} inputStyle={f.searchInput} autoCapitalize="characters" />
       <CountBar<Tab> loading={runs.isLoading || candidates.isLoading} selected={tab} onSelect={setTab} items={[
         { key: 'ready', label: t('washing.tab.ready'), count: ready.length },
@@ -125,8 +125,8 @@ function WashingScreen() {
     const last = index === items.length - 1;
     const { coil } = item;
     const size = `${formatDecimal(coil.thicknessMm)} × ${formatDecimal(coil.widthMm, false)}`;
-    const sizeSpoken = t('washing.label.size', { thickness: formatDecimal(coil.thicknessMm), width: formatDecimal(coil.widthMm, false) });
-    const openingSpoken = coil.isOpening ? t('washing.label.opening') : '';
+    const sizeSpoken = t('common.label.size', { thickness: formatDecimal(coil.thicknessMm), width: formatDecimal(coil.widthMm, false) });
+    const openingSpoken = coil.isOpening ? t('common.label.opening') : '';
 
     if (item.kind === 'inventory') {
       const washedOn = formatShortDate(toIsoDate(new Date(item.coil.outAt ?? item.run.startedAt)), language);
@@ -154,7 +154,7 @@ function WashingScreen() {
       : router.push({ pathname: '/washing-weigh', params: { id: item.run.id, childId: item.coil.childId } }));
     return (
       <Pressable onPress={can(isReady ? 'washing.start' : 'washing.weigh_out') ? open : undefined} accessibilityRole="button" accessibilityHint={t(isReady ? 'washing.hint.start' : 'washing.hint.weigh')}
-        accessibilityLabel={t('washing.label.row', { code: coil.childCode, opening: openingSpoken, sub, size: sizeSpoken, kg: formatDecimal(coil.weightBeforeKg) })}
+        accessibilityLabel={t('common.label.coilRow', { code: coil.childCode, opening: openingSpoken, sub, size: sizeSpoken, kg: formatDecimal(coil.weightBeforeKg) })}
         style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
           <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>

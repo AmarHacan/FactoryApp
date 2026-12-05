@@ -122,3 +122,15 @@ describe('Washing in Chinese (LNG-001 part 2)', async () => {
     assert.equal(coilFrom('FST-1', true, '', zhText), '钢卷 · 期初库存');
   });
 });
+
+describe('Cold rolling in Chinese (LNG-001 part 2)', async () => {
+  const { finishProblem, firstFinishProblem, reductionText } = await import('../features/rolling/rolling-math.ts');
+  const zhText = textFor('zh');
+  const base = { thicknessInMm: '2.500', actualThickness: '1.5', width: '620', startedAt: new Date(2026, 10, 21, 10, 0), now: new Date(2026, 10, 21, 12, 0) };
+  it('finish problems keep their kind; the text follows the language', () => {
+    assert.deepEqual(finishProblem({ ...base, endAt: new Date(2026, 10, 21, 9, 0) }, zhText), { text: '结束时间必须晚于 10:00', about: 'time' });
+    assert.equal(firstFinishProblem({ ...base, actualThickness: '', endAt: base.now }, zhText), '请输入实际厚度');
+    assert.equal(firstFinishProblem({ ...base, actualThickness: '', endAt: base.now }), 'Enter actual thickness');
+    assert.equal(reductionText(2_500, 1_500, zhText), '薄了 1 mm（−40.0%）');
+  });
+});
