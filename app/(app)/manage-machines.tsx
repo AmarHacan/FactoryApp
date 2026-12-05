@@ -4,10 +4,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
-import { AdminGroup, AdminRow } from '@/src/features/access/ui';
+import { useCan } from '@/src/features/access/hooks';
+import { AdminGroup, AdminRow, SwipeRow } from '@/src/features/access/ui';
 import { useMachines } from '@/src/features/machines/hooks';
 import { machinesHeader, machineSubtitle, matchesMachine, sortMachines } from '@/src/features/machines/machines-logic';
 import { machineStyles as m, statusTag } from '@/src/features/machines/ui';
+import { useListDelete } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useBackTo } from '@/src/lib/use-back-to';
 
@@ -29,6 +31,7 @@ function ManageMachinesScreen() {
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
+  const del = useListDelete('machine', useCan('machines.edit'), setToast);
 
   useEffect(() => {
     if (!params.notice && !params.highlight) return;
@@ -46,7 +49,7 @@ function ManageMachinesScreen() {
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Manage machines" titleStyle={f.title} />
       </Appbar.Header>
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {all.length > 0
           ? <Searchbar placeholder="Search machine or operator" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
           : null}
@@ -66,10 +69,12 @@ function ManageMachinesScreen() {
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((machine, index) => (
-                  <AdminRow key={machine.id} initials={machine.name.slice(0, 3).toUpperCase()} title={machine.name}
-                    subtitle={machineSubtitle(machine)} tag={statusTag(machine)} highlight={machine.id === highlight}
-                    last={index === shown.length - 1}
-                    onPress={() => router.push({ pathname: '/machine-setup', params: { id: machine.id } })} />
+                  <SwipeRow key={machine.id} {...del.swipe(machine.id, machine.name)}>
+                    <AdminRow initials={machine.name.slice(0, 3).toUpperCase()} title={machine.name}
+                      subtitle={machineSubtitle(machine)} tag={statusTag(machine)} highlight={machine.id === highlight}
+                      last={index === shown.length - 1}
+                      onPress={() => { if (!del.closeOpen()) router.push({ pathname: '/machine-setup', params: { id: machine.id } }); }} />
+                  </SwipeRow>
                 ))}
               </AdminGroup>
             ) : null}
@@ -82,6 +87,7 @@ function ManageMachinesScreen() {
           </Button>
         </Operation>
       </ScrollView>
+      {del.dialog}
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={5000} style={f.toastOk}>{toast ?? ''}</Snackbar>
       </Portal>

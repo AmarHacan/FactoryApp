@@ -4,10 +4,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
-import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
+import { useCan } from '@/src/features/access/hooks';
+import { accessColors as c, AdminGroup, AdminRow, SwipeRow } from '@/src/features/access/ui';
 import { gaugesHeader, gaugeSubtitle, gaugeTitle, matchesGauge, sortGauges } from '@/src/features/gauges/gauges-logic';
 import { useGauges } from '@/src/features/gauges/hooks';
 import { moldBadge } from '@/src/features/molds/molds-logic';
+import { useListDelete } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useBackTo } from '@/src/lib/use-back-to';
 
@@ -29,6 +31,7 @@ function GaugesScreen() {
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
+  const del = useListDelete('gauge', useCan('gauges.edit'), setToast);
 
   useEffect(() => {
     if (!params.notice && !params.highlight) return;
@@ -46,7 +49,7 @@ function GaugesScreen() {
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Gauges" titleStyle={f.title} />
       </Appbar.Header>
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {all.length > 0
           ? <Searchbar placeholder="Search mold or gauge" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
           : null}
@@ -66,10 +69,12 @@ function GaugesScreen() {
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((gauge, index) => (
-                  <AdminRow key={gauge.id} initials={moldBadge(gauge.moldCode)} title={gaugeTitle(gauge)} subtitle={gaugeSubtitle(gauge)}
-                    tag={{ label: gauge.isActive ? 'Active' : 'Inactive', on: gauge.isActive }} highlight={gauge.id === highlight}
-                    last={index === shown.length - 1}
-                    onPress={() => router.push({ pathname: '/gauge-edit', params: { id: gauge.id } })} />
+                  <SwipeRow key={gauge.id} {...del.swipe(gauge.id, gaugeTitle(gauge))}>
+                    <AdminRow initials={moldBadge(gauge.moldCode)} title={gaugeTitle(gauge)} subtitle={gaugeSubtitle(gauge)}
+                      tag={{ label: gauge.isActive ? 'Active' : 'Inactive', on: gauge.isActive }} highlight={gauge.id === highlight}
+                      last={index === shown.length - 1}
+                      onPress={() => { if (!del.closeOpen()) router.push({ pathname: '/gauge-edit', params: { id: gauge.id } }); }} />
+                  </SwipeRow>
                 ))}
               </AdminGroup>
             ) : null}
@@ -82,6 +87,7 @@ function GaugesScreen() {
           </Button>
         </Operation>
       </ScrollView>
+      {del.dialog}
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={5000} style={f.toastOk}>{toast ?? ''}</Snackbar>
       </Portal>
