@@ -49,6 +49,7 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'pipe-complete': { kind: 'op', op: 'pipe_making.end_complete' },
   'pipe-making': { kind: 'process', process: 'pipe_making' },
   'pipe-run': { kind: 'op', op: 'pipe_making.on_machine' },
+  'pipe-size': { kind: 'op', op: 'pipe_making.inventory' },
   'pipe-bundle': { kind: 'op', op: 'pipe_making.inventory' },
   'pipe-correct': { kind: 'op', op: 'pipe_making.correct_bundle' },
 };

@@ -9,9 +9,10 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { useInventory, useMachineDays, useMyMachines, usePipePeople, useReadyStrips } from '@/src/features/pipe-making/hooks';
 import {
-  inventoryFooter, inventoryRow, matchesBundle, matchesStrip, onMachineRow, pipeTab, pipeTabs, readyRow, runningDays, supervisionReady,
+  matchesStrip, onMachineRow, pipeTab, pipeTabs, readyRow, runningDays, supervisionReady,
   TAB_LABELS, type PipeTab,
 } from '@/src/features/pipe-making/pipe-logic';
+import { InventoryTab } from '@/src/features/pipe-making/inventory';
 import { MachinePanel, MyMachines } from '@/src/features/pipe-making/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { CountBar, flowStyles as f } from '@/src/features/slitting/ui';
@@ -20,8 +21,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
 /**
  * Pipe making (docs/35 FR-PIP-001 revised 5 Dec, 002, 006, 016; V3 flow steps 1a, 12r–15; PIP-035): the same screen
  * for every role. Tabs with counts, each shown with its view: My machines (opens by default; the machine cards), Ready
- * strips, On machine and Inventory. With only My machines there is no tab bar, and with one machine its screen shows
- * here. Search (strip ID, bundle ID or machine) is on the other tabs.
+ * strips, On machine and Inventory (by pipe size and gauge, PIP-038). With only My machines there is no tab bar, and
+ * with one machine its screen shows here. Search (strip ID, bundle ID or machine) is on the other tabs.
  */
 export default function PipeMakingRoute() {
   return <RequireAccess process="pipe_making"><PipeMakingScreen /></RequireAccess>;
@@ -51,7 +52,6 @@ function PipeMakingScreen() {
   const shownReady = readyRows.filter((row) => matchesStrip(row.strip, search));
   const shownRunning = running.filter((day) => !q || day.machine.name.toLowerCase().includes(q)
     || (day.run?.strips ?? []).some((strip) => strip.code.toLowerCase().includes(q)));
-  const shownBundles = bundles.filter((bundle) => matchesBundle(bundle, search));
 
   const current = tab === 'ready' ? ready : tab === 'on_machine' ? machines : inventory;
   const refetchAll = () => Promise.all([ready.refetch(), machines.refetch(), inventory.refetch()]);
@@ -147,37 +147,11 @@ function PipeMakingScreen() {
           </View>
         )) : null}
 
-        {tab === 'inventory' && inventory.data ? (shownBundles.length === 0 ? empty('No bundles yet.') : (
-          <>
-            <View style={f.card}>
-              <View style={[s.row, s.line]}>
-                <Text style={[f.thText, f.colMain]}>Bundle · machine · time</Text>
-                <Text style={[f.thText, s.pipes]}>Pipes</Text>
-                <Text style={[f.thText, s.kg]}>kg</Text>
-              </View>
-              {shownBundles.map((bundle, index) => {
-                const row = inventoryRow(bundle);
-                return (
-                  <Pressable key={bundle.id} accessibilityRole="button" accessibilityLabel={`Open ${bundle.code}`}
-                    onPress={() => router.push({ pathname: '/pipe-bundle', params: { id: bundle.id } })}
-                    style={({ pressed }) => [s.row, index < shownBundles.length - 1 ? s.line : null, pressed ? f.rowPressed : null]}>
-                    <View style={f.colMain}>
-                      <Text style={f.id}>
-                        {bundle.code}
-                        {row.tag ? <Text style={row.tag === 'Below' ? s.tagBelow : s.tagAbove}> {row.tag}</Text> : null}
-                        {row.corrected ? <Text style={s.tagCorrected}> Corrected</Text> : null}
-                      </Text>
-                      <Text style={s.muted}>{row.sub}</Text>
-                    </View>
-                    <Text style={[f.nv, s.pipes]}>{row.pipes}</Text>
-                    <Text style={[f.nv, s.kg]}>{row.kg}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Text style={f.info}>{inventoryFooter(bundles)}</Text>
-          </>
-        )) : null}
+        {tab === 'inventory' && inventory.data ? (
+          <InventoryTab bundles={bundles} search={search} empty={empty}
+            onSize={(size) => router.push({ pathname: '/pipe-size', params: { size } })}
+            onBundle={(id) => router.push({ pathname: '/pipe-bundle', params: { id } })} />
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -192,9 +166,5 @@ const s = StyleSheet.create({
   warn: { color: c.warnFg, fontSize: 12, fontWeight: '600' },
   empty: { paddingVertical: 16, textAlign: 'center' },
   time: { textAlign: 'right', width: 70 },
-  pipes: { textAlign: 'right', width: 44 },
   kg: { textAlign: 'right', width: 62 },
-  tagBelow: { backgroundColor: c.warnBg, color: c.warnFg, fontSize: 11 },
-  tagAbove: { backgroundColor: c.errBg, color: c.err, fontSize: 11 },
-  tagCorrected: { backgroundColor: c.tonal, color: c.onTonal, fontSize: 11 },
 });

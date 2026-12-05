@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   bundleHistory, bundleHeadLine, bundleSetup, bundleWeightLine, bundleWhen, correctedNotice, correctionEffect, correctionProblem,
-  inventoryFooter, inventoryRow, matchesBundle, onMachineRow, runningDays, runTotalsLine, supervisionReady, whoName,
+  inventoryFooter, inventoryRow, inventorySizes, matchesBundle, sizeBundleRow, sizeCard, sizeRow, onMachineRow, runningDays, runTotalsLine, supervisionReady, whoName,
   afterBundleLine, bundleSavedNotice, CANCEL_ACTIONS, cancelBody, completedNotice, completeProblem, completeSummary, emptyCompleteForm, nextBundleCode,
   perPipeCheck, pipesError, pipeTab, pipeTabs, rejectedLine, staysLoaded, weightError,
   canShowStart, canShowUnload, cardLoadLine, leftLine, loadedNotice, machineState, matchesStrip, noReadyLine, processBalance,
@@ -252,7 +252,8 @@ describe('supervision (FR-PIP-001, 002, 006, 016, 016a, 016b, 042)', () => {
   });
   const bundle = (over = {}) => ({
     id: 'b5', code: '281126-5', createdAt: at(1, 18, 10), createdBy: 'u-c', pipes: 30, weightKg: '438.000', perPipeKg: '14.600',
-    tolerance: 'above', corrected: false, runId: 'r1', runStatus: 'in_process', machine: 'M1', moldCode: 'RT-4060', gaugeName: '16 G',
+    tolerance: 'above', corrected: false, runId: 'r1', runStatus: 'in_process', machine: 'M1', moldId: 'mo-rt', moldCode: 'RT-4060',
+    moldWidthMm: '40.00', moldLengthMm: '60.00', gaugeId: 'g-16', gaugeName: '16 G',
     standard: { stdKg: '14.100', minKg: '13.700', maxKg: '14.500' }, corrections: [], leftMilli: 612000, wasteMilli: null, ...over,
   });
   it('Inventory rows, search and the footer (step 13)', () => {
@@ -262,10 +263,39 @@ describe('supervision (FR-PIP-001, 002, 006, 016, 016a, 016b, 042)', () => {
     assert.ok(matchesBundle(bundle(), 'm1'));
     assert.ok(matchesBundle(bundle(), '281126-5'));
     assert.ok(!matchesBundle(bundle(), 'm3'));
-    assert.equal(inventoryFooter([bundle(), bundle({ id: 'b6', tolerance: 'below', pipes: 36, weightKg: '356.000' })], new Date(2026, 11, 1, 18, 30)),
-      'Today: 2 bundles · 66 pipes · 794 kg. 1 below tolerance (yellow), 1 above (red).');
     assert.equal(bundleWeightLine(bundle({ perPipeKg: '14.130', weightKg: '438.000', tolerance: 'within' })), '438 kg · 14.13 kg/pipe ✓');
     assert.equal(bundleSetup(bundle()), 'M1 · RT-4060 · 16 G');
+  });
+  it('Inventory by pipe size and gauge (steps 13, 13a; FR-PIP-016 revised 4 Dec)', () => {
+    const sq = { moldId: 'mo-sq', moldCode: 'SQ-50', moldWidthMm: '50.00', moldLengthMm: '50.00', machine: 'M3',
+      standard: { stdKg: '13.750', minKg: '13.400', maxKg: '14.100' } };
+    const all = [
+      bundle({ id: 's4', code: '281126-4', ...sq, tolerance: 'within', perPipeKg: '13.810', pipes: 42, weightKg: '580.000', createdAt: at(1, 17, 40) }),
+      bundle({ id: 'r1' }),
+      bundle({ id: 's3', code: '271126-5', ...sq, tolerance: 'above', perPipeKg: '14.300', pipes: 40, weightKg: '572.000' }),
+      bundle({ id: 'x1', code: '271126-9', ...sq, gaugeId: null, gaugeName: null, tolerance: null, pipes: 10, weightKg: '100.000' }),
+      bundle({ id: 's2', code: '271126-2', ...sq, tolerance: 'below', perPipeKg: '13.300', pipes: 44, weightKg: '585.000', corrected: true }),
+      bundle({ id: 's1', code: '261126-1', ...sq, gaugeId: 'g-18', gaugeName: '18 G', tolerance: 'below', pipes: 36, weightKg: '356.000' }),
+    ];
+    const sizes = inventorySizes(all);
+    assert.deepEqual(sizes.map((size) => size.title), ['RT-4060 · 16 G', 'SQ-50 · 16 G', 'SQ-50 · 18 G', 'SQ-50 · no gauge']);
+    assert.deepEqual(sizes[1].bundles.map((b) => b.id), ['s4', 's3', 's2']);
+    assert.deepEqual(sizeRow(sizes[1]), { count: '3 bundles', above: '1 above', below: '1 below', pipes: '126', kg: '1,737' });
+    assert.deepEqual(sizeRow(sizes[3]), { count: '1 bundle', above: null, below: null, pipes: '10', kg: '100' });
+    assert.equal(sizes.reduce((n, size) => n + size.bundles.length, 0), all.length);
+    assert.equal(inventoryFooter(all), '6 bundles · 202 pipes · 2,631 kg. Tap a size to see its bundles.');
+    assert.deepEqual(sizeCard(sizes[1]), {
+      size: 'SQ-50 · 50 × 50 mm · 16 G', totals: '3 bundles · 126 pipes · 1,737 kg',
+      standard: 'Per pipe: standard 13.75 kg · tolerance 13.4–14.1 kg', footer: 'Red: above 14.1 kg per pipe. Yellow: below 13.4.',
+    });
+    assert.deepEqual(sizeCard(sizes[3]).standard, 'Per pipe: standard 13.75 kg · tolerance 13.4–14.1 kg');
+    assert.deepEqual(sizeCard(inventorySizes([bundle({ standard: { stdKg: null, minKg: null, maxKg: null } })])[0]),
+      { size: 'RT-4060 · 40 × 60 mm · 16 G', totals: '1 bundle · 30 pipes · 438 kg', standard: null, footer: null });
+    assert.deepEqual(sizeBundleRow(sizes[1].bundles[1]),
+      { id: '271126-5 · Above', tone: 'above', corrected: false, sub: 'M3 · 1 Dec 18:10 · 14.3 kg/pipe', pipes: '40', kg: '572' });
+    assert.equal(sizeBundleRow(sizes[1].bundles[2]).id, '271126-2 · Below');
+    assert.equal(sizeBundleRow(sizes[1].bundles[2]).corrected, true);
+    assert.equal(sizeBundleRow(sizes[1].bundles[0]).tone, null);
   });
   it('Correct bundle: problems and the effect while running and after completion (step 14)', () => {
     assert.equal(correctionProblem(bundle(), '30', '438', 'x'), 'Change the pipes or the weight');

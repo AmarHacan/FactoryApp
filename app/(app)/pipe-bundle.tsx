@@ -17,7 +17,7 @@ import { useBackTo } from '@/src/lib/use-back-to';
 /**
  * A bundle from Inventory (docs/35 FR-PIP-016, 016a, 016b; flow step 15): machine, mold and gauge, pipes, weight and
  * weight per pipe, who saved it and when, Correct bundle (with that operation) and its history, newest first. Nothing
- * is deleted; a corrected bundle keeps its ID.
+ * is deleted; a corrected bundle keeps its ID. Opened from a size (PIP-038), ← goes back to that size.
  */
 export default function PipeBundleRoute() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -30,11 +30,11 @@ function Row({ label, value, last }: { label: string; value: string; last?: bool
 
 function PipeBundleScreen() {
   const router = useRouter();
-  const back = () => router.navigate('/pipe-making');
+  const params = useLocalSearchParams<{ id?: string; notice?: string; size?: string }>();
+  const back = () => (params.size ? router.navigate({ pathname: '/pipe-size', params: { size: params.size } }) : router.navigate('/pipe-making'));
   useBackTo(back);
   const insets = useSafeAreaInsets();
   const { can } = useAccess();
-  const params = useLocalSearchParams<{ id?: string; notice?: string }>();
   const bundle = useBundle(params.id ?? '');
   const people = usePipePeople();
   const [toast, setToast] = useState<string | null>(null);
@@ -68,7 +68,7 @@ function PipeBundleScreen() {
             <Row label="Saved" value={`${formatLongDate(factoryDate(data.createdAt))} ${hhmm(new Date(data.createdAt))} · ${whoName(people, data.createdBy)}`} last />
           </View>
           {can('pipe_making.correct_bundle') ? (
-            <Button mode="outlined" icon="pencil-outline" onPress={() => router.push({ pathname: '/pipe-correct', params: { id: data.id } })}
+            <Button mode="outlined" icon="pencil-outline" onPress={() => router.push({ pathname: '/pipe-correct', params: { id: data.id, ...(params.size ? { size: params.size } : {}) } })}
               style={f.btnShape} contentStyle={f.btnSecondary}>Correct bundle</Button>
           ) : null}
           <Text style={s.head}>History</Text>
