@@ -2,7 +2,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
-import { processCount, tickState, toggleKey, type LockedKey } from './access-logic';
+import { useText } from '@/src/i18n/language';
+import { catalogText, processCount, tickState, toggleKey, type LockedKey } from './access-logic';
 import { ACCESS_CATALOG, type AccessKey, type CatalogProcess } from './catalog';
 
 /**
@@ -16,6 +17,7 @@ import { ACCESS_CATALOG, type AccessKey, type CatalogProcess } from './catalog';
 export function AccessPicker({ value, locked = [], onChange, disabled }: {
   value: ReadonlySet<AccessKey>; locked?: readonly LockedKey[]; onChange: (next: Set<AccessKey>) => void; disabled?: boolean;
 }) {
+  const { t } = useText();
   return (
     <View style={s.list}>
       {(ACCESS_CATALOG as readonly CatalogProcess[]).map((process) => {
@@ -23,11 +25,11 @@ export function AccessPicker({ value, locked = [], onChange, disabled }: {
         return (
           <View key={process.id} style={s.card}>
             <View style={s.head}>
-              <Text style={s.process}>{process.name}</Text>
-              <Text style={s.count}>{count.on} of {count.total}</Text>
+              <Text style={s.process}>{catalogText(t, `process.${process.id}`, process.name)}</Text>
+              <Text style={s.count}>{t('access.count', { on: count.on, total: count.total })}</Text>
             </View>
-            <Section title="Views" items={process.views} value={value} locked={locked} onChange={onChange} disabled={disabled} />
-            <Section title="Operations" items={process.operations} value={value} locked={locked} onChange={onChange} disabled={disabled} />
+            <Section title={t('access.views')} items={process.views} value={value} locked={locked} onChange={onChange} disabled={disabled} />
+            <Section title={t('access.operations')} items={process.operations} value={value} locked={locked} onChange={onChange} disabled={disabled} />
           </View>
         );
       })}
@@ -39,6 +41,7 @@ function Section({ title, items, value, locked, onChange, disabled }: {
   title: string; items: readonly { key: string; label: string; inactive?: boolean }[]; value: ReadonlySet<AccessKey>;
   locked: readonly LockedKey[]; onChange: (next: Set<AccessKey>) => void; disabled?: boolean;
 }) {
+  const { t } = useText();
   const active = items.filter((item) => !item.inactive);
   if (active.length === 0) return null;
   return (
@@ -48,16 +51,17 @@ function Section({ title, items, value, locked, onChange, disabled }: {
         {active.map((item) => {
           const key = item.key as AccessKey;
           const state = tickState(key, value, locked);
+          const label = catalogText(t, key, item.label);
           const off = disabled || state.disabled;
           return (
             <Pressable key={key} disabled={off} onPress={() => onChange(toggleKey(value, key, locked))}
               accessibilityRole="checkbox" accessibilityState={{ checked: state.checked, disabled: off }}
-              accessibilityLabel={`${item.label}${state.lockedBy ? `, from ${state.lockedBy}` : ''}`}
+              accessibilityLabel={`${label}${state.lockedBy ? t('access.fromRole', { role: state.lockedBy }) : ''}`}
               style={({ pressed }) => [s.tick, pressed ? s.pressed : null]}>
               <MaterialCommunityIcons size={22}
                 name={state.checked ? 'checkbox-marked' : 'checkbox-blank-outline'}
                 color={state.lockedBy ? c.outline : state.checked ? c.ok : off ? c.soft : c.outline} />
-              <Text style={[s.label, state.disabled && !state.lockedBy ? s.labelOff : null, state.lockedBy ? s.labelLocked : null]}>{item.label}</Text>
+              <Text style={[s.label, state.disabled && !state.lockedBy ? s.labelOff : null, state.lockedBy ? s.labelLocked : null]}>{label}</Text>
               {state.lockedBy ? <Text style={s.lockedBy} numberOfLines={1}>{state.lockedBy}</Text> : null}
             </Pressable>
           );

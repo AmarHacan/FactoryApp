@@ -11,6 +11,7 @@ import { machinesHeader, machineSubtitle, matchesMachine, sortMachines } from '@
 import { machineStyles as m, statusTag } from '@/src/features/machines/ui';
 import { useListDelete } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
@@ -26,6 +27,7 @@ function ManageMachinesScreen() {
   const back = () => router.navigate('/settings');
   useBackTo(back);
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const params = useLocalSearchParams<{ notice?: string; highlight?: string }>();
   const machines = useMachines();
   const [search, setSearch] = useState('');
@@ -47,43 +49,43 @@ function ManageMachinesScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title="Manage machines" titleStyle={f.title} />
+        <Appbar.Content title={t('settings.machines.title')} titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {all.length > 0
-          ? <Searchbar placeholder="Search machine or operator" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
+          ? <Searchbar placeholder={t('machines.search')} value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
           : null}
-        {machines.isLoading ? <Text style={m.muted}>Loading machines…</Text> : null}
+        {machines.isLoading ? <Text style={m.muted}>{t('machines.loading')}</Text> : null}
         {machines.isError ? (
           <View style={s.message}>
-            <Text style={m.muted}>Couldn&apos;t load machines. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => { void machines.refetch(); }}>Retry</Button>
+            <Text style={m.muted}>{t('machines.loadFailed')}</Text>
+            <Button mode="outlined" onPress={() => { void machines.refetch(); }}>{t('common.retry')}</Button>
           </View>
         ) : null}
         {machines.data ? (
           <>
             <View style={s.header}>
-              <Text style={m.muted}>{all.length === 0 ? 'No machines yet.' : machinesHeader(all)}</Text>
-              {all.length > 1 ? <Text style={m.muted}>A–Z</Text> : null}
+              <Text style={m.muted}>{all.length === 0 ? t('machines.empty') : machinesHeader(all, t)}</Text>
+              {all.length > 1 ? <Text style={m.muted}>{t('machines.az')}</Text> : null}
             </View>
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((machine, index) => (
                   <SwipeRow key={machine.id} {...del.swipe(machine.id, machine.name)}>
                     <AdminRow initials={machine.name.slice(0, 3).toUpperCase()} title={machine.name}
-                      subtitle={machineSubtitle(machine)} tag={statusTag(machine)} highlight={machine.id === highlight}
+                      subtitle={machineSubtitle(machine, t)} tag={statusTag(machine, t)} highlight={machine.id === highlight}
                       last={index === shown.length - 1}
                       onPress={() => { if (!del.closeOpen()) router.push({ pathname: '/machine-setup', params: { id: machine.id } }); }} />
                   </SwipeRow>
                 ))}
               </AdminGroup>
             ) : null}
-            {all.length > 0 && shown.length === 0 ? <Text style={m.muted}>Nothing matches. Clear the search.</Text> : null}
+            {all.length > 0 && shown.length === 0 ? <Text style={m.muted}>{t('settingsList.noMatch')}</Text> : null}
           </>
         ) : null}
         <Operation op="machines.edit">
           <Button mode="contained" icon="plus" onPress={() => router.push('/machine-edit')} style={s.add} contentStyle={s.addContent}>
-            Add machine
+            {t('machines.add')}
           </Button>
         </Operation>
       </ScrollView>

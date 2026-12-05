@@ -5,8 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAdmin } from '@/src/features/access/guards';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { useOpeningSummary } from '@/src/features/opening/hooks';
-import { formatKg, shippedStages, STAGES } from '@/src/features/opening/opening-logic';
+import { formatKg, shippedStages, STAGES, stageText } from '@/src/features/opening/opening-logic';
+import { countText, type TextKey } from '@/src/i18n/text';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
@@ -23,6 +25,7 @@ function OpeningStockScreen() {
   const back = () => router.navigate('/settings');
   useBackTo(back);
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const summary = useOpeningSummary(true);
   const shipped = shippedStages(summary.data?.part ?? 0);
   const stages = STAGES.filter((stage) => shipped.includes(stage.id));
@@ -33,7 +36,7 @@ function OpeningStockScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title="Opening stock" titleStyle={f.title} />
+        <Appbar.Content title={t('settings.opening.title')} titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content}>
         <Text style={s.intro}>
@@ -41,30 +44,31 @@ function OpeningStockScreen() {
         </Text>
         {summary.isError ? (
           <View style={s.message}>
-            <Text style={s.info}>Couldn&apos;t load opening stock. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => { void summary.refetch(); }}>Retry</Button>
+            <Text style={s.info}>{t('opening.loadFailed')}</Text>
+            <Button mode="outlined" onPress={() => { void summary.refetch(); }}>{t('common.retry')}</Button>
           </View>
         ) : null}
-        {summary.data === null ? <Text style={s.info}>Opening stock needs a database update first.</Text> : null}
+        {summary.data === null ? <Text style={s.info}>{t('opening.needsUpdate')}</Text> : null}
         {summary.data ? (
           <>
             <View style={s.header}>
-              <Text style={s.total}>{totals.count === 0 ? 'Nothing entered yet' : `${totals.count} item${totals.count === 1 ? '' : 's'} · ${formatKg(totals.kg)} kg`}</Text>
-              <Text style={s.info}>Live as saved</Text>
+              <Text style={s.total}>{totals.count === 0 ? t('opening.nothingYet') : `${countText(t, 'opening.items', totals.count)} · ${formatKg(totals.kg)} kg`}</Text>
+              <Text style={s.info}>{t('opening.live')}</Text>
             </View>
             {processes.map((process) => (
-              <AdminGroup key={process} title={process}>
+              <AdminGroup key={process} title={t(`opening.process.${process}` as TextKey)}>
                 {stages.filter((stage) => stage.process === process).map((stage, index, list) => {
+                  const words = stageText(stage, t);
                   const item = summary.data?.items[stage.id];
                   return (
-                    <AdminRow key={stage.id} title={stage.title} subtitle={`Shows in ${stage.joins}`} last={index === list.length - 1}
+                    <AdminRow key={stage.id} title={words.title} subtitle={t('opening.showsIn', { joins: words.joins })} last={index === list.length - 1}
                       right={item ? `${item.count} · ${formatKg(item.kg)} kg` : '0'}
                       onPress={() => router.push({ pathname: '/opening-stock-add', params: { stage: stage.id } })} />
                   );
                 })}
               </AdminGroup>
             ))}
-            {stages.length < STAGES.length ? <Text style={s.info}>More stages come in the next updates.</Text> : null}
+            {stages.length < STAGES.length ? <Text style={s.info}>{t('opening.moreStages')}</Text> : null}
           </>
         ) : null}
       </ScrollView>

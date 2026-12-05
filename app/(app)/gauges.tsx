@@ -11,6 +11,7 @@ import { useGauges } from '@/src/features/gauges/hooks';
 import { moldBadge } from '@/src/features/molds/molds-logic';
 import { useListDelete } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
@@ -26,6 +27,7 @@ function GaugesScreen() {
   const back = () => router.navigate('/settings');
   useBackTo(back);
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const params = useLocalSearchParams<{ notice?: string; highlight?: string }>();
   const gauges = useGauges();
   const [search, setSearch] = useState('');
@@ -47,43 +49,43 @@ function GaugesScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title="Gauges" titleStyle={f.title} />
+        <Appbar.Content title={t('settings.gauges.title')} titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {all.length > 0
-          ? <Searchbar placeholder="Search mold or gauge" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
+          ? <Searchbar placeholder={t('gauges.search')} value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
           : null}
-        {gauges.isLoading ? <Text style={s.info}>Loading gauges…</Text> : null}
+        {gauges.isLoading ? <Text style={s.info}>{t('gauges.loading')}</Text> : null}
         {gauges.isError ? (
           <View style={s.message}>
-            <Text style={s.info}>Couldn&apos;t load gauges. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => { void gauges.refetch(); }}>Retry</Button>
+            <Text style={s.info}>{t('gauges.loadFailed')}</Text>
+            <Button mode="outlined" onPress={() => { void gauges.refetch(); }}>{t('common.retry')}</Button>
           </View>
         ) : null}
         {gauges.data ? (
           <>
             <View style={s.header}>
-              <Text style={s.info}>{all.length === 0 ? 'No gauges yet.' : gaugesHeader(all.length)}</Text>
-              {all.length > 1 ? <Text style={s.info}>By mold, then thickness</Text> : null}
+              <Text style={s.info}>{all.length === 0 ? t('gauges.empty') : gaugesHeader(all.length, t)}</Text>
+              {all.length > 1 ? <Text style={s.info}>{t('gauges.byMold')}</Text> : null}
             </View>
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((gauge, index) => (
                   <SwipeRow key={gauge.id} {...del.swipe(gauge.id, gaugeTitle(gauge))}>
-                    <AdminRow initials={moldBadge(gauge.moldCode)} title={gaugeTitle(gauge)} subtitle={gaugeSubtitle(gauge)}
-                      tag={{ label: gauge.isActive ? 'Active' : 'Inactive', on: gauge.isActive }} highlight={gauge.id === highlight}
+                    <AdminRow initials={moldBadge(gauge.moldCode)} title={gaugeTitle(gauge)} subtitle={gaugeSubtitle(gauge, t)}
+                      tag={{ label: t(gauge.isActive ? 'settingsList.active' : 'settingsList.inactive'), on: gauge.isActive }} highlight={gauge.id === highlight}
                       last={index === shown.length - 1}
                       onPress={() => { if (!del.closeOpen()) router.push({ pathname: '/gauge-edit', params: { id: gauge.id } }); }} />
                   </SwipeRow>
                 ))}
               </AdminGroup>
             ) : null}
-            {all.length > 0 && shown.length === 0 ? <Text style={s.info}>Nothing matches. Clear the search.</Text> : null}
+            {all.length > 0 && shown.length === 0 ? <Text style={s.info}>{t('settingsList.noMatch')}</Text> : null}
           </>
         ) : null}
         <Operation op="gauges.edit">
           <Button mode="contained" icon="plus" onPress={() => router.push('/gauge-edit')} style={s.add} contentStyle={s.addContent}>
-            Add gauge
+            {t('gauges.add')}
           </Button>
         </Operation>
       </ScrollView>

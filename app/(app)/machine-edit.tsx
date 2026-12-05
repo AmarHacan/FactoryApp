@@ -14,6 +14,7 @@ import { machineStyles as m } from '@/src/features/machines/ui';
 import { DeleteSection } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -32,6 +33,7 @@ const ORDER: Exclude<MachineField, 'form'>[] = ['name', 'note', 'active'];
 function MachineEditScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const canEdit = useCan('machines.edit');
   const machines = useMachines();
@@ -67,22 +69,22 @@ function MachineEditScreen() {
   if (!canEdit) {
     return (
       <View style={f.screen}>
-        {header(editing ? 'Edit machine' : 'Add machine')}
-        <View style={s.content}><Text style={m.muted}>You don&apos;t have access to add or edit machines.</Text></View>
+        {header(editing ? t('machines.edit') : t('machines.add'))}
+        <View style={s.content}><Text style={m.muted}>{t('machines.noAccess')}</Text></View>
       </View>
     );
   }
   if (editing && !machine) {
     return (
       <View style={f.screen}>
-        {header('Edit machine')}
+        {header(t('machines.edit'))}
         <View style={s.content}>
           {machines.isError ? (
             <>
-              <Text style={m.muted}>Couldn&apos;t load the machine. Check your connection.</Text>
-              <Button mode="outlined" onPress={() => { void machines.refetch(); }} style={s.start}>Retry</Button>
+              <Text style={m.muted}>{t('machines.loadOneFailed')}</Text>
+              <Button mode="outlined" onPress={() => { void machines.refetch(); }} style={s.start}>{t('common.retry')}</Button>
             </>
-          ) : <Text style={m.muted}>{machines.data ? 'This machine no longer exists.' : 'Loading machine…'}</Text>}
+          ) : <Text style={m.muted}>{machines.data ? t('machines.gone') : t('machines.loadingOne')}</Text>}
         </View>
       </View>
     );
@@ -92,10 +94,10 @@ function MachineEditScreen() {
   const server = (place: MachineField) => (serverError?.place === place ? serverError.message : null);
   const clearServer = (place: MachineField) => { if (serverError?.place === place || serverError?.place === 'form') setServerError(null); };
   const local: Record<Exclude<MachineField, 'form'>, string | null> = {
-    name: nameError(name, machines.data ?? [], id ?? null),
-    note: noteError(note),
+    name: nameError(name, machines.data ?? [], id ?? null, t),
+    note: noteError(note, t),
     // FR-PIP-022: a busy machine can't be turned off; said here first, in the database's words.
-    active: deactivateBlocked(machine, active),
+    active: deactivateBlocked(machine, active, t),
   };
   const errors = Object.fromEntries(ORDER.map((field) => [field, (tried ? local[field] : null) ?? server(field)])) as typeof local;
   const firstProblem = ORDER.find((field) => errors[field]) ?? null;
@@ -107,35 +109,35 @@ function MachineEditScreen() {
     const saved = name.trim();
     save.mutate({ id: id ?? null, name: saved, note: note.trim() || null, isActive: active }, {
       onSuccess: (machineId) => (editing
-        ? router.navigate({ pathname: '/machine-setup', params: { id: machineId, notice: `${saved} saved.` } })
-        : router.navigate({ pathname: '/manage-machines', params: { highlight: machineId, notice: machineAddedNotice(saved) } })),
+        ? router.navigate({ pathname: '/machine-setup', params: { id: machineId, notice: t('settingsList.saved', { name: saved }) } })
+        : router.navigate({ pathname: '/manage-machines', params: { highlight: machineId, notice: machineAddedNotice(saved, t) } })),
       onError: (error) => {
         const message = errorText(error);
         if (!message) { setServerError({ place: 'form', message: SAVE_CONNECTION_ERROR }); return; }
-        setServerError({ place: machineErrorPlace(message), message: message === 'This name already exists.' ? `“${saved}” is already a machine.` : message });
+        setServerError({ place: machineErrorPlace(message), message: message === 'This name already exists.' ? t('machines.error.taken', { name: saved }) : message });
       },
     });
   };
 
   return (
     <View style={f.screen}>
-      {header(editing ? `Edit ${machine?.name ?? 'machine'}` : 'Add machine')}
+      {header(editing ? (machine ? t('molds.title.edit', { code: machine.name }) : t('machines.edit')) : t('machines.add'))}
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           <View>
-            <TextInput mode="outlined" label="Name" value={name} maxLength={NAME_MAX} disabled={!ready} error={Boolean(errors.name)}
+            <TextInput mode="outlined" label={t('gauges.label.name')} value={name} maxLength={NAME_MAX} disabled={!ready} error={Boolean(errors.name)}
               autoCapitalize="characters" autoCorrect={false} onChangeText={(next) => { setName(next); clearServer('name'); }} />
-            <HelperText type={errors.name ? 'error' : 'info'} visible>{errors.name ?? 'As written on the machine, e.g. M6.'}</HelperText>
+            <HelperText type={errors.name ? 'error' : 'info'} visible>{errors.name ?? t('machines.hint.name')}</HelperText>
           </View>
           <View>
-            <TextInput mode="outlined" label="Note (optional)" value={note} disabled={!ready} error={Boolean(errors.note)}
+            <TextInput mode="outlined" label={t('machines.label.note')} value={note} disabled={!ready} error={Boolean(errors.note)}
               autoCorrect={false} onChangeText={(next) => { setNote(next); clearServer('note'); }} />
-            <HelperText type={errors.note ? 'error' : 'info'} visible>{errors.note ?? 'Where it stands or anything useful.'}</HelperText>
+            <HelperText type={errors.note ? 'error' : 'info'} visible>{errors.note ?? t('machines.hint.note')}</HelperText>
           </View>
           <View>
             <View style={s.activeRow}>
-              <Text style={s.activeLabel}>Active</Text>
-              <Switch value={active} disabled={!ready} onValueChange={(next) => { setActive(next); clearServer('active'); }} accessibilityLabel="Active" />
+              <Text style={s.activeLabel}>{t('settingsList.active')}</Text>
+              <Switch value={active} disabled={!ready} onValueChange={(next) => { setActive(next); clearServer('active'); }} accessibilityLabel={t('settingsList.active')} />
             </View>
             {errors.active ? <HelperText type="error" visible style={s.noPad}>{errors.active}</HelperText> : null}
           </View>
@@ -144,7 +146,7 @@ function MachineEditScreen() {
               onDeleted={(notice) => router.navigate({ pathname: '/manage-machines', params: { notice } })} />
           ) : null}
         </ScrollView>
-        <SaveFooter label={machineSaveLabel(name, firstProblem)} busy={save.isPending} onPress={onSave} error={server('form')} />
+        <SaveFooter label={machineSaveLabel(name, firstProblem, t)} busy={save.isPending} onPress={onSave} error={server('form')} />
       </KeyboardAvoidingView>
     </View>
   );

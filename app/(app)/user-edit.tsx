@@ -45,7 +45,7 @@ function UserEditScreen() {
   const save = useSaveUser();
   const reset = useResetPassword();
   const setActive = useSetUserActive();
-  const { t } = useText();
+  const { t, language: appLanguage } = useText();
   // LNG-001: the Language section shows once PROP-024 is applied (my_access then returns a language).
   const languageReady = useAccess().access.language !== null;
 
@@ -98,11 +98,11 @@ function UserEditScreen() {
   const server = (place: UserField) => (serverError?.place === place ? serverError.message : null);
   const accessMissing = !hasView([...extra, ...locked.map((item) => item.key)]);
   const errors: Record<Exclude<UserField, 'form'>, string | null> = {
-    first: (tried ? nameError(firstName, 'first') : null) ?? server('first'),
-    last: (tried ? nameError(lastName, 'last') : null) ?? server('last'),
-    username: (tried && !editing ? usernameError(username, takenUsernames) : null) ?? server('username'),
-    password: (tried && !editing ? passwordError(password) : null) ?? server('password'),
-    access: (tried && accessMissing ? 'Give a role or tick at least one view.' : null) ?? server('access'),
+    first: (tried ? nameError(firstName, 'first', t) : null) ?? server('first'),
+    last: (tried ? nameError(lastName, 'last', t) : null) ?? server('last'),
+    username: (tried && !editing ? usernameError(username, takenUsernames, t) : null) ?? server('username'),
+    password: (tried && !editing ? passwordError(password, t) : null) ?? server('password'),
+    access: (tried && accessMissing ? t('users.error.access') : null) ?? server('access'),
   };
 
   const onFailed = (error: unknown) => {
@@ -122,7 +122,7 @@ function UserEditScreen() {
       ...(languageReady ? { language } : {}),
     };
     if (editing && id) {
-      save.mutate({ userId: id, input }, { onSuccess: () => setToast('Saved.'), onError: onFailed });
+      save.mutate({ userId: id, input }, { onSuccess: () => setToast(t('roles.saved')), onError: onFailed });
       return;
     }
     const name = username.trim();
@@ -133,7 +133,7 @@ function UserEditScreen() {
         setPassword('');
         setTried(false);
         router.setParams({ id: newId });
-        setToast(`${fullName(input)} added. Username: ${name}`);
+        setToast(t('users.addedToast', { name: fullName(input), username: name }));
       },
       onError: onFailed,
     });
@@ -157,12 +157,12 @@ function UserEditScreen() {
   };
 
   const onReset = () => {
-    const problem = passwordError(newPassword);
+    const problem = passwordError(newPassword, t);
     if (problem) { setResetError(problem); return; }
     if (!id) return;
     setResetError(null);
     reset.mutate({ userId: id, password: newPassword }, {
-      onSuccess: () => { setResetOpen(false); setNewPassword(''); setToast(`Password changed. Give it to ${firstName.trim()}.`); },
+      onSuccess: () => { setResetOpen(false); setNewPassword(''); setToast(t('users.passwordChanged', { name: firstName.trim() })); },
       onError: (error) => setResetError(errorText(error) || SAVE_CONNECTION_ERROR),
     });
   };
@@ -171,7 +171,7 @@ function UserEditScreen() {
     if (!id) return;
     setActiveError(null);
     setActive.mutate({ userId: id, active }, {
-      onSuccess: () => { setDisableOpen(false); setToast(active ? `${fullName({ firstName, lastName })} can sign in again.` : `${fullName({ firstName, lastName })} is disabled.`); },
+      onSuccess: () => { setDisableOpen(false); setToast(t(active ? 'users.enabledToast' : 'users.disabledToast', { name: fullName({ firstName, lastName }) })); },
       onError: (error) => setActiveError(errorText(error) || SAVE_CONNECTION_ERROR),
     });
   };
@@ -179,7 +179,7 @@ function UserEditScreen() {
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />
-      <Appbar.Content title={editing ? (user ? fullName(user) : 'User') : 'Add user'} titleStyle={f.title} />
+      <Appbar.Content title={editing ? (user ? fullName(user) : t('users.title.user')) : t('users.add')} titleStyle={f.title} />
     </Appbar.Header>
   );
 
@@ -192,10 +192,10 @@ function UserEditScreen() {
         <View style={s.content}>
           {failed ? (
             <>
-              <Text style={s.info}>Couldn&apos;t load the user. Check your connection.</Text>
-              <Button mode="outlined" onPress={() => { void users.refetch(); void roles.refetch(); }} style={s.start}>Retry</Button>
+              <Text style={s.info}>{t('users.loadOneFailed')}</Text>
+              <Button mode="outlined" onPress={() => { void users.refetch(); void roles.refetch(); }} style={s.start}>{t('common.retry')}</Button>
             </>
-          ) : users.data ? <Text style={s.info}>This user no longer exists.</Text> : <Text style={s.info}>Loading user…</Text>}
+          ) : users.data ? <Text style={s.info}>{t('users.gone')}</Text> : <Text style={s.info}>{t('users.loadingOne')}</Text>}
         </View>
       </View>
     );
@@ -211,24 +211,24 @@ function UserEditScreen() {
       {header}
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-          <Field label="First name" value={firstName} maxLength={40} error={errors.first} disabled={!ready}
+          <Field label={t('users.label.first')} value={firstName} maxLength={40} error={errors.first} disabled={!ready}
             onChange={(text) => { setFirstName(text); clearServer('first'); }} />
-          <Field label="Last name" value={lastName} maxLength={40} error={errors.last} disabled={!ready}
+          <Field label={t('users.label.last')} value={lastName} maxLength={40} error={errors.last} disabled={!ready}
             onChange={(text) => { setLastName(text); clearServer('last'); }} />
-          <Field label="Username" value={username} maxLength={20} error={errors.username} disabled={!ready || editing}
-            hint={editing ? 'Used to sign in. Can’t be changed.' : 'Used to sign in. Can’t be changed later.'} autoCapitalize="none"
+          <Field label={t('signIn.username')} value={username} maxLength={20} error={errors.username} disabled={!ready || editing}
+            hint={editing ? t('users.hint.usernameFixed') : t('users.hint.username')} autoCapitalize="none"
             onChange={(text) => { setUsername(text.toLowerCase()); clearServer('username'); }} />
           {editing ? (
             <Button mode="outlined" icon="lock-reset" disabled={!ready} style={s.start}
-              onPress={() => { setNewPassword(''); setResetError(null); setResetOpen(true); }}>Reset password</Button>
+              onPress={() => { setNewPassword(''); setResetError(null); setResetOpen(true); }}>{t('users.resetPassword')}</Button>
           ) : (
             <View>
-              <TextInput mode="outlined" label="Password" value={password} secureTextEntry={!showPassword} autoCapitalize="none"
+              <TextInput mode="outlined" label={t('signIn.password')} value={password} secureTextEntry={!showPassword} autoCapitalize="none"
                 autoComplete="new-password" disabled={!ready} error={Boolean(errors.password)}
                 right={<TextInput.Icon icon={showPassword ? 'eye-off' : 'eye'} onPress={() => setShowPassword((on) => !on)}
-                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} />}
+                  accessibilityLabel={showPassword ? t('common.hidePassword') : t('common.showPassword')} />}
                 onChangeText={(text) => { setPassword(text); clearServer('password'); }} />
-              <HelperText type={errors.password ? 'error' : 'info'} visible>{errors.password ?? 'At least 8 characters.'}</HelperText>
+              <HelperText type={errors.password ? 'error' : 'info'} visible>{errors.password ?? t('users.hint.password')}</HelperText>
             </View>
           )}
 
@@ -243,20 +243,20 @@ function UserEditScreen() {
           ) : null}
 
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Roles</Text>
+            <Text style={s.sectionTitle}>{t('settings.roles.title')}</Text>
             <View style={s.chips}>
               {picked.map((role) => (
                 <Chip key={role.id} onClose={() => { setRoleIds(roleIds.filter((roleId) => roleId !== role.id)); clearServer('access'); }}
-                  closeIconAccessibilityLabel={`Remove ${role.name}`} style={s.chip}>{role.name}</Chip>
+                  closeIconAccessibilityLabel={t('machines.op.remove', { name: role.name })} style={s.chip}>{role.name}</Chip>
               ))}
-              <Button mode="text" icon="plus" disabled={!ready || choosable.length === 0} onPress={() => setPicker(new Set())}>Add role</Button>
+              <Button mode="text" icon="plus" disabled={!ready || choosable.length === 0} onPress={() => setPicker(new Set())}>{t('roles.add')}</Button>
             </View>
           </View>
 
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Access</Text>
+            <Text style={s.sectionTitle}>{t('roles.access')}</Text>
             <Text style={s.info}>
-              {isAdminUser ? 'Admin can do everything.' : 'Grey ticks come from a role. Tick anything else as extra access for this person.'}
+              {isAdminUser ? t('users.adminAll') : t('users.accessHint')}
             </Text>
             {errors.access ? <HelperText type="error" visible style={s.noPad}>{errors.access}</HelperText> : null}
             <AccessPicker value={extra} locked={locked} disabled={!ready || isAdminUser}
@@ -267,23 +267,23 @@ function UserEditScreen() {
             <View style={s.section}>
               {user.isActive ? (
                 <Button mode="outlined" icon="account-off-outline" textColor={c.err} style={s.start} disabled={isMe}
-                  onPress={() => { setActiveError(null); setDisableOpen(true); }}>Disable user</Button>
+                  onPress={() => { setActiveError(null); setDisableOpen(true); }}>{t('users.disable')}</Button>
               ) : (
                 <Button mode="outlined" icon="account-check-outline" style={s.start} loading={setActive.isPending}
-                  disabled={setActive.isPending} onPress={() => changeActive(true)}>Enable user</Button>
+                  disabled={setActive.isPending} onPress={() => changeActive(true)}>{t('users.enable')}</Button>
               )}
-              {isMe ? <Text style={s.info}>You can&apos;t disable yourself.</Text> : null}
+              {isMe ? <Text style={s.info}>{t('users.notYourself')}</Text> : null}
               {!user.isActive && activeError ? <HelperText type="error" visible style={s.noPad}>{activeError}</HelperText> : null}
-              <Text style={s.info}>{addedLine(user.createdAt, creator ? fullName(creator) : null)}</Text>
+              <Text style={s.info}>{addedLine(user.createdAt, creator ? fullName(creator) : null, t, appLanguage)}</Text>
             </View>
           ) : null}
         </ScrollView>
-        <SaveFooter label={editing ? 'Save' : 'Create user'} busy={busy} onPress={onSave} error={server('form')} />
+        <SaveFooter label={editing ? t('machines.action.save') : t('users.create')} busy={busy} onPress={onSave} error={server('form')} />
       </KeyboardAvoidingView>
 
       <Portal>
         <Dialog visible={picker !== null} onDismiss={() => setPicker(null)}>
-          <Dialog.Title>Add role</Dialog.Title>
+          <Dialog.Title>{t('roles.add')}</Dialog.Title>
           <Dialog.ScrollArea style={s.pickArea}>
             <ScrollView>
               {choosable.map((role) => {
@@ -299,7 +299,7 @@ function UserEditScreen() {
                     <MaterialCommunityIcons size={22} name={on ? 'checkbox-marked' : 'checkbox-blank-outline'} color={on ? c.ok : c.outline} />
                     <View style={s.pickMain}>
                       <Text style={s.pickName}>{role.name}</Text>
-                      <Text style={s.pickSummary} numberOfLines={2}>{roleSummary(role.keys, role.isAdmin)}</Text>
+                      <Text style={s.pickSummary} numberOfLines={2}>{roleSummary(role.keys, role.isAdmin, t)}</Text>
                     </View>
                   </Pressable>
                 );
@@ -307,35 +307,35 @@ function UserEditScreen() {
             </ScrollView>
           </Dialog.ScrollArea>
           <Dialog.Actions>
-            <Button onPress={() => setPicker(null)}>Cancel</Button>
-            <Button onPress={onPickDone} disabled={(picker?.size ?? 0) === 0}>Add</Button>
+            <Button onPress={() => setPicker(null)}>{t('common.cancel')}</Button>
+            <Button onPress={onPickDone} disabled={(picker?.size ?? 0) === 0}>{t('users.pickAdd')}</Button>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={resetOpen} onDismiss={reset.isPending ? undefined : () => setResetOpen(false)}>
-          <Dialog.Title>New password for {firstName.trim()}</Dialog.Title>
+          <Dialog.Title>{t('users.reset.title', { name: firstName.trim() })}</Dialog.Title>
           <Dialog.Content>
-            <TextInput mode="outlined" label="New password" value={newPassword} secureTextEntry autoCapitalize="none"
+            <TextInput mode="outlined" label={t('users.reset.label')} value={newPassword} secureTextEntry autoCapitalize="none"
               autoComplete="new-password" error={Boolean(resetError)} onChangeText={(text) => { setNewPassword(text); setResetError(null); }} />
             <HelperText type={resetError ? 'error' : 'info'} visible>
-              {resetError ?? 'At least 8 characters. They are signed out on every phone.'}
+              {resetError ?? t('users.reset.hint')}
             </HelperText>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setResetOpen(false)} disabled={reset.isPending}>Cancel</Button>
-            <Button onPress={onReset} loading={reset.isPending} disabled={reset.isPending}>Set password</Button>
+            <Button onPress={() => setResetOpen(false)} disabled={reset.isPending}>{t('common.cancel')}</Button>
+            <Button onPress={onReset} loading={reset.isPending} disabled={reset.isPending}>{t('users.reset.action')}</Button>
           </Dialog.Actions>
         </Dialog>
 
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000} style={f.toastOk}>{toast ?? ''}</Snackbar>
       </Portal>
 
-      <ConfirmDialog visible={adminAsk !== null} title="Make this person an admin?"
-        body="Admin can do everything. Other roles and extra access are removed." action="Make admin"
+      <ConfirmDialog visible={adminAsk !== null} title={t('users.admin.title')}
+        body={t('users.admin.body')} action={t('users.admin.action')}
         onCancel={() => setAdminAsk(null)} onConfirm={() => { if (adminAsk) applyRoles(adminAsk); setAdminAsk(null); }} />
-      <ConfirmDialog visible={disableOpen} title={`Disable ${fullName({ firstName, lastName })}?`}
-        body="They are signed out and can't sign in. Everything they saved stays, with their name. You can enable them again later."
-        action="Disable" busy={setActive.isPending} error={activeError} onCancel={() => setDisableOpen(false)}
+      <ConfirmDialog visible={disableOpen} title={t('users.disableTitle', { name: fullName({ firstName, lastName }) })}
+        body={t('users.disableBody')}
+        action={t('users.disableAction')} busy={setActive.isPending} error={activeError} onCancel={() => setDisableOpen(false)}
         onConfirm={() => changeActive(false)} />
     </View>
   );

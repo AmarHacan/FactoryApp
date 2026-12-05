@@ -12,6 +12,7 @@ import {
   matchesMold, missingWidthLine, missingWidths, moldBadge, moldsHeader, moldSubtitle, sortMolds,
 } from '@/src/features/molds/molds-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
@@ -27,6 +28,7 @@ function MoldsScreen() {
   const back = () => router.navigate('/settings');
   useBackTo(back);
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const params = useLocalSearchParams<{ notice?: string; highlight?: string }>();
   const molds = useMolds();
   const ready = useReadyStripWidths();
@@ -45,50 +47,50 @@ function MoldsScreen() {
   const all = sortMolds(molds.data ?? []);
   const shown = all.filter((mold) => matchesMold(mold, search));
   // The warning needs both lists; if the strips can't load, the list still shows without it.
-  const warning = molds.data && ready.data ? missingWidthLine(missingWidths(molds.data, ready.data)) : null;
+  const warning = molds.data && ready.data ? missingWidthLine(missingWidths(molds.data, ready.data), t) : null;
 
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title="Molds" titleStyle={f.title} />
+        <Appbar.Content title={t('settings.molds.title')} titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {all.length > 0
-          ? <Searchbar placeholder="Search mold" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
+          ? <Searchbar placeholder={t('molds.search')} value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
           : null}
-        {molds.isLoading ? <Text style={s.info}>Loading molds…</Text> : null}
+        {molds.isLoading ? <Text style={s.info}>{t('molds.loading')}</Text> : null}
         {molds.isError ? (
           <View style={s.message}>
-            <Text style={s.info}>Couldn&apos;t load molds. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => { void molds.refetch(); void ready.refetch(); }}>Retry</Button>
+            <Text style={s.info}>{t('molds.loadFailed')}</Text>
+            <Button mode="outlined" onPress={() => { void molds.refetch(); void ready.refetch(); }}>{t('common.retry')}</Button>
           </View>
         ) : null}
         {molds.data ? (
           <>
             <View style={s.header}>
-              <Text style={s.info}>{all.length === 0 ? 'No molds yet.' : moldsHeader(all.length)}</Text>
-              {all.length > 1 ? <Text style={s.info}>By strip width</Text> : null}
+              <Text style={s.info}>{all.length === 0 ? t('molds.empty') : moldsHeader(all.length, t)}</Text>
+              {all.length > 1 ? <Text style={s.info}>{t('molds.byStrip')}</Text> : null}
             </View>
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((mold, index) => (
                   <SwipeRow key={mold.id} {...del.swipe(mold.id, mold.code)}>
-                    <AdminRow initials={moldBadge(mold.code)} title={mold.code} subtitle={moldSubtitle(mold)}
-                      tag={{ label: mold.isActive ? 'Active' : 'Inactive', on: mold.isActive }} highlight={mold.id === highlight}
+                    <AdminRow initials={moldBadge(mold.code)} title={mold.code} subtitle={moldSubtitle(mold, t)}
+                      tag={{ label: t(mold.isActive ? 'settingsList.active' : 'settingsList.inactive'), on: mold.isActive }} highlight={mold.id === highlight}
                       last={index === shown.length - 1}
                       onPress={() => { if (!del.closeOpen()) router.push({ pathname: '/mold-edit', params: { id: mold.id } }); }} />
                   </SwipeRow>
                 ))}
               </AdminGroup>
             ) : null}
-            {all.length > 0 && shown.length === 0 ? <Text style={s.info}>Nothing matches. Clear the search.</Text> : null}
+            {all.length > 0 && shown.length === 0 ? <Text style={s.info}>{t('settingsList.noMatch')}</Text> : null}
             {warning ? <Text style={s.warning}>{warning}</Text> : null}
           </>
         ) : null}
         <Operation op="molds.edit">
           <Button mode="contained" icon="plus" onPress={() => router.push('/mold-edit')} style={s.add} contentStyle={s.addContent}>
-            Add mold
+            {t('molds.add')}
           </Button>
         </Operation>
       </ScrollView>

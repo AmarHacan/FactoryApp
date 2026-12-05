@@ -8,6 +8,7 @@ import { useRoles, useUsers } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { fullName, matchesUser, sortUsers, userInitials, usersHeader, userSubtitle } from '@/src/features/access/users-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /** Settings → Users (FR-USR-002): first name A–Z, disabled last; search; Add user at the bottom. Admin only. */
@@ -20,6 +21,7 @@ function UsersScreen() {
   const back = () => router.navigate('/settings');
   useBackTo(back);
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const params = useLocalSearchParams<{ notice?: string }>();
   const users = useUsers();
   const roles = useRoles();
@@ -42,37 +44,37 @@ function UsersScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title="Users" titleStyle={f.title} />
+        <Appbar.Content title={t('settings.users.title')} titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         {all.length > 0
-          ? <Searchbar placeholder="Search name or username" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
+          ? <Searchbar placeholder={t('users.search')} value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
           : null}
-        {!loaded && !failed ? <Text style={s.info}>Loading users…</Text> : null}
+        {!loaded && !failed ? <Text style={s.info}>{t('users.loading')}</Text> : null}
         {failed ? (
           <View style={s.message}>
-            <Text style={s.info}>Couldn&apos;t load users. Check your connection.</Text>
-            <Button mode="outlined" onPress={retry}>Retry</Button>
+            <Text style={s.info}>{t('users.loadFailed')}</Text>
+            <Button mode="outlined" onPress={retry}>{t('common.retry')}</Button>
           </View>
         ) : null}
         {loaded ? (
           <>
-            <Text style={s.info}>{usersHeader(all)}</Text>
+            <Text style={s.info}>{usersHeader(all, t)}</Text>
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((user, index) => (
                   <AdminRow key={user.id} initials={userInitials(user)} title={fullName(user)}
-                    subtitle={userSubtitle(user, roles.data ?? [])} status={user.isActive ? 'active' : 'disabled'}
+                    subtitle={userSubtitle(user, roles.data ?? [], t)} status={user.isActive ? 'active' : 'disabled'}
                     last={index === shown.length - 1}
                     onPress={() => router.push({ pathname: '/user-edit', params: { id: user.id } })} />
                 ))}
               </AdminGroup>
             ) : null}
-            {all.length > 0 && shown.length === 0 ? <Text style={s.info}>Nothing matches. Clear the search.</Text> : null}
+            {all.length > 0 && shown.length === 0 ? <Text style={s.info}>{t('settingsList.noMatch')}</Text> : null}
           </>
         ) : null}
         <Button mode="contained" icon="account-plus-outline" onPress={() => router.push('/user-edit')} style={s.add} contentStyle={s.addContent}>
-          Add user
+          {t('users.add')}
         </Button>
       </ScrollView>
       <Portal>
