@@ -203,3 +203,9 @@ Built step by step (owner 30 Nov: "move step by step for this so we complete inc
 | Feature | Requirement IDs | Code, migration and tests |
 |---|---|---|
 | NAV-001: swipe left/right = tap the next/previous visible tab on HR coil receiving, Big slitting, Acid washing, Cold rolling, Small slitting and Pipe making; no wrap, hidden tabs skipped, no design change; no migration | FR-NAV-001–005 (DEC-057) | Process tab screens via `useProcessTabs` (`app/(app)/receiving.tsx`, `big-slitting.tsx`, `washing.tsx`, `rolling.tsx`, `small-slitting.tsx`) and Pipe making's own tabs (`pipeTabs` in `app/(app)/pipe-making.tsx`); `useTabSwipe` in `src/lib/use-tab-swipe.ts`, rules in `src/lib/tab-swipe.ts`; unit tests `src/lib/tab-swipe.test.mjs`; fix: the swipe start is recorded when the finger touches (`swipeFromStart` in `src/lib/tab-swipe.ts`), because PanResponder's x0 is 0 until a grant, so no swipe was ever taken; unit test `tab-swipe.test.mjs` (start) |
+
+## Sales and dispatch — DEC-058
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| SAL-001: Customers (Sales screen, Customers tab, from an interim Home Sales card with no count until SAL-002) and Settings › Admin › Prices (base price per pipe size × gauge, per ft / per 20 ft length, tax rate); the Sales group in the access picker with the Customers and Prices keys | FR-SAL-003–008, 024 (DEC-058) | `app/(app)/sales.tsx`, `customer-edit.tsx`, `prices.tsx`, `price-edit.tsx`; rules in `src/features/sales/sales-logic.ts`, unit tests `src/features/sales/sales.test.mjs`; catalog `src/features/access/catalog.ts`; migration `supabase/migrations/20261208100000_sales_customers_prices.sql` (PROP-028), pgTAP `supabase/tests/sales_customers_prices.test.sql` |

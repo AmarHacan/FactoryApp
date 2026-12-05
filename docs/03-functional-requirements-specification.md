@@ -470,6 +470,38 @@ Process screens' tabs, NAV-001. Design: `User Flow Design/swipe-tabs/` (approved
 | FR-DSP-003 | Dispatch posting shall atomically consume eligible finished stock. | P0 | DB |
 | FR-DSP-004 | Duplicate dispatch posting shall not duplicate stock consumption. | P0 | DB |
 | FR-DSP-005 | Dispatch shall preserve traceability to finished batches and source genealogy. | P0 | DB |
+| FR-SAL-003 | Customers list: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-SAL-004 | Add / edit customer: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-005 | Prices list: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-SAL-006 | Add / change price: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-007 | Tax rate: see [docs/41](41-sales-and-dispatch.md). | P2 | UI / DB |
+| FR-SAL-008 | Access entries: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-009 | Home cards: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-SAL-010 | Sales screen: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-SAL-011 | New order: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-012 | Size picker: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-013 | Submit pop-up: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-014 | Order statuses: see [docs/41](41-sales-and-dispatch.md). | P1 | DB |
+| FR-SAL-015 | CEO Approvals: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-SAL-016 | Approve screen: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-017 | CEO edit: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-018 | Sent back / Rejected: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-SAL-019 | Locking by quantity: see [docs/41](41-sales-and-dispatch.md). | P0 | DB |
+| FR-SAL-020 | Order detail: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-021 | Short orders: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-SAL-022 | Production fills short orders: see [docs/41](41-sales-and-dispatch.md). | P0 | DB |
+| FR-SAL-023 | Pipe making inventory: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-024 | Prices are visible only: see [docs/41](41-sales-and-dispatch.md). | P0 | DB |
+| FR-SAL-025 | Audit: see [docs/41](41-sales-and-dispatch.md). | P1 | DB |
+| FR-DSP-006 | Dispatch: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-DSP-007 | New dispatch: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-DSP-008 | Pipes to send: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-DSP-009 | Using another order's pipes: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-DSP-010 | Truck photos: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-DSP-011 | Post: see [docs/41](41-sales-and-dispatch.md). | P0 | DB |
+| FR-DSP-012 | Posted detail: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-DSP-013 | Challan: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-DSP-014 | Cancel posted dispatch: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
 
 ## 11. Reporting and audit
 
