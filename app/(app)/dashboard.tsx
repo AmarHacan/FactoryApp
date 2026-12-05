@@ -1,4 +1,3 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
@@ -10,6 +9,7 @@ import {
 } from '@/src/features/home/process-counts';
 import type { AccessKey, ProcessId } from '@/src/features/access/catalog';
 import { useAccess } from '@/src/features/access/hooks';
+import { ProcessPicture, type PictureProcess } from '@/src/features/home/process-picture';
 import { useInventory, useMachineDays, useReadyStrips } from '@/src/features/pipe-making/hooks';
 import { pipeTabs, runningDays } from '@/src/features/pipe-making/pipe-logic';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
@@ -32,10 +32,11 @@ const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHou
 type Q = { isLoading: boolean; isError: boolean; dataUpdatedAt: number; refetch: () => unknown };
 
 interface Row {
-  n: number;
   name: string;
+  /** The card's short line under the name (BRD-001, FR-BRD-010). */
+  short: string;
   /** FR-USR-017 c: the row shows when the user has any view of this process. */
-  process: ProcessId;
+  process: ProcessId & PictureProcess;
   /** Route of the process screen, or null when the user has no screen for it (Pipe making without its views). */
   href: Href | null;
   queries: Q[];
@@ -51,8 +52,9 @@ function pipeMakingHref(can: (key: AccessKey) => boolean): Href | null {
 }
 
 /**
- * Home V2 (docs/03 §2a, FR-APP-002–012; DEC-045): one row per process in route order with the now line (the
- * process's first-tab counts, from the same functions as its tabs) and today's output. Anything that can't load
+ * Home V2 (docs/03 §2a, FR-APP-002–012; DEC-045): one card per process in route order, two per row, with its picture,
+ * name and short line (BRD-001, FR-BRD-010: no step numbers), then the now line (the process's first-tab counts, from
+ * the same functions as its tabs) and today's output. Anything that can't load
  * shows "–", never 0. Pipe making (PIP-025): "{a} ready · {b} running" from its first two tabs, and today's pipes and kg.
  */
 /** The Home tab, the first screen for every user (FR-USR-010, FR-PIP-016c revised 5 Dec: "Start on Home"; PIP-036). */
@@ -89,18 +91,18 @@ export default function HomeScreen() {
   const roll = rollingTabs(rollRuns.data ?? [], rollCandidates.data ?? []);
   const entries = register.data ?? [];
   const rows: Row[] = [
-      { n: 1, name: 'Raw coil receiving', process: 'receiving', href: '/receiving', queries: [register], unit: 'coil',
+      { name: 'Raw coil receiving', short: 'Receiving', process: 'receiving', href: '/receiving', queries: [register], unit: 'coil',
         now: { process: 'receiving', available: receivingAvailable(entries).length }, today: receivingToday(entries, day) },
-      { n: 2, name: 'Big slitting', process: 'big_slitting', href: '/big-slitting', queries: [operations, readyParents], unit: 'coil',
+      { name: 'Big slitting', short: 'Slit received coils', process: 'big_slitting', href: '/big-slitting', queries: [operations, readyParents], unit: 'coil',
         now: { process: 'big-slitting', toSlit: big.ready.length, notFinished: big.inProgress.length }, today: bigSlittingToday(ops, day) },
-      { n: 3, name: 'Washing', process: 'washing', href: '/washing', queries: [washRuns, washCandidates], unit: 'coil',
+      { name: 'Washing', short: 'Acid pickling', process: 'washing', href: '/washing', queries: [washRuns, washCandidates], unit: 'coil',
         now: { process: 'washing', ready: wash.ready.length, inProcess: wash.inTank.length }, today: washingToday(washRuns.data ?? [], day) },
-      { n: 4, name: 'Cold rolling', process: 'cold_rolling', href: '/rolling', queries: [rollRuns, rollCandidates], unit: 'coil',
+      { name: 'Cold rolling', short: 'Roll washed coils', process: 'cold_rolling', href: '/rolling', queries: [rollRuns, rollCandidates], unit: 'coil',
         now: { process: 'rolling', ready: roll.ready.length, inProcess: roll.onMill.length }, today: rollingToday(rollRuns.data ?? [], day) },
-      { n: 5, name: 'Small slitting', process: 'small_slitting', href: '/small-slitting', queries: [smallCandidates, smallOperations], unit: 'strip',
+      { name: 'Small slitting', short: 'Slit rolled coils into strips', process: 'small_slitting', href: '/small-slitting', queries: [smallCandidates, smallOperations], unit: 'strip',
         now: { process: 'small-slitting', toSlit: smallSlittingAvailable(smallCandidates.data ?? []).length },
         today: smallSlittingToday(smallOperations.data ?? [], day) },
-      { n: 6, name: 'Pipe making', process: 'pipe_making', href: pipeMakingHref(access.can), queries: [pipeReady, pipeMachines, pipeBundles],
+      { name: 'Pipe making', short: 'Form strips into pipes', process: 'pipe_making', href: pipeMakingHref(access.can), queries: [pipeReady, pipeMachines, pipeBundles],
         unit: 'pipe', now: { process: 'pipe-making', ready: (pipeReady.data ?? []).length, running: runningDays(pipeMachines.data ?? []).length },
         today: pipeMakingToday(pipeBundles.data ?? [], day) },
   ];
@@ -136,14 +138,9 @@ export default function HomeScreen() {
       </View>
       {access.ready && !access.access.isActive ? <Text style={s.info}>This account is disabled. Ask your admin.</Text>
         : access.ready && shown.length === 0 ? <Text style={s.info}>No access yet. Ask your admin.</Text> : null}
-      {shown.length > 0 ? <View style={s.list}>
-        <View style={s.head}>
-          <Text style={[s.headText, s.headMain]}>Process · now</Text>
-          <Text style={[s.headText, s.headToday]}>Today</Text>
-          <View style={s.chevSpace} />
-        </View>
-        {shown.map((row, index) => (
-          <ProcessRow key={row.n} row={row} last={index === shown.length - 1}
+      {shown.length > 0 ? <View style={s.grid}>
+        {shown.map((row) => (
+          <ProcessCard key={row.process} row={row}
             onPress={() => (row.href ? router.push(row.href) : setNotice(`${row.name} isn't in the app yet.`))} />
         ))}
       </View> : null}
@@ -152,7 +149,8 @@ export default function HomeScreen() {
   );
 }
 
-function ProcessRow({ row, last, onPress }: { row: Row; last: boolean; onPress: () => void }) {
+/** One process card (FR-BRD-010): the whole card opens the process. Figures and their rules as the row had them. */
+function ProcessCard({ row, onPress }: { row: Row; onPress: () => void }) {
   const loading = row.queries.some((query) => query.isLoading);
   const failed = row.queries.some((query) => query.isError);
   // "–", never 0, for anything not loaded, failed or not built yet (FR-APP-008, 010).
@@ -163,25 +161,23 @@ function ProcessRow({ row, last, onPress }: { row: Row; last: boolean; onPress: 
   const nowText = now === null ? '–' : now.map((part) => part.text).join(' · ');
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
-      accessibilityLabel={`${row.n} ${row.name}. ${nowText}. Today ${today.main === '–' ? (today.sub || 'not available') : `${today.main}, ${today.sub}`}`}
-      style={({ pressed }) => [s.row, !last && s.rowLine, pressed && s.pressed]}>
-      <View style={s.badge}><Text style={s.badgeText}>{row.n}</Text></View>
-      <View style={s.main}>
-        <Text style={s.name} numberOfLines={1}>{row.name}</Text>
-        <View style={s.nowLine}>
-          {waiting ? <View style={s.dot} /> : null}
-          <Text style={s.nowText} numberOfLines={1}>
-            {now === null ? '–' : now.map((part, i) => (
-              <Text key={part.text} style={part.amber ? s.amber : undefined}>{i > 0 ? ' · ' : ''}{part.text}</Text>
-            ))}
-          </Text>
-        </View>
+      accessibilityLabel={`${row.name}. ${nowText}. Today ${today.main === '–' ? (today.sub || 'not available') : `${today.main}, ${today.sub}`}`}
+      style={({ pressed }) => [s.card, pressed && s.pressed]}>
+      <View style={s.tile}><ProcessPicture process={row.process} /></View>
+      <Text style={s.name} numberOfLines={2}>{row.name}</Text>
+      <Text style={s.short} numberOfLines={2}>{row.short}</Text>
+      <View style={s.nowLine}>
+        {waiting ? <View style={s.dot} /> : null}
+        <Text style={s.nowText} numberOfLines={2}>
+          {now === null ? '–' : now.map((part, i) => (
+            <Text key={part.text} style={part.amber ? s.amber : undefined}>{i > 0 ? ' · ' : ''}{part.text}</Text>
+          ))}
+        </Text>
       </View>
-      <View style={s.today}>
-        <Text style={s.todayMain}>{today.main}</Text>
-        {today.sub ? <Text style={s.todaySub}>{today.sub}</Text> : null}
-      </View>
-      <MaterialCommunityIcons name="chevron-right" size={20} color={c.outline} />
+      <Text style={s.todayLine} numberOfLines={1}>
+        <Text style={s.todayMain}>Today {today.main}</Text>
+        {today.sub ? <Text style={s.todaySub}> · {today.sub}</Text> : null}
+      </Text>
     </Pressable>
   );
 }
@@ -193,24 +189,21 @@ const s = StyleSheet.create({
   dayText: { color: c.fg, fontSize: 15, fontWeight: '700' },
   updated: { color: c.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
   info: { color: c.muted, fontSize: 15, lineHeight: 21, paddingHorizontal: 2, paddingVertical: 24, textAlign: 'center' },
-  list: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  head: { alignItems: 'center', borderBottomColor: c.line, borderBottomWidth: 1, flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 8 },
-  headText: { color: c.muted, fontSize: 10.5, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' },
-  headMain: { flex: 1, paddingLeft: 36 },
-  headToday: { textAlign: 'right', width: 92 },
-  chevSpace: { width: 20 },
-  row: { alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10 },
-  rowLine: { borderBottomColor: c.soft, borderBottomWidth: 1 },
+  // Two cards per row (FR-BRD-010); an odd last card keeps its half width, so there are no gaps before it.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  card: {
+    backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, flexBasis: '48%', flexGrow: 0, gap: 4,
+    minHeight: 168, padding: 12,
+  },
   pressed: { backgroundColor: c.newBg },
-  badge: { alignItems: 'center', backgroundColor: c.tonal, borderRadius: 13, height: 26, justifyContent: 'center', width: 26 },
-  badgeText: { color: c.onTonal, fontSize: 13, fontWeight: '700' },
-  main: { flex: 1, gap: 3, minWidth: 0 },
+  tile: { alignItems: 'center', backgroundColor: c.tonal, borderRadius: 12, height: 48, justifyContent: 'center', marginBottom: 4, width: 48 },
   name: { color: c.fg, fontSize: 15, fontWeight: '600' },
-  nowLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  short: { color: c.muted, fontSize: 12.5 },
+  nowLine: { alignItems: 'center', flexDirection: 'row', gap: 6, marginTop: 4 },
   dot: { backgroundColor: c.ok, borderRadius: 4, height: 8, width: 8 },
   nowText: { color: c.muted, flexShrink: 1, fontSize: 13 },
   amber: { color: c.warnFg, fontWeight: '600' },
-  today: { alignItems: 'flex-end', width: 92 },
-  todayMain: { color: c.fg, fontSize: 14, fontVariant: ['tabular-nums'], fontWeight: '600' },
-  todaySub: { color: c.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
+  todayLine: { fontVariant: ['tabular-nums'] },
+  todayMain: { color: c.fg, fontSize: 13, fontWeight: '600' },
+  todaySub: { color: c.muted, fontSize: 12 },
 });

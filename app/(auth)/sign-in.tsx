@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { signInEmail, signInError } from '@/src/features/access/users-logic';
@@ -9,6 +9,7 @@ import { supabase } from '@/src/lib/supabase';
 /**
  * Sign in (FR-USR-010): username and password. A username maps to the internal sign-in email; text with "@" is used
  * as an email, so accounts made before users existed keep working. One message for a wrong username or password.
+ * Branding (BRD-001, FR-BRD-004): the stacked Forest Steel logo in place of the title; "username" as the placeholder.
  */
 export default function SignInScreen() {
   const [username, setUsername] = useState('');
@@ -36,10 +37,10 @@ export default function SignInScreen() {
     <SafeAreaView style={s.page}>
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={s.content}>
-          <Text style={s.title}>FactoryApp</Text>
+          <Image source={require('@/assets/images/logo-stacked.png')} style={s.logo} accessibilityRole="image" accessibilityLabel="Forest Steel" />
           <Text style={s.subtitle}>Sign in with your username and password.</Text>
           {error ? <HelperText type="error" visible style={s.error}>{error}</HelperText> : null}
-          <TextInput mode="outlined" label="Username" value={username} autoCapitalize="none" autoCorrect={false}
+          <TextInput mode="outlined" label="Username" placeholder="username" value={username} autoCapitalize="none" autoCorrect={false}
             autoComplete="username" textContentType="username" error={Boolean(error)}
             onChangeText={(text) => { setUsername(text); setError(null); }} />
           <TextInput mode="outlined" label="Password" value={password} secureTextEntry={!showPassword} autoCapitalize="none"
@@ -59,7 +60,8 @@ const s = StyleSheet.create({
   page: { backgroundColor: c.screen, flex: 1 },
   flex: { flex: 1, justifyContent: 'center' },
   content: { gap: 12, padding: 24, width: '100%' },
-  title: { color: c.fg, fontSize: 32, fontWeight: '700' },
+  // The stacked logo is 1.61:1 (150 × 93 dp).
+  logo: { alignSelf: 'center', height: 93, marginBottom: 8, width: 150 },
   subtitle: { color: c.muted, fontSize: 15, marginBottom: 12 },
   error: { fontSize: 14, paddingHorizontal: 0 },
   button: { borderRadius: 13, marginTop: 8 },

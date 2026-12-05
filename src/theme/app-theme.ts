@@ -1,16 +1,18 @@
 import { MD3LightTheme } from 'react-native-paper';
 
+/** Forest Steel brand (BRD-001; User Flow Design/branding/branding-frd.md §3, FR-BRD-007). Light only for now. */
 export const appTheme = {
   ...MD3LightTheme,
   roundness: 3,
   colors: {
     ...MD3LightTheme.colors,
-    primary: '#155E75',
+    primary: '#1C5228',
     onPrimary: '#FFFFFF',
-    primaryContainer: '#C6E7EF',
-    onPrimaryContainer: '#083344',
+    primaryContainer: '#C3E3C9',
+    onPrimaryContainer: '#0F2F17',
     secondary: '#52616B',
-    secondaryContainer: '#D8E4E8',
+    secondaryContainer: '#DCE8DE',
+    onSecondaryContainer: '#0F2F17',
     background: '#F4F6F8',
     surface: '#FFFFFF',
     surfaceVariant: '#E8EDF0',

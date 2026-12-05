@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'r
 import { useRouter } from 'expo-router';
 
 import { supabase } from '@/src/lib/supabase';
+import { appTheme } from '@/src/theme/app-theme';
 
 type CallbackState = 'processing' | 'success' | 'error';
 
@@ -84,7 +85,7 @@ export default function AuthCallbackScreen() {
 
   return (
     <View style={styles.page}>
-      {state === 'processing' ? <ActivityIndicator size="large" color="#155E75" /> : null}
+      {state === 'processing' ? <ActivityIndicator size="large" color={appTheme.colors.primary} /> : null}
       <Text style={styles.title}>
         {state === 'success' ? 'Invitation accepted' : state === 'error' ? 'Invitation could not be verified' : 'Verifying invitation'}
       </Text>
@@ -102,6 +103,6 @@ const styles = StyleSheet.create({
   page: { alignItems: 'center', backgroundColor: '#F4F6F8', flex: 1, gap: 16, justifyContent: 'center', padding: 24 },
   title: { color: '#17252D', fontSize: 22, fontWeight: '700', textAlign: 'center' },
   message: { color: '#52616B', fontSize: 16, lineHeight: 24, textAlign: 'center' },
-  button: { backgroundColor: '#155E75', borderRadius: 8, marginTop: 8, paddingHorizontal: 22, paddingVertical: 13 },
+  button: { backgroundColor: appTheme.colors.primary, borderRadius: 8, marginTop: 8, paddingHorizontal: 22, paddingVertical: 13 },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
 });
