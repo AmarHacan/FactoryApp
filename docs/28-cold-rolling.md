@@ -22,7 +22,7 @@
 | **No target thickness** (26 Nov): Start asks only for the time; only the actual thickness is recorded (reverses V1 answers 5 and 9) | FR-ROL-004, FR-ROL-005, FR-ROL-007, FR-ROL-010 |
 | **Inventory** (26 Nov): rolled coils waiting for Small slitting; rows show the rolled date, no parent | FR-ROL-017 |
 
-Unchanged from V1: one coil at a time, coil keeps its ID, thickness measured once, width prefilled, **no weighing**, no machine / passes / length / QC / scrap.
+Unchanged from V1: one coil at a time, coil keeps its ID, thickness measured once, width prefilled, **weighed once at Finish (5 Dec)**, no machine / passes / length / QC / scrap.
 
 ## 1. Product-owner answers
 
@@ -45,6 +45,7 @@ Unchanged from V1: one coil at a time, coil keeps its ID, thickness measured onc
 | 26 Nov | — | "move ready to roll at first and rename rolled to Inventory" | FR-ROL-001, FR-ROL-017 |
 | 26 Nov | — | Inventory: "ONLY THE ONES WHICH ARE NOT SMALL SLITTED YET AND AVAILABLE FOR SMALL SLITTING" | FR-ROL-017 |
 | 26 Nov | — | "REMOVE TARGET THICKNESS FIELD". Overrides `docs/19` §6 and FR-PROD-012 (target thickness) for this stage. | FR-ROL-004, 005, 007, 010 |
+| 5 Dec | — | "NEED TO ADD ACTUAL WEIGHT IN COLD ROLLING END AND DIFFERENCE AS WASTE SHOW WHICH WILL APPEAR IN REPORT AND DASHBOARD LATER"; Small slitting starts from the weight after rolling; heavier than the weight in is blocked. Replaces 21 Nov answer 8. | FR-ROL-006, 008, 010, 013, 017, 018 |
 
 ## 2. Requirements
 
@@ -55,18 +56,19 @@ Unchanged from V1: one coil at a time, coil keeps its ID, thickness measured onc
 | FR-ROL-003 | **Ready to roll** shall list child coils with a finished wash, not in an open wash, and with no rolling record. Tapping a coil opens **Start rolling** for it. No Start button at the top and no Choose coil screen. | P0 | UI / API |
 | FR-ROL-004 | Start rolling shall show the coil (ID, parent, thickness × width in, weight after washing) and ask only for the start time (defaults to now, not in the future) and optional reference and remarks. **No target thickness.** **Start rolling {coil}** returns to In rolling; **Back to Ready to roll** cancels. | P0 | UI / DB |
 | FR-ROL-005 | Tapping a coil in **In rolling** opens **Finish {coil}**, with the thickness in large at the top and the width in and weight below it. There is no separate "On the mill" screen. | P1 | UI |
-| FR-ROL-006 | Finish shall ask for end time (defaults to now, after the start, not in the future), actual thickness (once; above 0 and **below the thickness in**), width after rolling (prefilled with the width in, editable). No weight field. Numbers at most 3 decimals. The button reads "Review {coil}", is disabled until all are valid, and names the first problem. × closes without saving. | P0 | UI / DB |
+| FR-ROL-006 | Finish shall ask for end time (defaults to now, after the start, not in the future), actual thickness (once; above 0 and **below the thickness in**), width after rolling (prefilled with the width in, editable) and **actual weight** (kg, required, above 0, not more than the weight in). Numbers at most 3 decimals. Under the weight: "Waste {kg} kg ({pct}%) · {in} kg in", updated as it is typed. The button reads "Review {coil}", is disabled until all are valid, and names the first problem ("Enter actual weight", "Weight can't be more than {in} kg"). × closes without saving. | P0 | UI / DB |
 | FR-ROL-007 | The thickness reduction is shown as the actual thickness is typed ("0.98 mm thinner (−39.2%)"), and before vs after for thickness and width in the review. Shown only; no approval, limit or loss classification. | P1 | UI |
-| FR-ROL-008 | The coil keeps its child coil ID; one coil in is one coil out. After finishing, its latest thickness and width are the values after rolling, its weight stays the weight after washing, and it's ready for Small slitting. | P0 | DB / UI |
+| FR-ROL-008 | The coil keeps its child coil ID; one coil in is one coil out. After finishing, its latest thickness and width are the values after rolling, its weight is the **weight after rolling**, and it's ready for Small slitting, which starts from that weight. | P0 | DB / UI |
 | FR-ROL-009 | ~~A rolled coil can be rolled again.~~ **Withdrawn 24 Nov (V2)**; see FR-ROL-016. | — | — |
-| FR-ROL-010 | Check before finishing shall show before / after / change for thickness and width, the carried weight, the time, the reference and "After finishing: Rolled · ready for Small slitting", with the warning "Measurements and times can't be edited after finishing." **Finish {coil}** / **Back to edit**. After finishing, the screen returns to In rolling. | P0 | UI |
+| FR-ROL-010 | Check before finishing shall show before / after / change for thickness and width, the weight (before / after / change, %), the rolling waste, the time, the reference and "After finishing: Rolled · ready for Small slitting", with the warning "Measurements, weight and times can't be edited after finishing." **Finish {coil}** / **Back to edit**. After finishing, the screen returns to In rolling. | P0 | UI |
 | FR-ROL-011 | The operator is the signed-in user. No machine number, passes, length, QC status or scrap weight is recorded. | P1 | DB |
 | FR-ROL-012 | Start and Finish each send one idempotency key per attempt. A coil can't be in a wash and a rolling at once. A finished rolling is read-only. | P0 | DB / E2E |
-| FR-ROL-013 | The coil is not weighed at rolling. Its weight after washing carries forward unchanged and is the weight Small slitting starts from. | P0 | DB / UI |
+| FR-ROL-013 | The coil is weighed once, at Finish. The weight in is the weight after washing; the weight after rolling is the weight Small slitting starts from. | P0 | DB / UI |
 | FR-ROL-014 | Any number of coils can be in rolling at the same time, each its own rolling. | P0 | DB / UI |
 | FR-ROL-015 | ~~Roll again from the rolled coil's screen.~~ **Withdrawn 24 Nov (V2)**; see FR-ROL-016. | — | — |
 | FR-ROL-016 | **A coil is rolled once.** A coil with any rolling record (in rolling or rolled) never appears in Ready to roll, and `start_rolling` rejects it with "Coil {code} has already been rolled". | P0 | DB / UI |
-| FR-ROL-017 | **Inventory** (renamed from Rolled, 26 Nov) lists **only** rolled coils **not yet small slit and available for Small slitting**: finished rolling, coil status `available`, and no small slitting operation (a slit coil is `consumed` and never listed). Newest first. Row: coil ID, "Rolled {date} · {thickness before} → {after}" (no parent), thickness × width now, kg (weight after washing); line "{n} coils · {kg} kg waiting for Small slitting". Read-only. A coil leaves Inventory when it is slit. Until Small slitting (PROP-013) is built, Inventory shows every rolled coil whose child coil is still `available`. Same list as Small slitting's Available coils. Empty: "No rolled coils waiting for Small slitting." | P1 | UI / API |
+| FR-ROL-017 | **Inventory** (renamed from Rolled, 26 Nov) lists **only** rolled coils **not yet small slit and available for Small slitting**: finished rolling, coil status `available`, and no small slitting operation (a slit coil is `consumed` and never listed). Newest first. Row: coil ID, "Rolled {date} · {thickness before} → {after} · waste {kg} kg" (no parent), thickness × width now, kg (weight after rolling); line "{n} coils · {kg} kg waiting for Small slitting" (kg = weight after rolling). Read-only. A coil leaves Inventory when it is slit. Until Small slitting (PROP-013) is built, Inventory shows every rolled coil whose child coil is still `available`. Same list as Small slitting's Available coils. Empty: "No rolled coils waiting for Small slitting." | P1 | UI / API |
+| FR-ROL-018 | Rolling waste = weight in − weight after rolling, stored on the rolling record and never edited. Reports and the Analytics dashboard use it for Cold rolling waste and yield. | P1 | DB |
 
 ## 3. Flow
 
@@ -82,20 +84,22 @@ Opens on Ready to roll → tap a coil → Start rolling (time only) → In rolli
 | Not thinner | "Actual thickness must be thinner than 2.5 mm" |
 | Number invalid | "Use a number above 0, e.g. 1.52" |
 | Thickness missing | Button: "Enter actual thickness" |
+| Weight missing | Button: "Enter actual weight" |
+| Heavier than in | Button: "Weight can't be more than 3,931 kg" |
 | End before start | "End time must be after 12:30" |
 | Coil already rolled | "Coil {code} has already been rolled" |
 | Coil taken meanwhile | "CCC-A was just started by someone else." (back to Ready to roll) |
 | Started | Toast: "Rolling started for CCC-A." |
-| Finished | Toast: "CCC-A rolled to 1.52 mm. Ready for Small slitting." |
+| Finished | Toast: "CCC-A rolled to 1.52 mm, 3,878 kg (53 kg waste). Ready for Small slitting." |
 
 ## 5. Data (PROP-012, migration `20261127120000_cold_rolling.sql`)
 
 | Item | Proposal |
 |---|---|
-| `rolling_runs` | id, child_id → `big_slitting_children`, thickness_in_mm, width_in_mm (copied at start), actual_thickness_mm (< thickness_in_mm), width_out_mm (null until finished); **no target column**; no weight columns; status `rolling` / `finished`; started_at, finished_at, started_by, finished_by, reference, remarks, start and finish idempotency keys; **one rolling per coil, ever** (unique `child_id`) |
+| `rolling_runs` | id, child_id → `big_slitting_children`, thickness_in_mm, width_in_mm (copied at start), actual_thickness_mm (< thickness_in_mm), width_out_mm (null until finished); **no target column**; `weight_in_kg`, `weight_out_kg`, `waste_kg` NUMERIC(18,3), set at finish (PROP-025); status `rolling` / `finished`; started_at, finished_at, started_by, finished_by, reference, remarks, start and finish idempotency keys; **one rolling per coil, ever** (unique `child_id`) |
 | `start_rolling(p_child_id, p_started_at, p_reference, p_remarks, p_idempotency_key)` | security definer, `search_path=''`; locks the coil; requires a finished wash and no open wash; rejects a coil with any rolling ("Coil {code} has already been rolled"); copies the measurements in |
-| `finish_rolling(p_run_id, p_finished_at, p_actual_thickness_mm, p_width_mm, p_idempotency_key)` | End after start; values above 0; actual thickness below the thickness in |
-| `coil_movements` | New type `rolling`; quantity = carried weight (no new weighing) |
+| `finish_rolling(p_run_id, p_finished_at, p_actual_thickness_mm, p_width_mm, p_weight_out_kg, p_idempotency_key)` | End after start; values above 0; actual thickness below the thickness in; weight after rolling not more than the weight in (PROP-025) |
+| `coil_movements` | New type `rolling`; quantity = weight after rolling (PROP-025) |
 
 Thickness in = the parent's thickness; width in = the slitting width. After rolling, the coil's thickness and width are the rolling's actual values. Weight = the wash's weight after. Tabs: Ready to roll = washed, no `rolling_runs` row; In rolling = open `rolling_runs`; Inventory = `rolling_runs` row finished, coil `available`, no small slitting operation (once PROP-013 exists).
 
@@ -110,7 +114,7 @@ Thickness in = the parent's thickness; width in = the slitting width. After roll
 | 5 | Error prevention | Only washed, never-rolled coils listed; a coil can't be rolled twice; no double start; actual thickness must be thinner; width prefilled; review before a save that can't be changed |
 | 6 | Recognition rather than recall | Measurements in shown at Start, Finish and review |
 | 7 | Flexibility and efficiency | One tap to start (nothing to type), one to finish; times default to now |
-| 8 | Minimalist design | No top button, chooser, "On the mill" screen or target field; no weight, machine, passes, length, QC or scrap |
+| 8 | Minimalist design | No top button, chooser, "On the mill" screen or target field; one weight field; no machine, passes, length, QC or scrap |
 | 9 | Recover from errors | Button names the missing value; messages say how to fix |
 | 10 | Help and documentation | One-line hints: what kg means, where width comes from, tap the coil when it comes off |
 
@@ -121,9 +125,9 @@ Thickness in = the parent's thickness; width in = the slitting width. After roll
 3. Start rolling has no target field; starting needs only the start time.
 4. Starting returns to In rolling, where the coil shows "since {time}"; two coils can be in rolling at once.
 5. Tapping a coil in In rolling opens Finish with the thickness in at the top; width is prefilled.
-6. Finish is blocked until actual thickness and width are entered, the actual thickness is below the thickness in, and the end time is after the start. No weight is asked for.
+6. Finish is blocked until actual thickness and width are entered, the actual thickness is below the thickness in, and the end time is after the start. the actual weight is entered and is not more than the weight in.
 7. The reduction is shown and never blocks.
-8. Finishing returns to In rolling; the coil keeps its ID and appears in Inventory with the new measurements and the weight after washing.
+8. Finishing returns to In rolling; the coil keeps its ID and appears in Inventory with the new measurements and the weight after rolling and the waste.
 9. Inventory lists only rolled coils not yet small slit and available (e.g. BBB-A and DDD-B, already slit, are not listed), with "Rolled {date} · {before} → {after}" and no parent.
 10. A rolled coil never appears in Ready to roll again; `start_rolling` rejects it with "Coil {code} has already been rolled".
 11. A double tap on Start or Finish creates one record. A finished rolling offers no edits.

@@ -279,11 +279,12 @@ Canonical detail: [28-cold-rolling.md](28-cold-rolling.md) (DEC-040, PROP-012).
 | [FR-ROL-010](28-cold-rolling.md) | Check before finishing shall show before / after / change for thickness and width, the carried weight, the … |
 | [FR-ROL-011](28-cold-rolling.md) | The operator is the signed-in user |
 | [FR-ROL-012](28-cold-rolling.md) | Start and Finish each send one idempotency key per attempt |
-| [FR-ROL-013](28-cold-rolling.md) | The coil is not weighed at rolling |
+| [FR-ROL-013](28-cold-rolling.md) | The coil is weighed once, at Finish |
 | [FR-ROL-014](28-cold-rolling.md) | Any number of coils can be in rolling at the same time, each its own rolling |
 | [FR-ROL-015](28-cold-rolling.md) | Withdrawn |
 | [FR-ROL-016](28-cold-rolling.md) | A coil is rolled once |
 | [FR-ROL-017](28-cold-rolling.md) | Inventory (renamed from Rolled, 26 Nov) lists only rolled coils not yet small slit and available for Small … |
+| [FR-ROL-018](28-cold-rolling.md) | Rolling waste = weight in − weight after rolling, stored, never edited |
 
 ### 6.4 Small slitting (V2, 2026-11-27)
 

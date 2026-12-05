@@ -90,7 +90,7 @@ Exact pipe specification fields, quantity/yield calculations, pipe-level versus 
 ## 9. Cross-stage integrity requirements
 
 - Store weights in kilograms using the project's established precision; tonnes are a display conversion.
-- Record input and output weights separately at every process. Exception: Cold rolling records no weight; the weight after washing carries forward (DEC-040).
+- Record input and output weights separately at every process.
 - Do not assume a universal loss percentage or classify unexplained variance as scrap.
 - Distinguish measured scrap, process loss, dimensional trim and unexplained variance.
 - Production posting consumes eligible inputs, creates outputs, records genealogy and posts approved waste movements atomically.

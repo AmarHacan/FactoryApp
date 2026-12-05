@@ -179,6 +179,7 @@ Built step by step (owner 30 Nov: "move step by step for this so we complete inc
 |---|---|---|
 | Rolling schema, `start_rolling`, `finish_rolling`, RLS, immutability, `rolling` movement | FR-ROL-002–016 | `supabase/migrations/20261127120000_cold_rolling.sql`; pgTAP `supabase/tests/rolling.test.sql` (21). |
 | Ready to roll / In rolling / Inventory screens, Start, Finish, review; Washing Inventory and Big Slitting History follow the rolling | FR-ROL-001, 003–007, 010, 013, 017; FR-WSH-020; FR-SLT-024 | `app/(app)/rolling*.tsx`, `src/features/rolling/*`; unit tests `rolling.test.mjs` and `tolerance.test.mjs` (`coilStageOf`). |
+| Actual weight at Finish, rolling waste (ROL-001): Finish weight field with "Waste {kg} kg ({pct}%) · {in} kg in", Check weight row and Rolling waste, Inventory "· waste {kg} kg" and kg after rolling; Small slitting weight in from the rolled weight | FR-ROL-006, 008, 010, 013, 017, 018; DEC-055 | `supabase/migrations/20261207200000_rolling_weight.sql` (PROP-025: `rolling_runs` weights, `finish_rolling` with `p_weight_out_kg`, `add_small_slitting_outputs`, opening rolled coils); pgTAP `supabase/tests/rolling_weight.test.sql`; `app/(app)/rolling-finish.tsx`, `app/(app)/rolling.tsx`, `src/features/rolling/*` (`weightProblem`, `wasteOf`), `src/features/small-slitting/repository.ts`; unit tests `rolling.test.mjs`. |
 
 ## Acid pickling / washing — DEC-031
 
