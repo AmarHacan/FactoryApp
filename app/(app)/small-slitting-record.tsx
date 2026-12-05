@@ -7,11 +7,11 @@ import { DatePickerModal, en, registerTranslation, zh } from 'react-native-paper
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatLongDate, fromIsoDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { formatPctMilli, leftPercent, pctToMilli, toleranceKgMilli, type SlittingBalance } from '@/src/features/slitting/slitting-math';
-import { BalancePanel, flowStyles as f, mono, slittingColors as c } from '@/src/features/slitting/ui';
+import { BalancePanel, flowStyles as f, mono, slittingColors as c, WidthMeter } from '@/src/features/slitting/ui';
 import { useSaveSmallSlitting, useSmallCandidates, useSmallTolerance } from '@/src/features/small-slitting/hooks';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import {
-  allocateStripWeights, completionOutcome, firstSmallProblem, formatMilli, storedToMilli, suggestOutputCode, toMilli,
+  allocateStripWeights, completionOutcome, firstSmallProblem, formatMilli, storedToMilli, suggestOutputCode, toMilli, widthBar,
   type SmallLine, type SmallLineType,
 } from '@/src/features/small-slitting/small-slitting-math';
 import { RequireAccess } from '@/src/features/access/guards';
@@ -102,6 +102,8 @@ function SmallSlittingRecordScreen() {
     saveWidth: 0, saveWeight: recorded, widthLeft: 0, weightLeft: coilMilli - recorded,
   };
   const outcome = completionOutcome(balance.weightLeft, coilMilli, toleranceMilli ?? 0);
+  // Width bar (FR-SSL-024): information only; never part of the problem check or Check and save.
+  const width = widthBar(coil?.widthMm ?? '0', lines);
   const dirty = lines.some((line) => line.widthMm.trim() || line.weightKg.trim() || !line.auto) || lines.length > 2
     || reference.trim() !== '' || remarks.trim() !== '';
 
@@ -237,8 +239,11 @@ function SmallSlittingRecordScreen() {
               <Text style={f.stripMeta}>{formatDecimal(coil.thicknessMm)} × <Text style={s.strong}>{formatDecimal(coil.widthMm, false)} mm</Text>{'\n'}<Text style={s.strong}>{formatDecimal(coil.weightKg)} kg</Text></Text>
             </View>
             {allocation.wasteWeighed || lines.every((line) => line.type !== 'strip' || line.typed)
-              ? <BalancePanel balance={balance} withinTolerance={outcome === 'tolerance'} />
-              : <View style={s.hintPanel}><Text style={s.hintText}>{t('smallSlitting.rec.hintWeight', { kg: formatMilli(coilMilli) })}</Text><Text style={s.hintStrong}>{t('smallSlitting.rec.hintWeigh')}</Text></View>}
+              ? <BalancePanel balance={balance} withinTolerance={outcome === 'tolerance'}><WidthMeter {...width} /></BalancePanel>
+              : <View style={s.hintPanel}>
+                  <View style={s.hintRow}><Text style={s.hintText}>{t('smallSlitting.rec.hintWeight', { kg: formatMilli(coilMilli) })}</Text><Text style={s.hintStrong}>{t('smallSlitting.rec.hintWeigh')}</Text></View>
+                  <WidthMeter {...width} />
+                </View>}
             {conflict ? <Text style={s.conflict} accessibilityRole="alert">{conflict}</Text> : null}
 
             <View style={f.card}>
@@ -424,7 +429,8 @@ const s = StyleSheet.create({
   stripId: { fontSize: 14 },
   strong: { color: c.fg, fontWeight: '700' },
   conflict: { color: c.err, fontSize: 13, lineHeight: 19, paddingHorizontal: 2 },
-  hintPanel: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, flexDirection: 'row', justifyContent: 'space-between', padding: 12 },
+  hintPanel: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, gap: 10, padding: 12 },
+  hintRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   hintText: { color: c.muted, fontSize: 12.5 },
   hintStrong: { color: c.warnFg, fontSize: 12.5, fontWeight: '700' },
   lineGrid: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 8 },
