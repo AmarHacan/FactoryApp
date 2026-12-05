@@ -118,8 +118,8 @@ function UserEditScreen() {
     if (invalid || busy || !ready) return;
     const input = {
       firstName: firstName.trim(), lastName: lastName.trim(), roleIds, extraKeys: keysToSave(extra, locked),
-      // Sent only while the section shows, and never for yourself (FR-LNG-001): otherwise the saved one stays.
-      ...(languageReady && !(editing && id === session?.user.id) ? { language } : {}),
+      // Sent only while the section shows; otherwise the saved one stays. An admin can set their own (owner 5 Dec).
+      ...(languageReady ? { language } : {}),
     };
     if (editing && id) {
       save.mutate({ userId: id, input }, { onSuccess: () => setToast('Saved.'), onError: onFailed });
@@ -236,8 +236,8 @@ function UserEditScreen() {
             <View style={s.section}>
               <Text style={s.sectionTitle}>{t('users.language.title')}</Text>
               <SegmentedButtons value={language} onValueChange={(value) => setLanguage(value as Language)}
-                buttons={[{ value: 'en', label: t('language.en'), disabled: !ready || isMe },
-                  { value: 'zh', label: t('language.zh'), disabled: !ready || isMe }]} />
+                buttons={[{ value: 'en', label: t('language.en'), disabled: !ready },
+                  { value: 'zh', label: t('language.zh'), disabled: !ready }]} />
               <Text style={s.info}>{t('users.language.hint')}</Text>
             </View>
           ) : null}
