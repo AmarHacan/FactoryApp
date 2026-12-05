@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Button, Dialog, Text } from 'react-native-paper';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -68,7 +69,7 @@ export function CountBar<K extends string>({ items, selected, onSelect, loading,
   );
 }
 
-type MeterTone = 'normal' | 'over' | 'done' | 'info';
+type MeterTone = 'normal' | 'over' | 'done' | 'info' | 'plain' | 'warn';
 
 function Meter({ label, used, total, unit, left, tone }: {
   label: string; used: number; total: number; unit: string; left: string; tone: MeterTone;
@@ -80,20 +81,24 @@ function Meter({ label, used, total, unit, left, tone }: {
     <View style={s.meter} accessibilityLabel={t('slitting.meter.a11y', { ...amounts, left })}>
       <View style={s.meterRow}>
         <Text style={s.meterLabel}>{t('slitting.meter', amounts)}</Text>
-        <Text style={[s.meterLeft, tone === 'over' ? s.bad : tone === 'done' ? s.ok : tone === 'info' ? s.infoColor : s.leftColor]}>{left}</Text>
+        <Text style={[s.meterLeft, tone === 'over' ? s.bad : tone === 'done' ? s.ok : tone === 'info' ? s.infoColor
+          : tone === 'plain' ? s.plainColor : s.leftColor]}>{left}</Text>
       </View>
       <View style={s.track}>
-        <View style={[s.fill, { width: `${pct}%` }, tone === 'over' ? s.fillBad : tone === 'done' ? s.fillDone : tone === 'info' ? s.fillInfo : null]} />
+        <View style={[s.fill, { width: `${pct}%` }, tone === 'over' ? s.fillBad : tone === 'done' ? s.fillDone : tone === 'info' || tone === 'plain' ? s.fillInfo : tone === 'warn' ? s.fillWarn : null]} />
       </View>
     </View>
   );
 }
 
 /**
- * Live weight balance (FR-SLT-014), including records already saved. Weight only: the width bar was removed
- * on 2026-11-25 (DEC-036). Over the parent is red; 0 kg or within the tolerance is green.
+ * Live weight balance (FR-SLT-014), including records already saved. Big slitting shows weight only (the width bar
+ * was removed on 2026-11-25, DEC-036); Small slitting passes its width bar as children (FR-SSL-024). Over the
+ * parent is red; 0 kg or within the tolerance is green.
  */
-export function BalancePanel({ balance, withinTolerance = false }: { balance: SlittingBalance; withinTolerance?: boolean }) {
+export function BalancePanel({ balance, withinTolerance = false, children }: {
+  balance: SlittingBalance; withinTolerance?: boolean; children?: ReactNode;
+}) {
   const { t } = useText();
   const weightOver = balance.weightLeft < 0;
   const finished = balance.weightLeft === 0 || withinTolerance;
@@ -104,7 +109,20 @@ export function BalancePanel({ balance, withinTolerance = false }: { balance: Sl
         left={weightOver ? t('slitting.left.over', { kg: formatMilli(-balance.weightLeft) })
           : withinTolerance && balance.weightLeft > 0 ? t('slitting.left.withinTolerance', { kg: formatMilli(balance.weightLeft) })
           : t('slitting.left', { kg: formatMilli(balance.weightLeft) })} />
+      {children}
     </View>
+  );
+}
+
+/**
+ * Width bar (Small slitting Record outputs, FR-SSL-024): information only, never an error. Within the width: neutral;
+ * wider than the parent: full and amber, "{n} mm over". Amounts are thousandths of a mm.
+ */
+export function WidthMeter({ used, total, left }: { used: number; total: number; left: number }) {
+  const { t } = useText();
+  return (
+    <Meter label={t('slitting.meter.width')} used={used} total={total} unit="mm" tone={left < 0 ? 'warn' : 'plain'}
+      left={left < 0 ? t('slitting.width.over', { mm: formatMilli(-left) }) : t('slitting.width.left', { mm: formatMilli(left) })} />
   );
 }
 
@@ -179,6 +197,8 @@ const s = StyleSheet.create({
   fillBad: { backgroundColor: c.err },
   fillDone: { backgroundColor: c.ok },
   fillInfo: { backgroundColor: c.outline },
+  fillWarn: { backgroundColor: c.warnFg },
+  plainColor: { color: c.fg },
   infoColor: { color: c.muted },
 });
 

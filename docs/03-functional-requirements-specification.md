@@ -316,6 +316,7 @@ Canonical detail: [29-small-slitting.md](29-small-slitting.md) (DEC-041, PROP-01
 | [FR-SSL-021](29-small-slitting.md) | Width filter on Inventory (26 Nov), shown as a dropdown ("14 15 options as a dropdown?") |
 | [FR-SSL-022](29-small-slitting.md) | Inventory grouped by width (26 Nov) |
 | [FR-SSL-023](29-small-slitting.md) | Sort on Inventory (26 Nov: "option to sort by width and then by thickness") |
+| [FR-SSL-024](29-small-slitting.md) | Width bar on Record outputs, information only |
 
 ## Pipe making (docs/35)
 
