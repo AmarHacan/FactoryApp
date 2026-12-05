@@ -285,6 +285,7 @@ Canonical detail: [28-cold-rolling.md](28-cold-rolling.md) (DEC-040, PROP-012).
 | [FR-ROL-016](28-cold-rolling.md) | A coil is rolled once |
 | [FR-ROL-017](28-cold-rolling.md) | Inventory (renamed from Rolled, 26 Nov) lists only rolled coils not yet small slit and available for Small … |
 | [FR-ROL-018](28-cold-rolling.md) | Rolling waste = weight in − weight after rolling, stored, never edited |
+| [FR-ROL-019](28-cold-rolling.md) | All test process data removed at every stage before the rolling weight ships (DAT-001) |
 
 ### 6.4 Small slitting (V2, 2026-11-27)
 
