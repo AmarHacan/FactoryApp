@@ -1,7 +1,7 @@
 begin;
 
 -- Delete unused molds, gauges and machines (PROP-023; FR-SET-014/015/016).
-select plan(22);
+select plan(23);
 
 -- Users: 1 has the Admin role; 2 has the list views only; 3 is an operator.
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data) values
@@ -36,27 +36,30 @@ grant execute on function pg_temp.as_user(integer), pg_temp.machine(text), pg_te
 select pg_temp.as_user(1);
 set local role authenticated;
 
--- 1. Setup: DL-A unused; DL-B with an unused gauge; DL-C · 14 G on DL-M3; DL-D was on DL-M3 before (history only).
---    DL-M1 unused; DL-M2 has an operator; DL-M3 has a mold.
+-- 1. Setup: DL-A unused; DL-B with an unused gauge; DL-C · 14 G on DL-M3; DL-D was on DL-M3 before (history only);
+--    DL-E (no gauges) on DL-M2. DL-M1 unused; DL-M2 has an operator; DL-M3 has a mold.
 select lives_ok($$
   select public.save_pipe_mold(null,'DL-A',40,60,200,true);
   select public.save_pipe_mold(null,'DL-B',50,50,250,true);
   select public.save_pipe_mold(null,'DL-C',30,30,150,true);
   select public.save_pipe_mold(null,'DL-D',20,20,100,true);
+  select public.save_pipe_mold(null,'DL-E',25,25,120,true);
   select public.save_pipe_gauge(null,pg_temp.mold('DL-B'),'16 G',1.45,1.65,null,null,null,true);
   select public.save_pipe_gauge(null,pg_temp.mold('DL-C'),'14 G',1.80,2.00,null,null,null,true);
   select public.save_pipe_machine(null,'DL-M1',null,true);
   select public.save_pipe_machine(null,'DL-M2',null,true);
   select public.save_pipe_machine(null,'DL-M3',null,true);
   select public.assign_pipe_operator('d6000000-0000-4000-8000-000000000003', pg_temp.machine('DL-M2'));
+  select public.set_machine_setup(pg_temp.machine('DL-M2'), pg_temp.mold('DL-E'), null);
   select public.set_machine_setup(pg_temp.machine('DL-M3'), pg_temp.mold('DL-D'), null);
   select public.set_machine_setup(pg_temp.machine('DL-M3'), pg_temp.mold('DL-C'), pg_temp.gauge('DL-C','14 G'));
 $$, 'setup');
 
 -- 2-4: can_delete per list.
 select is(array[pg_temp.state('mold', pg_temp.mold('DL-A')), pg_temp.state('mold', pg_temp.mold('DL-B')),
-  pg_temp.state('mold', pg_temp.mold('DL-C')), pg_temp.state('mold', pg_temp.mold('DL-D'))],
-  array['free','gauges','used','used'], 'molds: unused (its "created" log row is not use), has gauges, on a machine, in history');
+  pg_temp.state('mold', pg_temp.mold('DL-C')), pg_temp.state('mold', pg_temp.mold('DL-D')), pg_temp.state('mold', pg_temp.mold('DL-E'))],
+  array['free','gauges','gauges','used','used'],
+  'molds: unused (its "created" log row is not use), has gauges, gauges first, in history, on a machine');
 select is(array[pg_temp.state('gauge', pg_temp.gauge('DL-B','16 G')), pg_temp.state('gauge', pg_temp.gauge('DL-C','14 G'))],
   array['free','used'], 'gauges: unused, on a machine');
 select is(array[pg_temp.state('machine', pg_temp.machine('DL-M1')), pg_temp.state('machine', pg_temp.machine('DL-M2')),
@@ -71,11 +74,11 @@ select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-A')) 
 select is((select count(*)::integer from public.pipe_molds where code = 'DL-A'), 1, '… and the mold stays');
 select pg_temp.as_user(1);
 
--- 8-12: each kind of use is refused, in words.
+-- 8-13: each kind of use is refused, in words.
 select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-B')) $$, 'P0001',
   'DL-B has gauges. Delete its gauges first.', 'a mold with gauges is refused');
-select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-C')) $$, 'P0001',
-  'DL-C is used, so it can''t be deleted. Turn Active off to hide it.', 'a mold on a machine is refused');
+select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-E')) $$, 'P0001',
+  'DL-E is used, so it can''t be deleted. Turn Active off to hide it.', 'a mold on a machine is refused');
 select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-D')) $$, 'P0001',
   'DL-D is used, so it can''t be deleted. Turn Active off to hide it.', 'a mold in the change history is refused');
 select throws_ok($$ select public.settings_delete('gauge', pg_temp.gauge('DL-C','14 G')) $$, 'P0001',
@@ -85,7 +88,7 @@ select throws_ok($$ select public.settings_delete('machine', pg_temp.machine('DL
 select throws_ok($$ select public.settings_delete('machine', pg_temp.machine('DL-M3')) $$, 'P0001',
   'DL-M3 is used, so it can''t be deleted. Turn Active off to hide it.', 'a machine with a mold is refused');
 
--- 13-19: unused items are deleted and audited.
+-- 14-20: unused items are deleted and audited.
 select lives_ok($$ select public.settings_delete('gauge', pg_temp.gauge('DL-B','16 G')) $$, 'an unused gauge is deleted');
 select is((select (old->>'label', old->>'name', by::text) from public.app_access_log where entity = 'gauge' and action = 'delete'
   and old->>'label' = 'DL-B · 16 G')::text, '("DL-B · 16 G","16 G",d6000000-0000-4000-8000-000000000001)',
@@ -99,7 +102,7 @@ select is((select count(*)::integer from public.pipe_molds where code in ('DL-A'
   + (select count(*)::integer from public.app_access_log where action = 'delete' and old->>'label' in ('DL-A','DL-B','DL-M1')),
   3, '… they leave the lists, each with an audit row');
 
--- 20-22: nothing else deletes them.
+-- 21-23: nothing else deletes them.
 select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-A')) $$, 'P0001', 'This mold no longer exists.',
   'a deleted mold can''t be deleted again');
 select throws_ok($$ delete from public.pipe_molds where code = 'DL-C' $$, '42501', null, 'the app can''t delete a mold directly');

@@ -90,12 +90,13 @@ as $$
   end
 $$;
 
-create or replace function private.settings_require_edit(p_kind text)
-returns void language plpgsql stable security definer set search_path=''
+-- The kind's Add / edit key: molds.edit, gauges.edit or machines.edit.
+create or replace function private.settings_edit_key(p_kind text)
+returns text language plpgsql immutable set search_path=''
 as $$
 begin
   if p_kind is null or p_kind not in ('mold','gauge','machine') then raise exception 'Unknown kind'; end if;
-  if not private.require_access(p_kind || 's.edit') then perform private.raise_no_access(); end if;
+  return p_kind || 's.edit';
 end;
 $$;
 
@@ -105,7 +106,7 @@ create or replace function public.settings_delete_state(p_kind text)
 returns table (id uuid, can_delete boolean, reason text) language plpgsql stable security definer set search_path=''
 as $$
 begin
-  perform private.settings_require_edit(p_kind);
+  if not private.require_access(private.settings_edit_key(p_kind)) then perform private.raise_no_access(); end if;
   return query execute format(
     'select t.id, u.reason is null, u.reason from %s t cross join lateral (select private.settings_use($1, t.id) as reason) u',
     private.settings_table(p_kind)) using p_kind;
@@ -120,7 +121,7 @@ declare
   v_label text;
   v_use text;
 begin
-  perform private.settings_require_edit(p_kind);
+  if not private.require_access(private.settings_edit_key(p_kind)) then perform private.raise_no_access(); end if;
   -- The lock: a process, gauge or operator can't take the item (their foreign keys need a key-share lock) until this ends.
   execute format('select to_jsonb(t) from %s t where t.id = $1 for update', private.settings_table(p_kind)) into v_old using p_id;
   if v_old is null then raise exception 'This % no longer exists.', p_kind; end if;
@@ -142,6 +143,6 @@ end;
 $$;
 
 revoke all on function private.settings_table(text), private.settings_use(text, uuid), private.settings_label(text, uuid),
-  private.settings_require_edit(text) from public, anon, authenticated;
+  private.settings_edit_key(text) from public, anon, authenticated;
 revoke all on function public.settings_delete_state(text), public.settings_delete(text, uuid) from public, anon;
 grant execute on function public.settings_delete_state(text), public.settings_delete(text, uuid) to authenticated;
