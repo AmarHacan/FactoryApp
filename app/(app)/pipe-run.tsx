@@ -11,6 +11,7 @@ import { runTotalsLine, setupLine } from '@/src/features/pipe-making/pipe-logic'
 import { BundleList, pipeStyles as p, RunLines, StatusTag } from '@/src/features/pipe-making/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
@@ -25,6 +26,7 @@ export default function PipeRunRoute() {
 
 function PipeRunScreen() {
   const router = useRouter();
+  const { t } = useText();
   const back = () => router.navigate('/pipe-making');
   useBackTo(back);
   const insets = useSafeAreaInsets();
@@ -50,16 +52,16 @@ function PipeRunScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title="Pipe making" titleStyle={f.title} />
+        <Appbar.Content title={t('pipe.title')} titleStyle={f.title} />
       </Appbar.Header>
       {!day || !run ? (
         <View style={f.message}>
           {machines.isError ? <>
-            <Text style={f.messageText}>Couldn&apos;t load the process. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void machines.refetch()}>Retry</Button>
+            <Text style={f.messageText}>{t('pipe.complete.failed')}</Text>
+            <Button mode="outlined" onPress={() => void machines.refetch()}>{t('common.retry')}</Button>
           </> : !machines.data ? <ActivityIndicator color={c.primary} /> : <>
-            <Text style={f.messageText}>No process is running on this machine.</Text>
-            <Button mode="outlined" onPress={() => router.navigate('/pipe-making')}>Back to On machine</Button>
+            <Text style={f.messageText}>{t('pipe.run.none')}</Text>
+            <Button mode="outlined" onPress={() => router.navigate('/pipe-making')}>{t('pipe.run.back')}</Button>
           </>}
         </View>
       ) : (
@@ -70,8 +72,8 @@ function PipeRunScreen() {
               <Text style={p.cardName}>{day.machine.name}</Text>
               <StatusTag day={day} />
             </View>
-            <Text style={p.muted}>{setupLine(day.machine)}</Text>
-            <Text style={p.muted}>{runTotalsLine(run, people)}</Text>
+            <Text style={p.muted}>{setupLine(day.machine, t)}</Text>
+            <Text style={p.muted}>{runTotalsLine(run, people, t)}</Text>
             <RunLines strips={run.strips} />
             {can('pipe_making.add_production') ? (
               <Button mode="contained" icon="plus" onPress={() => setAdding(true)} style={f.btnShape} contentStyle={f.btn} labelStyle={f.btnLabel}>
@@ -80,10 +82,10 @@ function PipeRunScreen() {
             ) : null}
             {can('pipe_making.end_complete') ? (
               <Button mode="outlined" onPress={() => router.push({ pathname: '/pipe-complete', params: { id: day.machine.id, from: 'run' } })}
-                style={f.btnShape} contentStyle={f.btnSecondary}>End &amp; complete</Button>
+                style={f.btnShape} contentStyle={f.btnSecondary}>{t('pipe.ui.endComplete')}</Button>
             ) : null}
           </View>
-          <BundleList title={`Bundles today · ${day.bundlesToday.length} · newest first`} bundles={day.bundlesToday} people={people} />
+          <BundleList title={t('pipe.ui.bundlesTodayNewest', { n: day.bundlesToday.length })} bundles={day.bundlesToday} people={people} />
         </ScrollView>
       )}
       {day && run ? (

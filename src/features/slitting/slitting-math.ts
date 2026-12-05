@@ -1,3 +1,5 @@
+import { english, type Translate } from '../../i18n/text.ts';
+
 /**
  * Big Slitting balance and record-line rules (docs/26, FR-SLT-011–018, FR-SLT-023; FR-SLT-022 withdrawn in V2).
  * Quantities are handled as integer thousandths (mm × 1000, kg × 1000 = grams) so the
@@ -112,7 +114,7 @@ export interface LineErrors { childCode?: string; widthMm?: string; weightKg?: s
  * Per-line problems (FR-SLT-011, FR-SLT-018). `takenCodes` holds lower-cased IDs already used in the
  * database or by earlier records of this operation.
  */
-export function validateLines(lines: readonly SlittingLine[], takenCodes: ReadonlySet<string>): LineErrors[] {
+export function validateLines(lines: readonly SlittingLine[], takenCodes: ReadonlySet<string>, t: Translate = english): LineErrors[] {
   const seen = new Map<string, number>();
   for (const line of lines) {
     const code = line.childCode.trim().toLowerCase();
@@ -121,10 +123,10 @@ export function validateLines(lines: readonly SlittingLine[], takenCodes: Readon
   return lines.map((line) => {
     const errors: LineErrors = {};
     const code = line.childCode.trim();
-    if (!code) errors.childCode = 'Enter a child ID';
-    else if (takenCodes.has(code.toLowerCase()) || (seen.get(code.toLowerCase()) ?? 0) > 1) errors.childCode = `Child ID ${code} already exists`;
-    if (toMilli(line.widthMm) === null) errors.widthMm = line.widthMm.trim() ? 'Use a number above 0' : 'Required';
-    if (toMilli(line.weightKg) === null) errors.weightKg = line.weightKg.trim() ? 'Use a number above 0' : 'Required';
+    if (!code) errors.childCode = t('slitting.error.childMissing');
+    else if (takenCodes.has(code.toLowerCase()) || (seen.get(code.toLowerCase()) ?? 0) > 1) errors.childCode = t('slitting.error.childTaken', { code });
+    if (toMilli(line.widthMm) === null) errors.widthMm = line.widthMm.trim() ? t('slitting.error.positive') : t('slitting.error.required');
+    if (toMilli(line.weightKg) === null) errors.weightKg = line.weightKg.trim() ? t('slitting.error.positive') : t('slitting.error.required');
     return errors;
   });
 }
@@ -135,20 +137,22 @@ export function validateLines(lines: readonly SlittingLine[], takenCodes: Readon
  * left must be 0 kg or within the tolerance, otherwise the label says how much more to record.
  */
 export function firstSlittingProblem(
-  lines: readonly SlittingLine[], errors: readonly LineErrors[], balance: SlittingBalance, toleranceMilli?: number,
+  lines: readonly SlittingLine[], errors: readonly LineErrors[], balance: SlittingBalance, toleranceMilli?: number, t: Translate = english,
 ): string | null {
-  if (lines.length === 0) return 'Add a record to continue';
+  // `errors` come from validateLines with the same `t`, so the messages compare by their text in that language.
+  const required = t('slitting.error.required');
+  if (lines.length === 0) return t('slitting.problem.addRecord');
   for (let index = 0; index < lines.length; index += 1) {
     const lineErrors = errors[index] ?? {};
-    const record = `record ${index + 1}`;
-    if (lineErrors.childCode) return lineErrors.childCode.startsWith('Child ID') ? lineErrors.childCode : `Enter a child ID on ${record}`;
-    if (lineErrors.widthMm) return lineErrors.widthMm === 'Required' ? `Enter width on ${record}` : `Fix width on ${record}`;
-    if (lineErrors.weightKg) return lineErrors.weightKg === 'Required' ? `Enter weight on ${record}` : `Fix weight on ${record}`;
+    const record = t('slitting.problem.record', { n: index + 1 });
+    if (lineErrors.childCode) return lineErrors.childCode === t('slitting.error.childMissing') ? t('slitting.problem.childOn', { record }) : lineErrors.childCode;
+    if (lineErrors.widthMm) return t(lineErrors.widthMm === required ? 'slitting.problem.enterWidth' : 'slitting.problem.fixWidth', { record });
+    if (lineErrors.weightKg) return t(lineErrors.weightKg === required ? 'slitting.problem.enterWeight' : 'slitting.problem.fixWeight', { record });
   }
   // V2 (FR-SLT-023): only weight is validated. Widths are informational and may total more than the parent.
-  if (balance.weightLeft < 0) return `Reduce weight by ${formatMilli(-balance.weightLeft)} kg to continue`;
+  if (balance.weightLeft < 0) return t('slitting.problem.reduce', { kg: formatMilli(-balance.weightLeft) });
   if (toleranceMilli !== undefined && completionOutcome(balance.weightLeft, balance.parentWeight, toleranceMilli) === 'open') {
-    return `Record ${formatMilli(kgToFinishMilli(balance.weightLeft, balance.parentWeight, toleranceMilli))} kg more to continue`;
+    return t('slitting.problem.recordMore', { kg: formatMilli(kgToFinishMilli(balance.weightLeft, balance.parentWeight, toleranceMilli)) });
   }
   return null;
 }

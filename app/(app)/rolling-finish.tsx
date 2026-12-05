@@ -3,20 +3,22 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
-import { DatePickerModal, en, registerTranslation, TimePickerModal } from 'react-native-paper-dates';
+import { DatePickerModal, en, registerTranslation, TimePickerModal, zh } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatLongDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { useFinishRolling, useRollingRuns } from '@/src/features/rolling/hooks';
 import { RollingRepository } from '@/src/features/rolling/repository';
 import {
-  changePercent, firstFinishProblem, formatChange, formatMilli, reductionText, storedToMilli, toMilli,
+  changePercent, finishProblem, formatChange, formatMilli, reductionText, storedToMilli, toMilli,
 } from '@/src/features/rolling/rolling-math';
 import { flowStyles as f, slittingColors as c } from '@/src/features/slitting/ui';
 import { formatDuration } from '@/src/features/washing/washing-math';
 import { RequireAccess } from '@/src/features/access/guards';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 registerTranslation('en', en);
+registerTranslation('zh', zh);
 
 const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
   const r = (Math.random() * 16) | 0;
@@ -37,6 +39,7 @@ export default function FinishRollingRoute() {
 
 function FinishRollingScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string }>();
   const repository = useMemo(() => new RollingRepository(), []);
@@ -90,15 +93,15 @@ function FinishRollingScreen() {
     setError(null);
     try {
       await finish.mutateAsync({ runId: run.id, finishedAt: endAt.toISOString(), actualThicknessMm: actual, widthMm: width, idempotencyKey: attemptKey });
-      backToInRolling(`${run.childCode} rolled to ${formatMilli(toMilli(actual) ?? 0)} mm. Ready for Small slitting.`);
+      backToInRolling(t('rolling.finish.done', { code: run.childCode, mm: formatMilli(toMilli(actual) ?? 0) }));
     } catch (e) {
       const message = messageOf(e);
       if (/already finished|not found/i.test(message)) {
-        backToInRolling(`${run.childCode} was already finished by someone else.`, 'error');
+        backToInRolling(t('rolling.finish.taken', { code: run.childCode }), 'error');
       } else if (/thickness|Width|End time/i.test(message)) {
         setError(message); setStep('measure'); setAttemptKey(null);
       } else {
-        setError("Couldn't save. Check your connection and try again.");
+        setError(t('common.saveFailedStraight'));
       }
     } finally {
       submitting.current = false;
@@ -108,8 +111,8 @@ function FinishRollingScreen() {
   const header = (title: string, back: 'close' | 'back') => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       {back === 'close'
-        ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel="Close" />
-        : <Appbar.BackAction onPress={requestClose} accessibilityLabel="Back to edit" />}
+        ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel={t('common.closeAction')} />
+        : <Appbar.BackAction onPress={requestClose} accessibilityLabel={t('common.backToEdit')} />}
       <Appbar.Content title={title} titleStyle={f.title} />
     </Appbar.Header>
   );
@@ -117,14 +120,14 @@ function FinishRollingScreen() {
   if (runs.isLoading || runs.isError || !run || run.status !== 'rolling') {
     return (
       <View style={f.screen}>
-        {header('Finish rolling', 'close')}
+        {header(t('rolling.finish.title'), 'close')}
         <View style={[f.message, s.center]}>
           {runs.isLoading ? <ActivityIndicator /> : runs.isError ? <>
-            <Text style={f.messageText}>Couldn&apos;t load this coil. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void runs.refetch()}>Retry</Button>
+            <Text style={f.messageText}>{t('common.loadCoilFailed')}</Text>
+            <Button mode="outlined" onPress={() => void runs.refetch()}>{t('common.retry')}</Button>
           </> : <>
-            <Text style={f.messageText}>This coil isn&apos;t in rolling any more. It may have just been finished.</Text>
-            <Button mode="outlined" onPress={() => backToInRolling()}>Back to In rolling</Button>
+            <Text style={f.messageText}>{t('rolling.finish.gone')}</Text>
+            <Button mode="outlined" onPress={() => backToInRolling()}>{t('rolling.finish.back')}</Button>
           </>}
         </View>
       </View>
@@ -136,13 +139,14 @@ function FinishRollingScreen() {
   const widthInMilli = storedToMilli(run.widthInMm);
   const actualMilli = toMilli(actual);
   const widthMilli = toMilli(width);
-  const problem = firstFinishProblem({ thicknessInMm: run.thicknessInMm, actualThickness: actual, width, startedAt: started, endAt, now: new Date() });
-  const onMill = formatDuration(endAt.getTime() - started.getTime());
+  const found = finishProblem({ thicknessInMm: run.thicknessInMm, actualThickness: actual, width, startedAt: started, endAt, now: new Date() }, t);
+  const problem = found?.text ?? null;
+  const onMill = formatDuration(endAt.getTime() - started.getTime(), t);
   const thinnerOk = actualMilli !== null && actualMilli < inMilli;
 
   return (
     <View style={f.screen}>
-      {step === 'measure' ? header(`Finish ${run.childCode}`, 'close') : header('Check before finishing', 'back')}
+      {step === 'measure' ? header(t('rolling.finish.titleCode', { code: run.childCode }), 'close') : header(t('rolling.finish.check'), 'back')}
 
       <KeyboardAvoidingView style={f.flex} behavior="padding">
         {step === 'measure' ? (
@@ -150,37 +154,37 @@ function FinishRollingScreen() {
             <View style={f.card}>
               <View style={s.inTop}>
                 <View>
-                  <Text style={f.small}>Thickness in</Text>
+                  <Text style={f.small}>{t('rolling.finish.thicknessIn')}</Text>
                   <Text style={s.big}>{formatMilli(inMilli)} mm</Text>
                 </View>
-                <Text style={f.stripMeta}>Width {formatDecimal(run.widthInMm, false)} mm{'\n'}{formatDecimal(run.weightKg)} kg</Text>
+                <Text style={f.stripMeta}>{t('rolling.finish.widthLine', { width: formatDecimal(run.widthInMm, false) })}{'\n'}{formatDecimal(run.weightKg)} kg</Text>
               </View>
-              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Start</Text><Text style={f.dd}>{hhmm(started)}</Text></View>
+              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('common.start')}</Text><Text style={f.dd}>{hhmm(started)}</Text></View>
             </View>
             <View style={s.twoCol}>
-              <Pressable style={f.flex} onPress={() => setDateOpen(true)} accessibilityRole="button" accessibilityLabel={`End date ${formatLongDate(toIsoDate(endAt))}. Change`}>
-                <View pointerEvents="none"><TextInput mode="outlined" label="End date" value={formatLongDate(toIsoDate(endAt))} editable={false} style={s.input}
+              <Pressable style={f.flex} onPress={() => setDateOpen(true)} accessibilityRole="button" accessibilityLabel={t('common.dateLabel', { field: t('common.endDate'), value: formatLongDate(toIsoDate(endAt), language) })}>
+                <View pointerEvents="none"><TextInput mode="outlined" label={t('common.endDate')} value={formatLongDate(toIsoDate(endAt), language)} editable={false} style={s.input}
                   right={<TextInput.Icon icon="calendar-month-outline" color={c.primary} />} /></View>
               </Pressable>
-              <Pressable style={s.timeField} onPress={() => setTimeOpen(true)} accessibilityRole="button" accessibilityLabel={`End time ${hhmm(endAt)}. Change`}>
-                <View pointerEvents="none"><TextInput mode="outlined" label="End time" value={hhmm(endAt)} editable={false} style={s.input}
-                  error={/End time|later than now/.test(problem ?? '')}
+              <Pressable style={s.timeField} onPress={() => setTimeOpen(true)} accessibilityRole="button" accessibilityLabel={t('common.dateLabel', { field: t('common.endTime'), value: hhmm(endAt) })}>
+                <View pointerEvents="none"><TextInput mode="outlined" label={t('common.endTime')} value={hhmm(endAt)} editable={false} style={s.input}
+                  error={found?.about === 'time'}
                   right={<TextInput.Icon icon="clock-outline" color={c.primary} />} /></View>
               </Pressable>
             </View>
-            <Text style={f.small}>{onMill} on the mill</Text>
+            <Text style={f.small}>{t('rolling.finish.onMill', { time: onMill })}</Text>
             <View>
-              <TextInput mode="outlined" label="Actual thickness" value={actual} onChangeText={setActual} keyboardType="decimal-pad"
+              <TextInput mode="outlined" label={t('rolling.finish.actual')} value={actual} onChangeText={setActual} keyboardType="decimal-pad"
                 style={s.input} right={<TextInput.Affix text="mm" />}
                 error={actual.trim() !== '' && !thinnerOk} />
               {thinnerOk && actualMilli !== null
-                ? <HelperText type="info" style={s.reduction}>{reductionText(inMilli, actualMilli)}</HelperText>
+                ? <HelperText type="info" style={s.reduction}>{reductionText(inMilli, actualMilli, t)}</HelperText>
                 : actual.trim() && problem ? <HelperText type="error">{problem}</HelperText> : null}
             </View>
             <View>
-              <TextInput mode="outlined" label="Width after rolling" value={width} onChangeText={setWidth} keyboardType="decimal-pad"
+              <TextInput mode="outlined" label={t('rolling.finish.widthAfter')} value={width} onChangeText={setWidth} keyboardType="decimal-pad"
                 style={s.input} right={<TextInput.Affix text="mm" />} error={width.trim() !== '' && widthMilli === null} />
-              <HelperText type="info">Prefilled from before rolling. Change it if the width changed.</HelperText>
+              <HelperText type="info">{t('rolling.finish.prefilled')}</HelperText>
             </View>
             {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
           </ScrollView>
@@ -188,33 +192,33 @@ function FinishRollingScreen() {
           <ScrollView contentContainerStyle={s.body}>
             <View style={f.note} accessibilityRole="alert">
               <MaterialCommunityIcons name="alert-outline" size={18} color={c.warnFg} />
-              <Text style={f.noteText}>Measurements and times can&apos;t be edited after finishing. Compare them with the gauge and the tape.</Text>
+              <Text style={f.noteText}>{t('rolling.finish.note')}</Text>
             </View>
             <View>
               <View style={[f.grid, f.th]}>
                 <Text style={[f.thText, f.colMain]}>{run.childCode}</Text>
-                <Text style={[f.thText, f.right, s.col]}>Before</Text>
-                <Text style={[f.thText, f.right, s.col]}>After</Text>
-                <Text style={[f.thText, f.right, s.col]}>Change</Text>
+                <Text style={[f.thText, f.right, s.col]}>{t('common.before')}</Text>
+                <Text style={[f.thText, f.right, s.col]}>{t('common.after')}</Text>
+                <Text style={[f.thText, f.right, s.col]}>{t('common.change')}</Text>
               </View>
               <View style={[f.grid, f.row]}>
-                <View style={f.colMain}><Text style={s.rowLabel}>Thickness mm</Text><Text style={f.small}>{changePercent(inMilli, actualMilli ?? inMilli)}</Text></View>
+                <View style={f.colMain}><Text style={s.rowLabel}>{t('rolling.finish.thicknessMm')}</Text><Text style={f.small}>{changePercent(inMilli, actualMilli ?? inMilli)}</Text></View>
                 <Text style={[f.nv, f.right, s.col]}>{formatMilli(inMilli)}</Text>
                 <Text style={[f.nv, f.nvBold, f.right, s.col]}>{formatMilli(actualMilli ?? 0)}</Text>
                 <Text style={[f.nv, f.right, s.col]}>{formatChange(inMilli, actualMilli ?? inMilli)}</Text>
               </View>
               <View style={[f.grid, f.row, f.rowLast]}>
-                <View style={f.colMain}><Text style={s.rowLabel}>Width mm</Text></View>
+                <View style={f.colMain}><Text style={s.rowLabel}>{t('rolling.finish.widthMm')}</Text></View>
                 <Text style={[f.nv, f.right, s.col]}>{formatMilli(widthInMilli)}</Text>
                 <Text style={[f.nv, f.nvBold, f.right, s.col]}>{formatMilli(widthMilli ?? 0)}</Text>
                 <Text style={[f.nv, f.right, s.col]}>{formatChange(widthInMilli, widthMilli ?? widthInMilli)}</Text>
               </View>
             </View>
             <View style={f.card}>
-              <View style={f.dl}><Text style={f.dt}>Weight (from washing)</Text><Text style={f.dd}>{formatDecimal(run.weightKg)} kg</Text></View>
-              <View style={f.dl}><Text style={f.dt}>Time</Text><Text style={f.dd}>{hhmm(started)}–{hhmm(endAt)} · {onMill}</Text></View>
-              {run.reference ? <View style={f.dl}><Text style={f.dt}>Reference</Text><Text style={f.dd}>{run.reference}</Text></View> : null}
-              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>After finishing</Text><Text style={f.dd}>Rolled · ready for Small slitting</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('rolling.finish.weightFrom')}</Text><Text style={f.dd}>{formatDecimal(run.weightKg)} kg</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('common.time')}</Text><Text style={f.dd}>{hhmm(started)}–{hhmm(endAt)} · {onMill}</Text></View>
+              {run.reference ? <View style={f.dl}><Text style={f.dt}>{t('common.reference')}</Text><Text style={f.dd}>{run.reference}</Text></View> : null}
+              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('rolling.finish.afterFinishing')}</Text><Text style={f.dd}>{t('rolling.finish.afterValue')}</Text></View>
             </View>
             {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
           </ScrollView>
@@ -225,32 +229,32 @@ function FinishRollingScreen() {
             <Button mode="contained" disabled={problem !== null} icon={problem ? undefined : 'chevron-right'}
               onPress={() => { setAttemptKey(uuid()); setError(null); setStep('review'); }}
               contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>
-              {problem ?? `Review ${run.childCode}`}
+              {problem ?? t('common.reviewCode', { code: run.childCode })}
             </Button>
           ) : <>
             <Button mode="contained" icon="check" loading={finish.isPending} disabled={finish.isPending} onPress={() => void finishRolling()}
               contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>
-              {finish.isPending ? 'Finishing…' : `Finish ${run.childCode}`}
+              {finish.isPending ? t('rolling.finish.finishing') : t('rolling.finish.titleCode', { code: run.childCode })}
             </Button>
             <Button mode="outlined" disabled={finish.isPending} onPress={() => { setStep('measure'); setError(null); setAttemptKey(null); }}
-              contentStyle={f.btnSecondary} style={f.btnShape}>Back to edit</Button>
+              contentStyle={f.btnSecondary} style={f.btnShape}>{t('common.backToEdit')}</Button>
           </>}
         </View>
       </KeyboardAvoidingView>
 
-      <DatePickerModal locale="en" mode="single" visible={dateOpen} date={endAt} label="End date" saveLabel="Select"
+      <DatePickerModal locale={language} mode="single" visible={dateOpen} date={endAt} label={t('common.endDate')} saveLabel={t('common.select')}
         validRange={{ startDate: new Date(started.getFullYear(), started.getMonth(), started.getDate()), endDate: new Date() }}
         onDismiss={() => setDateOpen(false)} onConfirm={({ date }) => { setDateOpen(false); if (date) setEndPart({ date }); }} />
-      <TimePickerModal locale="en" visible={timeOpen} hours={endAt.getHours()} minutes={endAt.getMinutes()} use24HourClock label="End time"
+      <TimePickerModal locale={language} visible={timeOpen} hours={endAt.getHours()} minutes={endAt.getMinutes()} use24HourClock label={t('common.endTime')}
         onDismiss={() => setTimeOpen(false)} onConfirm={({ hours, minutes }) => { setTimeOpen(false); setEndPart({ hours, minutes }); }} />
 
       <Portal>
         <Dialog visible={confirmDiscard} onDismiss={() => setConfirmDiscard(false)}>
-          <Dialog.Title>Discard these measurements?</Dialog.Title>
-          <Dialog.Content><Text>The values you entered will be lost.</Text></Dialog.Content>
+          <Dialog.Title>{t('rolling.finish.discard.title')}</Dialog.Title>
+          <Dialog.Content><Text>{t('common.discardValues.body')}</Text></Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmDiscard(false)}>Keep editing</Button>
-            <Button textColor={c.err} onPress={() => { setConfirmDiscard(false); backToInRolling(); }}>Discard</Button>
+            <Button onPress={() => setConfirmDiscard(false)}>{t('common.keepEditing')}</Button>
+            <Button textColor={c.err} onPress={() => { setConfirmDiscard(false); backToInRolling(); }}>{t('common.discard')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>

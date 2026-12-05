@@ -1,4 +1,5 @@
 import type { ReceivingCoilStatus } from '@/src/features/receiving/models/receiving-draft';
+import type { TextKey } from '@/src/i18n/text';
 import { appTheme } from '@/src/theme/app-theme';
 
 /**
@@ -13,9 +14,10 @@ export const receivingColors = {
   ok: '#18794E', okBg: '#E3F1E8', warnBg: '#FCE8C3', warnFg: '#6B4500', newBg: '#E8F2EA', err: '#BA1A1A', errBg: '#FBE3E1',
 } as const;
 
-export const receivingStatusDisplay: Record<ReceivingCoilStatus, { label: string; dot: string }> = {
-  available: { label: 'Available', dot: receivingColors.ok },
-  reserved: { label: 'In slitting', dot: receivingColors.primary },
-  consumed: { label: 'Used up', dot: receivingColors.outline },
-  unposted: { label: 'Not finished', dot: receivingColors.warnFg },
+/** `label`: the status name in the text files (LNG-001). */
+export const receivingStatusDisplay: Record<ReceivingCoilStatus, { label: TextKey; dot: string }> = {
+  available: { label: 'receiving.status.available', dot: receivingColors.ok },
+  reserved: { label: 'receiving.status.reserved', dot: receivingColors.primary },
+  consumed: { label: 'receiving.status.consumed', dot: receivingColors.outline },
+  unposted: { label: 'receiving.status.unposted', dot: receivingColors.warnFg },
 };

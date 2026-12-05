@@ -12,6 +12,7 @@ import { outputLabel } from '@/src/features/small-slitting/output-label';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
 import { RequireAccess } from '@/src/features/access/guards';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 const hhmm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -25,6 +26,7 @@ export default function SmallSlittingOperationRoute() {
 
 function SmallSlittingOperationScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const back = () => router.navigate('/small-slitting');
   useBackTo(back);
   const insets = useSafeAreaInsets();
@@ -40,15 +42,18 @@ function SmallSlittingOperationScreen() {
     const strips = operation.outputs.filter((output) => output.outputType === 'strip');
     const toleranceWaste = operation.outputs.find((output) => output.isToleranceWaste);
     setToast(toleranceWaste
-      ? `${operation.coilCode} completed within tolerance. ${formatDecimal(toleranceWaste.weightKg)} kg recorded as ${toleranceWaste.code}.`
-      : `${operation.coilCode} completed. ${strips.length === 1 ? strips[0]?.code ?? '' : `${strips[0]?.code ?? ''} to ${strips[strips.length - 1]?.code ?? ''}`} ${strips.length === 1 ? 'is' : 'are'} available for Pipe making.`);
+      ? t('slitting.doneTolerance', { parent: operation.coilCode, kg: formatDecimal(toleranceWaste.weightKg), waste: toleranceWaste.code })
+      : t(strips.length === 1 ? 'smallSlitting.op.doneOne' : 'smallSlitting.op.doneMany', {
+        coil: operation.coilCode,
+        strips: strips.length === 1 ? strips[0]?.code ?? '' : t('smallSlitting.op.range', { first: strips[0]?.code ?? '', last: strips[strips.length - 1]?.code ?? '' }),
+      }));
     router.setParams({ saved: undefined });
-  }, [operation, params.saved, router]);
+  }, [operation, params.saved, router, t]);
 
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />
-      <Appbar.Content title={operation?.coilCode ?? 'Small slitting'} titleStyle={f.title} />
+      <Appbar.Content title={operation?.coilCode ?? t('smallSlitting.title')} titleStyle={f.title} />
     </Appbar.Header>
   );
   if (!operation) {
@@ -57,8 +62,8 @@ function SmallSlittingOperationScreen() {
         {header}
         <View style={[f.message, s.center]}>
           {operations.isLoading ? <ActivityIndicator /> : <>
-            <Text style={f.messageText}>Couldn&apos;t load this operation. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void operations.refetch()}>Retry</Button>
+            <Text style={f.messageText}>{t('slitting.op.loadFailed')}</Text>
+            <Button mode="outlined" onPress={() => void operations.refetch()}>{t('common.retry')}</Button>
           </>}
         </View>
       </View>
@@ -78,27 +83,30 @@ function SmallSlittingOperationScreen() {
       <ScrollView contentContainerStyle={[s.body, { paddingBottom: 24 + insets.bottom }]}>
         <View style={f.strip}>
           <View style={f.flex}>
-            <Text style={f.small}>Slit {formatShortDate(operation.operationDate)}{operation.reference ? ` · Ref ${operation.reference}` : ''}</Text>
+            <Text style={f.small}>{t('slitting.slitDate', { date: formatShortDate(operation.operationDate, language) })}{operation.reference ? t('common.ref', { ref: operation.reference }) : ''}</Text>
             <Text style={s.size}>{formatDecimal(operation.thicknessMm)} × {formatDecimal(operation.widthMm, false)} mm · {formatDecimal(operation.weightInKg)} kg</Text>
           </View>
-          <View style={s.pill}><Text style={s.pillText}>Completed</Text></View>
+          <View style={s.pill}><Text style={s.pillText}>{t('slitting.status.completed')}</Text></View>
         </View>
         <BalancePanel balance={balance} />
 
         <View>
           <View style={[f.grid, f.th]}>
-            <Text style={[f.thText, f.colMain]}>ID · status</Text>
-            <Text style={[f.thText, f.right, s.colW]}>W mm</Text>
-            <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
+            <Text style={[f.thText, f.colMain]}>{t('smallSlitting.op.col')}</Text>
+            <Text style={[f.thText, f.right, s.colW]}>{t('common.col.wmm')}</Text>
+            <Text style={[f.thText, f.right, s.colKg]}>{t('common.col.kg')}</Text>
           </View>
           {operation.outputs.map((output, index) => {
-            const status = outputLabel(output);
+            const status = outputLabel(output, t);
             return (
               <View key={output.id} style={[f.grid, f.row, index === operation.outputs.length - 1 ? f.rowLast : null]} accessible
-                accessibilityLabel={`${output.code}, ${status.label}, ${output.widthMm ? `${formatDecimal(output.widthMm, false)} millimetres` : 'no width'}, ${formatDecimal(output.weightKg)} kilograms${output.weightSource === 'width' ? ', weight from width' : ''}`}>
+                accessibilityLabel={t('smallSlitting.label.output', {
+                  code: output.code, status: status.label, kg: formatDecimal(output.weightKg),
+                  size: output.widthMm ? t('smallSlitting.op.label.width', { width: formatDecimal(output.widthMm, false) }) : t('slitting.noWidth'),
+                }) + (output.weightSource === 'width' ? t('smallSlitting.op.label.fromWidth') : '')}>
                 <View style={f.colMain}>
                   <Text style={f.id} numberOfLines={1}>{output.code}</Text>
-                  <StatusLine dot={status.dot} text={`${status.label} · ${output.isToleranceWaste ? 'auto' : output.weightSource === 'width' ? `from width · ${hhmm(output.createdAt)}` : hhmm(output.createdAt)}`} />
+                  <StatusLine dot={status.dot} text={`${status.label} · ${output.isToleranceWaste ? t('slitting.auto') : output.weightSource === 'width' ? t('smallSlitting.op.fromWidth', { time: hhmm(output.createdAt) }) : hhmm(output.createdAt)}`} />
                 </View>
                 <Text style={[f.nv, f.right, s.colW]}>{output.widthMm ? formatDecimal(output.widthMm, false) : '–'}</Text>
                 <Text style={[f.nv, f.nvBold, f.right, s.colKg]}>{formatDecimal(output.weightKg)}</Text>
@@ -108,13 +116,13 @@ function SmallSlittingOperationScreen() {
         </View>
 
         <View style={f.card}>
-          <View style={f.dl}><Text style={f.dt}>Usable strips</Text><Text style={f.dd}>{strips.length} · {sumKg(strips)} kg</Text></View>
-          {waste.length ? <View style={f.dl}><Text style={f.dt}>Waste</Text><Text style={f.dd}>{waste.length} · {sumKg(waste)} kg</Text></View> : null}
+          <View style={f.dl}><Text style={f.dt}>{t('smallSlitting.op.usable')}</Text><Text style={f.dd}>{strips.length} · {sumKg(strips)} kg</Text></View>
+          {waste.length ? <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.waste')}</Text><Text style={f.dd}>{waste.length} · {sumKg(waste)} kg</Text></View> : null}
           {toleranceWaste.length ? (
-            <View style={f.dl}><Text style={f.dt}>Tolerance waste</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, output) => sum + storedToMilli(output.weightKg), 0), weightIn)}%)</Text></View>
+            <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.toleranceWaste')}</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, output) => sum + storedToMilli(output.weightKg), 0), weightIn)}%)</Text></View>
           ) : null}
-          <View style={f.dl}><Text style={f.dt}>Completed</Text><Text style={f.dd}>{formatDateTime(operation.completedAt)}</Text></View>
-          <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Tolerance used</Text><Text style={f.dd}>{formatPctMilli(pctToMilli(operation.completionTolerancePct))}%</Text></View>
+          <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.completed')}</Text><Text style={f.dd}>{formatDateTime(operation.completedAt, language)}</Text></View>
+          <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('slitting.sum.toleranceUsed')}</Text><Text style={f.dd}>{formatPctMilli(pctToMilli(operation.completionTolerancePct))}%</Text></View>
         </View>
       </ScrollView>
       <Portal>

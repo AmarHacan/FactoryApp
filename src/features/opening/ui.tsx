@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
+import { useText } from '@/src/i18n/language';
 
 /** FR-OPN-011: the grey Opening tag, shown where the parent coil (or received date) would be. */
 export function OpeningTag() {
-  return <Text style={s.tag} accessibilityLabel="Opening stock">Opening</Text>;
+  const { t } = useText();
+  return <Text style={s.tag} accessibilityLabel={t('opening.tagLabel')}>{t('opening.tag')}</Text>;
 }
 
 /** A row's status line with the Opening tag in front of it for an opening item (FR-OPN-011). */

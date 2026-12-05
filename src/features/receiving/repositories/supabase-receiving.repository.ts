@@ -3,7 +3,7 @@ import type {
   CreateReceivingDraftInput, ParentCoilLink, ReceiptMovement, ReceivingDraft, ReceivingDraftAuditEvent, ReceivingRegisterEntry,
 } from '@/src/features/receiving/models/receiving-draft';
 import type { ReceivingRepository } from '@/src/features/receiving/repositories/receiving.repository';
-import { isNotApplied } from '@/src/features/opening/repository';
+import { isNotApplied } from '@/src/lib/not-applied';
 import { isCoilIdTaken } from '@/src/lib/coil-id-lookup';
 import { factoryDate } from '@/src/lib/factory-time';
 import { supabase } from '@/src/lib/supabase';

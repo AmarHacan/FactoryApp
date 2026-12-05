@@ -5,6 +5,7 @@ import { Text } from 'react-native-paper';
 import { WithOpeningTag } from '@/src/features/opening/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
 import {
   bundleTotals, inventoryFooter, inventoryRow, inventorySizes, matchesBundle, sizeBundleRow, sizeCard, sizeRow,
   type InventoryBundle, type InventorySize,
@@ -24,37 +25,38 @@ export function InventoryTab({ bundles, search, empty, onSize, onBundle }: {
   onSize: (key: string) => void;
   onBundle: (id: string) => void;
 }) {
+  const { t } = useText();
   if (search.trim()) {
     const shown = bundles.filter((bundle) => matchesBundle(bundle, search));
-    if (shown.length === 0) return empty('No bundles yet.');
+    if (shown.length === 0) return empty(t('pipe.ui.noBundles'));
     return (
       <>
         <View style={f.card}>
-          <Head title="Bundle · machine · time" />
+          <Head title={t('pipe.ui.head.bundle')} />
           {shown.map((bundle, index) => {
-            const row = inventoryRow(bundle);
+            const row = inventoryRow(bundle, t);
             return (
               <Row key={bundle.id} label={bundle.code} last={index === shown.length - 1} pipes={row.pipes} kg={row.kg}
                 onPress={() => onBundle(bundle.id)} sub={row.sub} opening={bundle.isOpening} title={<>
                   {bundle.code}
-                  {row.tag ? <Text style={row.tag === 'Below' ? s.tagBelow : s.tagAbove}> {row.tag}</Text> : null}
+                  {row.tag ? <Text style={bundle.tolerance === 'below' ? s.tagBelow : s.tagAbove}> {row.tag}</Text> : null}
                   {row.corrected ? <Corrected /> : null}
                 </>} />
             );
           })}
         </View>
-        <Text style={f.info}>{bundleTotals(shown)}.</Text>
+        <Text style={f.info}>{t('pipe.ui.totalsDot', { totals: bundleTotals(shown, t) })}</Text>
       </>
     );
   }
-  if (bundles.length === 0) return empty('No bundles yet.');
-  const sizes = inventorySizes(bundles);
+  if (bundles.length === 0) return empty(t('pipe.ui.noBundles'));
+  const sizes = inventorySizes(bundles, t);
   return (
     <>
       <View style={f.card}>
-        <Head title="Pipe size · gauge" />
+        <Head title={t('pipe.ui.head.size')} />
         {sizes.map((size, index) => {
-          const row = sizeRow(size);
+          const row = sizeRow(size, t);
           return (
             <Row key={size.key} label={size.title} last={index === sizes.length - 1} pipes={row.pipes} kg={row.kg}
               onPress={() => onSize(size.key)} title={size.title} sub={<>
@@ -65,14 +67,15 @@ export function InventoryTab({ bundles, search, empty, onSize, onBundle }: {
           );
         })}
       </View>
-      <Text style={f.info}>{inventoryFooter(bundles)}</Text>
+      <Text style={f.info}>{inventoryFooter(bundles, t)}</Text>
     </>
   );
 }
 
 /** One size (step 13a): mold, size and gauge with its totals and standard, then its bundles, newest first. */
 export function SizeBundles({ size, onBundle }: { size: InventorySize; onBundle: (id: string) => void }) {
-  const card = sizeCard(size);
+  const { t } = useText();
+  const card = sizeCard(size, t);
   return (
     <>
       <View style={[f.card, s.top]}>
@@ -81,9 +84,9 @@ export function SizeBundles({ size, onBundle }: { size: InventorySize; onBundle:
         {card.standard ? <Text style={s.muted}>{card.standard}</Text> : null}
       </View>
       <View style={f.card}>
-        <Head title="Bundle · machine · time" />
+        <Head title={t('pipe.ui.head.bundle')} />
         {size.bundles.map((bundle, index) => {
-          const row = sizeBundleRow(bundle);
+          const row = sizeBundleRow(bundle, t);
           const tone = row.tone === 'above' ? s.above : row.tone === 'below' ? s.below : null;
           return (
             <Row key={bundle.id} label={bundle.code} last={index === size.bundles.length - 1} pipes={row.pipes} kg={row.kg}
@@ -98,26 +101,31 @@ export function SizeBundles({ size, onBundle }: { size: InventorySize; onBundle:
 }
 
 function Head({ title }: { title: string }) {
+  const { t } = useText();
   return (
     <View style={[s.row, s.line]}>
       <Text style={[f.thText, f.colMain]}>{title}</Text>
-      <Text style={[f.thText, s.pipes]}>Pipes</Text>
-      <Text style={[f.thText, s.kg]}>kg</Text>
+      <Text style={[f.thText, s.pipes]}>{t('pipe.ui.pipes')}</Text>
+      <Text style={[f.thText, s.kg]}>{t('common.col.kg')}</Text>
       <View style={s.chevron} />
     </View>
   );
 }
 
-const Corrected = () => <Text style={s.tagCorrected}> Corrected</Text>;
+function Corrected() {
+  const { t } = useText();
+  return <Text style={s.tagCorrected}>{t('pipe.ui.corrected')}</Text>;
+}
 
 /** A tappable row: title and line, pipes, kg and ›. A tone colours the whole row (red above, yellow below). */
 function Row({ label, title, sub, pipes, kg, last, tone, opening = false, onPress }: {
   label: string; title: ReactNode; sub: ReactNode; pipes: string; kg: string; last: boolean; tone?: 'above' | 'below' | null;
   opening?: boolean; onPress: () => void;
 }) {
+  const { t } = useText();
   const color = tone === 'above' ? s.above : tone === 'below' ? s.below : null;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Open ${label}`} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={t('pipe.ui.openRow', { label })} onPress={onPress}
       style={({ pressed }) => [s.row, last ? null : s.line, tone === 'above' ? s.aboveRow : tone === 'below' ? s.belowRow : null,
         pressed ? f.rowPressed : null]}>
       <View style={f.colMain}>

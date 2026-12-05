@@ -15,6 +15,8 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 import { fromParent } from '@/src/features/opening/opening-logic';
 import { WithOpeningTag } from '@/src/features/opening/ui';
+import { useText } from '@/src/i18n/language';
+import { countText, type Language } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 type Tab = 'ready' | 'in_rolling' | 'inventory';
@@ -25,8 +27,9 @@ type Item =
 
 const hhmm = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 /** "12:30" today, "21 Nov 12:30" on an earlier day. */
-const sinceText = (date: Date) => (toIsoDate(date) === toIsoDate(new Date()) ? hhmm(date) : `${formatShortDate(toIsoDate(date))} ${hhmm(date)}`);
-const dateOf = (iso: string) => formatShortDate(toIsoDate(new Date(iso)));
+const sinceText = (date: Date, language: Language) =>
+  (toIsoDate(date) === toIsoDate(new Date()) ? hhmm(date) : `${formatShortDate(toIsoDate(date), language)} ${hhmm(date)}`);
+const dateOf = (iso: string, language: Language) => formatShortDate(toIsoDate(new Date(iso)), language);
 
 /**
  * Cold rolling V2 (docs/28): one coil per rolling, three tabs counted in coils (FR-ROL-001).
@@ -42,6 +45,7 @@ export default function RollingRoute() {
 
 function RollingScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const back = () => router.navigate('/dashboard');
   useBackTo(back);
   const { can } = useAccess();
@@ -81,17 +85,17 @@ function RollingScreen() {
 
   const header = (
     <View style={s.header}>
-      <Searchbar placeholder="Search coil ID or reference" value={search} onChangeText={setSearch}
+      <Searchbar placeholder={t('common.searchCodeOrRef')} value={search} onChangeText={setSearch}
         style={f.search} inputStyle={f.searchInput} autoCapitalize="characters" />
       <CountBar<Tab> loading={runs.isLoading || candidates.isLoading} selected={tab} onSelect={setTab} items={[
-        { key: 'ready', label: 'Ready to roll', count: ready.length },
-        { key: 'in_rolling', label: 'In rolling', count: onMill.length },
-        { key: 'inventory', label: 'Inventory', count: rolled.length },
+        { key: 'ready', label: t('rolling.tab.ready'), count: ready.length },
+        { key: 'in_rolling', label: t('rolling.tab.inRolling'), count: onMill.length },
+        { key: 'inventory', label: t('common.inventory'), count: rolled.length },
       ]} show={allowed} />
       <View style={[f.grid, f.th]}>
-        <Text style={[f.thText, f.colMain]}>{tab === 'ready' ? 'Coil · washed' : tab === 'in_rolling' ? 'Coil · on the mill since' : 'Coil · rolled'}</Text>
-        <Text style={[f.thText, f.right, s.colSize]}>T × W mm</Text>
-        <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
+        <Text style={[f.thText, f.colMain]}>{t(tab === 'ready' ? 'rolling.col.ready' : tab === 'in_rolling' ? 'rolling.col.inRolling' : 'rolling.col.inventory')}</Text>
+        <Text style={[f.thText, f.right, s.colSize]}>{t('common.col.twmm')}</Text>
+        <Text style={[f.thText, f.right, s.colKg]}>{t('common.col.kg')}</Text>
         {tab === 'inventory' ? null : <View style={s.colChev} />}
       </View>
     </View>
@@ -101,32 +105,33 @@ function RollingScreen() {
     <View style={f.tableBody}>{[0, 1, 2, 3].map((i) => <View key={i} style={[f.grid, s.placeholderRow]}><View style={f.placeholder} /></View>)}</View>
   ) : failed ? (
     <View style={[f.tableBody, f.message]}>
-      <Text style={f.messageText}>Couldn&apos;t load coils. Check your connection.</Text>
-      <Button mode="outlined" onPress={refetch}>Retry</Button>
+      <Text style={f.messageText}>{t('common.loadCoilsFailed')}</Text>
+      <Button mode="outlined" onPress={refetch}>{t('common.retry')}</Button>
     </View>
   ) : (
     <View style={[f.tableBody, f.message]}>
-      <Text style={f.messageText}>{term ? 'Nothing matches. Clear the search.'
-        : tab === 'ready' ? 'No washed coils are ready. Wash a coil first.'
-          : tab === 'in_rolling' ? 'No coils in rolling. Open Ready to roll to start one.'
-            : 'No rolled coils waiting for Small slitting.'}</Text>
+      <Text style={f.messageText}>{term ? t('common.searchNoMatch')
+        : t(tab === 'ready' ? 'rolling.empty.ready' : tab === 'in_rolling' ? 'rolling.empty.inRolling' : 'rolling.empty.inventory')}</Text>
     </View>
   );
 
   const footer = items.length === 0 || loading || failed ? null
-    : tab === 'ready' ? <Text style={[f.info, s.footer]}>Tap a coil to put it on the mill. Each coil is rolled once.</Text>
-      : tab === 'in_rolling' ? <Text style={[f.info, s.footer]}>kg is the weight after washing; rolling doesn&apos;t re-weigh the coil. Tap a coil when it comes off the mill.</Text>
-        : <Text style={[f.info, s.footer]}><Text style={s.footerStrong}>{rolled.length} coil{rolled.length === 1 ? '' : 's'} · {formatMilli(rolledKg)} kg</Text> waiting for Small slitting.</Text>;
+    : tab === 'ready' ? <Text style={[f.info, s.footer]}>{t('rolling.footer.ready')}</Text>
+      : tab === 'in_rolling' ? <Text style={[f.info, s.footer]}>{t('rolling.footer.inRolling')}</Text>
+        : <Text style={[f.info, s.footer]}><Text style={s.footerStrong}>{countText(t, 'rolling.footer.inventory', rolled.length, { kg: formatMilli(rolledKg) })}</Text>{t('rolling.footer.waiting')}</Text>;
 
   const renderItem = ({ item, index }: { item: Item; index: number }) => {
     const last = index === items.length - 1;
     if (item.kind === 'inventory') {
       const { run } = item;
       const after = run.actualThicknessMm ?? run.thicknessInMm;
-      const sub = `Rolled ${dateOf(run.finishedAt ?? run.startedAt)} · ${formatDecimal(run.thicknessInMm)} → ${formatDecimal(after)}`;
+      const sub = t('rolling.rolledLine', { date: dateOf(run.finishedAt ?? run.startedAt, language), from: formatDecimal(run.thicknessInMm), to: formatDecimal(after) });
       return (
         <View accessible style={[f.grid, f.row, last ? f.rowLast : null]}
-          accessibilityLabel={`${run.childCode}, ${run.isOpening ? 'opening stock, ' : ''}${sub}, ${formatDecimal(after)} by ${formatDecimal(run.widthOutMm ?? run.widthInMm, false)} millimetres, ${formatDecimal(run.weightKg)} kilograms`}>
+          accessibilityLabel={t('common.label.coilRow', {
+            code: run.childCode, opening: run.isOpening ? t('common.label.opening') : '', sub, kg: formatDecimal(run.weightKg),
+            size: t('common.label.size', { thickness: formatDecimal(after), width: formatDecimal(run.widthOutMm ?? run.widthInMm, false) }),
+          })}>
           <View style={f.colMain}>
             <Text style={f.id} numberOfLines={1}>{run.childCode}</Text>
             <WithOpeningTag opening={run.isOpening}><StatusLine dot={c.ok} text={sub} /></WithOpeningTag>
@@ -144,13 +149,17 @@ function RollingScreen() {
     const thickness = isReady ? item.coil.thicknessMm : item.run.thicknessInMm;
     const width = isReady ? item.coil.widthMm : item.run.widthInMm;
     const kg = isReady ? item.coil.weightKg : item.run.weightKg;
-    const sub = fromParent(parent, opening, isReady ? dateOf(item.coil.washedAt) : `since ${sinceText(new Date(item.run.startedAt))}`);
+    const sub = fromParent(parent, opening,
+      isReady ? dateOf(item.coil.washedAt, language) : t('common.since', { time: sinceText(new Date(item.run.startedAt), language) }), t);
     const open = () => (isReady
       ? router.push({ pathname: '/rolling-start', params: { childId: item.coil.childId } })
       : router.push({ pathname: '/rolling-finish', params: { id: item.run.id } }));
     return (
-      <Pressable onPress={can(isReady ? 'cold_rolling.start' : 'cold_rolling.finish') ? open : undefined} accessibilityRole="button" accessibilityHint={isReady ? 'Opens Start rolling' : 'Opens Finish'}
-        accessibilityLabel={`${code}, ${opening ? 'opening stock, ' : ''}${sub}, ${formatDecimal(thickness)} by ${formatDecimal(width, false)} millimetres, ${formatDecimal(kg)} kilograms`}
+      <Pressable onPress={can(isReady ? 'cold_rolling.start' : 'cold_rolling.finish') ? open : undefined} accessibilityRole="button" accessibilityHint={t(isReady ? 'rolling.hint.start' : 'rolling.hint.finish')}
+        accessibilityLabel={t('common.label.coilRow', {
+          code, opening: opening ? t('common.label.opening') : '', sub, kg: formatDecimal(kg),
+          size: t('common.label.size', { thickness: formatDecimal(thickness), width: formatDecimal(width, false) }),
+        })}
         style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
           <Text style={f.id} numberOfLines={1}>{code}</Text>
@@ -167,7 +176,7 @@ function RollingScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title="Cold rolling" titleStyle={f.title} />
+        <Appbar.Content title={t('rolling.title')} titleStyle={f.title} />
       </Appbar.Header>
       <FlatList
         data={items}

@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Button, Dialog, Portal, Text } from 'react-native-paper';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
+import { useText } from '@/src/i18n/language';
 import type { perPipeCheck } from './pipe-logic';
 
 /** Weight per pipe against the standard (FR-PIP-007, 016a): green within, yellow below, red above; a warning only. */
@@ -15,14 +16,15 @@ export function PerPipeBox({ check }: { check: NonNullable<ReturnType<typeof per
 
 /** × with something typed (FR-PIP-017): "Discard this entry?" with what happens to the record. */
 export function DiscardDialog({ visible, body, onKeep, onDiscard }: { visible: boolean; body: string; onKeep: () => void; onDiscard: () => void }) {
+  const { t } = useText();
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onKeep}>
-        <Dialog.Title>Discard this entry?</Dialog.Title>
+        <Dialog.Title>{t('pipe.ui.discard.title')}</Dialog.Title>
         <Dialog.Content><Text>{body}</Text></Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={onKeep}>Keep editing</Button>
-          <Button textColor={c.err} onPress={onDiscard}>Discard</Button>
+          <Button onPress={onKeep}>{t('common.keepEditing')}</Button>
+          <Button textColor={c.err} onPress={onDiscard}>{t('common.discard')}</Button>
         </Dialog.Actions>
       </Dialog>
     </Portal>

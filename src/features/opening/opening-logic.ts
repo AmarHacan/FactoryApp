@@ -4,6 +4,7 @@ import { countText, english, type TextKey, type Translate } from '../../i18n/tex
  * Pure rules for Opening stock (docs/39 FR-OPN-002–004, 008; unit-tested in opening.test.mjs). open_stock_save checks
  * every line again and returns its problems per line.
  */
+import { english, type Translate } from '../../i18n/text.ts';
 
 export type StageId = 'coils' | 'slit' | 'in_tank' | 'washed' | 'on_mill' | 'rolled' | 'strips' | 'on_machine' | 'bundles';
 
@@ -44,12 +45,12 @@ export const STAGES_BY_PART: readonly (readonly StageId[])[] = [
 export const shippedStages = (part: number): StageId[] => STAGES_BY_PART.slice(0, Math.max(0, part)).flat();
 
 /** FR-OPN-011: "From {parent} · {rest}", or {rest} alone beside the Opening tag for an opening item (no parent). */
-export const fromParent = (parentCode: string, isOpening: boolean, rest: string): string =>
-  (isOpening ? rest : `From ${parentCode} · ${rest}`);
+export const fromParent = (parentCode: string, isOpening: boolean, rest: string, t: Translate = english): string =>
+  (isOpening ? rest : t('opening.fromParent', { parent: parentCode, rest }));
 
 /** The same for a coil strip on a form: "Coil · from {parent}{rest}", or "Coil · opening stock{rest}". */
-export const coilFrom = (parentCode: string, isOpening: boolean, rest = ''): string =>
-  `Coil · ${isOpening ? 'opening stock' : `from ${parentCode}`}${rest}`;
+export const coilFrom = (parentCode: string, isOpening: boolean, rest = '', t: Translate = english): string =>
+  (isOpening ? t('opening.coilOpening', { rest }) : t('opening.coilFrom', { parent: parentCode, rest }));
 
 export const stageById = (id: string): Stage | undefined => STAGES.find((stage) => stage.id === id);
 
