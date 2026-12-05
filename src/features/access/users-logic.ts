@@ -1,5 +1,6 @@
 import { catalogRows, type AccessKey } from './catalog.ts';
 import type { LockedKey } from './access-logic.ts';
+import { english, type Language, type Translate } from '../../i18n/text.ts';
 
 /**
  * Pure user rules for the Users screens and sign-in (docs/03 §3a FR-USR-002–010; unit-tested in access.test.mjs).
@@ -16,15 +17,15 @@ export function signInEmail(typed: string): string {
   return text.includes('@') ? text : `${text.toLowerCase()}@${SIGN_IN_DOMAIN}`;
 }
 
-/** FR-USR-010: the message for a failed sign-in. Never says whether the username exists. */
-export function signInError(error: { code?: string; message?: string } | null | undefined): string {
+/** FR-USR-010: the message for a failed sign-in. Never says whether the username exists. `t`: the app language (LNG-001). */
+export function signInError(error: { code?: string; message?: string } | null | undefined, t: Translate = english): string {
   const code = error?.code ?? '';
   const message = (error?.message ?? '').toLowerCase();
-  if (code === 'user_banned' || message.includes('banned')) return 'This account is disabled. Ask your admin.';
+  if (code === 'user_banned' || message.includes('banned')) return t('access.disabled');
   if (code === 'invalid_credentials' || message.includes('invalid login') || message.includes('invalid credentials')) {
-    return 'Wrong username or password.';
+    return t('signIn.wrong');
   }
-  return 'Couldn’t sign in. Check your connection and try again.';
+  return t('signIn.offline');
 }
 
 export function usernameError(username: string, taken: readonly string[] = []): string | null {
@@ -53,6 +54,8 @@ export interface UserRow {
   extraKeys: string[];
   createdAt: string;
   createdBy: string | null;
+  /** LNG-001 (PROP-024); null until it is applied. */
+  language: Language | null;
 }
 
 export interface RoleRef { id: string; name: string; isAdmin: boolean; keys: readonly string[] }

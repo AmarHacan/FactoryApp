@@ -1,10 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Image } from 'react-native';
+import { useAccess } from '@/src/features/access/hooks';
+import { useApplyLanguage, useText } from '@/src/i18n/language';
 import { leaveBlocked } from '@/src/lib/leave-guard';
 import { appTheme } from '@/src/theme/app-theme';
 
 export default function AppLayout() {
+  // LNG-001 (FR-LNG-003): the signed-in user's saved language applies once access has loaded.
+  useApplyLanguage(useAccess().access.language);
+  const { t } = useText();
   return (
     <Tabs
       // A screen with unsaved changes (src/lib/leave-guard) asks before a tab press leaves it.
@@ -30,7 +35,7 @@ export default function AppLayout() {
       <Tabs.Screen
         name="dashboard"
         options={{
-          title: 'Home',
+          title: t('tabs.home'),
           // BRD-001 (FR-BRD-005, 006): the header logo replaces the "Home" title on Home only; the tab keeps its label.
           headerTitle: () => (
             <Image source={require('@/assets/images/logo-header.png')} style={{ height: 24, width: 134 }} resizeMode="contain"
@@ -90,7 +95,7 @@ export default function AppLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
+          title: t('tabs.settings'),
           tabBarIcon: ({ color, size, focused }) => (
             <MaterialCommunityIcons name={focused ? 'cog' : 'cog-outline'} color={color} size={size} />
           ),

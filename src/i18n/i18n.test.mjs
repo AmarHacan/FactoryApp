@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { en } from './en.ts';
+import { zh } from './zh.ts';
+import { asLanguage, countText, dayMonth, english, textFor, translate } from './text.ts';
+import { formatNow, formatToday } from '../features/home/process-counts.ts';
+import { signInError } from '../features/access/users-logic.ts';
+import { toAccess } from '../features/access/access-logic.ts';
+
+describe('text lookup (LNG-001, FR-LNG-006)', () => {
+  it('fills {names} and keeps unknown ones', () => {
+    assert.equal(translate('en', 'home.updated', { time: '09:12' }), 'Updated 09:12');
+    assert.equal(translate('zh', 'home.updated', { time: '09:12' }), '更新于 09:12');
+    assert.equal(translate('en', 'home.updated'), 'Updated {time}');
+  });
+  it('a missing Chinese line shows the English text, never a name or a blank', () => {
+    assert.equal(translate('zh', 'language.en'), 'English');
+    for (const key of Object.keys(en)) assert.ok(translate('zh', key).length > 0, key);
+  });
+  it('the Chinese file only has names the English file has, each with the same {names}', () => {
+    const names = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+    for (const [key, text] of Object.entries(zh)) {
+      assert.ok(key in en, `unknown name ${key}`);
+      assert.equal(names(text), names(en[key]), key);
+    }
+  });
+  it('counts and dates', () => {
+    assert.equal(countText(english, 'settings.roles.count', 1), '1 role');
+    assert.equal(countText(english, 'settings.roles.count', 3), '3 roles');
+    assert.equal(countText(textFor('zh'), 'settings.roles.count', 3), '3 个角色');
+    const date = new Date(2026, 11, 5);
+    assert.equal(dayMonth('en', date), '5 Dec');
+    assert.equal(dayMonth('zh', date), '12月5日');
+  });
+  it('only en and zh are languages', () => {
+    assert.equal(asLanguage('zh'), 'zh');
+    assert.equal(asLanguage('fr'), null);
+    assert.equal(asLanguage(undefined), null);
+  });
+});
+
+describe('screens in Chinese (LNG-HOME-ZH, LNG-SIGNIN)', () => {
+  const zhText = textFor('zh');
+  it('Home lines: words change, numbers and kg stay', () => {
+    assert.deepEqual(formatNow({ process: 'receiving', available: 2 }, zhText).map((p) => p.text), ['可用 2 卷']);
+    assert.deepEqual(formatNow({ process: 'washing', ready: 0, inProcess: 0 }, zhText), [{ text: '无待处理', amber: false, idle: true }]);
+    assert.deepEqual(formatToday({ count: 3, kgMilli: 18_420_000 }, 'coil', zhText), { main: '3 卷', sub: '18,420 kg' });
+    assert.equal(formatNow({ process: 'washing', ready: 0, inProcess: 0 })[0]?.idle, true);
+  });
+  it('sign-in messages', () => {
+    assert.equal(signInError({ code: 'invalid_credentials' }, zhText), '用户名或密码错误。');
+    assert.equal(signInError({ code: 'invalid_credentials' }), 'Wrong username or password.');
+  });
+  it('the user language from my_access; unknown before PROP-024', () => {
+    const row = { is_admin: false, roles: [], extra_keys: [], access_keys: [], is_active: true, first_name: 'A', last_name: 'B', username: 'ab' };
+    assert.equal(toAccess({ ...row, language: 'zh' }).language, 'zh');
+    assert.equal(toAccess(row).language, null);
+    assert.equal(toAccess(null).language, null);
+  });
+});

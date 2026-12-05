@@ -2,6 +2,7 @@ import type { PropsWithChildren, ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
+import { useText } from '@/src/i18n/language';
 import type { AccessKey, ProcessId } from './catalog';
 import { useAccess } from './hooks';
 
@@ -11,20 +12,22 @@ import { useAccess } from './hooks';
  */
 
 function Message({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  const { t } = useText();
   return (
     <View style={s.center}>
       <Text style={s.text}>{text}</Text>
-      {onRetry ? <Button mode="outlined" onPress={onRetry}>Retry</Button> : null}
+      {onRetry ? <Button mode="outlined" onPress={onRetry}>{t('common.retry')}</Button> : null}
     </View>
   );
 }
 
 function Gate({ allowed, children }: PropsWithChildren<{ allowed: (state: ReturnType<typeof useAccess>) => boolean }>) {
   const state = useAccess();
-  if (state.failed) return <Message text="Couldn't load your access. Check your connection." onRetry={state.refetch} />;
+  const { t } = useText();
+  if (state.failed) return <Message text={t('access.loadFailed')} onRetry={state.refetch} />;
   if (!state.ready) return <View style={s.center}><ActivityIndicator color={c.primary} /></View>;
-  if (!state.access.isActive) return <Message text="This account is disabled. Ask your admin." />;
-  if (!allowed(state)) return <Message text="You don't have access to this screen." />;
+  if (!state.access.isActive) return <Message text={t('access.disabled')} />;
+  if (!allowed(state)) return <Message text={t('access.noScreen')} />;
   return <>{children}</>;
 }
 
