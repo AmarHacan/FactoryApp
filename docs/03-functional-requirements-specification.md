@@ -414,6 +414,18 @@ Full text: `docs/39-opening-stock.md`. Migration PROP-016.
 | FR-OPN-011 | Opening tag in every list; no loss or yield before an opening item. | [docs/39](39-opening-stock.md) |
 | FR-OPN-012 | Save protected against double taps (idempotency key). | [docs/39](39-opening-stock.md) |
 
+## Swipe between tabs (DEC-057)
+
+Process screens' tabs, NAV-001. Design: `User Flow Design/swipe-tabs/` (approved 6 Dec 2026).
+
+| ID | Requirement | Pri |
+|---|---|---|
+| FR-NAV-001 | On every tabbed process screen (HR coil receiving, Big slitting, Acid washing, Cold rolling, Small slitting, Pipe making), a horizontal swipe on the list area moves to the next tab (swipe left) or the previous tab (swipe right). It never moves to another process. | P2 |
+| FR-NAV-002 | Strictly no design change: no new animation, hint, indicator or words. A swipe does exactly what tapping the next or previous tab does today. No wrap: nothing happens past the first or last tab. | P1 |
+| FR-NAV-003 | Only tabs the user can see (access) are in the swipe order; hidden tabs are skipped. | P2 |
+| FR-NAV-004 | A swiped tab behaves exactly as a tapped tab (counts, search, filters, scroll position). Tapping tabs is unchanged. | P2 |
+| FR-NAV-005 | No clash: vertical scroll and pull-to-refresh are unchanged; horizontally scrolling content (wide tables, Width/Sort lists, chips) scrolls first; a swipe starting at the left screen edge stays the phone's back gesture. Single screens (Start, Finish, Record, Check, detail) don't swipe. | P1 |
+
 ## 7. Batch genealogy
 
 | ID | Requirement | Priority | Verification |
