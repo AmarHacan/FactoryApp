@@ -29,9 +29,9 @@ export const zh: Partial<Record<TextKey, string>> = {
   'signIn.offline': '无法登录。请检查网络连接后重试。',
 
   // Process names
-  'process.receiving': '热轧卷收货',
-  'process.big_slitting': '大分条',
-  'process.washing': '清洗',
+  'process.receiving': '热卷收货',
+  'process.big_slitting': '大纵剪机',
+  'process.washing': '酸洗',
   'process.cold_rolling': '冷轧',
   'process.small_slitting': '小分条',
   'process.pipe_making': '制管',
