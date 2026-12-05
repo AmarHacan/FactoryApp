@@ -103,8 +103,8 @@ function ReceivingScreen() {
       )}
       <View style={[s.tableTop, s.grid, s.th]}>
         <Text style={[s.thText, s.colMain]}>{t('receiving.col.coil')}</Text>
-        <Text style={[s.thText, s.colSize]}>{t('receiving.col.size')}</Text>
-        <Text style={[s.thText, s.colKg]}>{t('receiving.col.kg')}</Text>
+        <Text style={[s.thText, s.colSize]}>{t('common.col.twmm')}</Text>
+        <Text style={[s.thText, s.colKg]}>{t('common.col.kg')}</Text>
         <View style={s.colChev} />
       </View>
     </View>
@@ -114,7 +114,7 @@ function ReceivingScreen() {
     <View style={s.tableBody}>{[0, 1, 2, 3, 4].map((i) => <View key={i} style={[s.grid, s.row]}><View style={s.placeholder} /></View>)}</View>
   ) : register.isError ? (
     <View style={[s.tableBody, s.message]}>
-      <Text style={s.messageText}>{t('receiving.loadFailed')}</Text>
+      <Text style={s.messageText}>{t('common.loadCoilsFailed')}</Text>
       <Button mode="outlined" onPress={() => void register.refetch()}>{t('common.retry')}</Button>
     </View>
   ) : (

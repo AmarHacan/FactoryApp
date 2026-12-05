@@ -143,7 +143,7 @@ function ReceiveCoilScreen() {
       else if (error instanceof ReceivingPostError) {
         reset();
         router.navigate({ pathname: '/receiving', params: { savedId: error.draft.id, savedCoil: error.draft.coilId, notice: 'unposted' } });
-      } else setSaveError(t('receiving.saveFailed'));
+      } else setSaveError(t('common.saveFailedStraight'));
     } finally {
       submitting.current = false;
       setSavingMode(null);
@@ -175,9 +175,9 @@ function ReceiveCoilScreen() {
     <View style={s.screen}>
       <Appbar.Header style={s.appbar} statusBarHeight={insets.top}>
         {step === 'form'
-          ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel={t('receiving.closeAction')} />
-          : <Appbar.BackAction onPress={requestClose} accessibilityLabel={t('receiving.backToEdit')} />}
-        <Appbar.Content title={step === 'form' ? t('receiving.receiveCoil') : t('receiving.check')} titleStyle={s.title} />
+          ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel={t('common.closeAction')} />
+          : <Appbar.BackAction onPress={requestClose} accessibilityLabel={t('common.backToEdit')} />}
+        <Appbar.Content title={step === 'form' ? t('receiving.receiveCoil') : t('common.checkBeforeSaving')} titleStyle={s.title} />
       </Appbar.Header>
 
       {/* SDK 54 renders Android edge-to-edge, so the window no longer resizes for the keyboard:
@@ -260,7 +260,7 @@ function ReceiveCoilScreen() {
                   {savingMode === 'next' ? t('common.saving') : t('receiving.saveNext')}
                 </Button>
                 <Button mode="outlined" disabled={savingMode !== null} onPress={() => { setStep('form'); setSaveError(null); }}
-                  contentStyle={s.btn} style={[s.btnShape, s.flex]}>{t('receiving.backToEdit')}</Button>
+                  contentStyle={s.btn} style={[s.btnShape, s.flex]}>{t('common.backToEdit')}</Button>
               </View>
               <Button mode="contained-tonal" loading={savingMode === 'close'} disabled={savingMode !== null}
                 onPress={() => void save('close')} contentStyle={s.btnSecondary} labelStyle={s.btnLabel} style={s.btnShape}>
@@ -272,7 +272,7 @@ function ReceiveCoilScreen() {
       </KeyboardAvoidingView>
 
       <DatePickerModal locale={language} mode="single" visible={dateOpen} date={fromIsoDate(form.entryDate)}
-        onDismiss={() => setDateOpen(false)} saveLabel={t('receiving.select')} label={t('receiving.field.entryDate')}
+        onDismiss={() => setDateOpen(false)} saveLabel={t('common.select')} label={t('receiving.field.entryDate')}
         onConfirm={({ date }) => { setDateOpen(false); if (date) set('entryDate')(toIsoDate(date)); }} />
 
       <Portal>
@@ -280,8 +280,8 @@ function ReceiveCoilScreen() {
           <Dialog.Title>{t('receiving.discard.title')}</Dialog.Title>
           <Dialog.Content><Text>{t('receiving.discard.body')}</Text></Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmDiscard(false)}>{t('receiving.keepEditing')}</Button>
-            <Button textColor={c.err} onPress={leave}>{t('receiving.discard')}</Button>
+            <Button onPress={() => setConfirmDiscard(false)}>{t('common.keepEditing')}</Button>
+            <Button textColor={c.err} onPress={leave}>{t('common.discard')}</Button>
           </Dialog.Actions>
         </Dialog>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={3500}
