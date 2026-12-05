@@ -15,7 +15,7 @@ import { useLoadStrip, useMyMachines, useReadyStrips, useRemoveStrip, useStartRu
 import {
   bundleRow, canShowStart, canShowUnload, cardLoadLine, leftLine, loadedNotice, machineState, matchesStrip, NO_MACHINE_BODY, NO_MACHINE_TITLE,
   noMoldLine, noReadyLine, readyFor, readyHeader, readyRow, setupLine, startedNotice, statusLabel, stillLoadedLines, stripLine, todayLine,
-  unloadBody, unloadedNotice, unloadTitle, waitingStrips, bundleWhen, type Bundle, type MachineDay, type People, type ReadyStrip,
+  unloadBody, unloadedNotice, unloadStrips, unloadTitle, waitingStrips, bundleWhen, type Bundle, type MachineDay, type People, type ReadyStrip,
   type RunStrip, type WaitingStrip,
 } from './pipe-logic';
 
@@ -122,6 +122,7 @@ export function MachinePanel({ machineId }: { machineId: string }) {
   const { machine } = day;
   const state = machineState(day);
   const waiting = waitingStrips(day);
+  const unloadable = unloadStrips(day);
   const running = state === 'running' ? day.run?.strips ?? [] : [];
   const { shown, hidden } = readyFor(machine, ready.data ?? []);
   const listed = search.trim() ? shown.filter((strip) => matchesStrip(strip, search)) : shown;
@@ -197,14 +198,14 @@ export function MachinePanel({ machineId }: { machineId: string }) {
             <Button mode="contained" onPress={() => void onStart()} loading={start.isPending} disabled={start.isPending}
               style={f.btnShape} contentStyle={f.btn} labelStyle={f.btnLabel}>Start</Button>
           ) : null}
-          {canShowUnload(state, can('pipe_making.load_strip')) && waiting.length > 0 ? (
-            waiting.length === 1 ? (
-              <Button mode="outlined" onPress={() => { const only = waiting[0]; if (only) askUnload(only); }}
+          {canShowUnload(state, can('pipe_making.load_strip')) && unloadable.length > 0 ? (
+            unloadable.length === 1 ? (
+              <Button mode="outlined" onPress={() => { const only = unloadable[0]; if (only) askUnload(only); }}
                 style={f.btnShape} contentStyle={f.btnSecondary}>Unload strip</Button>
             ) : (
               <Menu visible={pickOpen} onDismiss={() => setPickOpen(false)} anchor={
                 <Button mode="outlined" onPress={() => setPickOpen(true)} style={f.btnShape} contentStyle={f.btnSecondary}>Unload strip</Button>}>
-                {waiting.map((strip) => <Menu.Item key={strip.stripId} title={`${strip.code} · ${strip.kg}`} onPress={() => askUnload(strip)} />)}
+                {unloadable.map((strip) => <Menu.Item key={strip.stripId} title={`${strip.code} · ${strip.kg}`} onPress={() => askUnload(strip)} />)}
               </Menu>
             )
           ) : null}
@@ -250,7 +251,7 @@ export function MachinePanel({ machineId }: { machineId: string }) {
           onSaved={(notice) => { setAdding(false); setToast({ text: notice }); }} />
       ) : null}
       <ConfirmDialog visible={confirm !== null} title={confirm ? unloadTitle(confirm.code) : ''} action="Unload"
-        body={confirm ? unloadBody(machine.name, confirm, waiting.length === 1) : ''} busy={unload.isPending} error={unloadError}
+        body={confirm ? unloadBody(machine.name, confirm, unloadable.length === 1) : ''} busy={unload.isPending} error={unloadError}
         onCancel={() => setConfirm(null)} onConfirm={() => void onUnload()} />
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={toast?.undo ? 8000 : 5000}
