@@ -13,6 +13,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { formatMilli, storedToMilli } from '@/src/features/slitting/slitting-math';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { uuid } from '@/src/lib/uuid';
 
@@ -29,6 +30,7 @@ export default function PipeCorrectRoute() {
 
 function PipeCorrectScreen() {
   const router = useRouter();
+  const { t } = useText();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; size?: string }>();
   const bundle = useBundle(params.id ?? '');
@@ -39,8 +41,8 @@ function PipeCorrectScreen() {
 
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-      <Appbar.Action icon="close" onPress={() => back()} accessibilityLabel="Close" />
-      <Appbar.Content title="Correct bundle" titleStyle={f.title} />
+      <Appbar.Action icon="close" onPress={() => back()} accessibilityLabel={t('common.closeAction')} />
+      <Appbar.Content title={t('pipe.bundle.correct')} titleStyle={f.title} />
     </Appbar.Header>
   );
   if (!bundle.data) {
@@ -49,18 +51,19 @@ function PipeCorrectScreen() {
         {header}
         <View style={f.message}>
           {bundle.isError ? <>
-            <Text style={f.messageText}>Couldn&apos;t load the bundle. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void bundle.refetch()}>Retry</Button>
-          </> : bundle.isLoading ? <ActivityIndicator color={c.primary} /> : <Text style={f.messageText}>This bundle doesn&apos;t exist.</Text>}
+            <Text style={f.messageText}>{t('pipe.bundle.failed')}</Text>
+            <Button mode="outlined" onPress={() => void bundle.refetch()}>{t('common.retry')}</Button>
+          </> : bundle.isLoading ? <ActivityIndicator color={c.primary} /> : <Text style={f.messageText}>{t('pipe.bundle.missing')}</Text>}
         </View>
       </View>
     );
   }
-  return <CorrectForm bundle={bundle.data} headLine={bundleHeadLine(bundle.data, people)} back={back} />;
+  return <CorrectForm bundle={bundle.data} headLine={bundleHeadLine(bundle.data, people, t)} back={back} />;
 }
 
 function CorrectForm({ bundle, headLine, back }: { bundle: BundleDetail; headLine: string; back: (notice?: string) => void }) {
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const correct = useCorrectBundle();
   const [pipes, setPipes] = useState(String(bundle.pipes));
   const [weight, setWeight] = useState(formatMilli(storedToMilli(bundle.weightKg)).replace(/,/g, ''));
@@ -71,9 +74,9 @@ function CorrectForm({ bundle, headLine, back }: { bundle: BundleDetail; headLin
   const key = useRef(uuid());
 
   const milli = typedKg(weight);
-  const problem = correctionProblem(bundle, pipes, weight, reason);
-  const check = milli && Number(pipes) > 0 ? perPipeCheck(milli, Number(pipes), bundle.standard) : null;
-  const effect = milli !== null ? correctionEffect(bundle, milli) : null;
+  const problem = correctionProblem(bundle, pipes, weight, reason, t);
+  const check = milli && Number(pipes) > 0 ? perPipeCheck(milli, Number(pipes), bundle.standard, t) : null;
+  const effect = milli !== null ? correctionEffect(bundle, milli, t) : null;
   const touched = pipes !== String(bundle.pipes) || milli !== storedToMilli(bundle.weightKg) || reason.trim() !== '';
   const requestClose = useCallback(() => (touched ? setDiscard(true) : back()), [back, touched]);
   useBackTo(requestClose);
@@ -83,7 +86,7 @@ function CorrectForm({ bundle, headLine, back }: { bundle: BundleDetail; headLin
     setError(null);
     try {
       await correct.mutateAsync({ bundleId: bundle.id, pipes: Number(pipes), weightKg: weight.trim(), reason: reason.trim(), key: key.current });
-      back(correctedNotice(bundle.code, Number(pipes), milli));
+      back(correctedNotice(bundle.code, Number(pipes), milli, t));
     } catch (e) {
       key.current = uuid();
       setError(errorText(e) || SAVE_CONNECTION_ERROR);
@@ -93,23 +96,23 @@ function CorrectForm({ bundle, headLine, back }: { bundle: BundleDetail; headLin
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-        <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel="Close" />
-        <Appbar.Content title="Correct bundle" titleStyle={f.title} />
+        <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel={t('common.closeAction')} />
+        <Appbar.Content title={t('pipe.bundle.correct')} titleStyle={f.title} />
       </Appbar.Header>
       <KeyboardAvoidingView style={f.flex} behavior="padding">
         <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
           <View style={[f.card, s.headCard]}>
-            <Text style={f.id}>Bundle {bundle.code}</Text>
+            <Text style={f.id}>{t('pipe.correct.bundleCode', { code: bundle.code })}</Text>
             <Text style={f.small}>{headLine}</Text>
           </View>
           <View style={s.row}>
-            <TextInput mode="outlined" label={`Pipes (was ${bundle.pipes})`} value={pipes} onChangeText={setPipes} keyboardType="number-pad"
-              style={s.field} right={<TextInput.Affix text="pcs" />} />
-            <TextInput mode="outlined" label={`Weight (was ${formatMilli(storedToMilli(bundle.weightKg))})`} value={weight} onChangeText={setWeight}
+            <TextInput mode="outlined" label={t('pipe.correct.pipesWas', { n: bundle.pipes })} value={pipes} onChangeText={setPipes} keyboardType="number-pad"
+              style={s.field} right={<TextInput.Affix text={t('pipe.ui.pcs')} />} />
+            <TextInput mode="outlined" label={t('pipe.correct.weightWas', { kg: formatMilli(storedToMilli(bundle.weightKg)) })} value={weight} onChangeText={setWeight}
               keyboardType="decimal-pad" style={s.field} right={<TextInput.Affix text="kg" />} />
           </View>
           {check ? <PerPipeBox check={check} /> : null}
-          <TextInput mode="outlined" label="Reason (required)" value={reason} onChangeText={setReason} maxLength={NOTE_MAX} multiline style={s.input} />
+          <TextInput mode="outlined" label={t('pipe.correct.reasonRequired')} value={reason} onChangeText={setReason} maxLength={NOTE_MAX} multiline style={s.input} />
           {effect ? (
             <View style={f.card}>
               <View style={[f.dl, f.dlLast]}>
@@ -118,15 +121,15 @@ function CorrectForm({ bundle, headLine, back }: { bundle: BundleDetail; headLin
               </View>
             </View>
           ) : null}
-          <Text style={f.info}>The original values stay in the bundle history. The bundle ID never changes.</Text>
+          <Text style={f.info}>{t('pipe.correct.info')}</Text>
           {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         </ScrollView>
         <View style={[f.foot, { paddingBottom: 14 + insets.bottom }]}>
           <Button mode="contained" disabled={problem !== null || correct.isPending} loading={correct.isPending} onPress={() => void save()}
-            contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>{problem ?? 'Save correction'}</Button>
+            contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>{problem ?? t('pipe.correct.save')}</Button>
         </View>
       </KeyboardAvoidingView>
-      <DiscardDialog visible={discard} body="The bundle stays as it is." onKeep={() => setDiscard(false)}
+      <DiscardDialog visible={discard} body={t('pipe.correct.stays')} onKeep={() => setDiscard(false)}
         onDiscard={() => { setDiscard(false); back(); }} />
     </View>
   );

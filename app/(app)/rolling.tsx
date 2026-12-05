@@ -150,7 +150,7 @@ function RollingScreen() {
     const width = isReady ? item.coil.widthMm : item.run.widthInMm;
     const kg = isReady ? item.coil.weightKg : item.run.weightKg;
     const sub = fromParent(parent, opening,
-      isReady ? dateOf(item.coil.washedAt, language) : t('rolling.since', { time: sinceText(new Date(item.run.startedAt), language) }), t);
+      isReady ? dateOf(item.coil.washedAt, language) : t('common.since', { time: sinceText(new Date(item.run.startedAt), language) }), t);
     const open = () => (isReady
       ? router.push({ pathname: '/rolling-start', params: { childId: item.coil.childId } })
       : router.push({ pathname: '/rolling-finish', params: { id: item.run.id } }));

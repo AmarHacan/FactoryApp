@@ -9,6 +9,7 @@ import { SizeBundles } from '@/src/features/pipe-making/inventory';
 import { inventorySizes } from '@/src/features/pipe-making/pipe-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
@@ -22,27 +23,28 @@ export default function PipeSizeRoute() {
 
 function PipeSizeScreen() {
   const router = useRouter();
+  const { t } = useText();
   const back = () => router.navigate('/pipe-making');
   useBackTo(back);
   const insets = useSafeAreaInsets();
   const { size: key } = useLocalSearchParams<{ size?: string }>();
   const inventory = useInventory();
   const [refreshing, setRefreshing] = useState(false);
-  const size = inventorySizes(inventory.data ?? []).find((item) => item.key === key);
+  const size = inventorySizes(inventory.data ?? [], t).find((item) => item.key === key);
   const onRefresh = async () => { setRefreshing(true); try { await inventory.refetch(); } finally { setRefreshing(false); } };
 
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title={size?.title ?? 'Inventory'} titleStyle={f.title} />
+        <Appbar.Content title={size?.title ?? t('common.inventory')} titleStyle={f.title} />
       </Appbar.Header>
       {!size ? (
         <View style={f.message}>
           {inventory.isError ? <>
-            <Text style={f.messageText}>Couldn&apos;t load this list. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void inventory.refetch()}>Retry</Button>
-          </> : inventory.isLoading ? <ActivityIndicator color={c.primary} /> : <Text style={f.messageText}>No bundles of this size.</Text>}
+            <Text style={f.messageText}>{t('pipe.list.failed')}</Text>
+            <Button mode="outlined" onPress={() => void inventory.refetch()}>{t('common.retry')}</Button>
+          </> : inventory.isLoading ? <ActivityIndicator color={c.primary} /> : <Text style={f.messageText}>{t('pipe.size.none')}</Text>}
         </View>
       ) : (
         <ScrollView contentContainerStyle={s.content}

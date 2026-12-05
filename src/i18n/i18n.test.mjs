@@ -145,3 +145,19 @@ describe('Small slitting in Chinese (LNG-001 part 2)', async () => {
     assert.equal(outputStatus(out({})).label, 'Available');
   });
 });
+
+describe('Pipe making in Chinese (LNG-001 part 2)', async () => {
+  const { bundleSavedNotice, cancelBody, CANCEL_ACTIONS, completeProblem, emptyCompleteForm, reasonText, TAB_LABELS, weightError } =
+    await import('../features/pipe-making/pipe-logic.ts');
+  const zhText = textFor('zh');
+  it('notices, problems and words follow the language', () => {
+    assert.equal(bundleSavedNotice('051226-3', 40, 551_000, zhText), '捆 051226-3 已入库：40 支 · 551 kg。');
+    assert.equal(bundleSavedNotice('051226-3', 1, 14_000), 'Bundle 051226-3 saved to inventory: 1 pipe · 14 kg.');
+    assert.equal(weightError('', 1000, zhText), '请输入重量');
+    assert.equal(completeProblem(emptyCompleteForm(), 1000, zhText), '请输入废料重量（没有则填 0）');
+    assert.equal(reasonText('Dent', zhText), '凹痕');
+    assert.equal(zhText(TAB_LABELS.machines), '我的机器');
+    assert.equal(english(CANCEL_ACTIONS.keep), 'Keep process');
+    assert.equal(cancelBody('M1', [], zhText), '没有保存任何成捆。');
+  });
+});

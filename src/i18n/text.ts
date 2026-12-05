@@ -8,7 +8,8 @@ import { zh } from './zh.ts';
 export type { TextKey };
 export type Language = 'en' | 'zh';
 export type Params = Record<string, string | number>;
-export type Translate = (key: TextKey, params?: Params) => string;
+/** A text lookup for one language; `language` lets a pure helper format dates the same way. */
+export type Translate = ((key: TextKey, params?: Params) => string) & { readonly language: Language };
 
 const FILES: Record<Language, Partial<Record<TextKey, string>>> = { en, zh };
 
@@ -21,7 +22,8 @@ export function translate(language: Language, key: TextKey, params?: Params): st
   return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }
 
-export const textFor = (language: Language): Translate => (key, params) => translate(language, key, params);
+export const textFor = (language: Language): Translate =>
+  Object.assign((key: TextKey, params?: Params) => translate(language, key, params), { language });
 
 /** English, for pure helpers called without a language (their tests and callers stay as they were). */
 export const english: Translate = textFor('en');
