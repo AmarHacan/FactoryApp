@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase';
-import type { Line, LineField, OpeningMachine, StageId } from './opening-logic';
+import type { BundleSetup, Line, LineField, OpeningMachine, StageId } from './opening-logic';
 
 /** Count and kg per stage, from what has been entered so far (FR-OPN-002). */
 export type OpeningSummary = Partial<Record<StageId, { count: number; kg: number }>>;
@@ -16,6 +16,10 @@ export interface OpeningItem {
   weightKg: string;
   machineId: string | null;
   machineName: string | null;
+  /** Pipe bundles: pipes, and the mold and gauge it was entered with. */
+  pipesQty: string;
+  moldCode: string | null;
+  gaugeName: string | null;
   createdAt: string;
   /** Normal work has used it: it can't be changed or deleted here. */
   inUse: boolean;
@@ -55,12 +59,14 @@ export function childThickness(parent: Record<string, unknown> | undefined, chil
 export class OpeningRepository {
   /**
    * null while PROP-016 part 1 isn't applied: Settings then hides Opening stock. `part` is the last applied part, found
-   * from the column it adds (part 3: strip_id, part 2: child_id), so a stage is offered only once the database can save it.
+   * from the column it adds (part 4: bundle_id, part 3: strip_id, part 2: child_id), so a stage is offered only once the
+   * database can save it.
    */
   async summary(): Promise<OpeningState | null> {
     const read = (columns: string) => supabase.from('opening_stock_items').select(columns).is('deleted_at', null);
-    let part = 3;
-    let result = await read('stage, weight_kg, strip_id');
+    let part = 4;
+    let result = await read('stage, weight_kg, bundle_id');
+    if (isNotApplied(result.error)) { part = 3; result = await read('stage, weight_kg, strip_id'); }
     if (isNotApplied(result.error)) { part = 2; result = await read('stage, weight_kg, child_id'); }
     if (isNotApplied(result.error)) { part = 1; result = await read('stage, weight_kg'); }
     const { data, error } = result;
@@ -103,15 +109,19 @@ export class OpeningRepository {
     return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
       id: String(row.id), code: String(row.code), thicknessMm: text(row.thickness_mm), widthMm: text(row.width_mm),
       weightKg: text(row.weight_kg), machineId: row.machine_id ? String(row.machine_id) : null,
-      machineName: row.machine_name ? String(row.machine_name) : null, createdAt: String(row.created_at), inUse: row.in_use === true,
+      machineName: row.machine_name ? String(row.machine_name) : null, pipesQty: text(row.pipes_qty),
+      moldCode: row.mold_code ? String(row.mold_code) : null, gaugeName: row.gauge_name ? String(row.gauge_name) : null,
+      createdAt: String(row.created_at), inUse: row.in_use === true,
     }));
   }
 
-  /** FR-OPN-009: change one item; problems come back for its fields and nothing changes. */
-  async update(id: string, line: Pick<Line, 'code' | 'thicknessMm' | 'widthMm' | 'weightKg'>): Promise<UpdateResult> {
+  /** FR-OPN-009: change one item; problems come back for its fields and nothing changes. A bundle sends its pipes. */
+  async update(id: string, line: Pick<Line, 'code' | 'thicknessMm' | 'widthMm' | 'weightKg' | 'pipes'>, bundle: boolean): Promise<UpdateResult> {
     const { data, error } = await supabase.rpc('open_stock_update', {
       p_item_id: id,
-      p_line: { code: line.code.trim(), thickness_mm: line.thicknessMm.trim(), width_mm: line.widthMm.trim(), weight_kg: line.weightKg.trim() },
+      p_line: bundle
+        ? { code: line.code.trim(), pipes_qty: line.pipes.trim(), weight_kg: line.weightKg.trim() }
+        : { code: line.code.trim(), thickness_mm: line.thicknessMm.trim(), width_mm: line.widthMm.trim(), weight_kg: line.weightKg.trim() },
     });
     if (error) throw error;
     const result = data as { errors?: { line: number; field: LineField; message: string }[] };
@@ -123,13 +133,17 @@ export class OpeningRepository {
     if (error) throw error;
   }
 
-  async save(stage: StageId, lines: readonly Line[], idempotencyKey: string): Promise<SaveResult> {
+  /** Pipe bundles (FR-OPN-007) send pipes and the shared mold and gauge on each line instead of a size. */
+  async save(stage: StageId, lines: readonly Line[], idempotencyKey: string, setup?: BundleSetup): Promise<SaveResult> {
     const { data, error } = await supabase.rpc('open_stock_save', {
       p_stage: stage,
-      p_lines: lines.map((line) => ({
-        code: line.code.trim(), thickness_mm: line.thicknessMm.trim(), width_mm: line.widthMm.trim(), weight_kg: line.weightKg.trim(),
-        ...(stage === 'on_machine' ? { machine_id: line.machineId } : {}),
-      })),
+      p_lines: lines.map((line) => (stage === 'bundles'
+        ? { code: line.code.trim(), pipes_qty: line.pipes.trim(), weight_kg: line.weightKg.trim(), mold_id: setup?.moldId ?? '',
+          gauge_id: setup?.gaugeId ?? '' }
+        : {
+          code: line.code.trim(), thickness_mm: line.thicknessMm.trim(), width_mm: line.widthMm.trim(), weight_kg: line.weightKg.trim(),
+          ...(stage === 'on_machine' ? { machine_id: line.machineId } : {}),
+        })),
       p_idempotency_key: idempotencyKey,
     });
     if (error) throw error;

@@ -2,7 +2,7 @@ begin;
 
 -- Opening stock, part 5: see, edit and delete until normal work uses the item (PROP-016 part 5; docs/39 FR-OPN-009,
 -- Data "Edit / delete until used").
-select plan(22);
+select plan(30);
 
 -- User 1 has the Admin role; user 2 is signed in without it.
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data) values
@@ -116,5 +116,34 @@ select public.start_pipe_run(pg_temp.machine('OP5-B'), gen_random_uuid());
 select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-M2')) $$, 'a strip on a running process is deleted');
 select is((select status from public.pipe_runs where machine_id = pg_temp.machine('OP5-B')), 'cancelled',
   '… and the process, left empty, is cancelled');
+
+-- 23-30: pipe bundles (part 4): edited in place, deleted softly, locked once corrected.
+reset role;
+create function pg_temp.bundle(p_code text, p_pipes text default '120', p_weight text default '1450') returns jsonb language sql
+as $$ select jsonb_build_object('code', p_code, 'pipes_qty', p_pipes, 'weight_kg', p_weight,
+  'mold_id', (select id from public.pipe_molds where code = 'OP5-200'), 'gauge_id', (select id from public.pipe_gauges where name = 'OP5 16 G')) $$;
+grant execute on function pg_temp.bundle(text, text, text) to authenticated;
+set local role authenticated;
+select public.open_stock_save('bundles', jsonb_build_array(pg_temp.bundle('OP5-B1'), pg_temp.bundle('', '10', '100')), gen_random_uuid());
+reset role;
+create temp table op5_app_bundle as select id, bundle_code from public.pipe_bundles where is_opening and weight_kg = 100;
+grant select on op5_app_bundle to authenticated;
+set local role authenticated;
+
+select ok(public.open_stock_update((select i.id from public.opening_stock_items i join op5_app_bundle b on b.id = i.bundle_id),
+  pg_temp.bundle('', '12', '110')) ? 'id', 'an app-given bundle is changed, its ID kept');
+select is((select (b.bundle_code = a.bundle_code, b.bundle_day is not null, b.pipes_qty, b.weight_kg)::text
+  from public.pipe_bundles b join op5_app_bundle a on a.id = b.id), '(t,t,12,110.000)', '… with the new pipes and weight');
+select ok(public.open_stock_update(pg_temp.item('OP5-B1'), pg_temp.bundle('OP5-B9', '120', '1500')) ? 'id',
+  'a typed bundle ID is changed');
+select is((select (b.bundle_code, b.weight_kg, i.weight_kg)::text from public.opening_stock_items i join public.pipe_bundles b on b.id = i.bundle_id
+  where i.code = 'OP5-B9' and i.deleted_at is null), '(OP5-B9,1500.000,1500.000)', '… in the bundle and the register');
+select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-B9')) $$, 'a bundle is deleted');
+select is((select count(*)::integer from public.pipe_bundles where bundle_code = 'OP5-B9'), 0, '… and leaves every list');
+select is(public.open_stock_save('bundles', jsonb_build_array(pg_temp.bundle('OP5-B9')), gen_random_uuid())->>'count', '1',
+  '… and its ID can be entered again');
+select public.correct_pipe_bundle((select id from op5_app_bundle), 12, 115, 'Reweighed', gen_random_uuid());
+select throws_ok($$ select public.open_stock_delete((select i.id from public.opening_stock_items i join op5_app_bundle b on b.id = i.bundle_id)) $$,
+  'P0001', (select bundle_code from op5_app_bundle) || ' is already in use and can''t be changed here.', 'a corrected bundle is locked');
 
 select * from finish();

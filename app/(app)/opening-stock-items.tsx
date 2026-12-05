@@ -7,11 +7,12 @@ import { RequireAdmin } from '@/src/features/access/guards';
 import { accessColors as c, AdminGroup, AdminRow, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { useOpeningDelete, useOpeningItems, useOpeningUpdate } from '@/src/features/opening/hooks';
 import {
-  deleteBody, deleteTitle, itemLine, lineChanged, lineFromItem, lineProblems, stageById,
+  deleteBody, deleteTitle, editProblems, itemLine, lineChanged, lineFromItem, stageById,
   type Line, type LineField, type LineProblem, type Stage,
 } from '@/src/features/opening/opening-logic';
 import type { OpeningItem } from '@/src/features/opening/repository';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { factoryDate } from '@/src/lib/factory-time';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -115,8 +116,9 @@ function EditItem({ stage, item, onBack, onDone }: {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const busy = update.isPending || remove.isPending;
 
-  // The machine is fixed on an edit (the database keeps it); the database checks width and gauge against it.
-  const problems = lineProblems([line]).filter((problem) => problem.field !== 'machine_id');
+  // The machine, or a bundle's mold and gauge, is fixed on an edit (the database keeps it and checks the rest again).
+  const bundle = stage.id === 'bundles';
+  const problems = editProblems(line, saved, stage, factoryDate(new Date()));
   const shown = [...(tried ? problems : []), ...serverErrors];
   const errorFor = (field: LineField) => shown.find((problem) => problem.field === field)?.message;
   const changed = lineChanged(line, saved);
@@ -131,10 +133,10 @@ function EditItem({ stage, item, onBack, onDone }: {
     setTried(true);
     setFormError(null);
     if (problems.length > 0 || busy || !changed) return;
-    update.mutate({ id: item.id, line }, {
+    update.mutate({ id: item.id, line, bundle }, {
       onSuccess: (result) => {
         if (!result.ok) { setServerErrors(result.errors); return; }
-        onDone(`${line.code.trim()} saved. It is live now.`);
+        onDone(`${line.code.trim() || item.code} saved. It is live now.`);
       },
       onError: (error) => setFormError(messageOf(error)),
     });
@@ -148,9 +150,9 @@ function EditItem({ stage, item, onBack, onDone }: {
     });
   };
 
-  const field = (key: 'thicknessMm' | 'widthMm' | 'weightKg', name: LineField, label: string, hint?: string) => (
+  const field = (key: 'thicknessMm' | 'widthMm' | 'weightKg' | 'pipes', name: LineField, label: string, hint?: string) => (
     <View>
-      <TextInput mode="outlined" label={label} value={line[key]} keyboardType="decimal-pad" maxLength={12}
+      <TextInput mode="outlined" label={label} value={line[key]} keyboardType={key === 'pipes' ? 'number-pad' : 'decimal-pad'} maxLength={12}
         error={Boolean(errorFor(name))} onChangeText={(text) => change({ [key]: text })} />
       {errorFor(name) ? <HelperText type="error" visible style={s.noPad}>{errorFor(name)}</HelperText>
         : hint ? <HelperText type="info" visible style={s.noPad}>{hint}</HelperText> : null}
@@ -172,15 +174,22 @@ function EditItem({ stage, item, onBack, onDone }: {
               {errorFor('machine_id') ? <HelperText type="error" visible style={s.noPad}>{errorFor('machine_id')}</HelperText> : null}
             </View>
           ) : null}
+          {bundle ? (
+            <View>
+              <Text style={s.label}>Mold and gauge</Text>
+              <Text style={s.value}>{[item.moldCode, item.gaugeName].filter(Boolean).join(' · ')}</Text>
+            </View>
+          ) : null}
           <View>
-            <TextInput mode="outlined" label="ID" value={line.code} maxLength={40} autoCapitalize="characters" autoCorrect={false}
+            <TextInput mode="outlined" label={bundle ? 'Bundle ID' : 'ID'} value={line.code} maxLength={40} autoCapitalize="characters" autoCorrect={false}
               error={Boolean(errorFor('code'))} onChangeText={(text) => change({ code: text })} />
             <HelperText type={errorFor('code') ? 'error' : 'info'} visible style={s.noPad}>
-              {errorFor('code') ?? 'Type what is written on the tag today.'}
+              {errorFor('code') ?? (bundle ? 'Empty keeps this ID.' : 'Type what is written on the tag today.')}
             </HelperText>
           </View>
-          {field('thicknessMm', 'thickness_mm', 'Thickness (mm)')}
-          {field('widthMm', 'width_mm', 'Width (mm)')}
+          {bundle ? field('pipes', 'pipes_qty', 'Pipes') : null}
+          {bundle ? null : field('thicknessMm', 'thickness_mm', 'Thickness (mm)')}
+          {bundle ? null : field('widthMm', 'width_mm', 'Width (mm)')}
           {field('weightKg', 'weight_kg', `${stage.weightLabel} (kg)`, 'Weigh it now.')}
           <Button mode="outlined" icon="delete-outline" textColor={c.err} disabled={busy} style={s.delete}
             onPress={() => { setDeleteError(null); setConfirmOpen(true); }}>

@@ -2,12 +2,12 @@ import { withOpeningColumns } from '@/src/features/opening/repository';
 import { factoryDate } from '@/src/lib/factory-time';
 import { supabase } from '@/src/lib/supabase';
 import { storedToMilli } from '@/src/features/slitting/slitting-math';
+import {
+  BUNDLE_OPENING_COLUMNS, INVENTORY_SELECT, one, text, toBundle, toInventory, type BundleRow, type InventoryRow,
+} from './inventory-rows';
 import type {
-  Bundle, BundleDetail, InventoryBundle, Leftover, MachineDay, OpenRun, PipeMachine, PipePerson, ReadyStrip, RunStrip, ToleranceState,
+  Bundle, BundleDetail, InventoryBundle, Leftover, MachineDay, OpenRun, PipeMachine, PipePerson, ReadyStrip, RunStrip,
 } from './pipe-logic';
-
-const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
-const one = <T>(value: T | T[] | null): T | null => (Array.isArray(value) ? value[0] ?? null : value);
 
 type MoldRow = { id: string; code: string; width_mm: unknown; length_mm: unknown; strip_width_mm: unknown };
 type GaugeRow = { id: string; name: string; thickness_from_mm: unknown; thickness_to_mm: unknown };
@@ -19,32 +19,6 @@ type RunStripRow = { id: string; run_id: string; strip_id: string; strip_code: s
   strip?: { is_opening?: boolean } | { is_opening?: boolean }[] | null };
 type CarryRow = { machine_id: string; strip_id: string; remaining_kg: unknown; created_at: string; picked_up_run_id: string | null;
   strip: { code: string; weight_kg: unknown } | { code: string; weight_kg: unknown }[] | null };
-type BundleRow = { id: string; bundle_code: string; created_at: string; created_by: string; pipes_qty: number; weight_kg: unknown; run_id?: string;
-  run?: { machine_id: string } | { machine_id: string }[] | null };
-const toBundle = (row: BundleRow): Bundle => ({
-  id: String(row.id), code: String(row.bundle_code), createdAt: String(row.created_at), createdBy: String(row.created_by), pipes: Number(row.pipes_qty),
-  weightKg: String(row.weight_kg),
-});
-
-// The mold and gauge (with the mold's size and the gauge's standard) are the copies made on the process at Start.
-type InventoryRun = { id: string; status: InventoryBundle['runStatus']; mold_id: string | null; mold_code: string | null; mold_width_mm: unknown;
-  mold_length_mm: unknown; gauge_id: string | null; gauge_name: string | null; std_weight_per_pipe_kg: unknown; std_weight_min_kg: unknown;
-  std_weight_max_kg: unknown; waste_weight_kg?: unknown; machine: { name: string } | { name: string }[] | null };
-type InventoryRow = BundleRow & { per_pipe_kg: unknown; tolerance_state: ToleranceState | null; corrected: boolean;
-  run: InventoryRun | InventoryRun[] | null };
-const INVENTORY_SELECT = 'id, bundle_code, created_at, created_by, pipes_qty, weight_kg, per_pipe_kg, tolerance_state, corrected, '
-  + 'run:pipe_runs(id, status, mold_id, mold_code, mold_width_mm, mold_length_mm, gauge_id, gauge_name, std_weight_per_pipe_kg, '
-  + 'std_weight_min_kg, std_weight_max_kg, waste_weight_kg, machine:pipe_machines(name))';
-const toInventory = (row: InventoryRow): InventoryBundle => {
-  const run = one(row.run);
-  return {
-    ...toBundle(row), perPipeKg: String(row.per_pipe_kg), tolerance: row.tolerance_state, corrected: Boolean(row.corrected),
-    runId: run ? String(run.id) : null, runStatus: run?.status ?? null, machine: text(one(run?.machine ?? null)?.name),
-    moldId: text(run?.mold_id), moldCode: text(run?.mold_code), moldWidthMm: text(run?.mold_width_mm), moldLengthMm: text(run?.mold_length_mm),
-    gaugeId: text(run?.gauge_id), gaugeName: text(run?.gauge_name),
-    standard: { stdKg: text(run?.std_weight_per_pipe_kg), minKg: text(run?.std_weight_min_kg), maxKg: text(run?.std_weight_max_kg) },
-  };
-};
 
 const toMachine = (row: MachineRow): PipeMachine => ({
   id: String(row.id), name: String(row.name), isActive: Boolean(row.is_active),
@@ -181,7 +155,8 @@ export class PipeMakingRepository {
 
   /** Inventory (FR-PIP-016): every saved bundle, newest first, with its process. */
   async listInventory(): Promise<InventoryBundle[]> {
-    const { data, error } = await supabase.from('pipe_bundles').select(INVENTORY_SELECT).order('created_at', { ascending: false });
+    const { data, error } = await withOpeningColumns((opening) => supabase.from('pipe_bundles').select(INVENTORY_SELECT + opening)
+      .order('created_at', { ascending: false }), BUNDLE_OPENING_COLUMNS);
     if (error) throw error;
     return ((data ?? []) as unknown as InventoryRow[]).map(toInventory);
   }
@@ -189,7 +164,8 @@ export class PipeMakingRepository {
   /** One bundle with its corrections and where a correction is booked (FR-PIP-016a, 016b). */
   async getBundle(bundleId: string): Promise<BundleDetail | null> {
     const [bundle, corrections] = await Promise.all([
-      supabase.from('pipe_bundles').select(INVENTORY_SELECT).eq('id', bundleId).maybeSingle(),
+      withOpeningColumns((opening) => supabase.from('pipe_bundles').select(INVENTORY_SELECT + opening).eq('id', bundleId).maybeSingle(),
+        BUNDLE_OPENING_COLUMNS),
       supabase.from('pipe_bundle_corrections')
         .select('corrected_at, corrected_by, old_pipes_qty, new_pipes_qty, old_weight_kg, new_weight_kg, reason').eq('bundle_id', bundleId),
     ]);

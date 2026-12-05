@@ -83,9 +83,9 @@ select is(public.open_stock_save('strips', jsonb_build_array(pg_temp.line('op3-s
   'Already used. Check the tag.', 'an ID used by a strip is refused (case and spaces ignored)');
 select is((select count(*)::integer from public.small_slitting_outputs where code in ('OP3-M3','OP3-M4')), 0, 'refused saves write nothing');
 
--- 16: bundles are not in the app yet.
-select throws_ok($$ select public.open_stock_save('bundles', '[{"code":"OP3-B1","pipes_qty":"10","weight_kg":"100"}]', gen_random_uuid()) $$,
-  'P0001', 'This stage isn''t in the app yet', 'bundles are not in the app yet');
+-- 16: a stage the app doesn't have is refused (bundles came with part 4).
+select throws_ok($$ select public.open_stock_save('nope', '[{"code":"OP3-B1","pipes_qty":"10","weight_kg":"100"}]', gen_random_uuid()) $$,
+  'P0001', 'This stage isn''t in the app yet', 'an unknown stage is refused');
 
 select * from finish();
 rollback;

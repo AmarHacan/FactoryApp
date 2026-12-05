@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  coilFrom, deleteBody, deleteTitle, formatKg, itemLine, lineChanged, lineFromItem, fromParent, isTyped, lineAfter, lineProblems, machineText, nextId, saveLabel, savedNotice, shippedStages, stageById, STAGES, totalLine,
+  APP_BUNDLE_CODE, bundleProblems, coilFrom, deleteBody, deleteTitle, editProblems, formatKg, fromParent, isAppBundleCode, isTyped, itemLine,
+  lineAfter, lineChanged, lineFromItem, lineProblems, machineText, nextId, saveLabel, savedNotice, shippedStages, stageById, STAGES, totalLine,
 } from './opening-logic.ts';
 
 const line = (over = {}) => ({ key: 'k', code: 'KKK', thicknessMm: '2.00', widthMm: '1250', weightKg: '18400', ...over });
@@ -21,7 +22,8 @@ describe('stages (FR-OPN-003, 004)', () => {
     assert.deepEqual(shippedStages(1), ['coils']);
     assert.deepEqual(shippedStages(2), ['coils', 'slit', 'in_tank', 'washed', 'on_mill', 'rolled']);
     assert.deepEqual(shippedStages(3), [...shippedStages(2), 'strips', 'on_machine']);
-    assert.deepEqual(shippedStages(9), shippedStages(3));
+    assert.deepEqual(shippedStages(4), [...shippedStages(3), 'bundles']);
+    assert.deepEqual(shippedStages(9), shippedStages(4));
   });
 });
 
@@ -38,10 +40,11 @@ describe('Add line (FR-OPN-004)', () => {
     assert.equal(nextId('KKK'), '');
     assert.equal(nextId(''), '');
   });
-  it('copies thickness and width, not the weight', () => {
+  it('copies thickness and width (or pipes), not the weight', () => {
     assert.deepEqual(lineAfter(line({ code: 'GGG-A3', weightKg: '500' }), 'n'),
-      { key: 'n', code: 'GGG-A4', thicknessMm: '2.00', widthMm: '1250', weightKg: '', machineId: '' });
-    assert.deepEqual(lineAfter(undefined, 'f'), { key: 'f', code: '', thicknessMm: '', widthMm: '', weightKg: '', machineId: '' });
+      { key: 'n', code: 'GGG-A4', thicknessMm: '2.00', widthMm: '1250', weightKg: '', machineId: '', pipes: '' });
+    assert.deepEqual(lineAfter(undefined, 'f'), { key: 'f', code: '', thicknessMm: '', widthMm: '', weightKg: '', machineId: '', pipes: '' });
+    assert.equal(lineAfter(line({ code: 'B-1187', pipes: '48' }), 'p').pipes, '48');
   });
 });
 
@@ -76,16 +79,24 @@ describe('Save (FR-OPN-008)', () => {
 describe('See, edit and delete (FR-OPN-009)', () => {
   const coils = stageById('coils');
   const onMachine = stageById('on_machine');
-  const saved = { code: 'KKK', thicknessMm: '2.000', widthMm: '1250.000', weightKg: '18400.000', machineId: null, machineName: null };
+  const bundles = stageById('bundles');
+  const saved = {
+    code: 'KKK', thicknessMm: '2.000', widthMm: '1250.000', weightKg: '18400.000', machineId: null, machineName: null,
+    pipesQty: '', moldCode: null, gaugeName: null,
+  };
+  const bundle = { ...saved, code: '051226-3', thicknessMm: '', widthMm: '', weightKg: '1450.000', pipesQty: '120', moldCode: 'RT-4060', gaugeName: '16 G' };
 
   it('lists an item with its size and kg', () => {
     assert.equal(itemLine(saved, coils), '2.00 × 1,250 mm · 18,400 kg');
     assert.equal(itemLine({ ...saved, thicknessMm: '1.5', widthMm: '200', weightKg: '420', machineName: 'Machine 3' }, onMachine),
       'Machine 3 · 1.50 × 200 mm · 420 kg left');
+    assert.equal(itemLine(bundle, bundles), 'RT-4060 · 16 G · 120 pipes · 1,450 kg');
   });
 
   it('fills the form from the saved item, without trailing zeros', () => {
-    assert.deepEqual(lineFromItem(saved), { key: 'edit', code: 'KKK', thicknessMm: '2', widthMm: '1250', weightKg: '18400', machineId: '' });
+    assert.deepEqual(lineFromItem(saved),
+      { key: 'edit', code: 'KKK', thicknessMm: '2', widthMm: '1250', weightKg: '18400', machineId: '', pipes: '' });
+    assert.equal(lineFromItem(bundle).pipes, '120');
   });
 
   it('offers Save only when something changed', () => {
@@ -95,6 +106,17 @@ describe('See, edit and delete (FR-OPN-009)', () => {
     assert.equal(lineChanged({ ...form, weightKg: '18500' }, form), true);
     assert.equal(lineChanged({ ...form, code: 'KKK-1' }, form), true);
     assert.equal(lineChanged({ ...form, widthMm: '' }, form), true);
+    const pipes = lineFromItem(bundle);
+    assert.equal(lineChanged(pipes, pipes), false);
+    assert.equal(lineChanged({ ...pipes, pipes: '121' }, pipes), true);
+  });
+
+  it('checks an edited bundle, keeping the ID the app gave it', () => {
+    const form = lineFromItem(bundle);
+    assert.deepEqual(editProblems(form, form, bundles, '2026-12-05'), []);
+    assert.deepEqual(editProblems({ ...form, code: '061226-1' }, form, bundles, '2026-12-05').map((p) => p.field), ['code']);
+    assert.deepEqual(editProblems({ ...form, pipes: '0' }, form, bundles, '2026-12-05').map((p) => p.field), ['pipes_qty']);
+    assert.deepEqual(editProblems({ ...lineFromItem(saved), machineId: '' }, lineFromItem(saved), stageById('on_machine'), '2026-12-05'), []);
   });
 
   it('asks before deleting', () => {
@@ -146,5 +168,37 @@ describe('Opening strips in Pipe making (FR-OPN-011)', async () => {
     const run = { id: 'r', status: 'waiting', startedAt: null, strips: [{ id: 'rs', stripId: 's', code: 'GGG-A3', seq: 1, startKg: '420',
       usedKg: '0', wasteKg: '0', loadedAt: '2026-12-03T05:00:00Z', leftoverSince: null, isOpening: true }] };
     assert.equal(waitingStrips({ run, leftovers: [] })[0]?.isOpening, true);
+  });
+});
+
+describe('Pipe bundles (FR-OPN-007)', () => {
+  const today = '2026-12-05';
+  const setup = { moldId: 'mo', gaugeId: 'g16' };
+  const line = (code, change = {}) => ({ ...lineAfter(undefined, code), code, pipes: '48', weightKg: '660', ...change });
+  it('refuses an ID in the app form dated today or later; past dates and non-dates are ordinary IDs', () => {
+    assert.ok(isAppBundleCode('051226-4', today));
+    assert.ok(isAppBundleCode(' 010127-1 ', today));
+    assert.ok(!isAppBundleCode('041226-4', today));
+    assert.ok(!isAppBundleCode('301126-12', today));
+    assert.ok(!isAppBundleCode('310226-1', today), '31 Feb is no date');
+    assert.ok(!isAppBundleCode('B-1187', today));
+    assert.ok(!isAppBundleCode('0512267-1', today));
+  });
+  it('takes an empty ID, whole pipes and a weight', () => {
+    assert.deepEqual(bundleProblems([line('B-1187'), line(''), line('')], setup, today), []);
+    assert.deepEqual(bundleProblems([line('051226-4'), line('b-1', { pipes: '48.5' }), line(' B-1 ', { pipes: '', weightKg: '0' })], setup, today), [
+      { line: 1, field: 'code', message: APP_BUNDLE_CODE },
+      { line: 2, field: 'pipes_qty', message: 'Whole pipes.' },
+      { line: 3, field: 'code', message: 'Already used. Check the tag.' },
+      { line: 3, field: 'pipes_qty', message: 'Enter the pipes.' },
+      { line: 3, field: 'weight_kg', message: 'More than 0.' },
+    ]);
+  });
+  it('needs the mold, then the gauge, named on the button without a line', () => {
+    assert.equal(saveLabel(2, bundleProblems([line('')], { moldId: '', gaugeId: '' }, today)), 'Choose the mold');
+    assert.equal(saveLabel(2, bundleProblems([line('')], { moldId: 'mo', gaugeId: '' }, today)), 'Choose the gauge');
+    assert.equal(saveLabel(3, bundleProblems([line(''), line(''), line('', { weightKg: '' })], setup, today)), 'Enter the weight on line 3');
+    assert.equal(saveLabel(1, bundleProblems([line('051226-4')], setup, today)),
+      'Fix line 1: IDs like 301126-4 are given by the app. Leave it empty to get one');
   });
 });

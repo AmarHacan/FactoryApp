@@ -35,7 +35,7 @@ export const STAGES: readonly Stage[] = [
  * opens an unbuilt screen).
  */
 export const STAGES_BY_PART: readonly (readonly StageId[])[] = [
-  ['coils'], ['slit', 'in_tank', 'washed', 'on_mill', 'rolled'], ['strips', 'on_machine'],
+  ['coils'], ['slit', 'in_tank', 'washed', 'on_mill', 'rolled'], ['strips', 'on_machine'], ['bundles'],
 ];
 
 /** The stages that work with database part {part} applied (0: none). */
@@ -61,9 +61,11 @@ export interface Line {
   weightKg: string;
   /** Strip on a machine only (FR-OPN-006): the machine it is on; '' until chosen. */
   machineId: string;
+  /** Pipe bundles only (FR-OPN-007): pipes in the bundle. */
+  pipes: string;
 }
 
-export type LineField = 'code' | 'thickness_mm' | 'width_mm' | 'weight_kg' | 'machine_id';
+export type LineField = 'code' | 'thickness_mm' | 'width_mm' | 'weight_kg' | 'machine_id' | 'pipes_qty' | 'mold_id' | 'gauge_id';
 export interface LineProblem { line: number; field: LineField; message: string }
 
 /**
@@ -90,11 +92,11 @@ export function nextId(code: string): string {
   return head + (upper ? next : next.toLowerCase());
 }
 
-/** A new line copies thickness and width from the line above and suggests the next ID (a machine is chosen per line). */
+/** A new line copies the size (thickness and width, or pipes) from the line above and suggests the next ID (a machine is chosen per line). */
 export function lineAfter(previous: Line | undefined, key: string): Line {
   return {
     key, code: previous ? nextId(previous.code) : '', thicknessMm: previous?.thicknessMm ?? '', widthMm: previous?.widthMm ?? '', weightKg: '',
-    machineId: '',
+    machineId: '', pipes: previous?.pipes ?? '',
   };
 }
 
@@ -112,6 +114,7 @@ export function measureError(value: string): string | null {
 
 const FIELD_NAMES: Record<LineField, string> = {
   code: 'the ID', thickness_mm: 'the thickness', width_mm: 'the width', weight_kg: 'the weight', machine_id: 'the machine',
+  pipes_qty: 'the pipes', mold_id: 'the mold', gauge_id: 'the gauge',
 };
 
 /** A machine a strip can be entered on (FR-OPN-006): active, with a mold and gauge set. */
@@ -159,10 +162,57 @@ export function lineProblems(lines: readonly Line[], machines?: readonly Opening
   return problems;
 }
 
+/**
+ * FR-OPN-007 (PM 30 Nov, point 8): an ID the app itself gives, DDMMYY-n with a real date, dated today or later (`today` is
+ * the factory day, YYYY-MM-DD). The app would give it to a later bundle, so it is refused; past dates are old tags.
+ */
+export function isAppBundleCode(code: string, today: string): boolean {
+  const match = code.trim().match(/^(\d{2})(\d{2})(\d{2})-\d+$/);
+  if (!match) return false;
+  const [, dd = '', mm = '', yy = ''] = match;
+  const day = new Date(Date.UTC(2000 + Number(yy), Number(mm) - 1, Number(dd)));
+  if (day.getUTCDate() !== Number(dd) || day.getUTCMonth() !== Number(mm) - 1) return false;
+  return `20${yy}-${mm}-${dd}` >= today;
+}
+
+export const APP_BUNDLE_CODE = 'IDs like 301126-4 are given by the app. Leave it empty to get one.';
+
+/** Pipe bundles (FR-OPN-007): the mold and gauge chosen once for all lines. */
+export interface BundleSetup { moldId: string; gaugeId: string }
+
+/**
+ * The app-side check of the bundle lines (the database checks the same, and that IDs are free): mold and gauge first
+ * (reported on line 1), then per line an optional ID (not the app's own form), whole pipes above 0 and the weight.
+ */
+export function bundleProblems(lines: readonly Line[], setup: BundleSetup, today: string): LineProblem[] {
+  const problems: LineProblem[] = [];
+  if (!setup.moldId) problems.push({ line: 1, field: 'mold_id', message: 'Choose the mold.' });
+  else if (!setup.gaugeId) problems.push({ line: 1, field: 'gauge_id', message: 'Choose the gauge.' });
+  const seen = new Set<string>();
+  lines.forEach((line, index) => {
+    const n = index + 1;
+    const code = line.code.trim().toLowerCase();
+    if (code.length > 40) problems.push({ line: n, field: 'code', message: 'Use at most 40 characters.' });
+    else if (code && isAppBundleCode(code, today)) problems.push({ line: n, field: 'code', message: APP_BUNDLE_CODE });
+    else if (seen.has(code)) problems.push({ line: n, field: 'code', message: 'Already used. Check the tag.' });
+    if (code) seen.add(code);
+    if (!line.pipes.trim()) problems.push({ line: n, field: 'pipes_qty', message: 'Enter the pipes.' });
+    else if (!/^\d{1,9}$/.test(line.pipes.trim()) || Number(line.pipes) <= 0) problems.push({ line: n, field: 'pipes_qty', message: 'Whole pipes.' });
+    if (!line.weightKg.trim()) problems.push({ line: n, field: 'weight_kg', message: 'Enter the weight.' });
+    else {
+      const error = measureError(line.weightKg);
+      if (error) problems.push({ line: n, field: 'weight_kg', message: error });
+    }
+  });
+  return problems;
+}
+
 /** FR-OPN-008: "Save 3 items", or the first problem: "Enter the ID on line 3", "Fix line 2: ID already used". */
 export function saveLabel(count: number, problems: readonly LineProblem[]): string {
   const first = problems[0];
   if (!first) return `Save ${count} item${count === 1 ? '' : 's'}`;
+  // Mold and gauge are chosen once for all lines (FR-OPN-007).
+  if (first.field === 'mold_id' || first.field === 'gauge_id') return `Choose ${FIELD_NAMES[first.field]}`;
   if (first.message.startsWith('Enter ')) return `Enter ${FIELD_NAMES[first.field]} on line ${first.line}`;
   if (first.message.startsWith('Choose ')) return `Choose ${FIELD_NAMES[first.field]} on line ${first.line}`;
   if (first.field === 'code' && first.message.startsWith('Already used')) return `Fix line ${first.line}: ID already used`;
@@ -185,36 +235,59 @@ export function totalLine(lines: readonly Line[]): string {
 export const savedNotice = (count: number, stage: Stage) =>
   `${count} item${count === 1 ? '' : 's'} saved in ${stage.title}. They are live now.`;
 
-/** A line counts as typed when anything but the copied size is filled. */
+/** A line counts as typed when anything but the copied size (or pipes) is filled. */
 export const isTyped = (line: Line) => Boolean(line.code.trim() || line.weightKg.trim() || line.machineId);
 
 /** The machine picker's text: "Machine 3 · RT-4060 · for 200 mm strips · 1.2–1.6 mm". */
 export const machineText = (machine: OpeningMachine) =>
   `${machine.name} · ${machine.moldCode} · for ${Number(machine.stripWidthMm)} mm strips · ${Number(machine.fromMm)}–${Number(machine.toMm)} mm`;
 
-/** An entered item as See shows it (FR-OPN-009). */
-export interface SeenItem { thicknessMm: string; widthMm: string; weightKg: string; machineName: string | null }
+/** An entered item as See shows it (FR-OPN-009). Bundles carry pipes and their mold and gauge instead of a size. */
+export interface SeenItem {
+  thicknessMm: string; widthMm: string; weightKg: string; machineName: string | null;
+  pipesQty: string; moldCode: string | null; gaugeName: string | null;
+}
 
-/** See's grey line: "2.00 × 1,250 mm · 18,400 kg", or "Machine 3 · 1.50 × 200 mm · 420 kg left" for a strip on a machine. */
+/**
+ * See's grey line: "2.00 × 1,250 mm · 18,400 kg"; "Machine 3 · 1.50 × 200 mm · 420 kg left" for a strip on a machine;
+ * "RT-4060 · 16 G · 120 pipes · 1,450 kg" for a bundle.
+ */
 export function itemLine(item: SeenItem, stage: Stage): string {
-  const size = `${Number(item.thicknessMm).toFixed(2)} × ${formatKg(Number(item.widthMm))} mm`;
   const kg = `${formatKg(Number(item.weightKg))} kg${stage.id === 'on_machine' ? ' left' : ''}`;
+  if (stage.id === 'bundles') {
+    return [item.moldCode, item.gaugeName, `${item.pipesQty} pipe${item.pipesQty === '1' ? '' : 's'}`, kg].filter(Boolean).join(' · ');
+  }
+  const size = `${Number(item.thicknessMm).toFixed(2)} × ${formatKg(Number(item.widthMm))} mm`;
   return [item.machineName, size, kg].filter(Boolean).join(' · ');
 }
 
+const plain = (value: string) => (value.trim() === '' ? '' : String(Number(value)));
+
 /** The edit form's fields, filled from a saved item (numbers as typed, without trailing zeros). */
 export function lineFromItem(item: SeenItem & { code: string; machineId: string | null }): Line {
-  const plain = (value: string) => (value.trim() === '' ? '' : String(Number(value)));
   return {
     key: 'edit', code: item.code, thicknessMm: plain(item.thicknessMm), widthMm: plain(item.widthMm), weightKg: plain(item.weightKg),
-    machineId: item.machineId ?? '',
+    machineId: item.machineId ?? '', pipes: plain(item.pipesQty),
   };
 }
 
-/** True when a field differs from the saved item (Save is then offered). */
+/** True when a field differs from the saved item (Save is then offered); an emptied field counts as changed. */
 export const lineChanged = (line: Line, saved: Line) =>
-  line.code.trim() !== saved.code.trim() || (['thicknessMm', 'widthMm', 'weightKg'] as const)
-    .some((field) => Number(line[field]) !== Number(saved[field]) || line[field].trim() === '');
+  line.code.trim() !== saved.code.trim() || (['thicknessMm', 'widthMm', 'weightKg', 'pipes'] as const)
+    .some((field) => plain(line[field]) !== plain(saved[field]));
+
+/**
+ * The edit form's own check (the database checks again): a bundle's pipes and weight, and its ID unless it is the one
+ * it has (an ID the app gave stays); other stages as a line on the Add screen, without the machine (it is fixed).
+ */
+export function editProblems(line: Line, saved: Line, stage: Stage, today: string): LineProblem[] {
+  if (stage.id === 'bundles') {
+    const same = line.code.trim().toLowerCase() === saved.code.trim().toLowerCase();
+    return bundleProblems([line], { moldId: 'fixed', gaugeId: 'fixed' }, today)
+      .filter((problem) => !(same && problem.field === 'code'));
+  }
+  return lineProblems([line]).filter((problem) => problem.field !== 'machine_id');
+}
 
 /** OS-…-DELETE: "Delete KKK?" and what it does. */
 export const deleteTitle = (code: string) => `Delete ${code}?`;
