@@ -1,3 +1,4 @@
+import { isNotApplied, withOptionalColumns } from '@/src/lib/not-applied';
 import { supabase } from '@/src/lib/supabase';
 import type { BundleSetup, Line, LineField, OpeningMachine, StageId } from './opening-logic';
 
@@ -29,22 +30,15 @@ export type UpdateResult = { ok: true } | { ok: false; errors: { line: number; f
 
 export type SaveResult = { ok: true; count: number } | { ok: false; errors: { line: number; field: LineField; message: string }[] };
 
-/** PostgREST and Postgres codes for a table, column or function that isn't there yet (migration not applied). */
-const MISSING = new Set(['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703', '42883']);
-export const isNotApplied = (error: { code?: string } | null | undefined) => Boolean(error?.code && MISSING.has(error.code));
-
 /**
  * Opening columns a process list reads: by default the slit-coil ones from PROP-016 part 2 (`big_slitting_children.is_opening`,
  * `thickness_mm`); strips pass `,is_opening` (part 3). Lists ask for them and ask again without them until that part is
  * applied, so they keep working before and after.
  */
-export async function withOpeningColumns<T extends { error: { code?: string } | null }>(
+export const withOpeningColumns = <T extends { error: { code?: string } | null }>(
   query: (openingColumns: string) => PromiseLike<T>,
   columns = ',is_opening,thickness_mm',
-): Promise<T> {
-  const result = await query(columns);
-  return isNotApplied(result.error) ? query('') : result;
-}
+): Promise<T> => withOptionalColumns(query, columns);
 
 /** A slit coil's thickness: its parent coil's, or its own for an opening coil (no parent; docs/39 Data). */
 export function childThickness(parent: Record<string, unknown> | undefined, child: Record<string, unknown> | undefined): string {
