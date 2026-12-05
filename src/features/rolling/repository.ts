@@ -1,4 +1,5 @@
 import { childThickness, withOpeningColumns } from '@/src/features/opening/repository';
+import { isNotApplied, withOptionalColumns } from '@/src/lib/not-applied';
 import { supabase } from '@/src/lib/supabase';
 import type { FinishRollingInput, RollCandidate, RollingRun, StartRollingInput } from './models';
 
@@ -29,7 +30,8 @@ function mapRun(row: Row): RollingRun {
     parentCode: String(parentOf(child)?.coil_code ?? '—'), isOpening: Boolean(child?.is_opening), childStatus: String(child?.status ?? ''),
     thicknessInMm: String(row.thickness_in_mm), widthInMm: String(row.width_in_mm),
     actualThicknessMm: text(row.actual_thickness_mm), widthOutMm: text(row.width_out_mm),
-    weightKg: String(wash?.weight_after_kg ?? '0'),
+    weightKg: String(row.weight_in_kg ?? wash?.weight_after_kg ?? '0'),
+    weightOutKg: text(row.weight_out_kg), wasteKg: text(row.waste_kg),
     status: row.status as RollingRun['status'], startedAt: String(row.started_at), finishedAt: text(row.finished_at),
     reference: text(row.reference), remarks: text(row.remarks),
   };
@@ -60,12 +62,21 @@ export class RollingRepository {
 
   /** Every rolling with its coil; the screen splits it into In rolling and Inventory. */
   async listRuns(): Promise<RollingRun[]> {
-    const { data, error } = await withOpeningColumns((opening) => supabase.from('rolling_runs')
-      .select(`id,child_id,thickness_in_mm,width_in_mm,actual_thickness_mm,width_out_mm,status,started_at,finished_at,reference,remarks,`
+    // The weights exist once PROP-025 is applied; the app works before and after.
+    const { data, error } = await withOptionalColumns((weights) => withOpeningColumns((opening) => supabase.from('rolling_runs')
+      .select(`id,child_id,thickness_in_mm,width_in_mm,actual_thickness_mm,width_out_mm${weights},status,started_at,finished_at,reference,remarks,`
         + `big_slitting_children(child_code,status${opening},${parentEmbed},washing_run_coils(weight_after_kg,out_at))`)
-      .order('started_at', { ascending: false }));
+      .order('started_at', { ascending: false })), ',weight_in_kg,weight_out_kg,waste_kg');
     if (error) throw error;
     return (data ?? []).map((row) => mapRun(row as unknown as Row));
+  }
+
+  /** True once PROP-025 is applied: Finish then asks for the actual weight (FR-ROL-006); before that it can't be saved. */
+  async weighs(): Promise<boolean> {
+    const { error } = await supabase.from('rolling_runs').select('weight_out_kg').limit(0);
+    if (isNotApplied(error)) return false;
+    if (error) throw error;
+    return true;
   }
 
   async startRolling(input: StartRollingInput): Promise<string> {
@@ -83,6 +94,7 @@ export class RollingRepository {
       p_run_id: input.runId, p_finished_at: input.finishedAt,
       // Sent as text so PostgreSQL parses the exact decimal (no float rounding).
       p_actual_thickness_mm: input.actualThicknessMm.trim(), p_width_mm: input.widthMm.trim(),
+      ...(input.weightOutKg === null ? {} : { p_weight_out_kg: input.weightOutKg.trim() }),
       p_idempotency_key: input.idempotencyKey,
     });
     if (error) throw error;

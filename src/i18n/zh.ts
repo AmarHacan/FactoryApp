@@ -992,6 +992,16 @@ export const zh: Partial<Record<TextKey, string>> = {
   'rolling.problem.thinner': '实际厚度必须薄于 {mm} mm',
   'rolling.problem.enterWidth': '请输入轧后宽度',
   'rolling.problem.endAfter': '结束时间必须晚于 {time}',
+  'rolling.finish.weight': '实际重量',
+  'rolling.finish.wasteLine': '废料 {kg} kg（{pct}）· 投入 {in} kg',
+  'rolling.finish.noteWeight': '完成后测量值、重量和时间不能修改。请与测厚仪、卷尺和磅秤核对。',
+  'rolling.finish.weightKg': '重量 kg',
+  'rolling.finish.rollingWaste': '轧制废料',
+  'rolling.finish.doneWeight': '{code} 已轧至 {mm} mm，{kg} kg（废料 {waste} kg）。可进行小分条。',
+  'rolling.footer.inRollingWeigh': 'kg 为洗后重量。钢卷下轧机时点它，然后称重。',
+  'rolling.rolledLineWaste': '{date} 轧制 · {from} → {to} · 废料 {kg} kg',
+  'rolling.problem.enterWeight': '请输入实际重量',
+  'rolling.problem.weightAbove': '重量不能超过 {kg} kg',
 
   // Small slitting (LNG-001 part 2)
   'smallSlitting.title': '小分条',

@@ -993,6 +993,16 @@ export const en = {
   'rolling.problem.thinner': 'Actual thickness must be thinner than {mm} mm',
   'rolling.problem.enterWidth': 'Enter width after rolling',
   'rolling.problem.endAfter': 'End time must be after {time}',
+  'rolling.finish.weight': 'Actual weight',
+  'rolling.finish.wasteLine': 'Waste {kg} kg ({pct}) · {in} kg in',
+  'rolling.finish.noteWeight': 'Measurements, weight and times can\'t be edited after finishing. Compare them with the gauge, the tape and the scale.',
+  'rolling.finish.weightKg': 'Weight kg',
+  'rolling.finish.rollingWaste': 'Rolling waste',
+  'rolling.finish.doneWeight': '{code} rolled to {mm} mm, {kg} kg ({waste} kg waste). Ready for Small slitting.',
+  'rolling.footer.inRollingWeigh': 'kg is the weight after washing. Tap a coil when it comes off the mill, then weigh it.',
+  'rolling.rolledLineWaste': 'Rolled {date} · {from} → {to} · waste {kg} kg',
+  'rolling.problem.enterWeight': 'Enter actual weight',
+  'rolling.problem.weightAbove': 'Weight can\'t be more than {kg} kg',
 
   // Small slitting (LNG-001 part 2)
   'smallSlitting.title': 'Small slitting',

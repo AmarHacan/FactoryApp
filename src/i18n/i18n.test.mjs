@@ -124,7 +124,7 @@ describe('Washing in Chinese (LNG-001 part 2)', async () => {
 });
 
 describe('Cold rolling in Chinese (LNG-001 part 2)', async () => {
-  const { finishProblem, firstFinishProblem, reductionText } = await import('../features/rolling/rolling-math.ts');
+  const { finishProblem, firstFinishProblem, reductionText, wasteText } = await import('../features/rolling/rolling-math.ts');
   const zhText = textFor('zh');
   const base = { thicknessInMm: '2.500', actualThickness: '1.5', width: '620', startedAt: new Date(2026, 10, 21, 10, 0), now: new Date(2026, 10, 21, 12, 0) };
   it('finish problems keep their kind; the text follows the language', () => {
@@ -132,6 +132,12 @@ describe('Cold rolling in Chinese (LNG-001 part 2)', async () => {
     assert.equal(firstFinishProblem({ ...base, actualThickness: '', endAt: base.now }, zhText), '请输入实际厚度');
     assert.equal(firstFinishProblem({ ...base, actualThickness: '', endAt: base.now }), 'Enter actual thickness');
     assert.equal(reductionText(2_500, 1_500, zhText), '薄了 1 mm（−40.0%）');
+  });
+  it('the actual weight and waste follow the language (ROL-001)', () => {
+    const weighed = { ...base, endAt: base.now, weightInKg: '3931', weight: '3932' };
+    assert.deepEqual(finishProblem(weighed, zhText), { text: '重量不能超过 3,931 kg', about: 'weight' });
+    assert.equal(firstFinishProblem({ ...weighed, weight: '' }, zhText), '请输入实际重量');
+    assert.equal(wasteText(3_931_000, 3_878_000, zhText), '废料 53 kg（1.3%）· 投入 3,931 kg');
   });
 });
 

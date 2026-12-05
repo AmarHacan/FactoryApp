@@ -5,11 +5,11 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
-import { useRollCandidates, useRollingRuns } from '@/src/features/rolling/hooks';
+import { useRollCandidates, useRollingRuns, useRollingWeighs } from '@/src/features/rolling/hooks';
 import { rollingTabs } from '@/src/features/home/process-counts';
 import type { RollCandidate, RollingRun } from '@/src/features/rolling/models';
 import { RollingRepository } from '@/src/features/rolling/repository';
-import { formatMilli, storedToMilli } from '@/src/features/rolling/rolling-math';
+import { formatMilli, rolledWeightKg, storedToMilli } from '@/src/features/rolling/rolling-math';
 import { CountBar, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
@@ -36,7 +36,7 @@ const dateOf = (iso: string, language: Language) => formatShortDate(toIsoDate(ne
  * - Ready to roll (default, FR-ROL-003, 016): washed coils never rolled, newest wash first; tap to start.
  * - In rolling (FR-ROL-014): coils on the mill, oldest first; tap to finish.
  * - Inventory (FR-ROL-017): rolled coils waiting for Small slitting, newest first. Read-only.
- * kg is always the weight after washing; rolling doesn't weigh (FR-ROL-013).
+ * kg is the weight after washing on Ready to roll and In rolling, and the weight after rolling on Inventory (FR-ROL-013, 017).
  */
 /** FR-USR-017: opens with any cold_rolling view; each tab needs its own view. */
 export default function RollingRoute() {
@@ -54,6 +54,7 @@ function RollingScreen() {
   const repository = useMemo(() => new RollingRepository(), []);
   const runs = useRollingRuns(repository);
   const candidates = useRollCandidates(repository);
+  const weighs = useRollingWeighs(repository).data === true;
   const [search, setSearch] = useState('');
   const [picked, setTab] = useState<Tab>('ready');
   const { tab, allowed } = useProcessTabs('cold_rolling', picked, ['ready', 'in_rolling', 'inventory']);
@@ -69,7 +70,7 @@ function RollingScreen() {
   // Tab lists come from the same function as Home's figures (FR-APP-011). Inventory = rolled and not yet used by
   // Small slitting (child coil still available).
   const { ready, onMill, rolled } = useMemo(() => rollingTabs(runs.data ?? [], candidates.data ?? []), [runs.data, candidates.data]);
-  const rolledKg = useMemo(() => rolled.reduce((sum, run) => sum + storedToMilli(run.weightKg), 0), [rolled]);
+  const rolledKg = useMemo(() => rolled.reduce((sum, run) => sum + storedToMilli(rolledWeightKg(run)), 0), [rolled]);
 
   const term = search.trim().toLowerCase();
   const matches = (...texts: (string | null)[]) => !term || texts.some((value) => (value ?? '').toLowerCase().includes(term));
@@ -117,7 +118,7 @@ function RollingScreen() {
 
   const footer = items.length === 0 || loading || failed ? null
     : tab === 'ready' ? <Text style={[f.info, s.footer]}>{t('rolling.footer.ready')}</Text>
-      : tab === 'in_rolling' ? <Text style={[f.info, s.footer]}>{t('rolling.footer.inRolling')}</Text>
+      : tab === 'in_rolling' ? <Text style={[f.info, s.footer]}>{t(weighs ? 'rolling.footer.inRollingWeigh' : 'rolling.footer.inRolling')}</Text>
         : <Text style={[f.info, s.footer]}><Text style={s.footerStrong}>{countText(t, 'rolling.footer.inventory', rolled.length, { kg: formatMilli(rolledKg) })}</Text>{t('rolling.footer.waiting')}</Text>;
 
   const renderItem = ({ item, index }: { item: Item; index: number }) => {
@@ -125,11 +126,13 @@ function RollingScreen() {
     if (item.kind === 'inventory') {
       const { run } = item;
       const after = run.actualThicknessMm ?? run.thicknessInMm;
-      const sub = t('rolling.rolledLine', { date: dateOf(run.finishedAt ?? run.startedAt, language), from: formatDecimal(run.thicknessInMm), to: formatDecimal(after) });
+      const line = { date: dateOf(run.finishedAt ?? run.startedAt, language), from: formatDecimal(run.thicknessInMm), to: formatDecimal(after) };
+      const sub = run.wasteKg === null ? t('rolling.rolledLine', line) : t('rolling.rolledLineWaste', { ...line, kg: formatDecimal(run.wasteKg) });
+      const kg = formatDecimal(rolledWeightKg(run));
       return (
         <View accessible style={[f.grid, f.row, last ? f.rowLast : null]}
           accessibilityLabel={t('common.label.coilRow', {
-            code: run.childCode, opening: run.isOpening ? t('common.label.opening') : '', sub, kg: formatDecimal(run.weightKg),
+            code: run.childCode, opening: run.isOpening ? t('common.label.opening') : '', sub, kg,
             size: t('common.label.size', { thickness: formatDecimal(after), width: formatDecimal(run.widthOutMm ?? run.widthInMm, false) }),
           })}>
           <View style={f.colMain}>
@@ -137,7 +140,7 @@ function RollingScreen() {
             <WithOpeningTag opening={run.isOpening}><StatusLine dot={c.ok} text={sub} /></WithOpeningTag>
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(after)} × {formatDecimal(run.widthOutMm ?? run.widthInMm, false)}</Text>
-          <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(run.weightKg)}</Text>
+          <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{kg}</Text>
         </View>
       );
     }
