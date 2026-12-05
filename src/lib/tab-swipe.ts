@@ -13,6 +13,18 @@ const FLICK_SPEED = 0.4;
 /** A swipe starting this close (px) to either side edge stays the phone's back gesture. */
 export const EDGE_PX = 32;
 
+/** Where the finger first touched (page coordinates). */
+export interface SwipeStart { x: number; y: number }
+
+/**
+ * The swipe so far, measured from where the finger first touched. React Native's PanResponder sets x0 only when the
+ * screen is granted the gesture (0 before that) and resets dx/dy at the grant, so its own x0/dx/dy can't be used
+ * to decide whether to take the gesture, or how far it went in total (NAV-001 fix).
+ */
+export function swipeFromStart(start: SwipeStart, now: { moveX: number; moveY: number; vx: number }): { x0: number; dx: number; dy: number; vx: number } {
+  return { x0: start.x, dx: now.moveX - start.x, dy: now.moveY - start.y, vx: now.vx };
+}
+
 /** The tab a swipe moves to: `next` = swipe left, `previous` = swipe right; null past the first or last tab. */
 export function swipeTarget<K>(keys: readonly K[], current: K, direction: 'next' | 'previous'): K | null {
   const index = keys.indexOf(current);
