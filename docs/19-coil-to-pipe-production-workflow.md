@@ -6,7 +6,7 @@
 
 ## 1. Confirmed route
 
-1. Raw coil receiving
+1. HR coil receiving
 2. Big slitting
 3. Acid pickling / washing
 4. Cold rolling
@@ -25,7 +25,7 @@ This is the confirmed baseline route. It does not establish that every product m
 - Splitting is one parent to one-or-many child records. Actual output count and dimensions are recorded from the cutting plan.
 - Stock movements and genealogy must be posted atomically.
 
-## 3. Process 1 — Raw coil receiving
+## 3. Process 1 — HR coil receiving
 
 | Field | Requirement |
 |---|---|

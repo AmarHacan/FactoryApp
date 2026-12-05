@@ -91,7 +91,7 @@ export default function HomeScreen() {
   const roll = rollingTabs(rollRuns.data ?? [], rollCandidates.data ?? []);
   const entries = register.data ?? [];
   const rows: Row[] = [
-      { name: 'Raw coil receiving', short: 'Receiving', process: 'receiving', href: '/receiving', queries: [register], unit: 'coil',
+      { name: 'HR coil receiving', short: 'Receiving', process: 'receiving', href: '/receiving', queries: [register], unit: 'coil',
         now: { process: 'receiving', available: receivingAvailable(entries).length }, today: receivingToday(entries, day) },
       { name: 'Big slitting', short: 'Slit received coils', process: 'big_slitting', href: '/big-slitting', queries: [operations, readyParents], unit: 'coil',
         now: { process: 'big-slitting', toSlit: big.ready.length, notFinished: big.inProgress.length }, today: bigSlittingToday(ops, day) },

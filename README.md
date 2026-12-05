@@ -38,7 +38,7 @@ Android-first mobile ERP for steel/pipe manufacturing, built with Expo React Nat
 - [Supabase migrations CI/CD](docs/32-supabase-cicd.md)
 - [UI design system](docs/33-ui-design-system.md)
 - [Supabase invitation deep link](docs/34-supabase-invitation-deep-link.md)
-- [Raw coil receiving redesign](docs/25-raw-coil-receiving-redesign.md)
+- [HR coil receiving redesign](docs/25-raw-coil-receiving-redesign.md)
 - [Big Slitting redesign](docs/26-big-slitting-redesign.md)
 - [Acid pickling / washing](docs/27-acid-pickling-washing.md)
 - [Cold rolling](docs/28-cold-rolling.md)
