@@ -6,7 +6,7 @@ import { rollingQueryKeys } from '@/src/features/rolling/hooks';
 import { slittingQueryKeys } from '@/src/features/slitting/hooks';
 import { smallSlittingQueryKeys } from '@/src/features/small-slitting/hooks';
 import { washingQueryKeys } from '@/src/features/washing/hooks';
-import type { Line, StageId } from './opening-logic';
+import type { BundleSetup, Line, StageId } from './opening-logic';
 import { OpeningRepository } from './repository';
 
 export const openingQueryKeys = {
@@ -29,7 +29,8 @@ export function useOpeningMachines(enabled: boolean) {
 export function useOpeningSave() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ stage, lines, key }: { stage: StageId; lines: readonly Line[]; key: string }) => repository.save(stage, lines, key),
+    mutationFn: ({ stage, lines, key, setup }: { stage: StageId; lines: readonly Line[]; key: string; setup?: BundleSetup }) =>
+      repository.save(stage, lines, key, setup),
     onSuccess: (result) => {
       if (!result.ok) return undefined;
       return Promise.all([

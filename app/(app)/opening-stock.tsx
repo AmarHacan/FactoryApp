@@ -64,7 +64,7 @@ function OpeningStockScreen() {
                 })}
               </AdminGroup>
             ))}
-            <Text style={s.info}>More stages come in the next updates.</Text>
+            {stages.length < STAGES.length ? <Text style={s.info}>More stages come in the next updates.</Text> : null}
           </>
         ) : null}
       </ScrollView>

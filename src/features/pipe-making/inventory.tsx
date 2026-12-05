@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { WithOpeningTag } from '@/src/features/opening/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import {
@@ -12,7 +13,8 @@ import {
 /**
  * Pipe making › Inventory (docs/35 FR-PIP-016 revised 4 Dec; V3 steps 13, 13a; PIP-038). The tab shows one row per pipe
  * size and gauge; with text in the search it shows the matching bundles as one list. A size opens its bundles, where a
- * bundle outside the tolerance is a whole red (above) or yellow (below) row.
+ * bundle outside the tolerance is a whole red (above) or yellow (below) row. An opening bundle shows the grey Opening tag
+ * where the machine would be (docs/39 FR-OPN-011).
  */
 export function InventoryTab({ bundles, search, empty, onSize, onBundle }: {
   bundles: readonly InventoryBundle[];
@@ -33,7 +35,7 @@ export function InventoryTab({ bundles, search, empty, onSize, onBundle }: {
             const row = inventoryRow(bundle);
             return (
               <Row key={bundle.id} label={bundle.code} last={index === shown.length - 1} pipes={row.pipes} kg={row.kg}
-                onPress={() => onBundle(bundle.id)} sub={row.sub} title={<>
+                onPress={() => onBundle(bundle.id)} sub={row.sub} opening={bundle.isOpening} title={<>
                   {bundle.code}
                   {row.tag ? <Text style={row.tag === 'Below' ? s.tagBelow : s.tagAbove}> {row.tag}</Text> : null}
                   {row.corrected ? <Corrected /> : null}
@@ -85,7 +87,7 @@ export function SizeBundles({ size, onBundle }: { size: InventorySize; onBundle:
           const tone = row.tone === 'above' ? s.above : row.tone === 'below' ? s.below : null;
           return (
             <Row key={bundle.id} label={bundle.code} last={index === size.bundles.length - 1} pipes={row.pipes} kg={row.kg}
-              onPress={() => onBundle(bundle.id)} tone={row.tone} title={<>{row.id}{row.corrected ? <Corrected /> : null}</>}
+              onPress={() => onBundle(bundle.id)} tone={row.tone} opening={bundle.isOpening} title={<>{row.id}{row.corrected ? <Corrected /> : null}</>}
               sub={<Text style={tone}>{row.sub}</Text>} />
           );
         })}
@@ -109,8 +111,9 @@ function Head({ title }: { title: string }) {
 const Corrected = () => <Text style={s.tagCorrected}> Corrected</Text>;
 
 /** A tappable row: title and line, pipes, kg and ›. A tone colours the whole row (red above, yellow below). */
-function Row({ label, title, sub, pipes, kg, last, tone, onPress }: {
-  label: string; title: ReactNode; sub: ReactNode; pipes: string; kg: string; last: boolean; tone?: 'above' | 'below' | null; onPress: () => void;
+function Row({ label, title, sub, pipes, kg, last, tone, opening = false, onPress }: {
+  label: string; title: ReactNode; sub: ReactNode; pipes: string; kg: string; last: boolean; tone?: 'above' | 'below' | null;
+  opening?: boolean; onPress: () => void;
 }) {
   const color = tone === 'above' ? s.above : tone === 'below' ? s.below : null;
   return (
@@ -119,7 +122,7 @@ function Row({ label, title, sub, pipes, kg, last, tone, onPress }: {
         pressed ? f.rowPressed : null]}>
       <View style={f.colMain}>
         <Text style={[f.id, color]}>{title}</Text>
-        <Text style={s.muted}>{sub}</Text>
+        <WithOpeningTag opening={opening}><Text style={s.muted}>{sub}</Text></WithOpeningTag>
       </View>
       <Text style={[f.nv, s.pipes, color]}>{pipes}</Text>
       <Text style={[f.nv, s.kg, color]}>{kg}</Text>

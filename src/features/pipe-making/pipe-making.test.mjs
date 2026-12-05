@@ -9,6 +9,7 @@ import {
   readyFor, readyHeader, readyRow, setupLine, startedNotice, statusLabel, stillLoadedLines, stripLine, todayLine, unloadBody, unloadedNotice,
   unloadTitle, waitingStrips,
 } from './pipe-logic.ts';
+import { toInventory } from './inventory-rows.ts';
 
 const sq50 = { id: 'sq50', code: 'SQ-50', widthMm: '50.00', lengthMm: '50.00', stripWidthMm: '200.00' };
 const g16 = { id: 'g16', name: '16 G', fromMm: '1.45', toMm: '1.65' };
@@ -252,7 +253,7 @@ describe('supervision (FR-PIP-001, 002, 006, 016, 016a, 016b, 042)', () => {
   });
   const bundle = (over = {}) => ({
     id: 'b5', code: '281126-5', createdAt: at(1, 18, 10), createdBy: 'u-c', pipes: 30, weightKg: '438.000', perPipeKg: '14.600',
-    tolerance: 'above', corrected: false, runId: 'r1', runStatus: 'in_process', machine: 'M1', moldId: 'mo-rt', moldCode: 'RT-4060',
+    tolerance: 'above', corrected: false, isOpening: false, runId: 'r1', runStatus: 'in_process', machine: 'M1', moldId: 'mo-rt', moldCode: 'RT-4060',
     moldWidthMm: '40.00', moldLengthMm: '60.00', gaugeId: 'g-16', gaugeName: '16 G',
     standard: { stdKg: '14.100', minKg: '13.700', maxKg: '14.500' }, corrections: [], leftMilli: 612000, wasteMilli: null, ...over,
   });
@@ -318,5 +319,35 @@ describe('supervision (FR-PIP-001, 002, 006, 016, 016a, 016b, 042)', () => {
       { title: 'Saved 30 pipes · 438 kg', sub: '1 Dec 18:10 · Worker' },
     ]);
     assert.equal(bundleHeadLine(b, people), 'M1 · RT-4060 · 16 G · saved 18:10 by Worker · process running');
+  });
+});
+
+describe('Opening bundles in Inventory (docs/39 FR-OPN-007, 011; PROP-016 part 4)', () => {
+  const copy = { mold_id: 'mo-rt', mold_code: 'RT-4060', mold_width_mm: '40.00', mold_length_mm: '60.00', gauge_id: 'g-16', gauge_name: '16 G',
+    std_weight_per_pipe_kg: '14.100', std_weight_min_kg: '13.700', std_weight_max_kg: '14.500' };
+  const row = (over = {}) => ({ id: 'b', bundle_code: 'B-1187', created_at: '2026-12-05T04:00:00Z', created_by: 'u', pipes_qty: 48,
+    weight_kg: '660.000', per_pipe_kg: '13.750', tolerance_state: 'within', corrected: false, run: null, ...over });
+  const opening = toInventory(row({ is_opening: true, ...copy }));
+  const fromRun = toInventory(row({ id: 'r', bundle_code: '051226-1', run: { id: 'r1', status: 'finished', machine: { name: 'M1' }, ...copy } }));
+  it('takes the mold, gauge and standard from the bundle when it has no process', () => {
+    assert.deepEqual([opening.isOpening, opening.runId, opening.machine, opening.moldCode, opening.gaugeId, opening.standard.maxKg],
+      [true, null, null, 'RT-4060', 'g-16', '14.500']);
+    assert.deepEqual([fromRun.isOpening, fromRun.machine, fromRun.moldCode], [false, 'M1', 'RT-4060']);
+    assert.equal(toInventory(row()).moldId, null, 'before part 4 is applied a bundle without a process has no size');
+  });
+  it('groups opening bundles with the process bundles of the same mold and gauge', () => {
+    const sizes = inventorySizes([fromRun, opening]);
+    assert.deepEqual(sizes.map((size) => [size.title, size.bundles.length]), [['RT-4060 · 16 G', 2]]);
+    assert.equal(sizeCard(sizes[0]).size, 'RT-4060 · 40 × 60 mm · 16 G');
+  });
+  it('shows no machine beside the Opening tag', () => {
+    assert.equal(inventoryRow(opening).sub, 'RT-4060 · 09:00');
+    assert.equal(sizeBundleRow(opening).sub, '5 Dec 09:00 · 13.75 kg/pipe');
+  });
+  it('a correction changes only the opening bundle', () => {
+    const detail = { ...opening, corrections: [], leftMilli: null, wasteMilli: null };
+    assert.deepEqual(correctionEffect(detail, 700000),
+      { label: 'Opening stock', text: 'No process, only this bundle changes', value: '', refused: null });
+    assert.equal(correctionProblem(detail, '48', '700', 'Reweighed'), null);
   });
 });
