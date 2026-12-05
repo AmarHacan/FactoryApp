@@ -1,0 +1,59 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Appbar, Button, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useInventory } from '@/src/features/pipe-making/hooks';
+import { SizeBundles } from '@/src/features/pipe-making/inventory';
+import { inventorySizes } from '@/src/features/pipe-making/pipe-logic';
+import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
+import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useBackTo } from '@/src/lib/use-back-to';
+
+/**
+ * One pipe size and gauge from Inventory (docs/35 FR-PIP-016 revised 4 Dec; V3 step 13a; PIP-038): its bundles, newest
+ * first, with the gauge's standard and tolerance on top. A bundle opens its detail (step 15), which comes back here.
+ */
+export default function PipeSizeRoute() {
+  const { size } = useLocalSearchParams<{ size?: string }>();
+  return <RequireAccess op="pipe_making.inventory"><PipeSizeScreen key={size ?? ''} /></RequireAccess>;
+}
+
+function PipeSizeScreen() {
+  const router = useRouter();
+  const back = () => router.navigate('/pipe-making');
+  useBackTo(back);
+  const insets = useSafeAreaInsets();
+  const { size: key } = useLocalSearchParams<{ size?: string }>();
+  const inventory = useInventory();
+  const [refreshing, setRefreshing] = useState(false);
+  const size = inventorySizes(inventory.data ?? []).find((item) => item.key === key);
+  const onRefresh = async () => { setRefreshing(true); try { await inventory.refetch(); } finally { setRefreshing(false); } };
+
+  return (
+    <View style={f.screen}>
+      <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
+        <Appbar.BackAction onPress={back} />
+        <Appbar.Content title={size?.title ?? 'Inventory'} titleStyle={f.title} />
+      </Appbar.Header>
+      {!size ? (
+        <View style={f.message}>
+          {inventory.isError ? <>
+            <Text style={f.messageText}>Couldn&apos;t load this list. Check your connection.</Text>
+            <Button mode="outlined" onPress={() => void inventory.refetch()}>Retry</Button>
+          </> : inventory.isLoading ? <ActivityIndicator color={c.primary} /> : <Text style={f.messageText}>No bundles of this size.</Text>}
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={s.content}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
+          <SizeBundles size={size} onBundle={(id) => router.push({ pathname: '/pipe-bundle', params: { id, size: size.key } })} />
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  content: { gap: 10, padding: 16, paddingBottom: 32 },
+});

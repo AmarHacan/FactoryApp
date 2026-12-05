@@ -30,11 +30,12 @@ export default function PipeCorrectRoute() {
 function PipeCorrectScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string; size?: string }>();
   const bundle = useBundle(params.id ?? '');
   const people = usePipePeople();
   const back = useCallback((notice?: string) =>
-    router.navigate({ pathname: '/pipe-bundle', params: { id: params.id ?? '', ...(notice ? { notice } : {}) } }), [params.id, router]);
+    router.navigate({ pathname: '/pipe-bundle', params: { id: params.id ?? '', ...(params.size ? { size: params.size } : {}), ...(notice ? { notice } : {}) } }),
+  [params.id, params.size, router]);
 
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>

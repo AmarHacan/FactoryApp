@@ -483,7 +483,11 @@ export interface InventoryBundle extends Bundle {
   runId: string | null;
   runStatus: 'in_process' | 'finished' | 'cancelled' | null;
   machine: string | null;
+  moldId: string | null;
   moldCode: string | null;
+  moldWidthMm: string | null;
+  moldLengthMm: string | null;
+  gaugeId: string | null;
   gaugeName: string | null;
   standard: Standard;
 }
@@ -506,15 +510,87 @@ export function inventoryRow(bundle: InventoryBundle) {
   };
 }
 
-/** "Today: 6 bundles · 246 pipes · 3,275 kg. 1 below tolerance (yellow), 1 above (red)." */
-export function inventoryFooter(bundles: readonly InventoryBundle[], now: Date = new Date()): string {
-  const today = bundles.filter((bundle) => factoryDate(bundle.createdAt) === factoryDate(now));
-  const pipes = today.reduce((n, b) => n + b.pipes, 0);
-  const base = `Today: ${plural(today.length, 'bundle')} · ${plural(pipes, 'pipe')} · ${kg(sum(today.map((b) => b.weightKg)))} kg.`;
-  const below = today.filter((b) => b.tolerance === 'below').length;
-  const above = today.filter((b) => b.tolerance === 'above').length;
-  const flags = [below > 0 ? `${below} below tolerance (yellow)` : null, above > 0 ? `${above} above (red)` : null].filter(Boolean);
-  return flags.length > 0 ? `${base} ${flags.join(', ')}.` : base;
+/** "8 bundles · 330 pipes · 4,432 kg": the totals of these bundles. */
+export const bundleTotals = (bundles: readonly InventoryBundle[]) =>
+  `${plural(bundles.length, 'bundle')} · ${plural(bundles.reduce((n, b) => n + b.pipes, 0), 'pipe')} · ${kg(sum(bundles.map((b) => b.weightKg)))} kg`;
+
+/** Inventory footer (step 13): the whole inventory. */
+export const inventoryFooter = (bundles: readonly InventoryBundle[]) => `${bundleTotals(bundles)}. Tap a size to see its bundles.`;
+
+/** One pipe size and gauge in Inventory (FR-PIP-016 revised 4 Dec; steps 13, 13a): its bundles, newest first. */
+export interface InventorySize {
+  key: string;
+  /** "SQ-50 · 16 G" (or "SQ-50 · no gauge"). */
+  title: string;
+  /** The newest bundle: its process's mold size and gauge standard head the size screen. */
+  latest: InventoryBundle;
+  bundles: InventoryBundle[];
+}
+
+/** The size a bundle belongs to: its process's mold and gauge. */
+export const sizeKey = (bundle: Pick<InventoryBundle, 'moldId' | 'gaugeId'>) => `${bundle.moldId ?? ''}:${bundle.gaugeId ?? ''}`;
+const sizeTitle = (bundle: Pick<InventoryBundle, 'moldCode' | 'gaugeName'>) => `${bundle.moldCode ?? 'No mold'} · ${bundle.gaugeName ?? 'no gauge'}`;
+const byText = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+/** Step 13: one row per mold · gauge, by mold code then gauge (no gauge last). Keeps the bundles' order (newest first). */
+export function inventorySizes(bundles: readonly InventoryBundle[]): InventorySize[] {
+  const sizes = new Map<string, InventorySize>();
+  for (const bundle of bundles) {
+    const key = sizeKey(bundle);
+    const size = sizes.get(key) ?? { key, title: sizeTitle(bundle), latest: bundle, bundles: [] };
+    size.bundles.push(bundle);
+    sizes.set(key, size);
+  }
+  return [...sizes.values()].sort((a, b) => {
+    const [x, y] = [a.latest, b.latest];
+    return byText(x.moldCode ?? '', y.moldCode ?? '') || (x.gaugeName === null ? 1 : 0) - (y.gaugeName === null ? 1 : 0)
+      || byText(x.gaugeName ?? '', y.gaugeName ?? '');
+  });
+}
+
+const outsideCounts = (bundles: readonly InventoryBundle[]) => ({
+  above: bundles.filter((b) => b.tolerance === 'above').length,
+  below: bundles.filter((b) => b.tolerance === 'below').length,
+});
+
+/** Step 13 row: "6 bundles", then "1 above" (red) and "1 below" (yellow) only when more than 0; pipes and kg. */
+export function sizeRow(size: InventorySize) {
+  const { above, below } = outsideCounts(size.bundles);
+  return {
+    count: plural(size.bundles.length, 'bundle'),
+    above: above > 0 ? `${above} above` : null,
+    below: below > 0 ? `${below} below` : null,
+    pipes: String(size.bundles.reduce((n, b) => n + b.pipes, 0)),
+    kg: kg(sum(size.bundles.map((b) => b.weightKg))),
+  };
+}
+
+/** Step 13a, top card: "SQ-50 · 50 × 50 mm · 16 G"; totals; "Per pipe: standard 13.75 kg · tolerance 13.4–14.1 kg" (the newest process's copy). */
+export function sizeCard(size: InventorySize) {
+  const { latest } = size;
+  const mold = latest.moldCode ? moldLabel({ code: latest.moldCode, widthMm: latest.moldWidthMm, lengthMm: latest.moldLengthMm }) : 'No mold';
+  const { stdKg, minKg, maxKg } = latest.standard;
+  const tolerance = minKg || maxKg ? ` · tolerance ${minKg ? kg(storedToMilli(minKg)) : '…'}–${maxKg ? kg(storedToMilli(maxKg)) : '…'} kg` : '';
+  return {
+    size: `${mold} · ${latest.gaugeName ?? 'no gauge'}`,
+    totals: bundleTotals(size.bundles),
+    standard: stdKg ? `Per pipe: standard ${kg(storedToMilli(stdKg))} kg${tolerance}` : null,
+    footer: [maxKg ? `Red: above ${kg(storedToMilli(maxKg))} kg per pipe.` : null, minKg ? `Yellow: below ${kg(storedToMilli(minKg))}.` : null]
+      .filter(Boolean).join(' ') || null,
+  };
+}
+
+/** Step 13a row: "271126-5 · Above" (whole row red; Below: yellow); "M3 · 27 Nov 16:20 · 14.3 kg/pipe"; pipes; kg. */
+export function sizeBundleRow(bundle: InventoryBundle) {
+  const tone = bundle.tolerance === 'above' || bundle.tolerance === 'below' ? bundle.tolerance : null;
+  return {
+    id: tone ? `${bundle.code} · ${tone === 'above' ? 'Above' : 'Below'}` : bundle.code,
+    tone,
+    corrected: bundle.corrected,
+    sub: `${bundle.machine ?? 'Opening'} · ${dayTime(bundle.createdAt)} · ${kg(storedToMilli(bundle.perPipeKg))} kg/pipe`,
+    pipes: String(bundle.pipes),
+    kg: kg(storedToMilli(bundle.weightKg)),
+  };
 }
 
 export interface Correction { at: string; by: string; oldPipes: number; newPipes: number; oldKg: string; newKg: string; reason: string }

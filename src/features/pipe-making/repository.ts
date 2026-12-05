@@ -26,21 +26,22 @@ const toBundle = (row: BundleRow): Bundle => ({
   weightKg: String(row.weight_kg),
 });
 
+// The mold and gauge (with the mold's size and the gauge's standard) are the copies made on the process at Start.
+type InventoryRun = { id: string; status: InventoryBundle['runStatus']; mold_id: string | null; mold_code: string | null; mold_width_mm: unknown;
+  mold_length_mm: unknown; gauge_id: string | null; gauge_name: string | null; std_weight_per_pipe_kg: unknown; std_weight_min_kg: unknown;
+  std_weight_max_kg: unknown; waste_weight_kg?: unknown; machine: { name: string } | { name: string }[] | null };
 type InventoryRow = BundleRow & { per_pipe_kg: unknown; tolerance_state: ToleranceState | null; corrected: boolean;
-  run: { id: string; status: InventoryBundle['runStatus']; mold_code: string | null; gauge_name: string | null; std_weight_per_pipe_kg: unknown;
-    std_weight_min_kg: unknown; std_weight_max_kg: unknown; waste_weight_kg?: unknown; machine: { name: string } | { name: string }[] | null }
-    | { id: string }[] | null };
+  run: InventoryRun | InventoryRun[] | null };
 const INVENTORY_SELECT = 'id, bundle_code, created_at, created_by, pipes_qty, weight_kg, per_pipe_kg, tolerance_state, corrected, '
-  + 'run:pipe_runs(id, status, mold_code, gauge_name, std_weight_per_pipe_kg, std_weight_min_kg, std_weight_max_kg, waste_weight_kg, '
-  + 'machine:pipe_machines(name))';
+  + 'run:pipe_runs(id, status, mold_id, mold_code, mold_width_mm, mold_length_mm, gauge_id, gauge_name, std_weight_per_pipe_kg, '
+  + 'std_weight_min_kg, std_weight_max_kg, waste_weight_kg, machine:pipe_machines(name))';
 const toInventory = (row: InventoryRow): InventoryBundle => {
-  type Run = { id: string; status: InventoryBundle['runStatus']; mold_code: string | null; gauge_name: string | null;
-    std_weight_per_pipe_kg: unknown; std_weight_min_kg: unknown; std_weight_max_kg: unknown; machine: { name: string } | { name: string }[] | null };
-  const run = one(row.run as Run | Run[] | null);
+  const run = one(row.run);
   return {
     ...toBundle(row), perPipeKg: String(row.per_pipe_kg), tolerance: row.tolerance_state, corrected: Boolean(row.corrected),
     runId: run ? String(run.id) : null, runStatus: run?.status ?? null, machine: text(one(run?.machine ?? null)?.name),
-    moldCode: text(run?.mold_code), gaugeName: text(run?.gauge_name),
+    moldId: text(run?.mold_id), moldCode: text(run?.mold_code), moldWidthMm: text(run?.mold_width_mm), moldLengthMm: text(run?.mold_length_mm),
+    gaugeId: text(run?.gauge_id), gaugeName: text(run?.gauge_name),
     standard: { stdKg: text(run?.std_weight_per_pipe_kg), minKg: text(run?.std_weight_min_kg), maxKg: text(run?.std_weight_max_kg) },
   };
 };
@@ -197,7 +198,7 @@ export class PipeMakingRepository {
     if (!bundle.data) return null;
     const row = bundle.data as unknown as InventoryRow;
     const base = toInventory(row);
-    const waste = one(row.run as { waste_weight_kg?: unknown } | { waste_weight_kg?: unknown }[] | null)?.waste_weight_kg;
+    const waste = one(row.run)?.waste_weight_kg;
     let leftMilli: number | null = null;
     if (base.runStatus === 'in_process' && base.runId) {
       const strips = await supabase.from('pipe_run_strips').select('start_kg, used_kg, waste_kg')
