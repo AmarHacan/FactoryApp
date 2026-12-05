@@ -14,12 +14,14 @@ import { SmallSlittingRepository } from '@/src/features/small-slitting/repositor
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { WithOpeningTag } from '@/src/features/opening/ui';
 import { useText } from '@/src/i18n/language';
 import { countText, type Language } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 type Tab = 'available' | 'inventory' | 'history';
+const TABS: readonly Tab[] = ['available', 'inventory', 'history'];
 type Sort = 'width' | 'newest';
 type Stock = StripStock;
 type Item =
@@ -55,7 +57,8 @@ function SmallSlittingScreen() {
   const operations = useSmallOperations(repository);
   const [search, setSearch] = useState('');
   const [picked, setTab] = useState<Tab>('available');
-  const { tab, allowed } = useProcessTabs('small_slitting', picked, ['available', 'inventory', 'history']);
+  const { tab, allowed } = useProcessTabs('small_slitting', picked, TABS);
+  const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
   const [width, setWidth] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>('width');
   const [widthOpen, setWidthOpen] = useState(false);
@@ -281,7 +284,7 @@ function SmallSlittingScreen() {
   };
 
   return (
-    <View style={f.screen}>
+    <View style={f.screen} {...swipe}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('smallSlitting.title')} titleStyle={f.title} />

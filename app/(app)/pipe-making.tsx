@@ -18,6 +18,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { CountBar, flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
+import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 
 /**
  * Pipe making (docs/35 FR-PIP-001 revised 5 Dec, 002, 006, 016; V3 flow steps 1a, 12r–15; PIP-035): the same screen
@@ -39,6 +40,7 @@ function PipeMakingScreen() {
   const tabs = pipeTabs((key) => can(key as AccessKey));
   const [picked, setPicked] = useState<PipeTab>('machines');
   const tab = pipeTab(tabs, picked) ?? 'machines';
+  const swipe = useTabSwipe(tabs, tab, setPicked);
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const mine = useMyMachines();
@@ -80,7 +82,7 @@ function PipeMakingScreen() {
     // Only My machines and one machine: that machine's screen (FR-PIP-001).
     const only = tabs.length === 1 && mine.data?.length === 1 ? mine.data[0] : undefined;
     return (
-      <View style={f.screen}>
+      <View style={f.screen} {...swipe}>
         {appbar}
         {only ? <MachinePanel key={only.machine.id} machineId={only.machine.id} /> : (
           <MyMachines header={bar}
@@ -91,7 +93,7 @@ function PipeMakingScreen() {
   }
 
   return (
-    <View style={f.screen}>
+    <View style={f.screen} {...swipe}>
       {appbar}
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
