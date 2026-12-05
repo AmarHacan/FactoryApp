@@ -4,14 +4,17 @@ import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { signInEmail, signInError } from '@/src/features/access/users-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
+import { useText } from '@/src/i18n/language';
 import { supabase } from '@/src/lib/supabase';
 
 /**
  * Sign in (FR-USR-010): username and password. A username maps to the internal sign-in email; text with "@" is used
  * as an email, so accounts made before users existed keep working. One message for a wrong username or password.
  * Branding (BRD-001, FR-BRD-004): the stacked Forest Steel logo in place of the title; "username" as the placeholder.
+ * Language (LNG-001, FR-LNG-005): the last user's language on this phone; a new install shows English.
  */
 export default function SignInScreen() {
+  const { t } = useText();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -23,9 +26,9 @@ export default function SignInScreen() {
     setError(null);
     try {
       const { error: authError } = await supabase.auth.signInWithPassword({ email: signInEmail(username), password });
-      if (authError) setError(signInError(authError));
+      if (authError) setError(signInError(authError, t));
     } catch {
-      setError(signInError(null));
+      setError(signInError(null, t));
     } finally {
       setIsSubmitting(false);
     }
@@ -38,18 +41,18 @@ export default function SignInScreen() {
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={s.content}>
           <Image source={require('@/assets/images/logo-stacked.png')} style={s.logo} accessibilityRole="image" accessibilityLabel="Forest Steel" />
-          <Text style={s.subtitle}>Sign in with your username and password.</Text>
+          <Text style={s.subtitle}>{t('signIn.subtitle')}</Text>
           {error ? <HelperText type="error" visible style={s.error}>{error}</HelperText> : null}
-          <TextInput mode="outlined" label="Username" placeholder="username" value={username} autoCapitalize="none" autoCorrect={false}
+          <TextInput mode="outlined" label={t('signIn.username')} placeholder={t('signIn.usernamePlaceholder')} value={username} autoCapitalize="none" autoCorrect={false}
             autoComplete="username" textContentType="username" error={Boolean(error)}
             onChangeText={(text) => { setUsername(text); setError(null); }} />
-          <TextInput mode="outlined" label="Password" value={password} secureTextEntry={!showPassword} autoCapitalize="none"
+          <TextInput mode="outlined" label={t('signIn.password')} value={password} secureTextEntry={!showPassword} autoCapitalize="none"
             autoComplete="current-password" textContentType="password" error={Boolean(error)}
             right={<TextInput.Icon icon={showPassword ? 'eye-off' : 'eye'} onPress={() => setShowPassword((on) => !on)}
-              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} />}
+              accessibilityLabel={showPassword ? t('common.hidePassword') : t('common.showPassword')} />}
             onChangeText={(text) => { setPassword(text); setError(null); }} onSubmitEditing={() => { if (canSubmit) void signIn(); }} />
           <Button mode="contained" onPress={() => void signIn()} loading={isSubmitting} disabled={!canSubmit}
-            style={s.button} contentStyle={s.buttonContent}>Sign in</Button>
+            style={s.button} contentStyle={s.buttonContent}>{t('signIn.submit')}</Button>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -24,8 +24,9 @@ import { useSmallCandidates, useSmallOperations } from '@/src/features/small-sli
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import { useWashCandidates, useWashingRuns } from '@/src/features/washing/hooks';
 import { WashingRepository } from '@/src/features/washing/repository';
+import { useText } from '@/src/i18n/language';
+import type { Translate } from '@/src/i18n/text';
 
-const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** Query state shared by a row: a row is loading or failed if any of its queries is (FR-APP-008, 010). */
@@ -60,6 +61,8 @@ function pipeMakingHref(can: (key: AccessKey) => boolean): Href | null {
 /** The Home tab, the first screen for every user (FR-USR-010, FR-PIP-016c revised 5 Dec: "Start on Home"; PIP-036). */
 export default function HomeScreen() {
   const router = useRouter();
+  // LNG-001: every fixed word comes from the text files; figures, IDs and units stay as they are.
+  const { t, dayMonth } = useText();
   const access = useAccess();
   const receivingService = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
   const slitting = useMemo(() => new SlittingRepository(), []);
@@ -91,18 +94,18 @@ export default function HomeScreen() {
   const roll = rollingTabs(rollRuns.data ?? [], rollCandidates.data ?? []);
   const entries = register.data ?? [];
   const rows: Row[] = [
-      { name: 'HR coil receiving', short: 'Receiving', process: 'receiving', href: '/receiving', queries: [register], unit: 'coil',
+      { name: t('process.receiving'), short: t('home.short.receiving'), process: 'receiving', href: '/receiving', queries: [register], unit: 'coil',
         now: { process: 'receiving', available: receivingAvailable(entries).length }, today: receivingToday(entries, day) },
-      { name: 'Big slitting', short: 'Slit received coils', process: 'big_slitting', href: '/big-slitting', queries: [operations, readyParents], unit: 'coil',
+      { name: t('process.big_slitting'), short: t('home.short.big_slitting'), process: 'big_slitting', href: '/big-slitting', queries: [operations, readyParents], unit: 'coil',
         now: { process: 'big-slitting', toSlit: big.ready.length, notFinished: big.inProgress.length }, today: bigSlittingToday(ops, day) },
-      { name: 'Washing', short: 'Acid pickling', process: 'washing', href: '/washing', queries: [washRuns, washCandidates], unit: 'coil',
+      { name: t('process.washing'), short: t('home.short.washing'), process: 'washing', href: '/washing', queries: [washRuns, washCandidates], unit: 'coil',
         now: { process: 'washing', ready: wash.ready.length, inProcess: wash.inTank.length }, today: washingToday(washRuns.data ?? [], day) },
-      { name: 'Cold rolling', short: 'Roll washed coils', process: 'cold_rolling', href: '/rolling', queries: [rollRuns, rollCandidates], unit: 'coil',
+      { name: t('process.cold_rolling'), short: t('home.short.cold_rolling'), process: 'cold_rolling', href: '/rolling', queries: [rollRuns, rollCandidates], unit: 'coil',
         now: { process: 'rolling', ready: roll.ready.length, inProcess: roll.onMill.length }, today: rollingToday(rollRuns.data ?? [], day) },
-      { name: 'Small slitting', short: 'Slit rolled coils into strips', process: 'small_slitting', href: '/small-slitting', queries: [smallCandidates, smallOperations], unit: 'strip',
+      { name: t('process.small_slitting'), short: t('home.short.small_slitting'), process: 'small_slitting', href: '/small-slitting', queries: [smallCandidates, smallOperations], unit: 'strip',
         now: { process: 'small-slitting', toSlit: smallSlittingAvailable(smallCandidates.data ?? []).length },
         today: smallSlittingToday(smallOperations.data ?? [], day) },
-      { name: 'Pipe making', short: 'Form strips into pipes', process: 'pipe_making', href: pipeMakingHref(access.can), queries: [pipeReady, pipeMachines, pipeBundles],
+      { name: t('process.pipe_making'), short: t('home.short.pipe_making'), process: 'pipe_making', href: pipeMakingHref(access.can), queries: [pipeReady, pipeMachines, pipeBundles],
         unit: 'pipe', now: { process: 'pipe-making', ready: (pipeReady.data ?? []).length, running: runningDays(pipeMachines.data ?? []).length },
         today: pipeMakingToday(pipeBundles.data ?? [], day) },
   ];
@@ -126,22 +129,22 @@ export default function HomeScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
-      <Banner visible={allFailed} icon="wifi-off" actions={[{ label: 'Retry', onPress: () => void refetchAll() }]}>
-        Couldn&apos;t load today&apos;s figures. Check your connection.
+      <Banner visible={allFailed} icon="wifi-off" actions={[{ label: t('common.retry'), onPress: () => void refetchAll() }]}>
+        {t('home.loadFailed')}
       </Banner>
-      <Banner visible={access.failed} icon="wifi-off" actions={[{ label: 'Retry', onPress: access.refetch }]}>
-        Couldn&apos;t load your access. Check your connection.
+      <Banner visible={access.failed} icon="wifi-off" actions={[{ label: t('common.retry'), onPress: access.refetch }]}>
+        {t('access.loadFailed')}
       </Banner>
       <View style={s.dayLine}>
-        <Text style={s.dayText}>Today, {new Date().getDate()} {months[new Date().getMonth()]}</Text>
-        <Text style={s.updated}>{updatedMs > 0 ? `Updated ${hhmm(updatedMs)}` : 'Updated –'}</Text>
+        <Text style={s.dayText}>{t('home.date', { date: dayMonth(new Date()) })}</Text>
+        <Text style={s.updated}>{updatedMs > 0 ? t('home.updated', { time: hhmm(updatedMs) }) : t('home.updatedNone')}</Text>
       </View>
-      {access.ready && !access.access.isActive ? <Text style={s.info}>This account is disabled. Ask your admin.</Text>
-        : access.ready && shown.length === 0 ? <Text style={s.info}>No access yet. Ask your admin.</Text> : null}
+      {access.ready && !access.access.isActive ? <Text style={s.info}>{t('access.disabled')}</Text>
+        : access.ready && shown.length === 0 ? <Text style={s.info}>{t('home.noAccess')}</Text> : null}
       {shown.length > 0 ? <View style={s.grid}>
         {shown.map((row) => (
-          <ProcessCard key={row.process} row={row}
-            onPress={() => (row.href ? router.push(row.href) : setNotice(`${row.name} isn't in the app yet.`))} />
+          <ProcessCard key={row.process} row={row} t={t}
+            onPress={() => (row.href ? router.push(row.href) : setNotice(t('home.notBuilt', { name: row.name })))} />
         ))}
       </View> : null}
       <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={3000}>{notice ?? ''}</Snackbar>
@@ -150,18 +153,20 @@ export default function HomeScreen() {
 }
 
 /** One process card (FR-BRD-010): the whole card opens the process. Figures and their rules as the row had them. */
-function ProcessCard({ row, onPress }: { row: Row; onPress: () => void }) {
+function ProcessCard({ row, t, onPress }: { row: Row; t: Translate; onPress: () => void }) {
   const loading = row.queries.some((query) => query.isLoading);
   const failed = row.queries.some((query) => query.isError);
   // "–", never 0, for anything not loaded, failed or not built yet (FR-APP-008, 010).
   const known = !loading && !failed && row.now !== null && row.today !== null;
-  const now: NowPart[] | null = known && row.now ? formatNow(row.now) : null;
-  const today = known && row.today ? formatToday(row.today, row.unit) : { main: '–', sub: '' };
-  const waiting = now !== null && !(now.length === 1 && now[0]?.text === 'Nothing waiting');
+  const now: NowPart[] | null = known && row.now ? formatNow(row.now, t) : null;
+  const today = known && row.today ? formatToday(row.today, row.unit, t) : { main: '–', sub: '' };
+  const waiting = now !== null && !(now.length === 1 && now[0]?.idle);
   const nowText = now === null ? '–' : now.map((part) => part.text).join(' · ');
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
-      accessibilityLabel={`${row.name}. ${nowText}. Today ${today.main === '–' ? (today.sub || 'not available') : `${today.main}, ${today.sub}`}`}
+      accessibilityLabel={t('home.card.label', {
+        name: row.name, now: nowText, today: today.main === '–' ? (today.sub || t('home.card.notAvailable')) : `${today.main}, ${today.sub}`,
+      })}
       style={({ pressed }) => [s.card, pressed && s.pressed]}>
       <View style={s.tile}><ProcessPicture process={row.process} /></View>
       <Text style={s.name} numberOfLines={2}>{row.name}</Text>
@@ -175,7 +180,7 @@ function ProcessCard({ row, onPress }: { row: Row; onPress: () => void }) {
         </Text>
       </View>
       <Text style={s.todayLine} numberOfLines={1}>
-        <Text style={s.todayMain}>Today {today.main}</Text>
+        <Text style={s.todayMain}>{t('home.card.today', { main: today.main })}</Text>
         {today.sub ? <Text style={s.todaySub}> · {today.sub}</Text> : null}
       </Text>
     </Pressable>

@@ -4,7 +4,7 @@
 // Every database step runs as the calling user (their JWT), so the database still decides: the functions it calls
 // refuse anyone but an active admin and enforce the safety rules (FR-USR-009).
 //
-// POST { action: 'create', first_name, last_name, username, password, role_ids, extra_keys }   -> { user_id }
+// POST { action: 'create', first_name, last_name, username, password, role_ids, extra_keys, language } -> { user_id }
 // POST { action: 'reset_password', user_id, password }                  -> { ok: true }
 // POST { action: 'set_active', user_id, active }                        -> { ok: true }
 import { createClient } from 'jsr:@supabase/supabase-js@2';
@@ -63,6 +63,8 @@ Deno.serve(async (request) => {
     const { error: rowError } = await asCaller.rpc('create_app_user', {
       p_user_id: created.user.id, p_first_name: firstName, p_last_name: lastName, p_username: username,
       p_role_ids: list('role_ids'), p_extra_keys: list('extra_keys'),
+      // LNG-001 (PROP-024): 'en' or 'zh'; the database refuses anything else. Missing: English.
+      p_language: text('language') || 'en',
     });
     if (rowError) {
       // No half-made accounts: the login is removed too.

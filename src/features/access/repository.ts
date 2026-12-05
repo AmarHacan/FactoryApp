@@ -1,3 +1,5 @@
+import { withOpeningColumns } from '@/src/features/opening/repository';
+import { asLanguage, type Language } from '@/src/i18n/text';
 import { supabase } from '@/src/lib/supabase';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { isMissingFunction, LEGACY_ACCESS, toAccess, type Access, type MyAccessRow } from './access-logic';
@@ -13,7 +15,11 @@ export interface Role {
 
 export interface RoleInput { id: string | null; name: string; keys: string[] }
 
-export interface UserInput { firstName: string; lastName: string; roleIds: string[]; extraKeys: string[] }
+export interface UserInput {
+  firstName: string; lastName: string; roleIds: string[]; extraKeys: string[];
+  /** LNG-001: sent only when known (PROP-024 applied); left out, the database keeps (edit) or uses English (create). */
+  language?: Language;
+}
 export interface NewUserInput extends UserInput { username: string; password: string }
 
 /**
@@ -63,14 +69,17 @@ export class RolesRepository {
 
   /** FR-USR-002: every user with their roles and extra access (admins only, by RLS). */
   async listUsers(): Promise<UserRow[]> {
-    const { data, error } = await supabase.from('app_users')
-      .select('user_id, first_name, last_name, username, is_active, created_at, created_by, app_user_roles(role_id), app_user_access(access_key)');
+    // The language column (PROP-024) is asked for, and left out again until it is applied.
+    const { data, error } = await withOpeningColumns((language) => supabase.from('app_users')
+      .select(`user_id, first_name, last_name, username, is_active, created_at, created_by${language}, app_user_roles(role_id), app_user_access(access_key)`),
+    ', language');
     if (error) throw error;
     type Row = { user_id: string; first_name: string; last_name: string; username: string; is_active: boolean; created_at: string;
-      created_by: string | null; app_user_roles: { role_id: string }[] | null; app_user_access: { access_key: string }[] | null };
-    return ((data ?? []) as Row[]).map((row) => ({
+      created_by: string | null; language?: string | null; app_user_roles: { role_id: string }[] | null; app_user_access: { access_key: string }[] | null };
+    return ((data ?? []) as unknown as Row[]).map((row) => ({
       id: String(row.user_id), firstName: String(row.first_name), lastName: String(row.last_name), username: String(row.username),
       isActive: Boolean(row.is_active), createdAt: String(row.created_at), createdBy: row.created_by ? String(row.created_by) : null,
+      language: asLanguage(row.language),
       roleIds: (row.app_user_roles ?? []).map((item) => String(item.role_id)),
       extraKeys: (row.app_user_access ?? []).map((item) => String(item.access_key)),
     }));
@@ -81,6 +90,7 @@ export class RolesRepository {
     const data = await adminUsers<{ user_id: string }>({
       action: 'create', first_name: input.firstName, last_name: input.lastName, username: input.username,
       password: input.password, role_ids: input.roleIds, extra_keys: input.extraKeys,
+      ...(input.language ? { language: input.language } : {}),
     });
     return String(data.user_id);
   }
@@ -90,6 +100,7 @@ export class RolesRepository {
     const { error } = await supabase.rpc('save_app_user', {
       p_user_id: userId, p_first_name: input.firstName, p_last_name: input.lastName,
       p_role_ids: input.roleIds, p_extra_keys: input.extraKeys,
+      ...(input.language ? { p_language: input.language } : {}),
     });
     if (error) throw error;
   }

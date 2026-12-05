@@ -11,6 +11,8 @@ import { useAuth } from '@/src/features/auth/auth-provider';
 import { useSlittingTolerance } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-math';
+import { useText } from '@/src/i18n/language';
+import { countText, type TextKey } from '@/src/i18n/text';
 import { supabase } from '@/src/lib/supabase';
 import { useBackTo } from '@/src/lib/use-back-to';
 
@@ -19,16 +21,17 @@ import { useBackTo } from '@/src/lib/use-back-to';
  * decisions 63–67). Molds, Gauges and Manage machines (last, USR-008) open their screens (docs/36, 37, 38).
  */
 const SETUP_ROWS: {
-  title: string; subtitle: string; icon: 'cog-outline' | 'shape-outline' | 'ruler'; key: AccessKey;
+  title: TextKey; subtitle: TextKey; icon: 'cog-outline' | 'shape-outline' | 'ruler'; key: AccessKey;
   route: '/molds' | '/gauges' | '/manage-machines';
 }[] = [
-  { title: 'Molds', subtitle: 'Add, edit', icon: 'shape-outline', key: 'molds.list', route: '/molds' },
-  { title: 'Gauges', subtitle: 'Add, edit', icon: 'ruler', key: 'gauges.list', route: '/gauges' },
-  { title: 'Manage machines', subtitle: 'Add, edit, mold, gauge, operators', icon: 'cog-outline', key: 'machines.list', route: '/manage-machines' },
+  { title: 'settings.molds.title', subtitle: 'settings.molds.subtitle', icon: 'shape-outline', key: 'molds.list', route: '/molds' },
+  { title: 'settings.gauges.title', subtitle: 'settings.gauges.subtitle', icon: 'ruler', key: 'gauges.list', route: '/gauges' },
+  { title: 'settings.machines.title', subtitle: 'settings.machines.subtitle', icon: 'cog-outline', key: 'machines.list', route: '/manage-machines' },
 ];
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { t } = useText();
   useBackTo(() => router.navigate('/dashboard'));
   const { session } = useAuth();
   const { access, can } = useAccess();
@@ -40,22 +43,24 @@ export default function SettingsScreen() {
   const slitting = useMemo(() => new SlittingRepository(), []);
   const tolerance = useSlittingTolerance(slitting);
   // FR-SLT-026 / DEC-033: read-only; it changes only through a reviewed database migration.
-  const toleranceText = tolerance.isLoading ? 'Loading…'
-    : tolerance.isError || tolerance.data === undefined ? "Couldn't load. Check your connection."
-    : `${formatPctMilli(pctToMilli(tolerance.data))}% of the parent weight · read-only`;
-  const version = `${String(Constants.expoConfig?.version ?? 'Unknown')} · Build ${String(Constants.expoConfig?.android?.versionCode ?? 'Unknown')}`;
+  const toleranceText = tolerance.isLoading ? t('settings.tolerance.loading')
+    : tolerance.isError || tolerance.data === undefined ? t('settings.tolerance.failed')
+    : t('settings.tolerance.value', { pct: formatPctMilli(pctToMilli(tolerance.data)) });
+  const version = t('settings.version.value', {
+    version: String(Constants.expoConfig?.version ?? t('common.unknown')), build: String(Constants.expoConfig?.android?.versionCode ?? t('common.unknown')),
+  });
   const setup = SETUP_ROWS.filter((row) => can(row.key));
   const fullName = [access.firstName, access.lastName].filter(Boolean).join(' ');
-  const signedInAs = fullName ? `${fullName}${access.username ? ` · ${access.username}` : ''}` : (session?.user.email ?? 'Unknown');
-  const roleCount = roles.data ? `${roles.data.length} role${roles.data.length === 1 ? '' : 's'}` : undefined;
+  const signedInAs = fullName ? `${fullName}${access.username ? ` · ${access.username}` : ''}` : (session?.user.email ?? t('common.unknown'));
+  const roleCount = roles.data ? countText(t, 'settings.roles.count', roles.data.length) : undefined;
 
   async function signOut() {
     setIsSigningOut(true);
     try {
       const { error } = await supabase.auth.signOut();
-      if (error) Alert.alert('Sign out failed', error.message);
+      if (error) Alert.alert(t('settings.signOutFailed'), error.message);
     } catch {
-      Alert.alert('Sign out failed', 'Unable to sign out. Check your connection and try again.');
+      Alert.alert(t('settings.signOutFailed'), t('settings.signOutOffline'));
     } finally {
       setIsSigningOut(false);
     }
@@ -65,39 +70,39 @@ export default function SettingsScreen() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         {access.isAdmin ? (
-          <AdminGroup title="Admin">
-            <AdminRow icon="account-outline" title="Users" subtitle="Who can sign in, with their roles"
-              right={users.data ? `${users.data.filter((user) => user.isActive).length} active` : undefined}
+          <AdminGroup title={t('settings.group.admin')}>
+            <AdminRow icon="account-outline" title={t('settings.users.title')} subtitle={t('settings.users.subtitle')}
+              right={users.data ? t('settings.users.active', { n: users.data.filter((user) => user.isActive).length }) : undefined}
               onPress={() => router.push('/users')} />
-            <AdminRow icon="shield-account-outline" title="Roles" subtitle="What each kind of job can see and do"
+            <AdminRow icon="shield-account-outline" title={t('settings.roles.title')} subtitle={t('settings.roles.subtitle')}
               right={roleCount} onPress={() => router.push('/roles')} />
             {opening.data ? (
-              <AdminRow icon="package-variant" title="Opening stock" subtitle="Stock already on the floor"
+              <AdminRow icon="package-variant" title={t('settings.opening.title')} subtitle={t('settings.opening.subtitle')}
                 onPress={() => router.push('/opening-stock')} />
             ) : null}
             {/* SPL-001 (docs/40 FR-SPL-002, 012): an admin tool, not linked to any process. */}
-            <AdminRow icon="content-cut" title="Slitting planner" subtitle="Plan a coil into strips · admin only" last
+            <AdminRow icon="content-cut" title={t('settings.planner.title')} subtitle={t('settings.planner.subtitle')} last
               onPress={() => router.push('/slitting-planner')} />
           </AdminGroup>
         ) : null}
         {setup.length > 0 ? (
-          <AdminGroup title="Pipe making">
+          <AdminGroup title={t('process.pipe_making')}>
             {setup.map((row, index) => (
-              <AdminRow key={row.title} icon={row.icon} title={row.title} subtitle={row.subtitle} last={index === setup.length - 1}
+              <AdminRow key={row.route} icon={row.icon} title={t(row.title)} subtitle={t(row.subtitle)} last={index === setup.length - 1}
                 onPress={() => router.push(row.route)} />
             ))}
           </AdminGroup>
         ) : null}
-        <AdminGroup title="App">
-          <AdminRow icon="scale-balance" title="Big Slitting tolerance" subtitle={toleranceText} />
-          <AdminRow icon="tag-outline" title="Release version" subtitle={version} last />
+        <AdminGroup title={t('settings.group.app')}>
+          <AdminRow icon="scale-balance" title={t('settings.tolerance.title')} subtitle={toleranceText} />
+          <AdminRow icon="tag-outline" title={t('settings.version.title')} subtitle={version} last />
         </AdminGroup>
-        <AdminGroup title="Account">
+        <AdminGroup title={t('settings.group.account')}>
           <View style={styles.account}>
-            <Text style={styles.muted}>Signed in as</Text>
+            <Text style={styles.muted}>{t('settings.signedInAs')}</Text>
             <Text style={styles.name}>{signedInAs}</Text>
             {access.roles.length > 0 ? <Text style={styles.muted}>{access.roles.join(' · ')}</Text> : null}
-            <Button icon="logout" mode="outlined" onPress={signOut} loading={isSigningOut} disabled={isSigningOut} style={styles.signOut}>Sign out</Button>
+            <Button icon="logout" mode="outlined" onPress={signOut} loading={isSigningOut} disabled={isSigningOut} style={styles.signOut}>{t('settings.signOut')}</Button>
           </View>
         </AdminGroup>
       </ScrollView>
