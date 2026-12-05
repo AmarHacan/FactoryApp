@@ -32,7 +32,7 @@ export interface Today { count: number; kgMilli: number }
 const total = <T>(items: T[], kg: (item: T) => string | null): Today =>
   ({ count: items.length, kgMilli: items.reduce((sum, item) => sum + storedToMilli(kg(item) ?? '0'), 0) });
 
-// 1 Raw coil receiving -----------------------------------------------------------------------------------------------
+// 1 HR coil receiving -----------------------------------------------------------------------------------------------
 /** Available tab: parent coils that are available (FR-REC-017). */
 export const receivingAvailable = (entries: readonly ReceivingRegisterEntry[]) => entries.filter((entry) => entry.status === 'available');
 /** Coils received today, by entry date (FR-APP-004). */
