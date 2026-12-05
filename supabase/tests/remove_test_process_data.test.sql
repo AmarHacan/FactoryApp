@@ -62,7 +62,8 @@ select lives_ok($$
   select public.post_receiving_draft('d7100000-0000-4000-8000-000000000001');
   select public.add_big_slitting_children(date '2026-12-05','WP-SLIT',
     (select id from public.parent_coils where coil_code = 'WP-PARENT'),
-    '[{"child_type":"coil","child_code":"WP-PARENT-A","width_mm":700,"weight_kg":500}]'::jsonb,
+    '[{"child_type":"coil","child_code":"WP-PARENT-A","width_mm":700,"weight_kg":600},
+      {"child_type":"waste","child_code":"WP-PARENT-W1","width_mm":10,"weight_kg":400}]'::jsonb,
     null,'d7100000-0000-4000-8000-000000000002');
   select public.open_stock_save('coils', '[{"code":"WP-OPEN","thickness_mm":"2.5","width_mm":"1250","weight_kg":"800"}]',
     'd7100000-0000-4000-8000-000000000003');
