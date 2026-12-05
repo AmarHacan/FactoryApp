@@ -1,21 +1,39 @@
 {
   "expo": {
-    "name": "FactoryApp",
+    "name": "Forest Steel",
     "slug": "factoryapp",
-    "version": "0.1.2",
+    "version": "0.1.3",
+    "icon": "./assets/images/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "factoryapp",
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F6F8",
+          "dark": {
+            "image": "./assets/images/splash-icon-reversed.png",
+            "backgroundColor": "#111C21"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
     },
     "android": {
       "package": "com.factoryapp.mobile",
-      "versionCode": 81
+      "versionCode": 82,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      }
     }
   }
 }

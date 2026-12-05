@@ -1,6 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { Image } from 'react-native';
 import { leaveBlocked } from '@/src/lib/leave-guard';
+import { appTheme } from '@/src/theme/app-theme';
 
 export default function AppLayout() {
   return (
@@ -13,7 +15,7 @@ export default function AppLayout() {
         headerStyle: { backgroundColor: '#FFFFFF' },
         headerShadowVisible: false,
         headerTitleStyle: { color: '#17252D', fontSize: 20, fontWeight: '700' },
-        tabBarActiveTintColor: '#155E75',
+        tabBarActiveTintColor: appTheme.colors.primary,
         tabBarInactiveTintColor: '#77858D',
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
@@ -29,6 +31,11 @@ export default function AppLayout() {
         name="dashboard"
         options={{
           title: 'Home',
+          // BRD-001 (FR-BRD-005, 006): the header logo replaces the "Home" title on Home only; the tab keeps its label.
+          headerTitle: () => (
+            <Image source={require('@/assets/images/logo-header.png')} style={{ height: 24, width: 134 }} resizeMode="contain"
+              accessibilityRole="image" accessibilityLabel="Forest Steel" />
+          ),
           tabBarIcon: ({ color, size, focused }) => (
             <MaterialCommunityIcons name={focused ? 'view-dashboard' : 'view-dashboard-outline'} color={color} size={size} />
           ),
