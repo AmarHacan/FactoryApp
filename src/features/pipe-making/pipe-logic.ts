@@ -150,8 +150,19 @@ export function leftLine(strips: readonly Pick<RunStrip, 'startKg' | 'usedKg' | 
 /** A strip on a machine that hasn't started (FR-PIP-029, 041): what Start would use, in load order. */
 export interface WaitingStrip { stripId: string; code: string; text: string; kg: string; leftMilli: number; leftover: boolean; isOpening: boolean }
 
-export function waitingStrips(day: Pick<MachineDay, 'run' | 'leftovers'>): WaitingStrip[] {
-  const fromYesterday = (code: string) => `${code} from yesterday · used first`;
+const fromYesterday = (code: string) => `${code} from yesterday · used first`;
+
+/** A strip left on the machine by an ended process (no run), in the WaitingStrip form. */
+function leftoverStrip(left: MachineDay['leftovers'][number]): WaitingStrip {
+  const leftMilli = storedToMilli(left.leftKg);
+  return { stripId: left.stripId, code: left.code, text: fromYesterday(left.code), kg: `${kg(leftMilli)} kg`, leftMilli, leftover: true, isOpening: false };
+}
+
+/**
+ * The strips listed as waiting. A leftover with no run is listed only once the machine is `waiting` (from the next
+ * factory day); on the day its process ended it shows as "Still loaded" instead, never both (PIP-039).
+ */
+export function waitingStrips(day: Pick<MachineDay, 'run' | 'leftovers'>, now: Date = new Date()): WaitingStrip[] {
   if (day.run?.status === 'waiting') {
     return [...day.run.strips].sort((a, b) => a.seq - b.seq).map((strip) => {
       const leftMilli = processBalance([strip]).left;
@@ -160,11 +171,18 @@ export function waitingStrips(day: Pick<MachineDay, 'run' | 'leftovers'>): Waiti
       return { stripId: strip.stripId, code: strip.code, text, kg: `${kg(leftMilli)} kg`, leftMilli, leftover, isOpening: strip.isOpening === true };
     });
   }
-  if (day.run) return [];
-  return day.leftovers.map((left) => {
-    const leftMilli = storedToMilli(left.leftKg);
-    return { stripId: left.stripId, code: left.code, text: fromYesterday(left.code), kg: `${kg(leftMilli)} kg`, leftMilli, leftover: true, isOpening: false };
-  });
+  if (day.run || machineState(day, now) !== 'waiting') return [];
+  return day.leftovers.map(leftoverStrip);
+}
+
+/**
+ * What Unload can take (FR-PIP-029, PIP-039): the waiting strips, or on a Free machine its "Still loaded" strips
+ * (unload_pipe_strip takes a carry-over strip with no run). Nothing while a process runs.
+ */
+export function unloadStrips(day: Pick<MachineDay, 'run' | 'leftovers'>, now: Date = new Date()): WaitingStrip[] {
+  const state = machineState(day, now);
+  if (state === 'free') return day.leftovers.map(leftoverStrip);
+  return state === 'waiting' ? waitingStrips(day, now) : [];
 }
 
 /** Free machine right after End & complete: "Still loaded: DDD-B1 · used first next process" (step 10). */
@@ -182,7 +200,7 @@ export function cardLoadLine(day: MachineDay, ready: readonly ReadyStrip[], now:
     return `${plural(strips.length, 'strip')} loaded · ${kg(processBalance(strips).left)} kg left in process`;
   }
   if (state === 'waiting') {
-    const waiting = waitingStrips(day);
+    const waiting = waitingStrips(day, now);
     return `${plural(waiting.length, 'strip')} loaded, waiting · ${kg(waiting.reduce((total, strip) => total + strip.leftMilli, 0))} kg`;
   }
   const mine = readyFor(day.machine, ready).shown;
@@ -193,8 +211,8 @@ export function cardLoadLine(day: MachineDay, ready: readonly ReadyStrip[], now:
 
 /** Start shows with something loaded and no process running, for people with Start process. */
 export const canShowStart = (state: MachineState, canStart: boolean) => state === 'waiting' && canStart;
-/** Unload is offered until Start (FR-PIP-029), with Load strip. */
-export const canShowUnload = (state: MachineState, canLoad: boolean) => state === 'waiting' && canLoad;
+/** Unload is offered until Start (FR-PIP-029), and on a Free machine with a Still loaded strip (PIP-039), with Load strip. */
+export const canShowUnload = (state: MachineState, canLoad: boolean) => state !== 'running' && canLoad;
 
 export const startedNotice = (machine: string, startedAt: string, strips: readonly string[]) =>
   `Process started on ${machine} at ${hhmm(new Date(startedAt))} with ${strips.join(', ')}.`;

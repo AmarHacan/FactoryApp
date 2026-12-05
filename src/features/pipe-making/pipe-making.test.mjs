@@ -7,7 +7,7 @@ import {
   perPipeCheck, pipesError, pipeTab, pipeTabs, rejectedLine, staysLoaded, weightError,
   canShowStart, canShowUnload, cardLoadLine, leftLine, loadedNotice, machineState, matchesStrip, noReadyLine, processBalance,
   readyFor, readyHeader, readyRow, setupLine, startedNotice, statusLabel, stillLoadedLines, stripLine, todayLine, unloadBody, unloadedNotice,
-  unloadTitle, waitingStrips,
+  unloadStrips, unloadTitle, waitingStrips,
 } from './pipe-logic.ts';
 import { toInventory } from './inventory-rows.ts';
 
@@ -113,6 +113,29 @@ describe('Start and Unload (FR-PIP-041, 029)', () => {
     assert.equal(canShowUnload('waiting', true), true);
     assert.equal(canShowUnload('running', true), false);
     assert.equal(canShowUnload('waiting', false), false);
+  });
+  it('a Free machine with a Still loaded strip: shown once, with Unload (PIP-039)', () => {
+    const left = { stripId: 'd', code: 'DDD-B1', leftKg: '73.000', weightKg: '1326.000', since: at(1, 10, 5) };
+    const free = day({ leftovers: [left] });
+    assert.equal(machineState(free, now), 'free');
+    assert.deepEqual(waitingStrips(free, now), []);
+    assert.equal(stillLoadedLines(free, now).length, 1);
+    assert.equal(canShowUnload('free', true), true);
+    assert.equal(canShowUnload('free', false), false);
+    assert.deepEqual(unloadStrips(free, now).map((w) => [w.stripId, w.code, w.kg]), [['d', 'DDD-B1', '73 kg']]);
+    assert.deepEqual(unloadStrips(day(), now), []);
+  });
+  it('a waiting leftover (next day) has no Still loaded line (PIP-039)', () => {
+    const old = { stripId: 'd', code: 'DDD-B1', leftKg: '73.000', weightKg: '1326.000', since: nov(28, 18, 5) };
+    const waiting = day({ leftovers: [old] });
+    assert.deepEqual(stillLoadedLines(waiting, now), []);
+    assert.deepEqual(waitingStrips(waiting, now).map((w) => w.text), ['DDD-B1 from yesterday · used first']);
+    assert.deepEqual(unloadStrips(waiting, now).map((w) => w.code), ['DDD-B1']);
+  });
+  it('no Unload while a process runs (PIP-039)', () => {
+    const running = day({ run: { id: 'r', status: 'in_process', startedAt: at(1, 9, 12), strips: [rs('CCC-A1', 1, '1268.000')] } });
+    assert.equal(canShowUnload(machineState(running, now), true), false);
+    assert.deepEqual(unloadStrips(running, now), []);
   });
   it('waiting strips in load order; leftover first', () => {
     const run = { id: 'r', status: 'waiting', startedAt: null, strips: [
