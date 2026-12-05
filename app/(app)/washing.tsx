@@ -15,6 +15,8 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 import { fromParent } from '@/src/features/opening/opening-logic';
 import { WithOpeningTag } from '@/src/features/opening/ui';
+import { useText } from '@/src/i18n/language';
+import { countText, type Language } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 type Tab = 'ready' | 'in_washing' | 'inventory';
@@ -25,7 +27,7 @@ type Item =
 
 const isToday = (date: Date) => toIsoDate(date) === toIsoDate(new Date());
 /** "10:30" today, "21 Nov 10:30" on an earlier day. */
-const sinceText = (date: Date) => (isToday(date) ? hhmm(date) : `${formatShortDate(toIsoDate(date))} ${hhmm(date)}`);
+const sinceText = (date: Date, language: Language) => (isToday(date) ? hhmm(date) : `${formatShortDate(toIsoDate(date), language)} ${hhmm(date)}`);
 const diffMilliOf = (coil: WashingRunCoil) => storedToMilli(coil.weightAfterKg ?? coil.weightBeforeKg) - storedToMilli(coil.weightBeforeKg);
 
 /**
@@ -41,6 +43,7 @@ export default function WashingRoute() {
 
 function WashingScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const back = () => router.navigate('/dashboard');
   useBackTo(back);
   const { can } = useAccess();
@@ -83,17 +86,17 @@ function WashingScreen() {
 
   const header = (
     <View style={s.header}>
-      <Searchbar placeholder="Search coil ID or reference" value={search} onChangeText={setSearch}
+      <Searchbar placeholder={t('washing.search')} value={search} onChangeText={setSearch}
         style={f.search} inputStyle={f.searchInput} autoCapitalize="characters" />
       <CountBar<Tab> loading={runs.isLoading || candidates.isLoading} selected={tab} onSelect={setTab} items={[
-        { key: 'ready', label: 'Ready to wash', count: ready.length },
-        { key: 'in_washing', label: 'In washing', count: inTank.length },
-        { key: 'inventory', label: 'Inventory', count: washed.length },
+        { key: 'ready', label: t('washing.tab.ready'), count: ready.length },
+        { key: 'in_washing', label: t('washing.tab.inWashing'), count: inTank.length },
+        { key: 'inventory', label: t('common.inventory'), count: washed.length },
       ]} show={allowed} />
       <View style={[f.grid, f.th]}>
-        <Text style={[f.thText, f.colMain]}>{tab === 'ready' ? 'Coil · from' : tab === 'in_washing' ? 'Coil · in tank since' : 'Coil · washed'}</Text>
-        <Text style={[f.thText, f.right, s.colSize]}>T × W mm</Text>
-        <Text style={[f.thText, f.right, s.colKg]}>{tab === 'inventory' ? 'kg after' : 'kg'}</Text>
+        <Text style={[f.thText, f.colMain]}>{t(tab === 'ready' ? 'washing.col.ready' : tab === 'in_washing' ? 'washing.col.inWashing' : 'washing.col.inventory')}</Text>
+        <Text style={[f.thText, f.right, s.colSize]}>{t('common.col.twmm')}</Text>
+        <Text style={[f.thText, f.right, s.colKg]}>{t(tab === 'inventory' ? 'washing.col.kgAfter' : 'common.col.kg')}</Text>
         {tab === 'inventory' ? null : <View style={s.colChev} />}
       </View>
     </View>
@@ -103,38 +106,39 @@ function WashingScreen() {
     <View style={f.tableBody}>{[0, 1, 2, 3].map((i) => <View key={i} style={[f.grid, s.placeholderRow]}><View style={f.placeholder} /></View>)}</View>
   ) : failed ? (
     <View style={[f.tableBody, f.message]}>
-      <Text style={f.messageText}>Couldn&apos;t load coils. Check your connection.</Text>
-      <Button mode="outlined" onPress={refetch}>Retry</Button>
+      <Text style={f.messageText}>{t('common.loadCoilsFailed')}</Text>
+      <Button mode="outlined" onPress={refetch}>{t('common.retry')}</Button>
     </View>
   ) : (
     <View style={[f.tableBody, f.message]}>
-      <Text style={f.messageText}>{term ? 'Nothing matches. Clear the search.'
-        : tab === 'ready' ? 'No coils are ready to wash. Slit a coil in Big Slitting first.'
-          : tab === 'in_washing' ? 'No coils in washing. Open Ready to wash to start one.'
-            : 'No washed coils waiting for Cold rolling.'}</Text>
+      <Text style={f.messageText}>{term ? t('common.searchNoMatch')
+        : t(tab === 'ready' ? 'washing.empty.ready' : tab === 'in_washing' ? 'washing.empty.inWashing' : 'washing.empty.inventory')}</Text>
     </View>
   );
 
   const footer = items.length === 0 || loading || failed ? null
-    : tab === 'ready' ? <Text style={[f.info, s.footer]}>Tap a coil to start washing it. Each coil is washed once; after washing it goes on to Cold rolling and doesn&apos;t appear here again.</Text>
-      : tab === 'in_washing' ? <Text style={[f.info, s.footer]}>kg is the weight before washing. Tap a coil when it comes out of the tank.</Text>
-        : <Text style={[f.info, s.footer]}><Text style={s.footerStrong}>{washed.length} coil{washed.length === 1 ? '' : 's'} · {formatMilli(washedKg)} kg</Text> waiting for Cold rolling.</Text>;
+    : tab === 'ready' ? <Text style={[f.info, s.footer]}>{t('washing.footer.ready')}</Text>
+      : tab === 'in_washing' ? <Text style={[f.info, s.footer]}>{t('washing.footer.inWashing')}</Text>
+        : <Text style={[f.info, s.footer]}><Text style={s.footerStrong}>{countText(t, 'washing.footer.inventory', washed.length, { kg: formatMilli(washedKg) })}</Text>{t('washing.footer.waiting')}</Text>;
 
   const renderItem = ({ item, index }: { item: Item; index: number }) => {
     const last = index === items.length - 1;
     const { coil } = item;
     const size = `${formatDecimal(coil.thicknessMm)} × ${formatDecimal(coil.widthMm, false)}`;
-    const sizeSpoken = `${formatDecimal(coil.thicknessMm)} by ${formatDecimal(coil.widthMm, false)} millimetres`;
+    const sizeSpoken = t('washing.label.size', { thickness: formatDecimal(coil.thicknessMm), width: formatDecimal(coil.widthMm, false) });
+    const openingSpoken = coil.isOpening ? t('washing.label.opening') : '';
 
     if (item.kind === 'inventory') {
-      const washedOn = formatShortDate(toIsoDate(new Date(item.coil.outAt ?? item.run.startedAt)));
+      const washedOn = formatShortDate(toIsoDate(new Date(item.coil.outAt ?? item.run.startedAt)), language);
       const diff = formatDiff(diffMilliOf(item.coil));
       return (
         <View accessible style={[f.grid, f.row, last ? f.rowLast : null]}
-          accessibilityLabel={`${coil.childCode}, ${coil.isOpening ? 'opening stock, ' : ''}washed ${washedOn}, change ${diff} kilograms, ${sizeSpoken}, ${formatDecimal(item.coil.weightAfterKg ?? '0')} kilograms after washing`}>
+          accessibilityLabel={t('washing.label.inventory', {
+            code: coil.childCode, opening: openingSpoken, date: washedOn, diff, size: sizeSpoken, kg: formatDecimal(item.coil.weightAfterKg ?? '0'),
+          })}>
           <View style={f.colMain}>
             <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
-            <WithOpeningTag opening={coil.isOpening}><StatusLine dot={c.ok} text={`Washed ${washedOn} · ${diff} kg`} /></WithOpeningTag>
+            <WithOpeningTag opening={coil.isOpening}><StatusLine dot={c.ok} text={t('washing.washedLine', { date: washedOn, diff })} /></WithOpeningTag>
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{size}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(item.coil.weightAfterKg ?? '0')}</Text>
@@ -143,13 +147,14 @@ function WashingScreen() {
     }
 
     const isReady = item.kind === 'ready';
-    const sub = fromParent(coil.parentCode, coil.isOpening, isReady ? 'not washed' : `in tank since ${sinceText(new Date(item.run.startedAt))}`);
+    const sub = fromParent(coil.parentCode, coil.isOpening,
+      isReady ? t('washing.notWashed') : t('washing.inTankSince', { time: sinceText(new Date(item.run.startedAt), language) }), t);
     const open = () => (isReady
       ? router.push({ pathname: '/washing-start', params: { childId: item.coil.childId } })
       : router.push({ pathname: '/washing-weigh', params: { id: item.run.id, childId: item.coil.childId } }));
     return (
-      <Pressable onPress={can(isReady ? 'washing.start' : 'washing.weigh_out') ? open : undefined} accessibilityRole="button" accessibilityHint={isReady ? 'Opens Start washing' : 'Opens Weigh'}
-        accessibilityLabel={`${coil.childCode}, ${coil.isOpening ? 'opening stock, ' : ''}${sub}, ${sizeSpoken}, ${formatDecimal(coil.weightBeforeKg)} kilograms`}
+      <Pressable onPress={can(isReady ? 'washing.start' : 'washing.weigh_out') ? open : undefined} accessibilityRole="button" accessibilityHint={t(isReady ? 'washing.hint.start' : 'washing.hint.weigh')}
+        accessibilityLabel={t('washing.label.row', { code: coil.childCode, opening: openingSpoken, sub, size: sizeSpoken, kg: formatDecimal(coil.weightBeforeKg) })}
         style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
           <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
@@ -166,7 +171,7 @@ function WashingScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title="Acid pickling / washing" titleStyle={f.title} />
+        <Appbar.Content title={t('washing.title')} titleStyle={f.title} />
       </Appbar.Header>
       <FlatList
         data={items}

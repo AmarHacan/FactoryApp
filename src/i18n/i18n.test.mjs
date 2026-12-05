@@ -102,3 +102,23 @@ describe('Big slitting in Chinese (LNG-001 part 2)', async () => {
     assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), computeBalance(parent, [], lines)), 'Fix width on record 1');
   });
 });
+
+describe('Washing in Chinese (LNG-001 part 2)', async () => {
+  const { checkWeigh, formatDuration } = await import('../features/washing/washing-math.ts');
+  const { coilFrom, fromParent } = await import('../features/opening/opening-logic.ts');
+  const zhText = textFor('zh');
+  const start = new Date(2026, 10, 21, 10, 30);
+  const now = new Date(2026, 10, 21, 12, 0);
+  it('weigh problems in Chinese keep their kind, so the same field is marked', () => {
+    assert.deepEqual(checkWeigh('3950', '', now, start, now, zhText), { error: '请输入洗后重量', problem: 'weightMissing', diffMilli: null });
+    assert.equal(checkWeigh('3950', 'x', now, start, now, zhText).problem, 'weightInvalid');
+    assert.equal(checkWeigh('3950', '3931', new Date(2026, 10, 21, 10, 0), start, now, zhText).error, '出槽时间必须晚于 10:30');
+    assert.equal(checkWeigh('3950', '3931', new Date(2026, 10, 21, 10, 0), start, now).problem, 'timeBefore');
+  });
+  it('durations and coil lines', () => {
+    assert.equal(formatDuration(85 * 60000, zhText), '1 小时 25 分');
+    assert.equal(formatDuration(85 * 60000), '1 h 25 min');
+    assert.equal(fromParent('FST-1', false, '未清洗', zhText), '来自 FST-1 · 未清洗');
+    assert.equal(coilFrom('FST-1', true, '', zhText), '钢卷 · 期初库存');
+  });
+});

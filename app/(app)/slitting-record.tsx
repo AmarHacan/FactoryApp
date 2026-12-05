@@ -353,8 +353,8 @@ function RecordOutputsScreen() {
                       right={<TextInput.Icon icon="calendar-month-outline" color={c.primary} />} style={s.input} />
                   </View>
                 </Pressable>
-                <TextInput mode="outlined" label={t('bigSlitting.rec.reference')} value={reference} onChangeText={setReference} style={s.input} autoCapitalize="characters" />
-                <TextInput mode="outlined" label={t('bigSlitting.rec.remarks')} value={remarks} onChangeText={setRemarks} style={s.input} multiline />
+                <TextInput mode="outlined" label={t('common.referenceOptional')} value={reference} onChangeText={setReference} style={s.input} autoCapitalize="characters" />
+                <TextInput mode="outlined" label={t('common.remarksOptional')} value={remarks} onChangeText={setRemarks} style={s.input} multiline />
               </View> : null}
             </> : <Text style={f.info}>{t('bigSlitting.rec.oldStarted', {
               date: formatLongDate(operation.operationDate, language), ref: operation.reference ? t('common.ref', { ref: operation.reference }) : '',
