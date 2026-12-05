@@ -325,7 +325,7 @@ describe('supervision (FR-PIP-001, 002, 006, 016, 016a, 016b, 042)', () => {
 describe('Opening bundles in Inventory (docs/39 FR-OPN-007, 011; PROP-016 part 4)', () => {
   const copy = { mold_id: 'mo-rt', mold_code: 'RT-4060', mold_width_mm: '40.00', mold_length_mm: '60.00', gauge_id: 'g-16', gauge_name: '16 G',
     std_weight_per_pipe_kg: '14.100', std_weight_min_kg: '13.700', std_weight_max_kg: '14.500' };
-  const row = (over = {}) => ({ id: 'b', bundle_code: 'B-1187', created_at: '2026-12-05T04:00:00Z', created_by: 'u', pipes_qty: 48,
+  const row = (over = {}) => ({ id: 'b', bundle_code: 'B-1187', created_at: at(5, 9, 0), created_by: 'u', pipes_qty: 48,
     weight_kg: '660.000', per_pipe_kg: '13.750', tolerance_state: 'within', corrected: false, run: null, ...over });
   const opening = toInventory(row({ is_opening: true, ...copy }));
   const fromRun = toInventory(row({ id: 'r', bundle_code: '051226-1', run: { id: 'r1', status: 'finished', machine: { name: 'M1' }, ...copy } }));
