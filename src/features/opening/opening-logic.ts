@@ -4,8 +4,6 @@ import { countText, english, type TextKey, type Translate } from '../../i18n/tex
  * Pure rules for Opening stock (docs/39 FR-OPN-002–004, 008; unit-tested in opening.test.mjs). open_stock_save checks
  * every line again and returns its problems per line.
  */
-import { english, type Translate } from '../../i18n/text.ts';
-
 export type StageId = 'coils' | 'slit' | 'in_tank' | 'washed' | 'on_mill' | 'rolled' | 'strips' | 'on_machine' | 'bundles';
 
 export interface Stage {

@@ -612,7 +612,6 @@ export const zh: Partial<Record<TextKey, string>> = {
   'common.history': '历史',
   'common.close': '关闭',
   'common.saving': '保存中…',
-  'opening.tag': '期初',
   'opening.tagLabel': '期初库存',
   'receiving.title': '收货',
   'receiving.receiveNew': '收新钢卷',

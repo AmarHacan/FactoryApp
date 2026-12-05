@@ -613,7 +613,6 @@ export const en = {
   'common.history': 'History',
   'common.close': 'Close',
   'common.saving': 'Saving…',
-  'opening.tag': 'Opening',
   'opening.tagLabel': 'Opening stock',
   'receiving.title': 'Receiving',
   'receiving.receiveNew': 'Receive new coil',
