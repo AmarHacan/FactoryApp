@@ -1,7 +1,7 @@
 # Small Slitting — Functional Requirements (V2)
 
 **Status:**
-- V1 designed 2026-11-21 (not built). V2 from the product owner 2026-11-24 ("small slit will be exactly like big slitting"), 2026-11-25 (bookkeeping only, no width bar, Inventory) and 2026-11-26 (strip weights from widths, waste without width, ratios, width dropdown, grouping and sort). Recorded as DEC-041.
+- V1 designed 2026-11-21 (not built). V2 from the product owner 2026-11-24 ("small slit will be exactly like big slitting"), 2026-11-25 (bookkeeping only, no width bar, Inventory; 2026-12-05: width bar back on Record outputs, not checked) and 2026-11-26 (strip weights from widths, waste without width, ratios, width dropdown, grouping and sort). Recorded as DEC-041.
 - Database: migration `20261127150000_small_slitting.sql` (PROP-013) with pgTAP `supabase/tests/small_slitting.test.sql`. Applied to the remote project 2026-11-27 16:09 PKT.
 - App screens: implemented 2026-11-27 (section 7).
 - This document mirrors the design FRD (`User Flow Design/23-11-2026-V2/small-slitting-frd.md`). Two design rows (FR-SSL-019, FR-SSL-021) and three decision rows carried an older copy of their text in extra cells; only the first, newer text is kept here (waste without width; a width dropdown, not chips).
@@ -31,6 +31,7 @@
 | 26 Nov | Same-width records and totals | "SOM SAME WIDTH RECORD CAN BE SEEN AND TOTAL NUMBER OF INVENTORY" → Inventory grouped by width with counts and kg, total under the list | FR-SSL-022 |
 | 26 Nov | Width filter control | "14 15 OPTIONS AS A DROPDOWN?" → dropdown instead of chips | FR-SSL-021 |
 | 26 Nov | Sorting | "OPTION TO SORT BY WIDTH AND THEN BY THICKNESS" → Sort dropdown, default width then thickness | FR-SSL-023 |
+| 5 Dec | Width bar | "WIDTH BAR back on small slitting screen but not check" → width bar on Record outputs, information only; not on Check and save. Replaces 25 Nov "no width bar" here; Big slitting unchanged. | FR-SSL-024 |
 | 24 Nov | Tolerance | The same tolerance setting as Big Slitting (one slitting tolerance, default 1%) | FR-SSL-009 |
 
 ## 2. Requirements
@@ -60,6 +61,7 @@
 | FR-SSL-021 | **Width filter on Inventory** (26 Nov), shown as a **dropdown** ("14 15 options as a dropdown?"). Above the Inventory list, one field "Width: {selection} · {count}". It opens a scrollable list (about 6 rows visible): "All widths" (default) then one option per strip width present in Inventory, narrowest first, each with its strip count ("200 mm · 4 strips"). Choosing a width shows only strips of that width (exact match, mm); "All widths" clears it. The summary line shows the filtered count and kg and the Inventory total. Search and the filter combine. Options update as strips are added or used; if the selected width disappears, the filter returns to "All widths". | — | P1 |
 | FR-SSL-022 | **Inventory grouped by width** (26 Nov). Inventory rows are grouped by strip width, narrowest first: a grey header per width ("200 mm · 4 strips · 5,246 kg"), its strips beneath, ordered by the Sort choice (FR-SSL-023; default thinnest first, then newest). Under the list: "Inventory: {n} strips · {kg} kg in {w} widths". With a width chosen in the dropdown (FR-SSL-021), only that group shows, and the line reads "{w} mm: {n} strips · {kg} kg · Inventory {N} strips · {KG} kg". Headers are not tappable. | — | P1 |
 | FR-SSL-023 | **Sort on Inventory** (26 Nov: "option to sort by width and then by thickness"). Next to the Width dropdown, a **Sort** dropdown with two options: **Width, then thickness** (default) — width groups narrowest first (FR-SSL-022), and inside each group strips thinnest first, then newest slit first; **Newest first** — one list by slit date, newest first, without width headers (the summary line stays). The choice is kept while the screen is open; Width filter and search still apply. | — | P1 |
+| FR-SSL-024 | **Width bar** on Record outputs, under the weight bar, live: "Width {sum of strip widths} of {coil width} mm" with "{n} mm left", or in amber "{n} mm over" when the strips are wider than the coil. Waste has no width and doesn't count. Information only: it never disables Review, the database never checks it, and Check and save has no width bar. | P2 | UI |
 
 ## 3. Messages
 
@@ -100,7 +102,7 @@ Mirror of the Big Slitting tables and functions after PROP-009.
 3. New lines suggest CCC-A1, CCC-A2 …; waste CCC-A-W1 …; letters (and waste numbers) continue after earlier lines and skip used codes.
 4. Strips carry the rolled thickness (1.52 mm).
 5. Ratios show as soon as widths are typed (200 / 250 / 150 mm → 33.33 / 41.67 / 25.00%); strip weights stay empty until the waste is weighed; with waste 127 kg on 3,931 kg the strips are prefilled 1,268 / 1,585 / 951 kg (dashed); typing 1,260 on CCC-A1 prefills the others 1,590 and 954 kg; strips + waste always equal the coil weight while untyped. A waste line has no width field.
-6. Weight over the coil blocks with the exact amount; widths totalling more than the coil are accepted; there is no width bar.
+6. Weight over the coil blocks with the exact amount; widths totalling more than the coil are accepted; the width bar shows the total in amber as "{n} mm over" and Review stays enabled; Check and save has no width bar.
 7. A duplicate code (any case, any table) is rejected.
 8. Leaving 130 kg of 3,931 (3.31%) is blocked ("Record 90.69 kg more to continue") and refused by the database; leaving 30 kg (0.76%) completes and adds CCC-A-W2 · Tolerance waste 30 kg; exactly 1% (39.31 kg) completes, 39.311 kg doesn't; 0 kg completes.
 9. No In progress state is ever created; there is no Complete button.
