@@ -1,5 +1,5 @@
-import { withOpeningColumns } from '@/src/features/opening/repository';
 import { asLanguage, type Language } from '@/src/i18n/text';
+import { withOptionalColumns } from '@/src/lib/not-applied';
 import { supabase } from '@/src/lib/supabase';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { isMissingFunction, LEGACY_ACCESS, toAccess, type Access, type MyAccessRow } from './access-logic';
@@ -70,7 +70,7 @@ export class RolesRepository {
   /** FR-USR-002: every user with their roles and extra access (admins only, by RLS). */
   async listUsers(): Promise<UserRow[]> {
     // The language column (PROP-024) is asked for, and left out again until it is applied.
-    const { data, error } = await withOpeningColumns((language) => supabase.from('app_users')
+    const { data, error } = await withOptionalColumns((language) => supabase.from('app_users')
       .select(`user_id, first_name, last_name, username, is_active, created_at, created_by${language}, app_user_roles(role_id), app_user_access(access_key)`),
     ', language');
     if (error) throw error;

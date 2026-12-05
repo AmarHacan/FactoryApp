@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { english } from '../../i18n/text.ts';
 import { describe, it } from 'node:test';
 import {
   bundleHistory, bundleHeadLine, bundleSetup, bundleWeightLine, bundleWhen, correctedNotice, correctionEffect, correctionProblem,
@@ -243,7 +244,8 @@ describe('End & complete (FR-PIP-008, 009, 011–013, 029)', () => {
     // A sentence with nothing to name is left out (PM, 3 Dec).
     assert.equal(cancelBody('M3', [rs('EEE-B2', 1, '1210.000')]), 'EEE-B2 goes back to Ready strips. No bundle was saved.');
     assert.equal(cancelBody('M3', [mixed[0]]), 'DDD-B1 stays loaded on M3. No bundle was saved.');
-    assert.deepEqual(CANCEL_ACTIONS, { keep: 'Keep process', cancel: 'Cancel process' });
+    // LNG-001: the actions are names in the text files; their English is unchanged.
+    assert.deepEqual({ keep: english(CANCEL_ACTIONS.keep), cancel: english(CANCEL_ACTIONS.cancel) }, { keep: 'Keep process', cancel: 'Cancel process' });
   });
 });
 

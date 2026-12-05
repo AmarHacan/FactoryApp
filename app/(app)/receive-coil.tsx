@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput as NativeTextInput } from 'react-native';
 import { Appbar, Button, Dialog, HelperText, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
-import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
+import { DatePickerModal, en, registerTranslation, zh } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReceiveCoil } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -12,9 +12,12 @@ import { formatDecimal, formatLongDate, formatShortDate, fromIsoDate, kgToTonnes
 import { firstProblemLabel, validateReceivingFields, type ReceivingField } from '@/src/features/receiving/services/receiving-validation';
 import { DuplicateCoilIdError, ReceivingPostError, ReceivingService } from '@/src/features/receiving/services/receiving.service';
 import { RequireAccess } from '@/src/features/access/guards';
+import { useText } from '@/src/i18n/language';
+import { around, type TextKey } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 registerTranslation('en', en);
+registerTranslation('zh', zh);
 
 type Form = {
   coilId: string; thicknessMm: string; widthMm: string; weightKg: string; entryDate: string;
@@ -25,10 +28,11 @@ const emptyForm = (): Form => ({
   source: '', biltyNumber: '', certificationReference: '',
 });
 type ReferenceKey = 'source' | 'biltyNumber' | 'certificationReference';
-const referenceLabels: [ReferenceKey, string, string][] = [
-  ['source', 'Source', 'Source'],
-  ['biltyNumber', 'Bilty / delivery document no.', 'Bilty no.'],
-  ['certificationReference', 'Coil certificate reference', 'Certificate'],
+/** [field, label, short label] — names in the text files (LNG-001). */
+const referenceLabels: [ReferenceKey, TextKey, TextKey][] = [
+  ['source', 'receiving.ref.source', 'receiving.ref.source'],
+  ['biltyNumber', 'receiving.ref.bilty', 'receiving.ref.biltyShort'],
+  ['certificationReference', 'receiving.ref.certificate', 'receiving.ref.certificateShort'],
 ];
 /** Save & add next (FR-REC-023): a fresh form that keeps only the optional references entered for the last coil. */
 const nextForm = (last: Form): Form => ({
@@ -44,6 +48,7 @@ export default function ReceiveCoilRoute() {
 
 function ReceiveCoilScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const insets = useSafeAreaInsets();
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
   const mutation = useReceiveCoil(service);
@@ -70,15 +75,16 @@ function ReceiveCoilScreen() {
   const [coilIdTaken, setCoilIdTaken] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const errors = useMemo(() => validateReceivingFields(form), [form]);
-  const problem = coilIdTaken ? 'Fix coil ID to continue' : firstProblemLabel(form, errors);
+  const errors = useMemo(() => validateReceivingFields(form, t), [form, t]);
+  const problem = coilIdTaken ? t('receiving.fixCoilId') : firstProblemLabel(form, errors, t);
   const tonnes = kgToTonnes(form.weightKg);
   const today = toIsoDate(now);
   const dirty = JSON.stringify({ ...form, entryDate: '' }) !== JSON.stringify({ ...baseForm, entryDate: '' }) || form.entryDate !== today;
   const receivedText = form.entryDate === today
-    ? `Today, ${formatShortDate(today)} · ${clockTime(now)}`
-    : formatLongDate(form.entryDate);
-  const addedRefs = referenceLabels.filter(([key]) => form[key].trim()).map(([, , short]) => short);
+    ? t('receiving.receivedToday', { date: formatShortDate(today, language), time: clockTime(now) })
+    : formatLongDate(form.entryDate, language);
+  const [receivedBefore, receivedAfter] = around(t('receiving.receivedLine'), 'when');
+  const addedRefs = referenceLabels.filter(([key]) => form[key].trim()).map(([, , short]) => t(short));
 
   const set = (key: keyof Form) => (value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -126,7 +132,7 @@ function ReceiveCoilScreen() {
       });
       if (mode === 'next') {
         reset(nextForm(form));
-        setToast(`${result.draft.coilId} saved. Enter the next coil.`);
+        setToast(t('receiving.toast.next', { coil: result.draft.coilId }));
         setTimeout(() => coilIdInput.current?.focus(), 300);
       } else {
         reset();
@@ -137,14 +143,16 @@ function ReceiveCoilScreen() {
       else if (error instanceof ReceivingPostError) {
         reset();
         router.navigate({ pathname: '/receiving', params: { savedId: error.draft.id, savedCoil: error.draft.coilId, notice: 'unposted' } });
-      } else setSaveError("Couldn't save. Check your connection and try again.");
+      } else setSaveError(t('common.saveFailedStraight'));
     } finally {
       submitting.current = false;
       setSavingMode(null);
     }
   }
 
-  const unitField = (field: Exclude<ReceivingField, 'entryDate'>, label: string, unit: string) => (
+  const unitField = (field: Exclude<ReceivingField, 'entryDate'>, labelKey: TextKey, unit: string) => {
+    const label = t(labelKey);
+    return (
     <View style={s.field}>
       <TextInput mode="outlined" label={label} value={form[field]} onChangeText={set(field)} onBlur={touch(field)}
         keyboardType="decimal-pad" error={Boolean(shownError(field))} right={<TextInput.Affix text={unit} />}
@@ -153,22 +161,23 @@ function ReceiveCoilScreen() {
         {shownError(field) ?? (field === 'weightKg' && tonnes ? `= ${tonnes} t` : '')}
       </HelperText>
     </View>
-  );
+    );
+  };
 
   const summary: [string, string][] = [
-    ['Thickness', `${formatDecimal(form.thicknessMm, false)} mm`],
-    ['Width', `${formatDecimal(form.widthMm, false)} mm`],
-    ['Received', formatLongDate(form.entryDate)],
-    ...referenceLabels.filter(([key]) => form[key].trim()).map(([key, , short]) => [short, form[key].trim()] as [string, string]),
+    [t('receiving.field.thickness'), `${formatDecimal(form.thicknessMm, false)} mm`],
+    [t('receiving.field.width'), `${formatDecimal(form.widthMm, false)} mm`],
+    [t('receiving.field.received'), formatLongDate(form.entryDate, language)],
+    ...referenceLabels.filter(([key]) => form[key].trim()).map(([key, , short]) => [t(short), form[key].trim()] as [string, string]),
   ];
 
   return (
     <View style={s.screen}>
       <Appbar.Header style={s.appbar} statusBarHeight={insets.top}>
         {step === 'form'
-          ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel="Close" />
-          : <Appbar.BackAction onPress={requestClose} accessibilityLabel="Back to edit" />}
-        <Appbar.Content title={step === 'form' ? 'Receive coil' : 'Check before saving'} titleStyle={s.title} />
+          ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel={t('common.closeAction')} />
+          : <Appbar.BackAction onPress={requestClose} accessibilityLabel={t('common.backToEdit')} />}
+        <Appbar.Content title={step === 'form' ? t('receiving.receiveCoil') : t('common.checkBeforeSaving')} titleStyle={s.title} />
       </Appbar.Header>
 
       {/* SDK 54 renders Android edge-to-edge, so the window no longer resizes for the keyboard:
@@ -177,54 +186,54 @@ function ReceiveCoilScreen() {
         {step === 'form' ? (
           <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
             <View style={s.field}>
-              <TextInput ref={coilIdInput} mode="outlined" label="Coil ID" placeholder="Enter tag ID" value={form.coilId}
+              <TextInput ref={coilIdInput} mode="outlined" label={t('receiving.coilId')} placeholder={t('receiving.coilIdPlaceholder')} value={form.coilId}
                 onChangeText={set('coilId')} onBlur={() => void checkCoilId()} autoCapitalize="characters" autoCorrect={false}
-                error={coilIdTaken} style={[s.input, s.mono]} accessibilityLabel="Coil ID" />
+                error={coilIdTaken} style={[s.input, s.mono]} accessibilityLabel={t('receiving.coilId')} />
               <HelperText type={coilIdTaken ? 'error' : 'info'}>
-                {coilIdTaken ? 'This coil ID already exists. Use a different ID.' : 'Leave empty to get an automatic COIL-… ID.'}
+                {coilIdTaken ? t('receiving.coilIdTaken') : t('receiving.coilIdHint')}
               </HelperText>
             </View>
 
-            <Text style={s.section}>Measurements</Text>
+            <Text style={s.section}>{t('receiving.measurements')}</Text>
             <View style={s.two}>
-              <View style={s.flex}>{unitField('thicknessMm', 'Thickness *', 'mm')}</View>
-              <View style={s.flex}>{unitField('widthMm', 'Width *', 'mm')}</View>
+              <View style={s.flex}>{unitField('thicknessMm', 'receiving.thicknessReq', 'mm')}</View>
+              <View style={s.flex}>{unitField('widthMm', 'receiving.widthReq', 'mm')}</View>
             </View>
-            {unitField('weightKg', 'Coil weight *', 'kg')}
+            {unitField('weightKg', 'receiving.weightReq', 'kg')}
 
             {/* FR-REC-020: one line. The time is the save time, shown for information; only the date is stored. */}
             <Pressable onPress={() => setDateOpen(true)} accessibilityRole="button" style={s.received}
-              accessibilityLabel={`Received ${receivedText}. Change the date`}>
-              <Text style={s.receivedText}>Received <Text style={s.receivedValue}>{receivedText}</Text></Text>
-              <Text style={s.change}>Change</Text>
+              accessibilityLabel={t('receiving.receivedLabel', { when: receivedText })}>
+              <Text style={s.receivedText}>{receivedBefore}<Text style={s.receivedValue}>{receivedText}</Text>{receivedAfter}</Text>
+              <Text style={s.change}>{t('receiving.change')}</Text>
             </Pressable>
 
             <Pressable onPress={() => setRefsOpen((open) => !open)} accessibilityRole="button" accessibilityState={{ expanded: refsOpen }}
               style={[s.refs, refsOpen || addedRefs.length ? s.refsSolid : null]}>
               <View style={s.flex}>
-                <Text style={s.refsTitle}>{copiedRefs ? 'References (copied from last coil)' : refsOpen || addedRefs.length ? 'References (optional)' : 'Add references (optional)'}</Text>
-                <Text style={s.refsSub}>{addedRefs.length ? `Added: ${addedRefs.join(', ')}` : 'Source · Bilty no. · Certificate'}</Text>
+                <Text style={s.refsTitle}>{copiedRefs ? t('receiving.refs.copied') : refsOpen || addedRefs.length ? t('receiving.refs.optional') : t('receiving.refs.add')}</Text>
+                <Text style={s.refsSub}>{addedRefs.length ? t('receiving.refs.added', { list: addedRefs.join(', ') }) : t('receiving.refs.sub')}</Text>
               </View>
               <MaterialCommunityIcons name={refsOpen ? 'chevron-up' : 'chevron-down'} size={22} color={c.primary} />
             </Pressable>
             {refsOpen ? referenceLabels.map(([key, label]) => (
-              <TextInput key={key} mode="outlined" label={label} value={form[key]} onChangeText={set(key)} style={s.input} />
+              <TextInput key={key} mode="outlined" label={t(label)} value={form[key]} onChangeText={set(key)} style={s.input} />
             )) : null}
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={s.body}>
             <View style={s.note} accessibilityRole="alert">
               <MaterialCommunityIcons name="alert-outline" size={18} color={c.warnFg} />
-              <Text style={s.noteText}>Once saved, this coil is ready for Big Slitting and can&apos;t be edited or deleted. Compare these values with the coil tag.</Text>
+              <Text style={s.noteText}>{t('receiving.review.note')}</Text>
             </View>
             <View style={s.card}>
               <View style={s.cardHead}>
-                <Text style={s.small}>Coil ID</Text>
-                <Text style={form.coilId.trim() ? s.coilId : s.cardHeadText}>{form.coilId.trim() || 'Assigned automatically when saved'}</Text>
+                <Text style={s.small}>{t('receiving.coilId')}</Text>
+                <Text style={form.coilId.trim() ? s.coilId : s.cardHeadText}>{form.coilId.trim() || t('receiving.autoId')}</Text>
               </View>
               {summary.slice(0, 2).map(([label, value]) => <SummaryRow key={label} label={label} value={value} />)}
               <View style={s.row}>
-                <Text style={s.dt}>Weight</Text>
+                <Text style={s.dt}>{t('receiving.field.weight')}</Text>
                 <View style={s.alignEnd}>
                   <Text style={s.big}>{formatDecimal(form.weightKg)} kg</Text>
                   {tonnes ? <Text style={s.small}>= {tonnes} t</Text> : null}
@@ -240,7 +249,7 @@ function ReceiveCoilScreen() {
           {step === 'form' ? (
             <Button mode="contained" disabled={problem !== null} icon={problem ? undefined : 'chevron-right'}
               onPress={() => setStep('review')} contentStyle={s.btn} labelStyle={s.btnLabel} style={s.btnShape}>
-              {problem ?? 'Review coil'}
+              {problem ?? t('receiving.review')}
             </Button>
           ) : (
             <>
@@ -248,31 +257,31 @@ function ReceiveCoilScreen() {
               <View style={s.two}>
                 <Button mode="contained" loading={savingMode === 'next'} disabled={savingMode !== null}
                   onPress={() => void save('next')} contentStyle={s.btn} labelStyle={s.btnLabel} style={[s.btnShape, s.flex]}>
-                  {savingMode === 'next' ? 'Saving…' : 'Save & add next'}
+                  {savingMode === 'next' ? t('common.saving') : t('receiving.saveNext')}
                 </Button>
                 <Button mode="outlined" disabled={savingMode !== null} onPress={() => { setStep('form'); setSaveError(null); }}
-                  contentStyle={s.btn} style={[s.btnShape, s.flex]}>Back to edit</Button>
+                  contentStyle={s.btn} style={[s.btnShape, s.flex]}>{t('common.backToEdit')}</Button>
               </View>
               <Button mode="contained-tonal" loading={savingMode === 'close'} disabled={savingMode !== null}
                 onPress={() => void save('close')} contentStyle={s.btnSecondary} labelStyle={s.btnLabel} style={s.btnShape}>
-                {savingMode === 'close' ? 'Saving…' : 'Save & close'}
+                {savingMode === 'close' ? t('common.saving') : t('receiving.saveClose')}
               </Button>
             </>
           )}
         </View>
       </KeyboardAvoidingView>
 
-      <DatePickerModal locale="en" mode="single" visible={dateOpen} date={fromIsoDate(form.entryDate)}
-        onDismiss={() => setDateOpen(false)} saveLabel="Select" label="Entry date"
+      <DatePickerModal locale={language} mode="single" visible={dateOpen} date={fromIsoDate(form.entryDate)}
+        onDismiss={() => setDateOpen(false)} saveLabel={t('common.select')} label={t('receiving.field.entryDate')}
         onConfirm={({ date }) => { setDateOpen(false); if (date) set('entryDate')(toIsoDate(date)); }} />
 
       <Portal>
         <Dialog visible={confirmDiscard} onDismiss={() => setConfirmDiscard(false)}>
-          <Dialog.Title>Discard this coil?</Dialog.Title>
-          <Dialog.Content><Text>The values you entered will be lost.</Text></Dialog.Content>
+          <Dialog.Title>{t('receiving.discard.title')}</Dialog.Title>
+          <Dialog.Content><Text>{t('common.discardValues.body')}</Text></Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmDiscard(false)}>Keep editing</Button>
-            <Button textColor={c.err} onPress={leave}>Discard</Button>
+            <Button onPress={() => setConfirmDiscard(false)}>{t('common.keepEditing')}</Button>
+            <Button textColor={c.err} onPress={leave}>{t('common.discard')}</Button>
           </Dialog.Actions>
         </Dialog>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={3500}

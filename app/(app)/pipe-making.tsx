@@ -16,6 +16,7 @@ import { InventoryTab } from '@/src/features/pipe-making/inventory';
 import { MachinePanel, MyMachines } from '@/src/features/pipe-making/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { CountBar, flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
@@ -30,6 +31,7 @@ export default function PipeMakingRoute() {
 
 function PipeMakingScreen() {
   const router = useRouter();
+  const { t } = useText();
   const back = () => router.navigate('/dashboard');
   useBackTo(back);
   const insets = useSafeAreaInsets();
@@ -45,7 +47,7 @@ function PipeMakingScreen() {
   const inventory = useInventory(tabs.includes('inventory'));
   const people = usePipePeople();
 
-  const readyRows = supervisionReady(ready.data ?? [], (machines.data ?? []).map((day) => day.machine));
+  const readyRows = supervisionReady(ready.data ?? [], (machines.data ?? []).map((day) => day.machine), t);
   const running = runningDays(machines.data ?? []);
   const bundles = inventory.data ?? [];
   const q = search.trim().toLowerCase();
@@ -56,21 +58,21 @@ function PipeMakingScreen() {
   const current = tab === 'ready' ? ready : tab === 'on_machine' ? machines : inventory;
   const refetchAll = () => Promise.all([ready.refetch(), machines.refetch(), inventory.refetch()]);
   const onRefresh = async () => { setRefreshing(true); try { await refetchAll(); } finally { setRefreshing(false); } };
-  const empty = (text: string) => <Text style={[f.info, s.empty]}>{q ? 'Nothing matches this search.' : text}</Text>;
+  const empty = (text: string) => <Text style={[f.info, s.empty]}>{q ? t('pipe.list.noMatch') : text}</Text>;
 
   const appbar = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />
-      <Appbar.Content title="Pipe making" titleStyle={f.title} />
+      <Appbar.Content title={t('pipe.title')} titleStyle={f.title} />
     </Appbar.Header>
   );
   const bar = tabs.length > 1 ? (
     <CountBar<PipeTab> loading={mine.isLoading || ready.isLoading || machines.isLoading} selected={tab} onSelect={setPicked}
       show={(key) => tabs.includes(key)} items={[
-        { key: 'machines', label: TAB_LABELS.machines, count: (mine.data ?? []).length },
-        { key: 'ready', label: TAB_LABELS.ready, count: readyRows.length },
-        { key: 'on_machine', label: TAB_LABELS.on_machine, count: running.length },
-        { key: 'inventory', label: TAB_LABELS.inventory, count: bundles.length },
+        { key: 'machines', label: t(TAB_LABELS.machines), count: (mine.data ?? []).length },
+        { key: 'ready', label: t(TAB_LABELS.ready), count: readyRows.length },
+        { key: 'on_machine', label: t(TAB_LABELS.on_machine), count: running.length },
+        { key: 'inventory', label: t(TAB_LABELS.inventory), count: bundles.length },
       ]} />
   ) : null;
 
@@ -93,21 +95,21 @@ function PipeMakingScreen() {
       {appbar}
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
-        <Searchbar placeholder="Search strip, bundle or machine" value={search} onChangeText={setSearch} autoCapitalize="characters"
+        <Searchbar placeholder={t('pipe.list.search')} value={search} onChangeText={setSearch} autoCapitalize="characters"
           style={f.search} inputStyle={f.searchInput} />
         {bar}
 
         {current.isError ? (
           <View style={f.message}>
-            <Text style={f.messageText}>Couldn&apos;t load this list. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void refetchAll()}>Retry</Button>
+            <Text style={f.messageText}>{t('pipe.list.failed')}</Text>
+            <Button mode="outlined" onPress={() => void refetchAll()}>{t('common.retry')}</Button>
           </View>
         ) : null}
 
-        {tab === 'ready' && ready.data ? (shownReady.length === 0 ? empty('No strips are ready.') : (
+        {tab === 'ready' && ready.data ? (shownReady.length === 0 ? empty(t('pipe.list.noReady')) : (
           <View style={f.card}>
             {shownReady.map(({ strip, noMachine }, index) => {
-              const row = readyRow(strip);
+              const row = readyRow(strip, t);
               return (
                 <View key={strip.id} style={[s.row, index < shownReady.length - 1 ? s.line : null]}>
                   <View style={f.colMain}>
@@ -121,17 +123,17 @@ function PipeMakingScreen() {
           </View>
         )) : null}
 
-        {tab === 'on_machine' && machines.data ? (shownRunning.length === 0 ? empty('No process is running.') : (
+        {tab === 'on_machine' && machines.data ? (shownRunning.length === 0 ? empty(t('pipe.list.noRunning')) : (
           <View style={f.card}>
             <View style={[s.row, s.line]}>
-              <Text style={[f.thText, f.colMain]}>Machine · strips</Text>
-              <Text style={[f.thText, s.time]}>Running</Text>
-              <Text style={[f.thText, s.kg]}>kg</Text>
+              <Text style={[f.thText, f.colMain]}>{t('pipe.list.head.machine')}</Text>
+              <Text style={[f.thText, s.time]}>{t('pipe.complete.running')}</Text>
+              <Text style={[f.thText, s.kg]}>{t('common.col.kg')}</Text>
             </View>
             {shownRunning.map((day, index) => {
-              const row = onMachineRow(day, people);
+              const row = onMachineRow(day, people, new Date(), t);
               return (
-                <Pressable key={day.machine.id} accessibilityRole="button" accessibilityLabel={`Open ${row.title}`}
+                <Pressable key={day.machine.id} accessibilityRole="button" accessibilityLabel={t('pipe.ui.openRow', { label: row.title })}
                   onPress={() => router.push({ pathname: '/pipe-run', params: { id: day.machine.id } })}
                   style={({ pressed }) => [s.row, index < shownRunning.length - 1 ? s.line : null, pressed ? f.rowPressed : null]}>
                   <View style={f.colMain}>

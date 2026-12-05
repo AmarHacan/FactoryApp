@@ -3,7 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput as NativeInput, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
-import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
+import { DatePickerModal, en, registerTranslation, zh } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatLongDate, fromIsoDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { useCompleteWithinTolerance, useSaveSlittingRecords, useSlittingContext, useSlittingTolerance } from '@/src/features/slitting/hooks';
@@ -14,9 +14,12 @@ import {
 } from '@/src/features/slitting/slitting-math';
 import { BalancePanel, CompleteToleranceDialog, flowStyles as f, mono, slittingColors as c } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
+import { useText } from '@/src/i18n/language';
+import { countText, type Translate } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 registerTranslation('en', en);
+registerTranslation('zh', zh);
 
 type Line = SlittingLine & { auto: boolean; touched: boolean };
 type Step = 'form' | 'review';
@@ -36,6 +39,7 @@ export default function RecordOutputsRoute() {
 
 function RecordOutputsScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const insets = useSafeAreaInsets();
   const { parentId } = useLocalSearchParams<{ parentId?: string }>();
   const repository = useMemo(() => new SlittingRepository(), []);
@@ -109,15 +113,15 @@ function RecordOutputsScreen() {
   }, [context.isFetching, existing, parent]);
 
   const takenCodes = useMemo(() => new Set([...existing.map((child) => child.childCode.trim().toLowerCase()), ...takenInDb]), [existing, takenInDb]);
-  const lineErrors = useMemo(() => validateLines(lines, takenCodes), [lines, takenCodes]);
+  const lineErrors = useMemo(() => validateLines(lines, takenCodes, t), [lines, takenCodes, t]);
   const balance = useMemo(() => (parent ? computeBalance(
     { coilCode: parent.coilId, widthMm: parent.widthMm, originalWeightKg: parent.originalWeightKg }, existing, lines,
   ) : null), [existing, lines, parent]);
   // Bookkeeping only (DEC-036): the save must finish the coil, so the tolerance is needed before review.
   const toleranceForRule = tolerance.data === undefined ? undefined : pctToMilli(tolerance.data);
-  const problem = !balance ? 'Loading…'
-    : toleranceForRule === undefined && tolerance.isLoading ? 'Loading…'
-    : firstSlittingProblem(lines, lineErrors, balance, toleranceForRule);
+  const problem = !balance ? t('common.loading')
+    : toleranceForRule === undefined && tolerance.isLoading ? t('common.loading')
+    : firstSlittingProblem(lines, lineErrors, balance, toleranceForRule, t);
   const dirty = lines.some((line) => line.widthMm.trim() || line.weightKg.trim() || !line.auto) || lines.length > 1 || reference.trim() !== '' || remarks.trim() !== '';
 
   const leave = useCallback((target: 'list' | 'operation') => {
@@ -163,7 +167,7 @@ function RecordOutputsScreen() {
     try {
       // The review must describe what the database will do, so it needs the tolerance (FR-SLT-017).
       if (tolerance.data === undefined && (await tolerance.refetch()).data === undefined) {
-        setConflict("Couldn't load the tolerance. Check your connection and try again.");
+        setConflict(t('bigSlitting.rec.tolFailed'));
         return;
       }
       // Coil and waste IDs are both unique (FR-SLT-005, FR-SLT-028).
@@ -174,7 +178,7 @@ function RecordOutputsScreen() {
       setConflict(null);
       setStep('review');
     } catch {
-      setConflict("Couldn't check the child IDs. Check your connection and try again.");
+      setConflict(t('bigSlitting.rec.checkFailed'));
     } finally {
       setChecking(false);
     }
@@ -203,35 +207,35 @@ function RecordOutputsScreen() {
         setTakenInDb((current) => new Set([...current, duplicateCode]));
         setStep('form'); setAttemptKey(null);
       } else if (/more than the .*tolerance/i.test(message)) {
-        setConflict('The weight left is more than the tolerance. Record the rest to finish this coil.');
+        setConflict(t('bigSlitting.rec.moreThanTol'));
         setStep('form'); setAttemptKey(null);
         void context.refetch();
       } else if (/exceeds original parent|fully consumed|already completed|Parent coil not found/i.test(message)) {
         // Someone else saved records for this parent; refresh the balance and let the operator adjust.
-        setConflict('This coil changed while you were entering records. The balance has been refreshed. Check your records.');
+        setConflict(t('bigSlitting.rec.changed'));
         setStep('form'); setAttemptKey(null);
         void context.refetch();
       } else {
-        setSaveError("Couldn't save. Check your connection and try again.");
+        setSaveError(t('common.saveFailedStraight'));
       }
     } finally {
       submitting.current = false;
     }
   }
 
-  const title = parent ? `Slit ${parent.coilId}` : 'Big Slitting';
+  const title = parent ? t('slitting.titleSlit', { parent: parent.coilId }) : t('bigSlitting.title');
 
   if (!parentId || context.isLoading || context.isError || !parent || !balance) {
     return (
       <View style={f.screen}>
         <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-          <Appbar.Action icon="close" onPress={() => leave('list')} accessibilityLabel="Close" />
+          <Appbar.Action icon="close" onPress={() => leave('list')} accessibilityLabel={t('common.closeAction')} />
           <Appbar.Content title={title} titleStyle={f.title} />
         </Appbar.Header>
         <View style={[f.message, s.center]}>
           {context.isError || !parentId ? <>
-            <Text style={f.messageText}>Couldn&apos;t load this coil. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void context.refetch()}>Retry</Button>
+            <Text style={f.messageText}>{t('common.loadCoilFailed')}</Text>
+            <Button mode="outlined" onPress={() => void context.refetch()}>{t('common.retry')}</Button>
           </> : <ActivityIndicator />}
         </View>
       </View>
@@ -242,10 +246,10 @@ function RecordOutputsScreen() {
     return (
       <View style={f.screen}>
         <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-          <Appbar.Action icon="close" onPress={() => leave('operation')} accessibilityLabel="Close" />
+          <Appbar.Action icon="close" onPress={() => leave('operation')} accessibilityLabel={t('common.closeAction')} />
           <Appbar.Content title={title} titleStyle={f.title} />
         </Appbar.Header>
-        <View style={[f.message, s.center]}><Text style={f.messageText}>{parent.coilId} is fully slit. Its records can&apos;t be changed.</Text></View>
+        <View style={[f.message, s.center]}><Text style={f.messageText}>{t('bigSlitting.rec.fullySlit', { parent: parent.coilId })}</Text></View>
       </View>
     );
   }
@@ -279,9 +283,9 @@ function RecordOutputsScreen() {
       const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
       if (/more than the/i.test(message)) {
         setConfirmComplete(false);
-        setConflict('More than the tolerance is left now. The balance has been refreshed.');
+        setConflict(t('bigSlitting.rec.moreLeftNow'));
         void context.refetch();
-      } else setCompleteError("Couldn't complete. Check your connection and try again.");
+      } else setCompleteError(t('common.completeFailed'));
     }
   }
 
@@ -289,24 +293,24 @@ function RecordOutputsScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         {step === 'form'
-          ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel="Close" />
-          : <Appbar.BackAction onPress={requestClose} accessibilityLabel="Back to edit" />}
-        <Appbar.Content title={step === 'form' ? title : 'Check before saving'} titleStyle={f.title} />
+          ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel={t('common.closeAction')} />
+          : <Appbar.BackAction onPress={requestClose} accessibilityLabel={t('common.backToEdit')} />}
+        <Appbar.Content title={step === 'form' ? title : t('common.checkBeforeSaving')} titleStyle={f.title} />
       </Appbar.Header>
 
       <KeyboardAvoidingView style={f.flex} behavior="padding">
         {step === 'form' ? (
           <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
             <View style={f.strip}>
-              <View style={f.flex}><Text style={f.small}>Parent coil</Text><Text style={[f.id, s.stripId]} numberOfLines={1}>{parent.coilId}</Text></View>
+              <View style={f.flex}><Text style={f.small}>{t('bigSlitting.rec.parent')}</Text><Text style={[f.id, s.stripId]} numberOfLines={1}>{parent.coilId}</Text></View>
               <Text style={f.stripMeta}>{formatDecimal(parent.thicknessMm)} × <Text style={s.strong}>{formatDecimal(parent.widthMm, false)} mm</Text>{'\n'}<Text style={s.strong}>{formatDecimal(parent.originalWeightKg)} kg</Text></Text>
             </View>
             <BalancePanel balance={balance} withinTolerance={outcome === 'tolerance'} />
             {readyToComplete ? (
               <View style={s.ready}>
-                <Text style={s.readyText}>{savedLeftKg} kg ({savedLeftPct}%) is within the {tolPct}% tolerance. Complete {parent.coilId} to record it as tolerance waste, or add more records below.</Text>
+                <Text style={s.readyText}>{t('bigSlitting.rec.within', { kg: savedLeftKg, pct: savedLeftPct, tol: tolPct, parent: parent.coilId })}</Text>
                 <Button mode="contained" icon="check" onPress={() => { setCompleteError(null); setConfirmComplete(true); }} style={f.btnShape}>
-                  Complete {parent.coilId}
+                  {t('slitting.complete.action', { parent: parent.coilId })}
                 </Button>
               </View>
             ) : null}
@@ -314,14 +318,14 @@ function RecordOutputsScreen() {
 
             <View style={f.card}>
               <View style={[s.lineGrid, s.lineHead]}>
-                <Text style={[f.thText, s.colType]}>Type</Text>
-                <Text style={[f.thText, f.colMain]}>Child ID</Text>
-                <Text style={[f.thText, f.right, s.colW]}>W mm</Text>
-                <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
+                <Text style={[f.thText, s.colType]}>{t('slitting.col.type')}</Text>
+                <Text style={[f.thText, f.colMain]}>{t('bigSlitting.rec.col.child')}</Text>
+                <Text style={[f.thText, f.right, s.colW]}>{t('common.col.wmm')}</Text>
+                <Text style={[f.thText, f.right, s.colKg]}>{t('common.col.kg')}</Text>
                 <View style={s.colX} />
               </View>
               {lines.map((line, index) => (
-                <RecordLine key={line.key} line={line} index={index} errors={lineErrors[index] ?? {}}
+                <RecordLine key={line.key} line={line} index={index} errors={lineErrors[index] ?? {}} t={t}
                   onType={(type) => setType(line.key, type)}
                   onChange={(patch) => updateLine(line.key, patch)}
                   onBlurCode={() => { if (line.childCode.trim()) void checkCodes([line.childCode]).catch(() => undefined); }}
@@ -329,7 +333,7 @@ function RecordOutputsScreen() {
               ))}
               <Pressable onPress={addLine} accessibilityRole="button" style={({ pressed }) => [s.add, pressed ? f.rowPressed : null]}>
                 <MaterialCommunityIcons name="plus" size={18} color={c.primary} />
-                <Text style={s.addText}>Add child coil or waste</Text>
+                <Text style={s.addText}>{t('bigSlitting.rec.add')}</Text>
               </Pressable>
             </View>
 
@@ -337,48 +341,50 @@ function RecordOutputsScreen() {
               <Pressable onPress={() => setDetailsOpen((open) => !open)} accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }}
                 style={[s.fold, detailsOpen ? s.foldSolid : null]}>
                 <View style={f.flex}>
-                  <Text style={s.foldTitle}>Operation details</Text>
-                  <Text style={f.small}>Date: {operationDate === toIsoDate(new Date()) ? 'today' : formatLongDate(operationDate)}{reference.trim() ? ` · Ref ${reference.trim()}` : ' · Reference and remarks optional'}</Text>
+                  <Text style={s.foldTitle}>{t('slitting.details')}</Text>
+                  <Text style={f.small}>{t('slitting.dateLine', { date: operationDate === toIsoDate(new Date()) ? t('slitting.today') : formatLongDate(operationDate, language) })}{reference.trim() ? t('common.ref', { ref: reference.trim() }) : t('slitting.refOptional')}</Text>
                 </View>
                 <MaterialCommunityIcons name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={22} color={c.primary} />
               </Pressable>
               {detailsOpen ? <View style={s.details}>
-                <Pressable onPress={() => setDateOpen(true)} accessibilityRole="button" accessibilityLabel={`Operation date, ${formatLongDate(operationDate)}. Change`}>
+                <Pressable onPress={() => setDateOpen(true)} accessibilityRole="button" accessibilityLabel={t('slitting.dateLabel', { date: formatLongDate(operationDate, language) })}>
                   <View pointerEvents="none">
-                    <TextInput mode="outlined" label="Operation date" value={formatLongDate(operationDate)} editable={false}
+                    <TextInput mode="outlined" label={t('slitting.date')} value={formatLongDate(operationDate, language)} editable={false}
                       right={<TextInput.Icon icon="calendar-month-outline" color={c.primary} />} style={s.input} />
                   </View>
                 </Pressable>
-                <TextInput mode="outlined" label="Reference (optional)" value={reference} onChangeText={setReference} style={s.input} autoCapitalize="characters" />
-                <TextInput mode="outlined" label="Remarks (optional)" value={remarks} onChangeText={setRemarks} style={s.input} multiline />
+                <TextInput mode="outlined" label={t('common.referenceOptional')} value={reference} onChangeText={setReference} style={s.input} autoCapitalize="characters" />
+                <TextInput mode="outlined" label={t('common.remarksOptional')} value={remarks} onChangeText={setRemarks} style={s.input} multiline />
               </View> : null}
-            </> : <Text style={f.info}>Started {formatLongDate(operation.operationDate)}{operation.reference ? ` · Ref ${operation.reference}` : ''}, before every save had to finish the coil. Record the rest to finish it.</Text>}
+            </> : <Text style={f.info}>{t('bigSlitting.rec.oldStarted', {
+              date: formatLongDate(operation.operationDate, language), ref: operation.reference ? t('common.ref', { ref: operation.reference }) : '',
+            })}</Text>}
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={s.body}>
             <View style={f.note} accessibilityRole="alert">
               <MaterialCommunityIcons name="alert-outline" size={18} color={c.warnFg} />
-              <Text style={f.noteText}>Child records can&apos;t be edited or deleted after saving. Compare IDs, widths and weights with the tags.</Text>
+              <Text style={f.noteText}>{t('bigSlitting.rec.note')}</Text>
             </View>
             <View style={f.strip}>
               <View style={f.flex}>
-                <Text style={f.small}>Parent coil</Text>
+                <Text style={f.small}>{t('bigSlitting.rec.parent')}</Text>
                 <Text style={[f.id, s.stripId]}>{parent.coilId}</Text>
                 <Text style={f.small}>{formatDecimal(parent.thicknessMm)} × {formatDecimal(parent.widthMm, false)} mm · <Text style={s.strong}>{formatDecimal(parent.originalWeightKg)} kg</Text></Text>
               </View>
-              <Text style={f.stripMeta}>{formatLongDate(operation?.operationDate ?? operationDate)}{(operation?.reference ?? reference.trim()) ? `\nRef ${operation?.reference ?? reference.trim()}` : ''}</Text>
+              <Text style={f.stripMeta}>{formatLongDate(operation?.operationDate ?? operationDate, language)}{(operation?.reference ?? reference.trim()) ? t('bigSlitting.rec.refLine', { ref: operation?.reference ?? reference.trim() }) : ''}</Text>
             </View>
             <View>
               <View style={[f.grid, f.th]}>
-                <Text style={[f.thText, f.colMain]}>Child · type</Text>
-                <Text style={[f.thText, f.right, s.colW]}>W mm</Text>
-                <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
+                <Text style={[f.thText, f.colMain]}>{t('bigSlitting.rec.col.childType')}</Text>
+                <Text style={[f.thText, f.right, s.colW]}>{t('common.col.wmm')}</Text>
+                <Text style={[f.thText, f.right, s.colKg]}>{t('common.col.kg')}</Text>
               </View>
               {lines.map((line, index) => (
                 <View key={line.key} style={[f.grid, f.row, index === lines.length - 1 ? f.rowLast : null]}>
                   <View style={f.colMain}>
                     <Text style={f.id} numberOfLines={1}>{line.childCode.trim()}</Text>
-                    <Text style={f.small}>{line.type === 'coil' ? 'Child coil' : 'Waste'}</Text>
+                    <Text style={f.small}>{t(line.type === 'coil' ? 'bigSlitting.rec.childCoil' : 'bigSlitting.rec.waste')}</Text>
                   </View>
                   <Text style={[f.nv, f.right, s.colW]}>{formatMilli(toMilli(line.widthMm) ?? 0)}</Text>
                   <Text style={[f.nv, f.nvBold, f.right, s.colKg]}>{formatMilli(toMilli(line.weightKg) ?? 0)}</Text>
@@ -386,18 +392,18 @@ function RecordOutputsScreen() {
               ))}
             </View>
             <View style={f.card}>
-              <View style={f.dl}><Text style={f.dt}>This save</Text><Text style={f.dd}>{lines.length} record{lines.length === 1 ? '' : 's'} · {formatMilli(balance.saveWeight)} kg</Text></View>
-              <View style={f.dl}><Text style={f.dt}>Left on {parent.coilId} after saving</Text><Text style={[f.dd, willComplete ? s.okText : s.leftText]}>{afterLeft}</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('slitting.thisSave')}</Text><Text style={f.dd}>{countText(t, 'bigSlitting.rec.saveCount', lines.length, { kg: formatMilli(balance.saveWeight) })}</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('slitting.leftAfter', { parent: parent.coilId })}</Text><Text style={[f.dd, willComplete ? s.okText : s.leftText]}>{afterLeft}</Text></View>
               {outcome === 'tolerance' ? (
-                <View style={f.dl}><Text style={f.dt}>Tolerance</Text><Text style={f.dd}>{tolPct}% = {tolKg} kg</Text></View>
+                <View style={f.dl}><Text style={f.dt}>{t('slitting.tolerance')}</Text><Text style={f.dd}>{tolPct}% = {tolKg} kg</Text></View>
               ) : null}
-              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Operation status</Text><Text style={f.dd}>{willComplete ? 'Completes' : 'Not finished'}</Text></View>
+              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('slitting.opStatus')}</Text><Text style={f.dd}>{t(willComplete ? 'slitting.completes' : 'slitting.status.inProgress')}</Text></View>
             </View>
             <Text style={f.info}>{outcome === 'complete'
-              ? `All ${formatMilli(balance.parentWeight)} kg recorded. Saving completes ${parent.coilId}.`
+              ? t('slitting.outcome.complete', { kg: formatMilli(balance.parentWeight), parent: parent.coilId })
               : outcome === 'tolerance'
-                ? `${formatMilli(balance.weightLeft)} kg is within the ${tolPct}% tolerance. Saving completes ${parent.coilId} and records it as ${toleranceWasteCode} · Tolerance waste.`
-                : `${formatMilli(balance.weightLeft)} kg is more than the ${tolPct}% tolerance (${tolKg} kg). Go back and record the rest.`}</Text>
+                ? t('slitting.outcome.tolerance', { kg: formatMilli(balance.weightLeft), tol: tolPct, parent: parent.coilId, waste: toleranceWasteCode })
+                : t('bigSlitting.rec.outcome.open', { kg: formatMilli(balance.weightLeft), tol: tolPct, tolKg })}</Text>
             {saveError ? <Text style={s.conflict} accessibilityRole="alert">{saveError}</Text> : null}
           </ScrollView>
         )}
@@ -406,20 +412,20 @@ function RecordOutputsScreen() {
           {step === 'form' ? (
             <Button mode="contained" disabled={problem !== null || checking} loading={checking} icon={problem ? undefined : 'chevron-right'}
               onPress={() => void goToReview()} contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>
-              {checking ? 'Checking IDs…' : problem ?? `Review ${lines.length} record${lines.length === 1 ? '' : 's'}`}
+              {checking ? t('slitting.checking') : problem ?? countText(t, 'bigSlitting.rec.review', lines.length)}
             </Button>
           ) : <>
             <Button mode="contained" icon="check" loading={save.isPending} disabled={save.isPending}
               onPress={() => void saveRecords()} contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>
-              {save.isPending ? 'Saving…' : willComplete ? `Save and complete ${parent.coilId}` : `Save ${lines.length} record${lines.length === 1 ? '' : 's'}`}
+              {save.isPending ? t('common.saving') : willComplete ? t('slitting.saveComplete', { parent: parent.coilId }) : countText(t, 'bigSlitting.rec.save', lines.length)}
             </Button>
             <Button mode="outlined" disabled={save.isPending} onPress={() => { setStep('form'); setSaveError(null); setAttemptKey(null); }}
-              contentStyle={f.btnSecondary} style={f.btnShape}>Back to edit</Button>
+              contentStyle={f.btnSecondary} style={f.btnShape}>{t('common.backToEdit')}</Button>
           </>}
         </View>
       </KeyboardAvoidingView>
 
-      <DatePickerModal locale="en" mode="single" visible={dateOpen} date={fromIsoDate(operationDate)} label="Operation date" saveLabel="Select"
+      <DatePickerModal locale={language} mode="single" visible={dateOpen} date={fromIsoDate(operationDate)} label={t('slitting.date')} saveLabel={t('common.select')}
         onDismiss={() => setDateOpen(false)}
         onConfirm={({ date }) => { setDateOpen(false); if (date) setOperationDate(toIsoDate(date)); }} />
 
@@ -429,11 +435,11 @@ function RecordOutputsScreen() {
           busy={complete.isPending} error={completeError}
           onCancel={() => setConfirmComplete(false)} onConfirm={() => void completeNow()} />
         <Dialog visible={confirmDiscard} onDismiss={() => setConfirmDiscard(false)}>
-          <Dialog.Title>Discard these records?</Dialog.Title>
-          <Dialog.Content><Text>The records you entered will be lost.</Text></Dialog.Content>
+          <Dialog.Title>{t('slitting.discard.title')}</Dialog.Title>
+          <Dialog.Content><Text>{t('slitting.discard.body')}</Text></Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmDiscard(false)}>Keep editing</Button>
-            <Button textColor={c.err} onPress={() => leave(isFirstSave ? 'list' : 'operation')}>Discard</Button>
+            <Button onPress={() => setConfirmDiscard(false)}>{t('common.keepEditing')}</Button>
+            <Button textColor={c.err} onPress={() => leave(isFirstSave ? 'list' : 'operation')}>{t('common.discard')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -441,8 +447,8 @@ function RecordOutputsScreen() {
   );
 }
 
-function RecordLine({ line, index, errors, onType, onChange, onBlurCode, onRemove }: {
-  line: Line; index: number; errors: LineErrors;
+function RecordLine({ line, index, errors, t, onType, onChange, onBlurCode, onRemove }: {
+  line: Line; index: number; errors: LineErrors; t: Translate;
   onType: (type: SlittingLineType) => void; onChange: (patch: Partial<Line>) => void;
   onBlurCode: () => void; onRemove?: () => void;
 }) {
@@ -450,7 +456,7 @@ function RecordLine({ line, index, errors, onType, onChange, onBlurCode, onRemov
     const message = errors[field];
     if (!message) return undefined;
     // "Required" appears once the line has been touched; other problems show as soon as they're typed.
-    return message === 'Required' && !line.touched ? undefined : message;
+    return message === t('slitting.error.required') && !line.touched ? undefined : message;
   };
   const message = show('childCode') ?? show('widthMm') ?? show('weightKg');
   const touch = () => { if (!line.touched) onChange({ touched: true }); };
@@ -458,22 +464,22 @@ function RecordLine({ line, index, errors, onType, onChange, onBlurCode, onRemov
     <View style={s.lineWrap}>
       <View style={s.lineGrid}>
         <Pressable onPress={() => onType(line.type === 'coil' ? 'waste' : 'coil')} accessibilityRole="button"
-          accessibilityLabel={`Record ${index + 1} type ${line.type === 'coil' ? 'child coil' : 'waste'}. Tap to switch`}
+          accessibilityLabel={t('slitting.line.typeLabel', { n: index + 1, type: t(line.type === 'coil' ? 'bigSlitting.rec.line.typeCoil' : 'slitting.line.typeWaste') })}
           style={[s.type, s.colType, line.type === 'waste' ? s.typeWaste : null]}>
-          <Text style={[s.typeText, line.type === 'waste' ? s.typeTextWaste : null]}>{line.type === 'coil' ? 'Coil' : 'Waste'}</Text>
+          <Text style={[s.typeText, line.type === 'waste' ? s.typeTextWaste : null]}>{t(line.type === 'coil' ? 'bigSlitting.rec.line.coil' : 'slitting.line.waste')}</Text>
           <MaterialCommunityIcons name="swap-horizontal" size={11} color={line.type === 'waste' ? c.warnFg : c.onTonal} />
         </Pressable>
         <NativeInput value={line.childCode} onChangeText={(value) => onChange({ childCode: value, auto: false })} onBlur={() => { touch(); onBlurCode(); }}
-          autoCapitalize="characters" autoCorrect={false} accessibilityLabel={`Record ${index + 1} child ID`}
+          autoCapitalize="characters" autoCorrect={false} accessibilityLabel={t('bigSlitting.rec.line.childId', { n: index + 1 })}
           style={[s.in, s.mono, f.colMain, show('childCode') ? s.inBad : null]} />
         <NativeInput value={line.widthMm} onChangeText={(value) => onChange({ widthMm: value })} onBlur={touch}
-          keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.outline} accessibilityLabel={`Record ${index + 1} width in millimetres`}
+          keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.outline} accessibilityLabel={t('slitting.line.width', { n: index + 1 })}
           style={[s.in, s.inRight, s.colW, show('widthMm') ? s.inBad : null]} />
         <NativeInput value={line.weightKg} onChangeText={(value) => onChange({ weightKg: value })} onBlur={touch}
-          keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.outline} accessibilityLabel={`Record ${index + 1} weight in kilograms`}
+          keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.outline} accessibilityLabel={t('slitting.line.weight', { n: index + 1 })}
           style={[s.in, s.inRight, s.colKg, show('weightKg') ? s.inBad : null]} />
         {onRemove ? (
-          <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove record ${index + 1}`} style={s.colX}>
+          <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('slitting.line.remove', { n: index + 1 })} style={s.colX}>
             <MaterialCommunityIcons name="close" size={18} color={c.outline} />
           </Pressable>
         ) : <View style={s.colX} />}

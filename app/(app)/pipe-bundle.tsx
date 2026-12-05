@@ -12,6 +12,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { hhmm } from '@/src/features/washing/washing-math';
 import { factoryDate } from '@/src/lib/factory-time';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
@@ -30,6 +31,7 @@ function Row({ label, value, last }: { label: string; value: string; last?: bool
 
 function PipeBundleScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const params = useLocalSearchParams<{ id?: string; notice?: string; size?: string }>();
   const back = () => (params.size ? router.navigate({ pathname: '/pipe-size', params: { size: params.size } }) : router.navigate('/pipe-making'));
   useBackTo(back);
@@ -50,30 +52,30 @@ function PipeBundleScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title={data?.code ?? 'Bundle'} titleStyle={f.title} />
+        <Appbar.Content title={data?.code ?? t('pipe.bundle.title')} titleStyle={f.title} />
       </Appbar.Header>
       {!data ? (
         <View style={f.message}>
           {bundle.isError ? <>
-            <Text style={f.messageText}>Couldn&apos;t load the bundle. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void bundle.refetch()}>Retry</Button>
-          </> : bundle.isLoading ? <ActivityIndicator color={c.primary} /> : <Text style={f.messageText}>This bundle doesn&apos;t exist.</Text>}
+            <Text style={f.messageText}>{t('pipe.bundle.failed')}</Text>
+            <Button mode="outlined" onPress={() => void bundle.refetch()}>{t('common.retry')}</Button>
+          </> : bundle.isLoading ? <ActivityIndicator color={c.primary} /> : <Text style={f.messageText}>{t('pipe.bundle.missing')}</Text>}
         </View>
       ) : (
         <ScrollView contentContainerStyle={s.content}>
           <View style={f.card}>
-            <Row label="Machine · mold · gauge" value={bundleSetup(data)} />
-            <Row label="Pipes" value={String(data.pipes)} />
-            <Row label="Weight" value={bundleWeightLine(data)} />
-            <Row label="Saved" value={`${formatLongDate(factoryDate(data.createdAt))} ${hhmm(new Date(data.createdAt))} · ${whoName(people, data.createdBy)}`} last />
+            <Row label={t('pipe.bundle.setup')} value={bundleSetup(data, t)} />
+            <Row label={t('pipe.ui.pipes')} value={String(data.pipes)} />
+            <Row label={t('pipe.ui.weight')} value={bundleWeightLine(data, t)} />
+            <Row label={t('pipe.bundle.saved')} value={`${formatLongDate(factoryDate(data.createdAt), language)} ${hhmm(new Date(data.createdAt))} · ${whoName(people, data.createdBy)}`} last />
           </View>
           {can('pipe_making.correct_bundle') ? (
             <Button mode="outlined" icon="pencil-outline" onPress={() => router.push({ pathname: '/pipe-correct', params: { id: data.id, ...(params.size ? { size: params.size } : {}) } })}
-              style={f.btnShape} contentStyle={f.btnSecondary}>Correct bundle</Button>
+              style={f.btnShape} contentStyle={f.btnSecondary}>{t('pipe.bundle.correct')}</Button>
           ) : null}
-          <Text style={s.head}>History</Text>
+          <Text style={s.head}>{t('common.history')}</Text>
           <View style={f.card}>
-            {bundleHistory(data, people).map((item, index, all) => (
+            {bundleHistory(data, people, t).map((item, index, all) => (
               <View key={`${item.title}-${item.sub}`} style={[s.item, index < all.length - 1 ? s.line : null]}>
                 <Text style={s.title}>{item.title}</Text>
                 <Text style={s.sub}>{item.sub}</Text>

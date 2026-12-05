@@ -3,7 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Dialog, Portal, Text, TextInput } from 'react-native-paper';
-import { DatePickerModal, en, registerTranslation, TimePickerModal } from 'react-native-paper-dates';
+import { DatePickerModal, en, registerTranslation, TimePickerModal, zh } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatLongDate, formatShortDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { flowStyles as f, slittingColors as c } from '@/src/features/slitting/ui';
@@ -14,9 +14,11 @@ import {
 } from '@/src/features/washing/washing-math';
 import { RequireAccess } from '@/src/features/access/guards';
 import { coilFrom } from '@/src/features/opening/opening-logic';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 registerTranslation('en', en);
+registerTranslation('zh', zh);
 
 const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
   const r = (Math.random() * 16) | 0;
@@ -36,6 +38,7 @@ export default function WeighCoilRoute() {
 
 function WeighCoilScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; childId?: string }>();
   const repository = useMemo(() => new WashingRepository(), []);
@@ -60,11 +63,12 @@ function WeighCoilScreen() {
   const run = (runs.data ?? []).find((item) => item.id === params.id);
   const coil = run?.coils.find((item) => item.childId === params.childId);
   const started = run ? new Date(run.startedAt) : new Date();
-  const check = coil ? checkWeigh(coil.weightBeforeKg, weight, outAt, started, new Date()) : { diffMilli: null };
+  const check: { error?: string; warning?: string; problem?: string; diffMilli: number | null } = coil
+    ? checkWeigh(coil.weightBeforeKg, weight, outAt, started, new Date(), t) : { diffMilli: null };
   const beforeMilli = coil ? storedToMilli(coil.weightBeforeKg) : 0;
   const afterMilli = toMilli(weight);
-  const inTank = formatDuration(outAt.getTime() - started.getTime());
-  const startedText = `${formatShortDate(toIsoDate(started))}, ${hhmm(started)}`;
+  const inTank = formatDuration(outAt.getTime() - started.getTime(), t);
+  const startedText = `${formatShortDate(toIsoDate(started), language)}, ${hhmm(started)}`;
 
   const backToInWashing = useCallback((notice?: string, tone?: 'error') => {
     router.navigate({ pathname: '/washing', params: { tab: 'in_washing', ...(notice ? { notice } : {}), ...(tone ? { tone } : {}) } });
@@ -91,15 +95,15 @@ function WeighCoilScreen() {
         runId: run.id, idempotencyKey: attemptKey,
         coils: [{ childId: coil.childId, outAt: outAt.toISOString(), weightAfterKg: weight }],
       });
-      backToInWashing(`${coil.childCode} washed. Ready for Cold rolling.`);
+      backToInWashing(t('washing.weigh.washed', { code: coil.childCode }));
     } catch (e) {
       const message = messageOf(e);
       if (/already been weighed|already finished|not part of this wash/i.test(message)) {
-        backToInWashing(`${coil.childCode} was already weighed by someone else.`, 'error');
+        backToInWashing(t('washing.weigh.taken', { code: coil.childCode }), 'error');
       } else if (/Out time|Weight for/i.test(message)) {
         setError(message); setStep('weigh'); setAttemptKey(null);
       } else {
-        setError("Couldn't save. Check your connection and try again.");
+        setError(t('common.saveFailedStraight'));
       }
     } finally {
       submitting.current = false;
@@ -109,8 +113,8 @@ function WeighCoilScreen() {
   const header = (title: string, back: 'close' | 'back') => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       {back === 'close'
-        ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel="Close" />
-        : <Appbar.BackAction onPress={requestClose} accessibilityLabel="Back to edit" />}
+        ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel={t('common.closeAction')} />
+        : <Appbar.BackAction onPress={requestClose} accessibilityLabel={t('common.backToEdit')} />}
       <Appbar.Content title={title} titleStyle={f.title} />
     </Appbar.Header>
   );
@@ -118,14 +122,14 @@ function WeighCoilScreen() {
   if (runs.isLoading || runs.isError || !run || !coil || coil.outAt !== null) {
     return (
       <View style={f.screen}>
-        {header('Weigh coil', 'close')}
+        {header(t('washing.weigh.title'), 'close')}
         <View style={[f.message, s.center]}>
           {runs.isLoading ? <ActivityIndicator /> : runs.isError ? <>
-            <Text style={f.messageText}>Couldn&apos;t load this coil. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void runs.refetch()}>Retry</Button>
+            <Text style={f.messageText}>{t('common.loadCoilFailed')}</Text>
+            <Button mode="outlined" onPress={() => void runs.refetch()}>{t('common.retry')}</Button>
           </> : <>
-            <Text style={f.messageText}>This coil isn&apos;t in washing any more. It may have just been weighed.</Text>
-            <Button mode="outlined" onPress={() => backToInWashing()}>Back to In washing</Button>
+            <Text style={f.messageText}>{t('washing.weigh.gone')}</Text>
+            <Button mode="outlined" onPress={() => backToInWashing()}>{t('washing.weigh.back')}</Button>
           </>}
         </View>
       </View>
@@ -135,44 +139,44 @@ function WeighCoilScreen() {
   const strip = (
     <View style={f.strip}>
       <View style={f.flex}>
-        <Text style={f.small}>{coilFrom(coil.parentCode, coil.isOpening)}</Text>
+        <Text style={f.small}>{coilFrom(coil.parentCode, coil.isOpening, '', t)}</Text>
         <Text style={[f.id, s.stripId]}>{coil.childCode}</Text>
       </View>
-      <Text style={f.stripMeta}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)} mm{'\n'}Before <Text style={s.strong}>{formatDecimal(coil.weightBeforeKg)} kg</Text></Text>
+      <Text style={f.stripMeta}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)} mm{'\n'}{t('common.beforeLine')}<Text style={s.strong}>{formatDecimal(coil.weightBeforeKg)} kg</Text></Text>
     </View>
   );
   const diffText = check.diffMilli === null ? '–' : `${formatDiff(check.diffMilli)} kg (${formatPercent(check.diffMilli, beforeMilli)})`;
 
   return (
     <View style={f.screen}>
-      {step === 'weigh' ? header(`Weigh ${coil.childCode}`, 'close') : header('Check before saving', 'back')}
+      {step === 'weigh' ? header(t('washing.weigh.titleCode', { code: coil.childCode }), 'close') : header(t('common.checkBeforeSaving'), 'back')}
 
       <KeyboardAvoidingView style={f.flex} behavior="padding">
         {step === 'weigh' ? (
           <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
             {strip}
             <View style={f.card}>
-              <View style={f.dl}><Text style={f.dt}>Started</Text><Text style={f.dd}>{startedText}</Text></View>
-              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>In the tank</Text><Text style={f.dd}>{inTank}</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('common.started')}</Text><Text style={f.dd}>{startedText}</Text></View>
+              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('washing.weigh.inTank')}</Text><Text style={f.dd}>{inTank}</Text></View>
             </View>
             <View style={s.twoCol}>
-              <Pressable style={f.flex} onPress={() => setDateOpen(true)} accessibilityRole="button" accessibilityLabel={`Out date ${formatLongDate(toIsoDate(outAt))}. Change`}>
-                <View pointerEvents="none"><TextInput mode="outlined" label="Out date" value={formatLongDate(toIsoDate(outAt))} editable={false} style={s.input}
+              <Pressable style={f.flex} onPress={() => setDateOpen(true)} accessibilityRole="button" accessibilityLabel={t('common.dateLabel', { field: t('washing.weigh.outDate'), value: formatLongDate(toIsoDate(outAt), language) })}>
+                <View pointerEvents="none"><TextInput mode="outlined" label={t('washing.weigh.outDate')} value={formatLongDate(toIsoDate(outAt), language)} editable={false} style={s.input}
                   right={<TextInput.Icon icon="calendar-month-outline" color={c.primary} />} /></View>
               </Pressable>
-              <Pressable style={s.timeField} onPress={() => setTimeOpen(true)} accessibilityRole="button" accessibilityLabel={`Out time ${hhmm(outAt)}. Change`}>
-                <View pointerEvents="none"><TextInput mode="outlined" label="Out time" value={hhmm(outAt)} editable={false} style={s.input}
-                  error={/Out time|later than now/.test(check.error ?? '')}
+              <Pressable style={s.timeField} onPress={() => setTimeOpen(true)} accessibilityRole="button" accessibilityLabel={t('common.dateLabel', { field: t('washing.weigh.outTime'), value: hhmm(outAt) })}>
+                <View pointerEvents="none"><TextInput mode="outlined" label={t('washing.weigh.outTime')} value={hhmm(outAt)} editable={false} style={s.input}
+                  error={check.problem === 'timeBefore' || check.problem === 'timeFuture'}
                   right={<TextInput.Icon icon="clock-outline" color={c.primary} />} /></View>
               </Pressable>
             </View>
-            <TextInput mode="outlined" label="Weight after washing (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad"
+            <TextInput mode="outlined" label={t('washing.weigh.weightAfter')} value={weight} onChangeText={setWeight} keyboardType="decimal-pad"
               style={s.input} right={<TextInput.Affix text="kg" />}
-              error={weight.trim() !== '' && check.error === 'Use a number above 0, e.g. 3931'} />
+              error={weight.trim() !== '' && check.problem === 'weightInvalid'} />
             <View style={f.card}>
-              <View style={f.dl}><Text style={f.dt}>Before</Text><Text style={f.dd}>{formatMilli(beforeMilli)} kg</Text></View>
-              <View style={f.dl}><Text style={f.dt}>After</Text><Text style={f.dd}>{afterMilli === null ? '–' : `${formatMilli(afterMilli)} kg`}</Text></View>
-              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Difference</Text><Text style={[f.dd, check.warning ? s.heavier : null]}>{diffText}</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('common.before')}</Text><Text style={f.dd}>{formatMilli(beforeMilli)} kg</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('common.after')}</Text><Text style={f.dd}>{afterMilli === null ? '–' : `${formatMilli(afterMilli)} kg`}</Text></View>
+              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('washing.weigh.difference')}</Text><Text style={[f.dd, check.warning ? s.heavier : null]}>{diffText}</Text></View>
             </View>
             {check.warning ? <Text style={s.warning} accessibilityRole="alert">{check.warning}</Text> : null}
             {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
@@ -181,15 +185,15 @@ function WeighCoilScreen() {
           <ScrollView contentContainerStyle={s.body}>
             <View style={f.note} accessibilityRole="alert">
               <MaterialCommunityIcons name="alert-outline" size={18} color={c.warnFg} />
-              <Text style={f.noteText}>Saved weights and times can&apos;t be edited. Compare the weight with the scale.</Text>
+              <Text style={f.noteText}>{t('washing.weigh.note')}</Text>
             </View>
             {strip}
             <View>
               <View style={[f.grid, f.th]}>
-                <Text style={[f.thText, f.colMain]}>Coil · out</Text>
-                <Text style={[f.thText, f.right, s.colKg]}>Before</Text>
-                <Text style={[f.thText, f.right, s.colKg]}>After</Text>
-                <Text style={[f.thText, f.right, s.colDiff]}>Diff</Text>
+                <Text style={[f.thText, f.colMain]}>{t('washing.weigh.col.coil')}</Text>
+                <Text style={[f.thText, f.right, s.colKg]}>{t('common.before')}</Text>
+                <Text style={[f.thText, f.right, s.colKg]}>{t('common.after')}</Text>
+                <Text style={[f.thText, f.right, s.colDiff]}>{t('washing.weigh.col.diff')}</Text>
               </View>
               <View style={[f.grid, f.row, f.rowLast, check.warning ? s.rowWarn : null]}>
                 <View style={f.colMain}>
@@ -203,8 +207,8 @@ function WeighCoilScreen() {
             </View>
             {check.warning ? <Text style={s.warning}>{check.warning}</Text> : null}
             <View style={f.card}>
-              {run.reference ? <View style={f.dl}><Text style={f.dt}>Reference</Text><Text style={f.dd}>{run.reference}</Text></View> : null}
-              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>After saving</Text><Text style={f.dd}>Washed · ready for Cold rolling</Text></View>
+              {run.reference ? <View style={f.dl}><Text style={f.dt}>{t('common.reference')}</Text><Text style={f.dd}>{run.reference}</Text></View> : null}
+              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('common.afterSaving')}</Text><Text style={f.dd}>{t('washing.weigh.afterSaving')}</Text></View>
             </View>
             {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
           </ScrollView>
@@ -215,32 +219,32 @@ function WeighCoilScreen() {
             <Button mode="contained" disabled={check.error !== undefined} icon={check.error ? undefined : 'chevron-right'}
               onPress={() => { setAttemptKey(uuid()); setError(null); setStep('review'); }}
               contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>
-              {check.error ?? `Review ${coil.childCode}`}
+              {check.error ?? t('common.reviewCode', { code: coil.childCode })}
             </Button>
           ) : <>
             <Button mode="contained" icon="check" loading={save.isPending} disabled={save.isPending} onPress={() => void saveWeight()}
               contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>
-              {save.isPending ? 'Saving…' : `Save ${coil.childCode}`}
+              {save.isPending ? t('common.saving') : t('common.saveCode', { code: coil.childCode })}
             </Button>
             <Button mode="outlined" disabled={save.isPending} onPress={() => { setStep('weigh'); setError(null); setAttemptKey(null); }}
-              contentStyle={f.btnSecondary} style={f.btnShape}>Back to edit</Button>
+              contentStyle={f.btnSecondary} style={f.btnShape}>{t('common.backToEdit')}</Button>
           </>}
         </View>
       </KeyboardAvoidingView>
 
-      <DatePickerModal locale="en" mode="single" visible={dateOpen} date={outAt} label="Out date" saveLabel="Select"
+      <DatePickerModal locale={language} mode="single" visible={dateOpen} date={outAt} label={t('washing.weigh.outDate')} saveLabel={t('common.select')}
         validRange={{ startDate: new Date(started.getFullYear(), started.getMonth(), started.getDate()), endDate: new Date() }}
         onDismiss={() => setDateOpen(false)} onConfirm={({ date }) => { setDateOpen(false); if (date) setOutPart({ date }); }} />
-      <TimePickerModal locale="en" visible={timeOpen} hours={outAt.getHours()} minutes={outAt.getMinutes()} use24HourClock label="Out time"
+      <TimePickerModal locale={language} visible={timeOpen} hours={outAt.getHours()} minutes={outAt.getMinutes()} use24HourClock label={t('washing.weigh.outTime')}
         onDismiss={() => setTimeOpen(false)} onConfirm={({ hours, minutes }) => { setTimeOpen(false); setOutPart({ hours, minutes }); }} />
 
       <Portal>
         <Dialog visible={confirmDiscard} onDismiss={() => setConfirmDiscard(false)}>
-          <Dialog.Title>Discard this weight?</Dialog.Title>
-          <Dialog.Content><Text>The weight you entered will be lost.</Text></Dialog.Content>
+          <Dialog.Title>{t('common.discardWeight.title')}</Dialog.Title>
+          <Dialog.Content><Text>{t('common.discardWeight.body')}</Text></Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmDiscard(false)}>Keep editing</Button>
-            <Button textColor={c.err} onPress={() => { setConfirmDiscard(false); backToInWashing(); }}>Discard</Button>
+            <Button onPress={() => setConfirmDiscard(false)}>{t('common.keepEditing')}</Button>
+            <Button textColor={c.err} onPress={() => { setConfirmDiscard(false); backToInWashing(); }}>{t('common.discard')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
