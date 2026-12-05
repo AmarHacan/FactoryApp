@@ -67,7 +67,7 @@ function OperationScreen() {
     const parent = operation.parentCoilCode;
     setToast(operation.status === 'completed'
       ? toleranceWaste
-        ? t('bigSlitting.op.doneTolerance', { parent, kg: formatDecimal(toleranceWaste.weightKg), waste: toleranceWaste.childCode })
+        ? t('slitting.doneTolerance', { parent, kg: formatDecimal(toleranceWaste.weightKg), waste: toleranceWaste.childCode })
         : t('bigSlitting.op.done', { parent })
           + (coils.length ? t(coils.length === 1 ? 'bigSlitting.op.availableOne' : 'bigSlitting.op.availableMany', { names: joinNames(coils, t) }) : '')
       : countText(t, 'bigSlitting.op.saved', savedCount, { kg: formatMilli(left), parent }));
@@ -90,7 +90,7 @@ function OperationScreen() {
         {header(t('bigSlitting.op.title'))}
         <View style={[f.message, s.center]}>
           {operations.isLoading ? <ActivityIndicator /> : <>
-            <Text style={f.messageText}>{t('bigSlitting.op.loadFailed')}</Text>
+            <Text style={f.messageText}>{t('slitting.op.loadFailed')}</Text>
             <Button mode="outlined" onPress={() => void operations.refetch()}>{t('common.retry')}</Button>
           </>}
         </View>
@@ -160,7 +160,7 @@ function OperationScreen() {
                 })}>
                 <View style={f.colMain}>
                   <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
-                  <StatusLine dot={status.dot} text={`${t(status.label)} · ${child.isToleranceWaste ? t('bigSlitting.op.auto') : timeOf(child.createdAt)}`} />
+                  <StatusLine dot={status.dot} text={`${t(status.label)} · ${child.isToleranceWaste ? t('slitting.auto') : timeOf(child.createdAt)}`} />
                 </View>
                 <Text style={[f.nv, f.right, s.colW]}>{child.isToleranceWaste ? '–' : formatDecimal(child.widthMm, false)}</Text>
                 <Text style={[f.nv, f.nvBold, f.right, s.colKg]}>{formatDecimal(child.weightKg)}</Text>
@@ -172,12 +172,12 @@ function OperationScreen() {
         {completed ? (
           <View style={f.card}>
             <View style={f.dl}><Text style={f.dt}>{t('bigSlitting.op.usable')}</Text><Text style={f.dd}>{coils.length} · {sumKg(coils)} kg</Text></View>
-            <View style={f.dl}><Text style={f.dt}>{t('bigSlitting.op.waste')}</Text><Text style={f.dd}>{waste.length} · {sumKg(waste)} kg</Text></View>
+            <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.waste')}</Text><Text style={f.dd}>{waste.length} · {sumKg(waste)} kg</Text></View>
             {toleranceWaste.length ? (
-              <View style={f.dl}><Text style={f.dt}>{t('bigSlitting.op.toleranceWaste')}</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0), balance.parentWeight)}%)</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.toleranceWaste')}</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0), balance.parentWeight)}%)</Text></View>
             ) : null}
-            <View style={f.dl}><Text style={f.dt}>{t('bigSlitting.op.toleranceUsed')}</Text><Text style={f.dd}>{toleranceUsedLabel(operation.completionTolerancePct, operation.completedAt)}</Text></View>
-            <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('bigSlitting.op.completed')}</Text><Text style={f.dd}>{operation.completedAt ? formatDateTime(operation.completedAt, language) : formatLongDate(operation.operationDate, language)}</Text></View>
+            <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.toleranceUsed')}</Text><Text style={f.dd}>{toleranceUsedLabel(operation.completionTolerancePct, operation.completedAt)}</Text></View>
+            <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('slitting.sum.completed')}</Text><Text style={f.dd}>{operation.completedAt ? formatDateTime(operation.completedAt, language) : formatLongDate(operation.operationDate, language)}</Text></View>
           </View>
         ) : (
           <Text style={f.info}>{withinTolerance

@@ -3,7 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput as NativeInput, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Dialog, Portal, Text, TextInput } from 'react-native-paper';
-import { DatePickerModal, en, registerTranslation } from 'react-native-paper-dates';
+import { DatePickerModal, en, registerTranslation, zh } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatLongDate, fromIsoDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { formatPctMilli, leftPercent, pctToMilli, toleranceKgMilli, type SlittingBalance } from '@/src/features/slitting/slitting-math';
@@ -15,9 +15,11 @@ import {
   type SmallLine, type SmallLineType,
 } from '@/src/features/small-slitting/small-slitting-math';
 import { RequireAccess } from '@/src/features/access/guards';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 registerTranslation('en', en);
+registerTranslation('zh', zh);
 
 type Line = SmallLine & { auto: boolean };
 type Step = 'form' | 'review';
@@ -47,6 +49,7 @@ export default function SmallSlittingRecordRoute() {
 
 function SmallSlittingRecordScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const insets = useSafeAreaInsets();
   const { childId } = useLocalSearchParams<{ childId?: string }>();
   const repository = useMemo(() => new SmallSlittingRepository(), []);
@@ -89,9 +92,9 @@ function SmallSlittingRecordScreen() {
 
   const allocation = useMemo(() => allocateStripWeights(coil?.weightKg ?? '0', lines), [coil?.weightKg, lines]);
   const toleranceMilli = tolerance.data === undefined ? undefined : pctToMilli(tolerance.data);
-  const problem = !coil ? 'Loading…'
-    : toleranceMilli === undefined ? 'Loading…'
-    : firstSmallProblem(lines, allocation, takenInDb, coil.weightKg, toleranceMilli);
+  const problem = !coil ? t('common.loading')
+    : toleranceMilli === undefined ? t('common.loading')
+    : firstSmallProblem(lines, allocation, takenInDb, coil.weightKg, toleranceMilli, t);
   const coilMilli = coil ? storedToMilli(coil.weightKg) : 0;
   const recorded = allocation.weights.reduce<number>((sum, weight) => sum + (weight ?? 0), 0);
   const balance: SlittingBalance = {
@@ -146,7 +149,7 @@ function SmallSlittingRecordScreen() {
       if (!ok) return;
       setAttemptKey(uuid()); setSaveError(null); setConflict(null); setStep('review');
     } catch {
-      setConflict("Couldn't check the IDs. Check your connection and try again.");
+      setConflict(t('smallSlitting.rec.checkFailed'));
     } finally {
       setChecking(false);
     }
@@ -174,35 +177,35 @@ function SmallSlittingRecordScreen() {
         setTakenInDb((current) => new Set([...current, duplicate]));
         setStep('form'); setAttemptKey(null);
       } else if (/more than the .*tolerance|exceeds the coil weight/i.test(message)) {
-        setConflict('The weights don\'t add up to this coil any more. Check the records.');
+        setConflict(t('smallSlitting.rec.notAdding'));
         setStep('form'); setAttemptKey(null);
       } else if (/already small slit|not available|not been rolled|still in rolling|Coil not found/i.test(message)) {
-        setConflict(`${coil.coilCode} was just slit or changed by someone else.`);
+        setConflict(t('smallSlitting.rec.changed', { coil: coil.coilCode }));
         setStep('form'); setAttemptKey(null);
         void candidates.refetch();
       } else {
-        setSaveError("Couldn't save. Check your connection and try again.");
+        setSaveError(t('common.saveFailedStraight'));
       }
     } finally {
       submitting.current = false;
     }
   }
 
-  const title = coil ? `Slit ${coil.coilCode}` : 'Small slitting';
+  const title = coil ? t('slitting.titleSlit', { parent: coil.coilCode }) : t('smallSlitting.title');
   if (!coil) {
     return (
       <View style={f.screen}>
         <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
-          <Appbar.Action icon="close" onPress={leave} accessibilityLabel="Close" />
+          <Appbar.Action icon="close" onPress={leave} accessibilityLabel={t('common.closeAction')} />
           <Appbar.Content title={title} titleStyle={f.title} />
         </Appbar.Header>
         <View style={[f.message, s.center]}>
           {candidates.isLoading ? <ActivityIndicator /> : candidates.isError ? <>
-            <Text style={f.messageText}>Couldn&apos;t load this coil. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void candidates.refetch()}>Retry</Button>
+            <Text style={f.messageText}>{t('common.loadCoilFailed')}</Text>
+            <Button mode="outlined" onPress={() => void candidates.refetch()}>{t('common.retry')}</Button>
           </> : <>
-            <Text style={f.messageText}>This coil is no longer ready to slit. It may have just been slit by someone else.</Text>
-            <Button mode="outlined" onPress={leave}>Back to Small slitting</Button>
+            <Text style={f.messageText}>{t('smallSlitting.rec.gone')}</Text>
+            <Button mode="outlined" onPress={leave}>{t('smallSlitting.rec.back')}</Button>
           </>}
         </View>
       </View>
@@ -221,26 +224,26 @@ function SmallSlittingRecordScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         {step === 'form'
-          ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel="Close" />
-          : <Appbar.BackAction onPress={requestClose} accessibilityLabel="Back to edit" />}
-        <Appbar.Content title={step === 'form' ? title : 'Check before saving'} titleStyle={f.title} />
+          ? <Appbar.Action icon="close" onPress={requestClose} accessibilityLabel={t('common.closeAction')} />
+          : <Appbar.BackAction onPress={requestClose} accessibilityLabel={t('common.backToEdit')} />}
+        <Appbar.Content title={step === 'form' ? title : t('common.checkBeforeSaving')} titleStyle={f.title} />
       </Appbar.Header>
 
       <KeyboardAvoidingView style={f.flex} behavior="padding">
         {step === 'form' ? (
           <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
             <View style={f.strip}>
-              <View style={f.flex}><Text style={f.small}>Rolled coil</Text><Text style={[f.id, s.stripId]} numberOfLines={1}>{coil.coilCode}</Text></View>
+              <View style={f.flex}><Text style={f.small}>{t('smallSlitting.rec.rolledCoil')}</Text><Text style={[f.id, s.stripId]} numberOfLines={1}>{coil.coilCode}</Text></View>
               <Text style={f.stripMeta}>{formatDecimal(coil.thicknessMm)} × <Text style={s.strong}>{formatDecimal(coil.widthMm, false)} mm</Text>{'\n'}<Text style={s.strong}>{formatDecimal(coil.weightKg)} kg</Text></Text>
             </View>
             {allocation.wasteWeighed || lines.every((line) => line.type !== 'strip' || line.typed)
               ? <BalancePanel balance={balance} withinTolerance={outcome === 'tolerance'} />
-              : <View style={s.hintPanel}><Text style={s.hintText}>Weight 0 of {formatMilli(coilMilli)} kg</Text><Text style={s.hintStrong}>Weigh the waste first</Text></View>}
+              : <View style={s.hintPanel}><Text style={s.hintText}>{t('smallSlitting.rec.hintWeight', { kg: formatMilli(coilMilli) })}</Text><Text style={s.hintStrong}>{t('smallSlitting.rec.hintWeigh')}</Text></View>}
             {conflict ? <Text style={s.conflict} accessibilityRole="alert">{conflict}</Text> : null}
 
             <View style={f.card}>
               <View style={[s.lineGrid, s.lineHead]}>
-                <Text style={[f.thText, s.colType]}>Type</Text>
+                <Text style={[f.thText, s.colType]}>{t('slitting.col.type')}</Text>
                 <Text style={[f.thText, f.colMain]}>ID</Text>
                 <Text style={[f.thText, f.right, s.colW]}>W mm</Text>
                 <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
@@ -255,26 +258,26 @@ function SmallSlittingRecordScreen() {
                   <View key={line.key} style={s.lineWrap}>
                     <View style={s.lineGrid}>
                       <Pressable onPress={() => setType(line.key, line.type === 'strip' ? 'waste' : 'strip')} accessibilityRole="button"
-                        accessibilityLabel={`Record ${index + 1} type ${line.type}. Tap to switch`}
+                        accessibilityLabel={t('slitting.line.typeLabel', { n: index + 1, type: t(line.type === 'strip' ? 'smallSlitting.rec.typeStrip' : 'slitting.line.typeWaste') })}
                         style={[s.type, s.colType, line.type === 'waste' ? s.typeWaste : null]}>
-                        <Text style={[s.typeText, line.type === 'waste' ? s.typeTextWaste : null]}>{line.type === 'strip' ? 'Strip' : 'Waste'}</Text>
+                        <Text style={[s.typeText, line.type === 'waste' ? s.typeTextWaste : null]}>{t(line.type === 'strip' ? 'smallSlitting.rec.strip' : 'slitting.line.waste')}</Text>
                         <MaterialCommunityIcons name="swap-horizontal" size={11} color={line.type === 'waste' ? c.warnFg : c.onTonal} />
                       </Pressable>
                       <NativeInput value={line.code} onChangeText={(value) => updateLine(line.key, { code: value, auto: false })}
                         onBlur={() => { if (line.code.trim()) void checkCodes([line.code]).catch(() => undefined); }}
-                        autoCapitalize="characters" autoCorrect={false} accessibilityLabel={`Record ${index + 1} ID`}
+                        autoCapitalize="characters" autoCorrect={false} accessibilityLabel={t('smallSlitting.rec.lineId', { n: index + 1 })}
                         style={[s.in, s.mono, f.colMain, takenInDb.has(line.code.trim().toLowerCase()) ? s.inBad : null]} />
                       {line.type === 'strip' ? (
                         <NativeInput value={line.widthMm} onChangeText={(value) => updateLine(line.key, { widthMm: value })}
-                          keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.outline} accessibilityLabel={`Record ${index + 1} width in millimetres`}
+                          keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.outline} accessibilityLabel={t('slitting.line.width', { n: index + 1 })}
                           style={[s.in, s.inRight, s.colW, line.widthMm.trim() && toMilli(line.widthMm) === null ? s.inBad : null]} />
-                      ) : <Text style={[s.noWidth, s.colW]} accessibilityLabel="Waste has no width">–</Text>}
+                      ) : <Text style={[s.noWidth, s.colW]} accessibilityLabel={t('smallSlitting.rec.noWidth')}>–</Text>}
                       <NativeInput value={shown} onChangeText={(value) => setWeight(line, value)}
                         keyboardType="decimal-pad" placeholder={placeholder} placeholderTextColor={c.outline}
-                        accessibilityLabel={`Record ${index + 1} weight in kilograms${prefilled ? ', worked out from width' : ''}`}
+                        accessibilityLabel={t('slitting.line.weight', { n: index + 1 }) + (prefilled ? t('smallSlitting.rec.fromWidth') : '')}
                         style={[s.in, s.inRight, s.colKg, prefilled ? s.inPrefilled : null, line.weightKg.trim() && toMilli(line.weightKg) === null ? s.inBad : null]} />
                       {lines.length > 1 ? (
-                        <Pressable onPress={() => removeLine(line.key)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove record ${index + 1}`} style={s.colX}>
+                        <Pressable onPress={() => removeLine(line.key)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('slitting.line.remove', { n: index + 1 })} style={s.colX}>
                           <MaterialCommunityIcons name="close" size={18} color={c.outline} />
                         </Pressable>
                       ) : <View style={s.colX} />}
@@ -284,14 +287,14 @@ function SmallSlittingRecordScreen() {
               })}
               <Pressable onPress={addLine} accessibilityRole="button" style={({ pressed }) => [s.add, pressed ? f.rowPressed : null]}>
                 <MaterialCommunityIcons name="plus" size={18} color={c.primary} />
-                <Text style={s.addText}>Add strip or waste</Text>
+                <Text style={s.addText}>{t('smallSlitting.rec.add')}</Text>
               </Pressable>
             </View>
 
             {allocation.stripWidth > 0 ? (
               <View style={s.ratioBox}>
                 {allocation.shareMilli === null ? <>
-                  <Text style={s.ratioTitle}>Ratio by width (strips {formatMilli(allocation.stripWidth)} mm)</Text>
+                  <Text style={s.ratioTitle}>{t('smallSlitting.rec.ratioTitle', { mm: formatMilli(allocation.stripWidth) })}</Text>
                   {strips.map(({ line, index }) => allocation.ratios[index] ? (
                     <View key={line.key} style={s.ratioRow}>
                       <Text style={[s.ratioCode, f.flex]} numberOfLines={1}>{line.code.trim()}</Text>
@@ -299,18 +302,18 @@ function SmallSlittingRecordScreen() {
                       <Text style={s.ratioValue}>{allocation.ratios[index]}</Text>
                     </View>
                   ) : null)}
-                  <Text style={s.ratioNote}>Weight to share = {formatMilli(coilMilli)} − waste (not weighed yet)</Text>
+                  <Text style={s.ratioNote}>{t('smallSlitting.rec.shareNote', { kg: formatMilli(coilMilli) })}</Text>
                 </> : <>
-                  <Text style={s.ratioTitle}>Weight to share: {formatMilli(coilMilli)} − {formatMilli(wasteMilli)} = {formatMilli(allocation.shareMilli)} kg</Text>
+                  <Text style={s.ratioTitle}>{t('smallSlitting.rec.shareTitle', { coil: formatMilli(coilMilli), waste: formatMilli(wasteMilli), share: formatMilli(allocation.shareMilli) })}</Text>
                   {strips.map(({ line, index }) => allocation.ratios[index] ? (
                     <View key={line.key} style={s.ratioRow}>
                       <Text style={[s.ratioCode, f.flex]} numberOfLines={1}>{line.code.trim()} · {allocation.ratios[index]}</Text>
-                      <Text style={s.ratioText}>{allocation.prefilled[index] ? `× ${formatMilli(allocation.shareMilli ?? 0)}` : 'typed'}</Text>
+                      <Text style={s.ratioText}>{allocation.prefilled[index] ? `× ${formatMilli(allocation.shareMilli ?? 0)}` : t('smallSlitting.rec.typed')}</Text>
                       <Text style={s.ratioValue}>{formatMilli(allocation.weights[index] ?? 0)} kg</Text>
                     </View>
                   ) : null)}
-                  <Text style={s.ratioNote}>Strips {formatMilli(stripKg)} + waste {formatMilli(wasteMilli)} = {formatMilli(stripKg + wasteMilli)} kg</Text>
-                  <Text style={s.ratioNote}>Dashed = worked out; type over a weight if the scale says otherwise.</Text>
+                  <Text style={s.ratioNote}>{t('smallSlitting.rec.sum', { strips: formatMilli(stripKg), waste: formatMilli(wasteMilli), total: formatMilli(stripKg + wasteMilli) })}</Text>
+                  <Text style={s.ratioNote}>{t('smallSlitting.rec.dashed')}</Text>
                 </>}
               </View>
             ) : null}
@@ -318,46 +321,46 @@ function SmallSlittingRecordScreen() {
             <Pressable onPress={() => setDetailsOpen((open) => !open)} accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }}
               style={[s.fold, detailsOpen ? s.foldSolid : null]}>
               <View style={f.flex}>
-                <Text style={s.foldTitle}>Operation details</Text>
-                <Text style={f.small}>Date: {operationDate === toIsoDate(new Date()) ? 'today' : formatLongDate(operationDate)}{reference.trim() ? ` · Ref ${reference.trim()}` : ' · Reference and remarks optional'}</Text>
+                <Text style={s.foldTitle}>{t('slitting.details')}</Text>
+                <Text style={f.small}>{t('slitting.dateLine', { date: operationDate === toIsoDate(new Date()) ? t('slitting.today') : formatLongDate(operationDate, language) })}{reference.trim() ? t('common.ref', { ref: reference.trim() }) : t('slitting.refOptional')}</Text>
               </View>
               <MaterialCommunityIcons name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={22} color={c.primary} />
             </Pressable>
             {detailsOpen ? <View style={s.details}>
-              <Pressable onPress={() => setDateOpen(true)} accessibilityRole="button" accessibilityLabel={`Operation date, ${formatLongDate(operationDate)}. Change`}>
+              <Pressable onPress={() => setDateOpen(true)} accessibilityRole="button" accessibilityLabel={t('slitting.dateLabel', { date: formatLongDate(operationDate, language) })}>
                 <View pointerEvents="none">
-                  <TextInput mode="outlined" label="Operation date" value={formatLongDate(operationDate)} editable={false}
+                  <TextInput mode="outlined" label={t('slitting.date')} value={formatLongDate(operationDate, language)} editable={false}
                     right={<TextInput.Icon icon="calendar-month-outline" color={c.primary} />} style={s.input} />
                 </View>
               </Pressable>
-              <TextInput mode="outlined" label="Reference (optional)" value={reference} onChangeText={setReference} style={s.input} autoCapitalize="characters" />
-              <TextInput mode="outlined" label="Remarks (optional)" value={remarks} onChangeText={setRemarks} style={s.input} multiline />
+              <TextInput mode="outlined" label={t('common.referenceOptional')} value={reference} onChangeText={setReference} style={s.input} autoCapitalize="characters" />
+              <TextInput mode="outlined" label={t('common.remarksOptional')} value={remarks} onChangeText={setRemarks} style={s.input} multiline />
             </View> : null}
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={s.body}>
             <View style={f.note} accessibilityRole="alert">
               <MaterialCommunityIcons name="alert-outline" size={18} color={c.warnFg} />
-              <Text style={f.noteText}>Strip records can&apos;t be edited or deleted after saving. Compare IDs, widths and weights with the tags.</Text>
+              <Text style={f.noteText}>{t('smallSlitting.rec.note')}</Text>
             </View>
             <View style={f.strip}>
               <View style={f.flex}>
-                <Text style={f.small}>Rolled coil · {formatLongDate(operationDate)}{reference.trim() ? ` · Ref ${reference.trim()}` : ''}</Text>
+                <Text style={f.small}>{t('smallSlitting.rec.reviewHead', { date: formatLongDate(operationDate, language) })}{reference.trim() ? t('common.ref', { ref: reference.trim() }) : ''}</Text>
                 <Text style={[f.id, s.stripId]}>{coil.coilCode}</Text>
               </View>
               <Text style={f.stripMeta}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)} mm{'\n'}<Text style={s.strong}>{formatDecimal(coil.weightKg)} kg</Text></Text>
             </View>
             <View>
               <View style={[f.grid, f.th]}>
-                <Text style={[f.thText, f.colMain]}>ID · type</Text>
-                <Text style={[f.thText, f.right, s.colW]}>W mm</Text>
-                <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
+                <Text style={[f.thText, f.colMain]}>{t('smallSlitting.rec.col.idType')}</Text>
+                <Text style={[f.thText, f.right, s.colW]}>{t('common.col.wmm')}</Text>
+                <Text style={[f.thText, f.right, s.colKg]}>{t('common.col.kg')}</Text>
               </View>
               {lines.map((line, index) => (
                 <View key={line.key} style={[f.grid, f.row, index === lines.length - 1 ? f.rowLast : null]}>
                   <View style={f.colMain}>
                     <Text style={f.id} numberOfLines={1}>{line.code.trim()}</Text>
-                    <Text style={f.small}>{line.type === 'waste' ? 'Waste · weighed' : allocation.prefilled[index] ? 'Strip · from width' : 'Strip · typed'}</Text>
+                    <Text style={f.small}>{t(line.type === 'waste' ? 'smallSlitting.rec.wasteWeighed' : allocation.prefilled[index] ? 'smallSlitting.rec.stripFromWidth' : 'smallSlitting.rec.stripTyped')}</Text>
                   </View>
                   <Text style={[f.nv, f.right, s.colW]}>{line.type === 'strip' ? formatMilli(toMilli(line.widthMm) ?? 0) : '–'}</Text>
                   <Text style={[f.nv, f.nvBold, f.right, s.colKg]}>{formatMilli(allocation.weights[index] ?? 0)}</Text>
@@ -365,15 +368,17 @@ function SmallSlittingRecordScreen() {
               ))}
             </View>
             <View style={f.card}>
-              <View style={f.dl}><Text style={f.dt}>This save</Text><Text style={f.dd}>{lines.length} records · {formatMilli(recorded)} kg</Text></View>
-              <View style={f.dl}><Text style={f.dt}>Strips</Text><Text style={f.dd}>{strips.length} · {formatMilli(stripKg)} kg (by width: {strips.map(({ index }) => allocation.ratios[index]?.replace('%', '') ?? '–').join(' / ')}%)</Text></View>
-              <View style={f.dl}><Text style={f.dt}>Left on {coil.coilCode} after saving</Text><Text style={[f.dd, willComplete ? s.okText : null]}>{formatMilli(balance.weightLeft)} kg ({leftPercent(balance.weightLeft, coilMilli)}%)</Text></View>
-              {outcome === 'tolerance' ? <View style={f.dl}><Text style={f.dt}>Tolerance</Text><Text style={f.dd}>{tolPct}% = {tolKg} kg</Text></View> : null}
-              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Operation status</Text><Text style={f.dd}>Completes</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('slitting.thisSave')}</Text><Text style={f.dd}>{t('smallSlitting.rec.saveCount', { n: lines.length, kg: formatMilli(recorded) })}</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('smallSlitting.rec.strips')}</Text><Text style={f.dd}>{t('smallSlitting.rec.stripsValue', {
+                n: strips.length, kg: formatMilli(stripKg), ratios: strips.map(({ index }) => allocation.ratios[index]?.replace('%', '') ?? '–').join(' / '),
+              })}</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('slitting.leftAfter', { parent: coil.coilCode })}</Text><Text style={[f.dd, willComplete ? s.okText : null]}>{formatMilli(balance.weightLeft)} kg ({leftPercent(balance.weightLeft, coilMilli)}%)</Text></View>
+              {outcome === 'tolerance' ? <View style={f.dl}><Text style={f.dt}>{t('slitting.tolerance')}</Text><Text style={f.dd}>{tolPct}% = {tolKg} kg</Text></View> : null}
+              <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('slitting.opStatus')}</Text><Text style={f.dd}>{t('slitting.completes')}</Text></View>
             </View>
             <Text style={f.info}>{outcome === 'tolerance'
-              ? `${formatMilli(balance.weightLeft)} kg is within the ${tolPct}% tolerance. Saving completes ${coil.coilCode} and records it as ${toleranceWasteCode} · Tolerance waste.`
-              : `All ${formatMilli(coilMilli)} kg recorded. Saving completes ${coil.coilCode}.`}</Text>
+              ? t('slitting.outcome.tolerance', { kg: formatMilli(balance.weightLeft), tol: tolPct, parent: coil.coilCode, waste: toleranceWasteCode })
+              : t('slitting.outcome.complete', { kg: formatMilli(coilMilli), parent: coil.coilCode })}</Text>
             {saveError ? <Text style={s.conflict} accessibilityRole="alert">{saveError}</Text> : null}
           </ScrollView>
         )}
@@ -382,30 +387,30 @@ function SmallSlittingRecordScreen() {
           {step === 'form' ? (
             <Button mode="contained" disabled={problem !== null || checking} loading={checking} icon={problem ? undefined : 'chevron-right'}
               onPress={() => void goToReview()} contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>
-              {checking ? 'Checking IDs…' : problem ?? `Review ${lines.length} records`}
+              {checking ? t('slitting.checking') : problem ?? t('smallSlitting.rec.review', { n: lines.length })}
             </Button>
           ) : <>
             <Button mode="contained" icon="check" loading={save.isPending} disabled={save.isPending}
               onPress={() => void saveRecords()} contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}>
-              {save.isPending ? 'Saving…' : `Save and complete ${coil.coilCode}`}
+              {save.isPending ? t('common.saving') : t('slitting.saveComplete', { parent: coil.coilCode })}
             </Button>
             <Button mode="outlined" disabled={save.isPending} onPress={() => { setStep('form'); setSaveError(null); setAttemptKey(null); }}
-              contentStyle={f.btnSecondary} style={f.btnShape}>Back to edit</Button>
+              contentStyle={f.btnSecondary} style={f.btnShape}>{t('common.backToEdit')}</Button>
           </>}
         </View>
       </KeyboardAvoidingView>
 
-      <DatePickerModal locale="en" mode="single" visible={dateOpen} date={fromIsoDate(operationDate)} label="Operation date" saveLabel="Select"
+      <DatePickerModal locale={language} mode="single" visible={dateOpen} date={fromIsoDate(operationDate)} label={t('slitting.date')} saveLabel={t('common.select')}
         onDismiss={() => setDateOpen(false)}
         onConfirm={({ date }) => { setDateOpen(false); if (date) setOperationDate(toIsoDate(date)); }} />
 
       <Portal>
         <Dialog visible={confirmDiscard} onDismiss={() => setConfirmDiscard(false)}>
-          <Dialog.Title>Discard these records?</Dialog.Title>
-          <Dialog.Content><Text>The records you entered will be lost.</Text></Dialog.Content>
+          <Dialog.Title>{t('slitting.discard.title')}</Dialog.Title>
+          <Dialog.Content><Text>{t('slitting.discard.body')}</Text></Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmDiscard(false)}>Keep editing</Button>
-            <Button textColor={c.err} onPress={leave}>Discard</Button>
+            <Button onPress={() => setConfirmDiscard(false)}>{t('common.keepEditing')}</Button>
+            <Button textColor={c.err} onPress={leave}>{t('common.discard')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>

@@ -106,7 +106,7 @@ function BigSlittingScreen() {
   const header = (
     <View style={s.header}>
       <CountBar<Tab> loading={operations.isLoading || ready.isLoading || inventory.isLoading} selected={tab} onSelect={setTab} items={[
-        { key: 'available', label: t('bigSlitting.tab.available'), count: inProgress.length + readyParents.length },
+        { key: 'available', label: t('slitting.tab.available'), count: inProgress.length + readyParents.length },
         { key: 'inventory', label: t('common.inventory'), count: stock.length },
         { key: 'history', label: t('common.history'), count: allOps.length },
       ]} show={allowed} />
@@ -157,7 +157,7 @@ function BigSlittingScreen() {
       const parentId = isOp ? item.operation.parentCoilId : item.parent.id;
       return (
         <Pressable onPress={canSlit ? () => record(parentId) : isOp ? () => openOperation(item.operation) : undefined}
-          accessibilityRole="button" accessibilityHint={canSlit ? t('bigSlitting.hint.record') : isOp ? t('bigSlitting.hint.operation') : undefined}
+          accessibilityRole="button" accessibilityHint={canSlit ? t('slitting.hint.record') : isOp ? t('slitting.hint.operation') : undefined}
           accessibilityLabel={isOp
             ? t('bigSlitting.label.open', { code, kg, thickness: formatDecimal(thickness), width: formatDecimal(width, false) })
             : t('bigSlitting.label.ready', { code, kg, date: formatShortDate(item.parent.receivedDate, language), thickness: formatDecimal(thickness), width: formatDecimal(width, false) })}
@@ -183,7 +183,7 @@ function BigSlittingScreen() {
           })}>
           <View style={f.colMain}>
             <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
-            <StatusLine dot={c.ok} text={t('bigSlitting.slitDate', { date: formatShortDate(coil.slitDate, language) })} />
+            <StatusLine dot={c.ok} text={t('slitting.slitDate', { date: formatShortDate(coil.slitDate, language) })} />
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(coil.weightKg)}</Text>
@@ -197,7 +197,7 @@ function BigSlittingScreen() {
       const open = operation.status === 'in_progress';
       const status = operationStatusDisplay[operation.status];
       return (
-        <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint={t('bigSlitting.hint.operation')}
+        <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint={t('slitting.hint.operation')}
           accessibilityLabel={t('bigSlitting.label.group', {
             code: operation.parentCoilCode, date: formatShortDate(operation.operationDate, language),
             state: open ? t('bigSlitting.label.groupOpen', { kg: formatMilli(left) }) : t('bigSlitting.label.groupDone'),
@@ -218,7 +218,7 @@ function BigSlittingScreen() {
       <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint={t('bigSlitting.hint.parent')}
         accessibilityLabel={t('bigSlitting.label.child', {
           code: child.childCode, status: t(childStatus.label), kg: formatDecimal(child.weightKg),
-          size: child.isToleranceWaste ? t('bigSlitting.label.noWidth')
+          size: child.isToleranceWaste ? t('slitting.noWidth')
             : t('bigSlitting.label.size', { thickness: formatDecimal(operation.parentThicknessMm), width: formatDecimal(child.widthMm, false) }),
         })}
         style={({ pressed }) => [f.grid, f.row, s.child, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>

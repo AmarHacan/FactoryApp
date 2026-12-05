@@ -2,6 +2,7 @@
  * Small slitting rules (docs/29). Same weight and tolerance rules as Big Slitting (FR-SSL-008, 009), plus strip
  * weights from widths (FR-SSL-019) and waste without width (FR-SSL-020). Integer thousandths throughout.
  */
+import { english, type Translate } from '../../i18n/text.ts';
 import {
   completionOutcome, formatMilli, kgToFinishMilli, storedToMilli, suggestChildCode, toMilli,
 } from '../slitting/slitting-math.ts';
@@ -49,15 +50,15 @@ export type OutputStatusKind = 'tolerance_waste' | 'waste' | 'in_pipe_making' | 
  */
 export function outputStatus(output: {
   outputType: 'strip' | 'waste'; status: string; isToleranceWaste: boolean; remainingKg: string | null;
-}): { kind: OutputStatusKind; label: string } {
-  if (output.isToleranceWaste) return { kind: 'tolerance_waste', label: 'Tolerance waste' };
-  if (output.outputType === 'waste') return { kind: 'waste', label: 'Waste' };
+}, t: Translate = english): { kind: OutputStatusKind; label: string } {
+  if (output.isToleranceWaste) return { kind: 'tolerance_waste', label: t('slitting.child.toleranceWaste') };
+  if (output.outputType === 'waste') return { kind: 'waste', label: t('slitting.child.waste') };
   if (output.status === 'in_process') {
     const left = output.remainingKg === null ? null : storedToMilli(output.remainingKg);
-    return { kind: 'in_pipe_making', label: left === null ? 'In pipe making' : `In pipe making · ${formatMilli(left)} kg left` };
+    return { kind: 'in_pipe_making', label: left === null ? t('smallSlitting.status.inPipe') : t('smallSlitting.status.inPipeLeft', { kg: formatMilli(left) }) };
   }
-  if (output.status === 'consumed') return { kind: 'used', label: 'Used' };
-  return { kind: 'available', label: 'Available' };
+  if (output.status === 'consumed') return { kind: 'used', label: t('slitting.child.used') };
+  return { kind: 'available', label: t('slitting.child.available') };
 }
 
 /** "33.33%": width ÷ total width, 2 decimals (FR-SSL-019). */
@@ -122,8 +123,9 @@ export function allocateStripWeights(coilWeightKg: string, lines: readonly Small
  */
 export function firstSmallProblem(
   lines: readonly SmallLine[], allocation: Allocation, takenCodes: ReadonlySet<string>, coilWeightKg: string, toleranceMilli: number | undefined,
+  t: Translate = english,
 ): string | null {
-  if (lines.length === 0) return 'Add a record to continue';
+  if (lines.length === 0) return t('slitting.problem.addRecord');
   const seen = new Map<string, number>();
   for (const line of lines) {
     const code = line.code.trim().toLowerCase();
@@ -132,31 +134,34 @@ export function firstSmallProblem(
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (!line) continue;
-    const record = `record ${index + 1}`;
+    const record = t('slitting.problem.record', { n: index + 1 });
     const code = line.code.trim();
-    const label = line.type === 'strip' ? 'Strip' : 'Waste';
-    if (!code) return `Enter a ${line.type} ID on ${record}`;
-    if (takenCodes.has(code.toLowerCase()) || (seen.get(code.toLowerCase()) ?? 0) > 1) return `${label} ID ${code} already exists`;
+    const strip = line.type === 'strip';
+    if (!code) return t(strip ? 'smallSlitting.problem.stripId' : 'smallSlitting.problem.wasteId', { record });
+    if (takenCodes.has(code.toLowerCase()) || (seen.get(code.toLowerCase()) ?? 0) > 1) {
+      return t(strip ? 'smallSlitting.problem.stripTaken' : 'smallSlitting.problem.wasteTaken', { code });
+    }
     if (line.type === 'strip') {
-      if (!line.widthMm.trim()) return `Enter width on ${record}`;
-      if (toMilli(line.widthMm) === null) return `Fix width on ${record}`;
+      if (!line.widthMm.trim()) return t('slitting.problem.enterWidth', { record });
+      if (toMilli(line.widthMm) === null) return t('slitting.problem.fixWidth', { record });
     } else if (line.weightKg.trim() && toMilli(line.weightKg) === null) {
-      return `Fix weight on ${record}`;
+      return t('slitting.problem.fixWeight', { record });
     }
   }
-  if (!allocation.wasteWeighed && lines.some((line) => line.type === 'strip' && !line.typed)) return 'Enter the waste weight to continue';
+  if (!allocation.wasteWeighed && lines.some((line) => line.type === 'strip' && !line.typed)) return t('smallSlitting.problem.wasteWeight');
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (!line) continue;
-    if (line.type === 'waste' && !line.weightKg.trim()) return `Enter weight on record ${index + 1}`;
-    if (line.typed && line.weightKg.trim() && toMilli(line.weightKg) === null) return `Fix weight on record ${index + 1}`;
-    if (allocation.weights[index] === null) return `Enter weight on record ${index + 1}`;
+    const record = t('slitting.problem.record', { n: index + 1 });
+    if (line.type === 'waste' && !line.weightKg.trim()) return t('slitting.problem.enterWeight', { record });
+    if (line.typed && line.weightKg.trim() && toMilli(line.weightKg) === null) return t('slitting.problem.fixWeight', { record });
+    if (allocation.weights[index] === null) return t('slitting.problem.enterWeight', { record });
   }
   const coil = storedToMilli(coilWeightKg);
   const left = coil - allocation.weights.reduce<number>((sum, weight) => sum + (weight ?? 0), 0);
-  if (left < 0) return `Reduce weight by ${formatMilli(-left)} kg to continue`;
+  if (left < 0) return t('slitting.problem.reduce', { kg: formatMilli(-left) });
   if (toleranceMilli !== undefined && completionOutcome(left, coil, toleranceMilli) === 'open') {
-    return `Record ${formatMilli(kgToFinishMilli(left, coil, toleranceMilli))} kg more to continue`;
+    return t('slitting.problem.recordMore', { kg: formatMilli(kgToFinishMilli(left, coil, toleranceMilli)) });
   }
   return null;
 }

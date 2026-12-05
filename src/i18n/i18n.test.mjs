@@ -134,3 +134,14 @@ describe('Cold rolling in Chinese (LNG-001 part 2)', async () => {
     assert.equal(reductionText(2_500, 1_500, zhText), '薄了 1 mm（−40.0%）');
   });
 });
+
+describe('Small slitting in Chinese (LNG-001 part 2)', async () => {
+  const { outputStatus } = await import('../features/small-slitting/small-slitting-math.ts');
+  const zhText = textFor('zh');
+  const out = (over) => ({ outputType: 'strip', status: 'available', isToleranceWaste: false, remainingKg: null, ...over });
+  it('status words follow the language; the kind stays', () => {
+    assert.deepEqual(outputStatus(out({ status: 'in_process', remainingKg: '57.5' }), zhText), { kind: 'in_pipe_making', label: '制管中 · 剩余 57.5 kg' });
+    assert.equal(outputStatus(out({ outputType: 'waste', status: 'recorded', isToleranceWaste: true }), zhText).label, '公差废料');
+    assert.equal(outputStatus(out({})).label, 'Available');
+  });
+});
