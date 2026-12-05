@@ -965,7 +965,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'rolling.start.back': '返回待轧制',
   'rolling.start.gone': '此钢卷已不在待轧制中。可能刚被其他人开始。',
   'rolling.start.washed': ' · {date} 酸洗',
-  'rolling.start.info': '{code} 将进入“轧制中”直到完成。轧制不再称重。',
+  'rolling.start.info': '{code} 将进入“轧制中”直到完成。',
   'rolling.finish.done': '{code} 已轧至 {mm} mm。可进行小分条。',
   'rolling.finish.taken': '{code} 已被其他人完成。',
   'rolling.finish.title': '完成轧制',

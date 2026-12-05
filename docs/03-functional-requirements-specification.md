@@ -186,7 +186,7 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 | FR-PROD-012 | Cold rolling records shall preserve input thickness, required target thickness, actual achieved thickness and rolling time. **Cold rolling V2 (DEC-040, 2026-11-26): no target thickness is asked or stored; see FR-ROL-004.** | P0 | DB/UI |
 | FR-PROD-013 | Small slitting shall record input width, target/actual strip width, output strip identities and remaining width. | P0 | DB/UI |
 | FR-PROD-014 | Pipe-making runs shall identify their input strip material and link produced pipe output to the strip genealogy. | P0 | DB/API/E2E |
-| FR-PROD-015 | Each process run shall preserve its input and output dimensions/weights as separate historical measurements. **Exception (DEC-040): Cold rolling records no weight; the weight after washing carries forward (FR-ROL-013).** | P0 | DB |
+| FR-PROD-015 | Each process run shall preserve its input and output dimensions/weights as separate historical measurements. | P0 | DB |
 | FR-PROD-016 | Production records shall capture process start/end time or the stage-specific duration required by the approved workflow. | P1 | DB/UI |
 
 ### 6.1 Big Slitting (V1 2026-11-20, V2 2026-11-23)

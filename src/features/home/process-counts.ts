@@ -5,6 +5,7 @@
 import { countText, english, type Translate } from '../../i18n/text.ts';
 import type { ReceivingRegisterEntry } from '../receiving/models/receiving-draft.ts';
 import type { RollCandidate, RollingRun } from '../rolling/models.ts';
+import { rolledWeightKg } from '../rolling/rolling-math.ts';
 import type { BigSlittingOperation, ParentCoil } from '../slitting/models.ts';
 import { formatMilli, storedToMilli } from '../slitting/slitting-math.ts';
 import type { SmallCandidate, SmallOperation, SmallOutput } from '../small-slitting/models.ts';
@@ -83,9 +84,9 @@ export function rollingTabs(runs: readonly RollingRun[], candidates: readonly Ro
       .sort((a, b) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? '')),
   };
 }
-/** Coils finished today, with their (washed) weight. */
+/** Coils finished today, with their weight after rolling (FR-ROL-008; the weight in before PROP-025 is applied). */
 export const rollingToday = (runs: readonly RollingRun[], day: Day): Today =>
-  total(runs.filter((run) => run.status === 'finished' && within(run.finishedAt, day)), (run) => run.weightKg);
+  total(runs.filter((run) => run.status === 'finished' && within(run.finishedAt, day)), rolledWeightKg);
 
 // 5 Small slitting -----------------------------------------------------------------------------------------------------
 export interface StripStock { operation: SmallOperation; strip: SmallOutput }

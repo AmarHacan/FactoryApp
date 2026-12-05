@@ -966,7 +966,7 @@ export const en = {
   'rolling.start.back': 'Back to Ready to roll',
   'rolling.start.gone': 'This coil is no longer ready to roll. It may have just been started by someone else.',
   'rolling.start.washed': ' · washed {date}',
-  'rolling.start.info': '{code} will move to In rolling until it is finished. Rolling doesn\'t re-weigh the coil.',
+  'rolling.start.info': '{code} will move to In rolling until it is finished.',
   'rolling.finish.done': '{code} rolled to {mm} mm. Ready for Small slitting.',
   'rolling.finish.taken': '{code} was already finished by someone else.',
   'rolling.finish.title': 'Finish rolling',
