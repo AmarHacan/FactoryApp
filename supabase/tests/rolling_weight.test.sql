@@ -107,7 +107,7 @@ alter table public.rolling_runs drop constraint rolling_runs_weight;
 alter table public.rolling_runs disable trigger rolling_runs_immutable;
 update public.rolling_runs set weight_in_kg = null, weight_out_kg = null, waste_kg = null
   where child_id in (pg_temp.child('RW-C2'), pg_temp.child('RW-OPEN'));
-alter table public.rolling_runs enable trigger rolling_runs_immutable;
+-- The migration fills before the guard covers the weights (section 3); the trigger stays off here to match.
 select lives_ok($$ select private.fill_rolling_weights() $$, 'finished rollings with no weight are filled');
 select is((select (weight_in_kg, weight_out_kg, waste_kg)::text from public.rolling_runs where child_id = pg_temp.child('RW-C2')),
   '(3931.000,3931.000,0.000)', 'a washed coil gets its weight after washing in and out, no waste');
@@ -119,6 +119,7 @@ insert into public.rolling_runs(child_id,thickness_in_mm,width_in_mm,actual_thic
 values(pg_temp.child('RW-W1'),2.5,620,1.5,620,'finished',now(),now(),auth.uid(),auth.uid(),gen_random_uuid(),gen_random_uuid());
 select throws_ok($$ select private.fill_rolling_weights() $$, 'P0001',
   'Finished rollings with no weight after washing, fill them first: RW-W1', 'a finished rolling with no wash weight stops it, naming the coil');
+alter table public.rolling_runs enable trigger rolling_runs_immutable;
 
 select * from finish();
 rollback;
