@@ -1,34 +1,38 @@
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Button, Dialog, Text } from 'react-native-paper';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
+import { useText } from '@/src/i18n/language';
+import type { TextKey } from '@/src/i18n/text';
 import { formatMilli, type SlittingBalance } from './slitting-math';
 
 /** Shared tokens: Big Slitting follows the approved Receiving layout (docs/26, FR-SLT-009 consistency). */
 export const slittingColors = c;
 export const mono = Platform.select({ android: 'monospace', ios: 'Menlo' });
 
-export const operationStatusDisplay = {
+/** `label`: a name in the text files (LNG-001); screens show t(label). */
+type StatusDisplay = { label: TextKey; dot: string };
+export const operationStatusDisplay: Record<'in_progress' | 'completed', StatusDisplay> = {
   // Bookkeeping only (DEC-036): only operations saved before that rule can be unfinished.
-  in_progress: { label: 'Not finished', dot: c.primary },
-  completed: { label: 'Completed', dot: c.outline },
-} as const;
-export const childStatusDisplay = {
-  available: { label: 'Available', dot: c.ok },
-  consumed: { label: 'Used', dot: c.outline },
-  recorded: { label: 'Waste', dot: c.warnFg },
-} as const;
+  in_progress: { label: 'slitting.status.inProgress', dot: c.primary },
+  completed: { label: 'slitting.status.completed', dot: c.outline },
+};
+export const childStatusDisplay: Record<'available' | 'consumed' | 'recorded', StatusDisplay> = {
+  available: { label: 'slitting.child.available', dot: c.ok },
+  consumed: { label: 'slitting.child.used', dot: c.outline },
+  recorded: { label: 'slitting.child.waste', dot: c.warnFg },
+};
 /** Ledger and History label for a child record; tolerance waste is marked as automatic (FR-SLT-024, 025). */
 export function childLabel(child: {
   childType: 'coil' | 'waste'; status: 'available' | 'recorded' | 'consumed'; isToleranceWaste: boolean;
   washState?: 'none' | 'in_washing' | 'washed' | 'in_rolling' | 'rolled';
-}) {
-  if (child.isToleranceWaste) return { label: 'Tolerance waste', dot: c.warnFg };
+}): StatusDisplay {
+  if (child.isToleranceWaste) return { label: 'slitting.child.toleranceWaste', dot: c.warnFg };
   if (child.childType === 'waste') return childStatusDisplay.recorded;
   // An available coil in or after Acid pickling isn't stock waiting for washing (matches Inventory, FR-SLT-031).
-  if (child.status === 'available' && child.washState === 'in_washing') return { label: 'In washing', dot: c.primary };
-  if (child.status === 'available' && child.washState === 'washed') return { label: 'Washed', dot: c.outline };
-  if (child.status === 'available' && child.washState === 'in_rolling') return { label: 'In rolling', dot: c.primary };
-  if (child.status === 'available' && child.washState === 'rolled') return { label: 'Rolled', dot: c.outline };
+  if (child.status === 'available' && child.washState === 'in_washing') return { label: 'slitting.child.inWashing', dot: c.primary };
+  if (child.status === 'available' && child.washState === 'washed') return { label: 'slitting.child.washed', dot: c.outline };
+  if (child.status === 'available' && child.washState === 'in_rolling') return { label: 'slitting.child.inRolling', dot: c.primary };
+  if (child.status === 'available' && child.washState === 'rolled') return { label: 'slitting.child.rolled', dot: c.outline };
   return childStatusDisplay[child.status];
 }
 
@@ -46,13 +50,14 @@ export function CountBar<K extends string>({ items, selected, onSelect, loading,
   items: { key: K; label: string; count: number }[]; selected: K; onSelect: (key: K) => void; loading: boolean;
   show?: (key: K) => boolean;
 }) {
+  const { t } = useText();
   return (
-    <View style={s.countBar} accessibilityRole="tablist" accessibilityLabel="Filter by status">
+    <View style={s.countBar} accessibilityRole="tablist" accessibilityLabel={t('slitting.filter')}>
       {items.filter((item) => !show || show(item.key)).map(({ key, label, count }, index) => {
         const on = key === selected;
         return (
           <Pressable key={key} onPress={() => onSelect(key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-            accessibilityLabel={`${label}, ${loading ? 'loading' : count}`}
+            accessibilityLabel={t('slitting.tabLabel', { label, count: loading ? t('slitting.tabLoading') : count })}
             style={[s.count, index > 0 ? s.countDivider : null, on ? s.countOn : null]}>
             <Text style={[s.countNum, on ? s.onTonal : null]}>{loading ? '–' : count}</Text>
             <Text style={[s.countLabel, on ? s.onTonal : null]}>{label}</Text>
@@ -68,11 +73,13 @@ type MeterTone = 'normal' | 'over' | 'done' | 'info';
 function Meter({ label, used, total, unit, left, tone }: {
   label: string; used: number; total: number; unit: string; left: string; tone: MeterTone;
 }) {
+  const { t } = useText();
   const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0;
+  const amounts = { label, used: formatMilli(used), total: formatMilli(total), unit };
   return (
-    <View style={s.meter} accessibilityLabel={`${label} ${formatMilli(used)} of ${formatMilli(total)} ${unit}, ${left}`}>
+    <View style={s.meter} accessibilityLabel={t('slitting.meter.a11y', { ...amounts, left })}>
       <View style={s.meterRow}>
-        <Text style={s.meterLabel}>{label} {formatMilli(used)} of {formatMilli(total)} {unit}</Text>
+        <Text style={s.meterLabel}>{t('slitting.meter', amounts)}</Text>
         <Text style={[s.meterLeft, tone === 'over' ? s.bad : tone === 'done' ? s.ok : tone === 'info' ? s.infoColor : s.leftColor]}>{left}</Text>
       </View>
       <View style={s.track}>
@@ -87,15 +94,16 @@ function Meter({ label, used, total, unit, left, tone }: {
  * on 2026-11-25 (DEC-036). Over the parent is red; 0 kg or within the tolerance is green.
  */
 export function BalancePanel({ balance, withinTolerance = false }: { balance: SlittingBalance; withinTolerance?: boolean }) {
+  const { t } = useText();
   const weightOver = balance.weightLeft < 0;
   const finished = balance.weightLeft === 0 || withinTolerance;
   return (
     <View style={[s.panel, weightOver ? s.panelOver : null]}>
-      <Meter label="Weight" used={balance.weightUsed} total={balance.parentWeight} unit="kg"
+      <Meter label={t('slitting.meter.weight')} used={balance.weightUsed} total={balance.parentWeight} unit="kg"
         tone={weightOver ? 'over' : finished ? 'done' : 'normal'}
-        left={weightOver ? `${formatMilli(-balance.weightLeft)} kg over`
-          : withinTolerance && balance.weightLeft > 0 ? `${formatMilli(balance.weightLeft)} kg left · within tolerance`
-          : `${formatMilli(balance.weightLeft)} kg left`} />
+        left={weightOver ? t('slitting.left.over', { kg: formatMilli(-balance.weightLeft) })
+          : withinTolerance && balance.weightLeft > 0 ? t('slitting.left.withinTolerance', { kg: formatMilli(balance.weightLeft) })
+          : t('slitting.left', { kg: formatMilli(balance.weightLeft) })} />
     </View>
   );
 }
@@ -182,16 +190,17 @@ export function CompleteToleranceDialog({ visible, parentCode, leftKg, leftPct, 
   visible: boolean; parentCode: string; leftKg: string; leftPct: string; wasteCode: string;
   busy: boolean; error: string | null; onCancel: () => void; onConfirm: () => void;
 }) {
+  const { t } = useText();
   return (
     <Dialog visible={visible} onDismiss={busy ? undefined : onCancel}>
-      <Dialog.Title>Complete {parentCode}?</Dialog.Title>
+      <Dialog.Title>{t('slitting.complete.title', { parent: parentCode })}</Dialog.Title>
       <Dialog.Content style={s.dialogBody}>
-        <Text>{leftKg} kg ({leftPct}%) will be recorded as {wasteCode} · Tolerance waste. This can&apos;t be undone.</Text>
+        <Text>{t('slitting.complete.body', { kg: leftKg, pct: leftPct, waste: wasteCode })}</Text>
         {error ? <Text style={s.dialogError} accessibilityRole="alert">{error}</Text> : null}
       </Dialog.Content>
       <Dialog.Actions>
-        <Button disabled={busy} onPress={onCancel}>Cancel</Button>
-        <Button loading={busy} disabled={busy} onPress={onConfirm}>{busy ? 'Completing…' : `Complete ${parentCode}`}</Button>
+        <Button disabled={busy} onPress={onCancel}>{t('common.cancel')}</Button>
+        <Button loading={busy} disabled={busy} onPress={onConfirm}>{busy ? t('slitting.complete.busy') : t('slitting.complete.action', { parent: parentCode })}</Button>
       </Dialog.Actions>
     </Dialog>
   );

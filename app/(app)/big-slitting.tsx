@@ -13,6 +13,8 @@ import { completionOutcome, formatMilli, operationBalance, pctToMilli, storedToM
 import { childLabel, CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { useText } from '@/src/i18n/language';
+import { countText } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 type Tab = 'available' | 'inventory' | 'history';
@@ -40,6 +42,7 @@ export default function BigSlittingRoute() {
 
 function BigSlittingScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const back = () => router.navigate('/dashboard');
   useBackTo(back);
   const { can } = useAccess();
@@ -103,16 +106,16 @@ function BigSlittingScreen() {
   const header = (
     <View style={s.header}>
       <CountBar<Tab> loading={operations.isLoading || ready.isLoading || inventory.isLoading} selected={tab} onSelect={setTab} items={[
-        { key: 'available', label: 'Available coils', count: inProgress.length + readyParents.length },
-        { key: 'inventory', label: 'Inventory', count: stock.length },
-        { key: 'history', label: 'History', count: allOps.length },
+        { key: 'available', label: t('bigSlitting.tab.available'), count: inProgress.length + readyParents.length },
+        { key: 'inventory', label: t('common.inventory'), count: stock.length },
+        { key: 'history', label: t('common.history'), count: allOps.length },
       ]} show={allowed} />
-      <Searchbar placeholder="Search parent or child coil ID" value={search} onChangeText={setSearch}
+      <Searchbar placeholder={t('bigSlitting.search')} value={search} onChangeText={setSearch}
         style={f.search} inputStyle={f.searchInput} autoCapitalize="characters" />
       <View style={[f.grid, f.th]}>
-        <Text style={[f.thText, f.colMain]}>{tab === 'available' ? 'Coil · status' : tab === 'inventory' ? 'Coil · slit' : 'Slit coil · status'}</Text>
-        <Text style={[f.thText, f.right, s.colSize]}>T × W mm</Text>
-        <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
+        <Text style={[f.thText, f.colMain]}>{t(tab === 'available' ? 'bigSlitting.col.available' : tab === 'inventory' ? 'bigSlitting.col.inventory' : 'bigSlitting.col.history')}</Text>
+        <Text style={[f.thText, f.right, s.colSize]}>{t('common.col.twmm')}</Text>
+        <Text style={[f.thText, f.right, s.colKg]}>{t('common.col.kg')}</Text>
         {tab === 'available' ? <View style={s.colChev} /> : null}
       </View>
     </View>
@@ -122,22 +125,21 @@ function BigSlittingScreen() {
     <View style={f.tableBody}>{[0, 1, 2, 3, 4].map((i) => <View key={i} style={[f.grid, s.placeholderRow]}><View style={f.placeholder} /></View>)}</View>
   ) : failed ? (
     <View style={[f.tableBody, f.message]}>
-      <Text style={f.messageText}>Couldn&apos;t load coils. Check your connection.</Text>
-      <Button mode="outlined" onPress={refetch}>Retry</Button>
+      <Text style={f.messageText}>{t('common.loadCoilsFailed')}</Text>
+      <Button mode="outlined" onPress={refetch}>{t('common.retry')}</Button>
     </View>
   ) : (
     <View style={[f.tableBody, f.message]}>
       <Text style={f.messageText}>{search.trim()
-        ? 'Nothing matches. Clear the search.'
-        : tab === 'available' ? 'No coils are ready to slit. Receive a coil first.'
-          : tab === 'inventory' ? 'No slit coils waiting for washing.' : 'No slitting yet.'}</Text>
+        ? t('common.searchNoMatch')
+        : t(tab === 'available' ? 'bigSlitting.empty.available' : tab === 'inventory' ? 'bigSlitting.empty.inventory' : 'bigSlitting.empty.history')}</Text>
     </View>
   );
 
   // FR-SLT-010 hint and FR-SLT-031 total, shown under a non-empty list.
   const footer = items.length === 0 || loading || failed ? null
-    : tab === 'available' ? <Text style={[f.info, s.footer]}>Tap a coil to slit it. For a coil not finished, kg is the weight still to record; otherwise it&apos;s the received weight.</Text>
-    : tab === 'inventory' ? <Text style={[f.info, s.footer]}><Text style={s.footerStrong}>{stock.length} coil{stock.length === 1 ? '' : 's'} · {formatMilli(stockKg)} kg</Text> waiting for washing.</Text>
+    : tab === 'available' ? <Text style={[f.info, s.footer]}>{t('bigSlitting.footer.available')}</Text>
+    : tab === 'inventory' ? <Text style={[f.info, s.footer]}><Text style={s.footerStrong}>{countText(t, 'bigSlitting.footer.inventory', stock.length, { kg: formatMilli(stockKg) })}</Text>{t('bigSlitting.footer.waiting')}</Text>
     : null;
 
   const renderItem = ({ item, index }: { item: Item; index: number }) => {
@@ -150,13 +152,15 @@ function BigSlittingScreen() {
       const width = isOp ? item.operation.parentWidthMm : item.parent.widthMm;
       const kg = isOp ? formatMilli(weightLeftMilli(item.operation)) : formatDecimal(item.parent.originalWeightKg);
       const sub = isOp
-        ? isReadyToComplete(item.operation) ? 'Within tolerance · ready to complete' : 'Not finished · kg left'
-        : `Received ${formatShortDate(item.parent.receivedDate)}`;
+        ? t(isReadyToComplete(item.operation) ? 'bigSlitting.sub.ready' : 'bigSlitting.sub.open')
+        : t('bigSlitting.sub.received', { date: formatShortDate(item.parent.receivedDate, language) });
       const parentId = isOp ? item.operation.parentCoilId : item.parent.id;
       return (
         <Pressable onPress={canSlit ? () => record(parentId) : isOp ? () => openOperation(item.operation) : undefined}
-          accessibilityRole="button" accessibilityHint={canSlit ? 'Opens Record outputs' : isOp ? 'Opens the operation' : undefined}
-          accessibilityLabel={`${code}, ${isOp ? `not finished, ${kg} kilograms left` : `received ${formatShortDate(item.parent.receivedDate)}, ${kg} kilograms`}, ${formatDecimal(thickness)} by ${formatDecimal(width, false)} millimetres`}
+          accessibilityRole="button" accessibilityHint={canSlit ? t('bigSlitting.hint.record') : isOp ? t('bigSlitting.hint.operation') : undefined}
+          accessibilityLabel={isOp
+            ? t('bigSlitting.label.open', { code, kg, thickness: formatDecimal(thickness), width: formatDecimal(width, false) })
+            : t('bigSlitting.label.ready', { code, kg, date: formatShortDate(item.parent.receivedDate, language), thickness: formatDecimal(thickness), width: formatDecimal(width, false) })}
           style={({ pressed }) => [f.grid, f.row, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
           <View style={f.colMain}>
             <Text style={f.id} numberOfLines={1}>{code}</Text>
@@ -173,10 +177,13 @@ function BigSlittingScreen() {
       const { coil } = item;
       return (
         <View accessible style={[f.grid, f.row, isLastRow ? f.rowLast : null]}
-          accessibilityLabel={`${coil.childCode}, slit ${formatShortDate(coil.slitDate)}, ${formatDecimal(coil.thicknessMm)} by ${formatDecimal(coil.widthMm, false)} millimetres, ${formatDecimal(coil.weightKg)} kilograms`}>
+          accessibilityLabel={t('bigSlitting.label.stock', {
+            code: coil.childCode, date: formatShortDate(coil.slitDate, language), thickness: formatDecimal(coil.thicknessMm),
+            width: formatDecimal(coil.widthMm, false), kg: formatDecimal(coil.weightKg),
+          })}>
           <View style={f.colMain}>
             <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
-            <StatusLine dot={c.ok} text={`Slit ${formatShortDate(coil.slitDate)}`} />
+            <StatusLine dot={c.ok} text={t('bigSlitting.slitDate', { date: formatShortDate(coil.slitDate, language) })} />
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(coil.weightKg)}</Text>
@@ -190,12 +197,15 @@ function BigSlittingScreen() {
       const open = operation.status === 'in_progress';
       const status = operationStatusDisplay[operation.status];
       return (
-        <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint="Opens the operation"
-          accessibilityLabel={`Parent ${operation.parentCoilCode}, ${open ? `not finished, ${formatMilli(left)} kilograms left` : 'completed'}, ${formatShortDate(operation.operationDate)}`}
+        <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint={t('bigSlitting.hint.operation')}
+          accessibilityLabel={t('bigSlitting.label.group', {
+            code: operation.parentCoilCode, date: formatShortDate(operation.operationDate, language),
+            state: open ? t('bigSlitting.label.groupOpen', { kg: formatMilli(left) }) : t('bigSlitting.label.groupDone'),
+          })}
           style={({ pressed }) => [s.group, index > 0 ? s.groupGap : null, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
           <Text style={[f.id, s.groupId]} numberOfLines={1}>{operation.parentCoilCode}</Text>
-          <View style={s.groupSub}><StatusLine dot={status.dot} text={open ? `Not finished · ${formatShortDate(operation.operationDate)}` : formatShortDate(operation.operationDate)} /></View>
-          <Text style={[s.groupRight, open ? f.nvLeft : null]}>{open ? `${formatMilli(left)} kg left` : 'Completed'}</Text>
+          <View style={s.groupSub}><StatusLine dot={status.dot} text={open ? t('bigSlitting.group.open', { date: formatShortDate(operation.operationDate, language) }) : formatShortDate(operation.operationDate, language)} /></View>
+          <Text style={[s.groupRight, open ? f.nvLeft : null]}>{open ? t('slitting.left', { kg: formatMilli(left) }) : t('slitting.status.completed')}</Text>
           <MaterialCommunityIcons name="chevron-right" size={16} color={c.outline} />
         </Pressable>
       );
@@ -205,12 +215,16 @@ function BigSlittingScreen() {
     const childStatus = childLabel(child);
     const size = child.isToleranceWaste ? `${formatDecimal(operation.parentThicknessMm)} × –` : `${formatDecimal(operation.parentThicknessMm)} × ${formatDecimal(child.widthMm, false)}`;
     return (
-      <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint="Opens the parent operation"
-        accessibilityLabel={`${child.childCode}, ${childStatus.label}, ${child.isToleranceWaste ? 'no width' : `${formatDecimal(operation.parentThicknessMm)} by ${formatDecimal(child.widthMm, false)} millimetres`}, ${formatDecimal(child.weightKg)} kilograms`}
+      <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint={t('bigSlitting.hint.parent')}
+        accessibilityLabel={t('bigSlitting.label.child', {
+          code: child.childCode, status: t(childStatus.label), kg: formatDecimal(child.weightKg),
+          size: child.isToleranceWaste ? t('bigSlitting.label.noWidth')
+            : t('bigSlitting.label.size', { thickness: formatDecimal(operation.parentThicknessMm), width: formatDecimal(child.widthMm, false) }),
+        })}
         style={({ pressed }) => [f.grid, f.row, s.child, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
           <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
-          <StatusLine dot={childStatus.dot} text={childStatus.label} />
+          <StatusLine dot={childStatus.dot} text={t(childStatus.label)} />
         </View>
         <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{size}</Text>
         <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(child.weightKg)}</Text>
@@ -222,7 +236,7 @@ function BigSlittingScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title="Big Slitting" titleStyle={f.title} />
+        <Appbar.Content title={t('bigSlitting.title')} titleStyle={f.title} />
       </Appbar.Header>
       <FlatList
         data={items}

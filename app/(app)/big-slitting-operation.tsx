@@ -14,15 +14,17 @@ import {
 } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useCan } from '@/src/features/access/hooks';
+import { useText } from '@/src/i18n/language';
+import { countText, type Translate } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 function timeOf(timestamp: string): string {
   const date = new Date(timestamp);
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
-function joinNames(names: string[]): string {
+function joinNames(names: string[], t: Translate): string {
   if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return t('bigSlitting.op.and', { list: names.slice(0, -1).join(', '), last: names[names.length - 1] ?? '' });
 }
 
 /**
@@ -36,6 +38,7 @@ export default function OperationRoute() {
 
 function OperationScreen() {
   const router = useRouter();
+  const { t, language } = useText();
   const canSlit = useCan('big_slitting.slit_coil');
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string; saved?: string }>();
@@ -61,13 +64,15 @@ function OperationScreen() {
     const left = operationBalance(operation).weightLeft;
     const coils = operation.children.filter((child) => child.childType === 'coil' && child.status === 'available').map((child) => child.childCode);
     const toleranceWaste = operation.children.find((child) => child.isToleranceWaste);
+    const parent = operation.parentCoilCode;
     setToast(operation.status === 'completed'
       ? toleranceWaste
-        ? `${operation.parentCoilCode} completed within tolerance. ${formatDecimal(toleranceWaste.weightKg)} kg recorded as ${toleranceWaste.childCode}.`
-        : `${operation.parentCoilCode} completed.${coils.length ? ` ${joinNames(coils)} ${coils.length === 1 ? 'is' : 'are'} available for the next stage.` : ''}`
-      : `${savedCount} record${savedCount === 1 ? '' : 's'} saved. ${formatMilli(left)} kg left on ${operation.parentCoilCode}.`);
+        ? t('bigSlitting.op.doneTolerance', { parent, kg: formatDecimal(toleranceWaste.weightKg), waste: toleranceWaste.childCode })
+        : t('bigSlitting.op.done', { parent })
+          + (coils.length ? t(coils.length === 1 ? 'bigSlitting.op.availableOne' : 'bigSlitting.op.availableMany', { names: joinNames(coils, t) }) : '')
+      : countText(t, 'bigSlitting.op.saved', savedCount, { kg: formatMilli(left), parent }));
     setSavedCount(null);
-  }, [operation, operations.isFetching, savedCount]);
+  }, [operation, operations.isFetching, savedCount, t]);
 
   const back = () => router.navigate('/big-slitting');
   useBackTo(back);
@@ -75,18 +80,18 @@ function OperationScreen() {
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />
       <Appbar.Content title={title} titleStyle={[f.title, s.mono]} />
-      {status ? <View style={s.pill}><StatusLine dot={operationStatusDisplay[status].dot} text={operationStatusDisplay[status].label} /></View> : null}
+      {status ? <View style={s.pill}><StatusLine dot={operationStatusDisplay[status].dot} text={t(operationStatusDisplay[status].label)} /></View> : null}
     </Appbar.Header>
   );
 
   if (operations.isLoading || operations.isError || !operation) {
     return (
       <View style={f.screen}>
-        {header('Operation')}
+        {header(t('bigSlitting.op.title'))}
         <View style={[f.message, s.center]}>
           {operations.isLoading ? <ActivityIndicator /> : <>
-            <Text style={f.messageText}>Couldn&apos;t load this operation. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => void operations.refetch()}>Retry</Button>
+            <Text style={f.messageText}>{t('bigSlitting.op.loadFailed')}</Text>
+            <Button mode="outlined" onPress={() => void operations.refetch()}>{t('common.retry')}</Button>
           </>}
         </View>
       </View>
@@ -119,8 +124,8 @@ function OperationScreen() {
       const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
       if (/more than the/i.test(message)) {
         setConfirmComplete(false);
-        setToast('More than the tolerance is left now. Record the rest to finish this coil.');
-      } else setCompleteError("Couldn't complete. Check your connection and try again.");
+        setToast(t('bigSlitting.op.moreThanTolerance'));
+      } else setCompleteError(t('common.completeFailed'));
     }
   }
   const sumKg = (list: typeof coils) => formatMilli(list.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0));
@@ -131,7 +136,7 @@ function OperationScreen() {
       <ScrollView contentContainerStyle={[s.body, { paddingBottom: 24 + (completed ? insets.bottom : 0) }]}>
         <View style={f.strip}>
           <View style={f.flex}>
-            <Text style={f.small}>Started {formatShortDate(operation.operationDate)}{operation.reference ? ` · Ref ${operation.reference}` : ''}</Text>
+            <Text style={f.small}>{t('bigSlitting.op.started', { date: formatShortDate(operation.operationDate, language) })}{operation.reference ? t('common.ref', { ref: operation.reference }) : ''}</Text>
             <Text style={s.size}>{formatDecimal(operation.parentThicknessMm)} × {formatDecimal(operation.parentWidthMm, false)} mm · {formatDecimal(operation.originalWeightKg)} kg</Text>
           </View>
         </View>
@@ -139,20 +144,23 @@ function OperationScreen() {
 
         <View>
           <View style={[f.grid, f.th]}>
-            <Text style={[f.thText, f.colMain]}>Child · status</Text>
-            <Text style={[f.thText, f.right, s.colW]}>W mm</Text>
-            <Text style={[f.thText, f.right, s.colKg]}>kg</Text>
+            <Text style={[f.thText, f.colMain]}>{t('bigSlitting.op.col.child')}</Text>
+            <Text style={[f.thText, f.right, s.colW]}>{t('common.col.wmm')}</Text>
+            <Text style={[f.thText, f.right, s.colKg]}>{t('common.col.kg')}</Text>
           </View>
           {operation.children.length === 0 ? (
-            <View style={[f.tableBody, f.message]}><Text style={f.messageText}>No records yet.</Text></View>
+            <View style={[f.tableBody, f.message]}><Text style={f.messageText}>{t('bigSlitting.op.noRecords')}</Text></View>
           ) : operation.children.map((child, index) => {
             const status = childLabel(child);
             return (
               <View key={child.id} style={[f.grid, f.row, index === operation.children.length - 1 ? f.rowLast : null]}
-                accessible accessibilityLabel={`${child.childCode}, ${status.label}${child.isToleranceWaste ? ', automatic, no width' : `, ${formatDecimal(child.widthMm, false)} millimetres`}, ${formatDecimal(child.weightKg)} kilograms`}>
+                accessible accessibilityLabel={t('bigSlitting.op.label', {
+                  code: child.childCode, status: t(status.label), kg: formatDecimal(child.weightKg),
+                  size: child.isToleranceWaste ? t('bigSlitting.op.label.auto') : t('bigSlitting.op.label.width', { width: formatDecimal(child.widthMm, false) }),
+                })}>
                 <View style={f.colMain}>
                   <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
-                  <StatusLine dot={status.dot} text={`${status.label} · ${child.isToleranceWaste ? 'auto' : timeOf(child.createdAt)}`} />
+                  <StatusLine dot={status.dot} text={`${t(status.label)} · ${child.isToleranceWaste ? t('bigSlitting.op.auto') : timeOf(child.createdAt)}`} />
                 </View>
                 <Text style={[f.nv, f.right, s.colW]}>{child.isToleranceWaste ? '–' : formatDecimal(child.widthMm, false)}</Text>
                 <Text style={[f.nv, f.nvBold, f.right, s.colKg]}>{formatDecimal(child.weightKg)}</Text>
@@ -163,20 +171,20 @@ function OperationScreen() {
 
         {completed ? (
           <View style={f.card}>
-            <View style={f.dl}><Text style={f.dt}>Usable child coils</Text><Text style={f.dd}>{coils.length} · {sumKg(coils)} kg</Text></View>
-            <View style={f.dl}><Text style={f.dt}>Waste</Text><Text style={f.dd}>{waste.length} · {sumKg(waste)} kg</Text></View>
+            <View style={f.dl}><Text style={f.dt}>{t('bigSlitting.op.usable')}</Text><Text style={f.dd}>{coils.length} · {sumKg(coils)} kg</Text></View>
+            <View style={f.dl}><Text style={f.dt}>{t('bigSlitting.op.waste')}</Text><Text style={f.dd}>{waste.length} · {sumKg(waste)} kg</Text></View>
             {toleranceWaste.length ? (
-              <View style={f.dl}><Text style={f.dt}>Tolerance waste</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0), balance.parentWeight)}%)</Text></View>
+              <View style={f.dl}><Text style={f.dt}>{t('bigSlitting.op.toleranceWaste')}</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0), balance.parentWeight)}%)</Text></View>
             ) : null}
-            <View style={f.dl}><Text style={f.dt}>Tolerance used</Text><Text style={f.dd}>{toleranceUsedLabel(operation.completionTolerancePct, operation.completedAt)}</Text></View>
-            <View style={[f.dl, f.dlLast]}><Text style={f.dt}>Completed</Text><Text style={f.dd}>{operation.completedAt ? formatDateTime(operation.completedAt) : formatLongDate(operation.operationDate)}</Text></View>
+            <View style={f.dl}><Text style={f.dt}>{t('bigSlitting.op.toleranceUsed')}</Text><Text style={f.dd}>{toleranceUsedLabel(operation.completionTolerancePct, operation.completedAt)}</Text></View>
+            <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('bigSlitting.op.completed')}</Text><Text style={f.dd}>{operation.completedAt ? formatDateTime(operation.completedAt, language) : formatLongDate(operation.operationDate, language)}</Text></View>
           </View>
         ) : (
           <Text style={f.info}>{withinTolerance
-            ? `${leftKg} kg (${leftPct}%) is within the ${tolPct}% tolerance. Complete ${operation.parentCoilCode} to record it as tolerance waste, or add more records.`
+            ? t('bigSlitting.op.within', { kg: leftKg, pct: leftPct, tol: tolPct, parent: operation.parentCoilCode })
             : toleranceMilli === null
-              ? `This coil was saved before every save had to finish it. Record the last ${leftKg} kg to finish it.`
-              : `This coil was saved before every save had to finish it. Record the last ${leftKg} kg (or all but ${tolKg} kg, ${tolPct}%) as child coils or waste to finish it.`}</Text>
+              ? t('bigSlitting.op.oldNoTol', { kg: leftKg })
+              : t('bigSlitting.op.old', { kg: leftKg, tolKg, tol: tolPct })}</Text>
         )}
       </ScrollView>
 
@@ -185,13 +193,13 @@ function OperationScreen() {
           {withinTolerance ? (
             <Button mode="contained" icon="check" contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}
               onPress={() => { setCompleteError(null); setConfirmComplete(true); }}>
-              Complete {operation.parentCoilCode}
+              {t('slitting.complete.action', { parent: operation.parentCoilCode })}
             </Button>
           ) : null}
           <Button mode={withinTolerance ? 'outlined' : 'contained'} icon="plus" contentStyle={withinTolerance ? f.btnSecondary : f.btn}
             labelStyle={withinTolerance ? undefined : f.btnLabel} style={f.btnShape}
             onPress={() => router.push({ pathname: '/slitting-record', params: { parentId: operation.parentCoilId } })}>
-            Record the rest
+            {t('bigSlitting.op.recordRest')}
           </Button>
         </View>
       ) : null}

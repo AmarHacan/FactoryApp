@@ -29,8 +29,9 @@ export const english: Translate = textFor('en');
 /** The base names that have `.one` and `.other` lines. */
 export type CountKey = { [K in TextKey]: K extends `${infer Base}.one` ? Base : never }[TextKey];
 
-/** "{n} coil" or "{n} coils": the `.one` line for 1, else `.other`. */
-export const countText = (t: Translate, key: CountKey, n: number) => t(`${key}.${n === 1 ? 'one' : 'other'}` as TextKey, { n });
+/** "{n} coil" or "{n} coils": the `.one` line for 1, else `.other`; `params` fill any other {names}. */
+export const countText = (t: Translate, key: CountKey, n: number, params: Params = {}) =>
+  t(`${key}.${n === 1 ? 'one' : 'other'}` as TextKey, { ...params, n });
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
