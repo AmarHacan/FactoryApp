@@ -17,6 +17,7 @@ Design: `opening-stock-flow.html` (same folder): **one file, one row per process
 | 29 Nov | How is the stage chosen? | **Tapping a stage on the list opens its Add screen** (owner: "on click on process opens the add screen"). There is no stage picker. | FR-OPN-002, 004 |
 | 29 Nov | Reports | Opening items have no loss or yield before the cut-over. | FR-OPN-011 |
 | 30 Nov | A typed bundle ID that looks like the app's own (DDMMYY-n)? | **Refused when its date is today or later**: the app would give the same ID to a later bundle, and that save would fail. Past dates are allowed (old tags). PM decision on the developer's question, OPN-001 step 1 point 8. | FR-OPN-007 |
+| 5 Dec | Correct bundle on an opening bundle? | **Allowed; only that bundle changes.** Pipes, weight and tolerance are judged against the mold and gauge copied onto it; the correction is booked to `opening` and writes no ledger entry (nothing before opening counts). The "where it goes" line reads "Opening stock: no process, only this bundle changes". PM decision on Developer-2's chunk 4 question. | FR-OPN-007, 011 |
 
 ## Screen IDs
 
