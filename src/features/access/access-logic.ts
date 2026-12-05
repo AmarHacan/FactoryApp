@@ -1,4 +1,5 @@
-import { asLanguage, type Language } from '../../i18n/text.ts';
+import { en, type TextKey } from '../../i18n/en.ts';
+import { asLanguage, countText, english, type Language, type Translate } from '../../i18n/text.ts';
 import { ACCESS_CATALOG, ALL_KEYS, catalogRows, type AccessKey, type CatalogProcess, type CatalogView, type ProcessId } from './catalog.ts';
 
 /**
@@ -140,20 +141,29 @@ export function processCount(process: CatalogProcess, value: ReadonlySet<AccessK
 
 // ---- Roles list (FR-ACC-001) -------------------------------------------------------------------------------------
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-export const usersText = (n: number) => plural(n, 'user');
+export const usersText = (n: number, t: Translate = english) => countText(t, 'roles.users', n);
+
+/**
+ * A catalog word (process name, view or operation) in the app language. The catalog keeps the English words (the
+ * database list is generated from it); `accessCatalog.{id}` lines hold them for the text files. `id` is an access key,
+ * or `process.{process id}` for a process name. Unknown ids show the catalog's own word.
+ */
+export function catalogText(t: Translate, id: string, word: string): string {
+  const key = `accessCatalog.${id}`;
+  return key in en ? t(key as TextKey) : word;
+}
 
 /**
  * The one-line summary under a role: "Everything" for Admin; "Views all" when it has every view; then the processes
  * it covers (with "Views all": only those where it has an operation); Pipe making setup processes become "Pipe making
  * setup". Example: "Views all · Pipe making setup".
  */
-export function roleSummary(keys: readonly string[], isAdmin = false): string {
-  if (isAdmin) return 'Everything';
+export function roleSummary(keys: readonly string[], isAdmin = false, t: Translate = english): string {
+  if (isAdmin) return t('roles.everything');
   const set = new Set(keys);
   const rows = catalogRows().filter((row) => row.isActive);
   const allViews = rows.filter((row) => row.kind === 'section').every((row) => set.has(row.key));
-  const parts: string[] = allViews ? ['Views all'] : [];
+  const parts: string[] = allViews ? [t('roles.viewsAll')] : [];
   let setup = false;
   for (const process of ACCESS_CATALOG as readonly CatalogProcess[]) {
     const covered = allViews
@@ -161,18 +171,18 @@ export function roleSummary(keys: readonly string[], isAdmin = false): string {
       : [...process.views, ...process.operations].some((item) => set.has(item.key));
     if (!covered) continue;
     if (process.setup) setup = true;
-    else parts.push(process.name);
+    else parts.push(catalogText(t, `process.${process.id}`, process.name));
   }
-  if (setup) parts.push('Pipe making setup');
-  return parts.length > 0 ? parts.join(' · ') : 'No access';
+  if (setup) parts.push(t('roles.setup'));
+  return parts.length > 0 ? parts.join(' · ') : t('roles.noAccess');
 }
 
 /** FR-ACC-002 name rules, checked before saving (the database checks again). */
-export function roleNameError(name: string, otherNames: readonly string[]): string | null {
+export function roleNameError(name: string, otherNames: readonly string[], t: Translate = english): string | null {
   const trimmed = name.trim();
-  if (!trimmed) return 'Enter a role name.';
-  if (trimmed.length > 30) return 'Use at most 30 characters.';
-  if (otherNames.some((other) => other.toLowerCase() === trimmed.toLowerCase())) return `“${trimmed}” is already a role.`;
+  if (!trimmed) return t('roles.error.enterName');
+  if (trimmed.length > 30) return t('roles.error.nameLength');
+  if (otherNames.some((other) => other.toLowerCase() === trimmed.toLowerCase())) return t('roles.error.taken', { name: trimmed });
   return null;
 }
 

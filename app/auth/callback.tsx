@@ -2,10 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { useText } from '@/src/i18n/language';
+import type { TextKey } from '@/src/i18n/text';
 import { supabase } from '@/src/lib/supabase';
 import { appTheme } from '@/src/theme/app-theme';
 
 type CallbackState = 'processing' | 'success' | 'error';
+
+const INCOMPLETE = 'The invitation link is incomplete or has expired. Request a new invitation.';
 
 function getParam(url: URL, key: string) {
   return url.searchParams.get(key) ?? new URLSearchParams(url.hash.replace(/^#/, '')).get(key);
@@ -13,8 +17,11 @@ function getParam(url: URL, key: string) {
 
 export default function AuthCallbackScreen() {
   const router = useRouter();
+  // Signed out: the language of the last user on this phone (LNG-SIGNIN). The app's own words are kept as text names;
+  // a message from the link or the server shows as it came.
+  const { t } = useText();
   const [state, setState] = useState<CallbackState>('processing');
-  const [message, setMessage] = useState('Verifying your invitation…');
+  const [message, setMessage] = useState<{ key: TextKey } | { text: string }>({ key: 'callback.verifyingMessage' });
   const handledUrls = useRef(new Set<string>());
 
   useEffect(() => {
@@ -53,17 +60,19 @@ export default function AuthCallbackScreen() {
           });
           if (error) throw error;
         } else {
-          throw new Error('The invitation link is incomplete or has expired. Request a new invitation.');
+          throw new Error(INCOMPLETE);
         }
 
         if (!isMounted) return;
         setState('success');
-        setMessage('Your invitation has been accepted. You are signed in.');
+        setMessage({ key: 'callback.acceptedMessage' });
         router.replace('/dashboard');
       } catch (error) {
         if (!isMounted) return;
         setState('error');
-        setMessage(error instanceof Error ? error.message : 'Unable to verify this invitation. Request a new link.');
+        setMessage(error instanceof Error
+          ? (error.message === INCOMPLETE ? { key: 'callback.incomplete' } : { text: error.message })
+          : { key: 'callback.unableVerify' });
       }
     }
 
@@ -73,7 +82,7 @@ export default function AuthCallbackScreen() {
     void Linking.getInitialURL().then(handleUrl).catch(() => {
       if (isMounted) {
         setState('error');
-        setMessage('Unable to open the invitation link. Check your connection and try again.');
+        setMessage({ key: 'callback.unableOpen' });
       }
     });
 
@@ -87,12 +96,12 @@ export default function AuthCallbackScreen() {
     <View style={styles.page}>
       {state === 'processing' ? <ActivityIndicator size="large" color={appTheme.colors.primary} /> : null}
       <Text style={styles.title}>
-        {state === 'success' ? 'Invitation accepted' : state === 'error' ? 'Invitation could not be verified' : 'Verifying invitation'}
+        {t(state === 'success' ? 'callback.accepted' : state === 'error' ? 'callback.failed' : 'callback.verifying')}
       </Text>
-      <Text style={styles.message}>{message}</Text>
+      <Text style={styles.message}>{'key' in message ? t(message.key) : message.text}</Text>
       {state === 'error' ? (
         <Pressable accessibilityRole="button" onPress={() => router.replace('/sign-in')} style={styles.button}>
-          <Text style={styles.buttonText}>Back to sign in</Text>
+          <Text style={styles.buttonText}>{t('callback.back')}</Text>
         </Pressable>
       ) : null}
     </View>

@@ -7,12 +7,14 @@ import { RequireAdmin } from '@/src/features/access/guards';
 import { accessColors as c, AdminGroup, AdminRow, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { useOpeningDelete, useOpeningItems, useOpeningUpdate } from '@/src/features/opening/hooks';
 import {
-  deleteBody, deleteTitle, editProblems, itemLine, lineChanged, lineFromItem, stageById,
+  deleteBody, deleteTitle, editProblems, itemLine, lineChanged, lineFromItem, stageById, stageText,
   type Line, type LineField, type LineProblem, type Stage,
 } from '@/src/features/opening/opening-logic';
 import type { OpeningItem } from '@/src/features/opening/repository';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { factoryDate } from '@/src/lib/factory-time';
+import { useText } from '@/src/i18n/language';
+import type { Translate } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -26,12 +28,12 @@ export default function OpeningStockItemsRoute() {
   return <RequireAdmin><OpeningStockItemsScreen key={formKey} /></RequireAdmin>;
 }
 
-const CONNECTION = 'Couldn’t save. Check your connection and try again.';
-const messageOf = (error: unknown) => (error as { message?: string } | null)?.message || CONNECTION;
+const messageOf = (error: unknown, t: Translate) => (error as { message?: string } | null)?.message || t('roles.saveOffline');
 
 function OpeningStockItemsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const { stage: stageId } = useLocalSearchParams<{ stage?: string }>();
   const stage = stageById(stageId ?? '');
   const items = useOpeningItems(stage?.id);
@@ -50,9 +52,9 @@ function OpeningStockItemsScreen() {
       <View style={f.screen}>
         <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
           <Appbar.BackAction onPress={back} />
-          <Appbar.Content title="Opening stock" titleStyle={f.title} />
+          <Appbar.Content title={t('settings.opening.title')} titleStyle={f.title} />
         </Appbar.Header>
-        <View style={s.content}><Text style={s.info}>This stage isn&apos;t in the app yet.</Text></View>
+        <View style={s.content}><Text style={s.info}>{t('opening.notBuilt')}</Text></View>
       </View>
     );
   }
@@ -69,25 +71,25 @@ function OpeningStockItemsScreen() {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
-        <Appbar.Content title={`${stage.title} · ${list.length}`} titleStyle={f.title} />
+        <Appbar.Content title={`${stageText(stage, t).title} · ${list.length}`} titleStyle={f.title} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.info}>Tap one to fix or delete it. Items normal work has used are locked.</Text>
+        <Text style={s.info}>{t('opening.seeHint')}</Text>
         {items.isPending ? <ActivityIndicator style={s.loading} /> : null}
         {items.isError ? (
           <View style={s.message}>
-            <Text style={s.info}>Couldn&apos;t load the items. Check your connection.</Text>
-            <Button mode="outlined" onPress={() => { void items.refetch(); }}>Retry</Button>
+            <Text style={s.info}>{t('opening.itemsFailed')}</Text>
+            <Button mode="outlined" onPress={() => { void items.refetch(); }}>{t('common.retry')}</Button>
           </View>
         ) : null}
-        {items.data === null ? <Text style={s.info}>See needs a database update first.</Text> : null}
-        {items.isSuccess && list.length === 0 && items.data !== null ? <Text style={s.info}>Nothing entered here yet.</Text> : null}
+        {items.data === null ? <Text style={s.info}>{t('opening.seeNeedsUpdate')}</Text> : null}
+        {items.isSuccess && list.length === 0 && items.data !== null ? <Text style={s.info}>{t('opening.nothingHere')}</Text> : null}
         {list.length > 0 ? (
           <AdminGroup>
             {list.map((item, index) => (
               <AdminRow key={item.id} title={item.code} last={index === list.length - 1}
-                tag={{ label: item.inUse ? 'In use' : 'Opening', on: false, busy: item.inUse }}
-                subtitle={item.inUse ? 'Already used by normal work · can’t be changed' : itemLine(item, stage)}
+                tag={{ label: item.inUse ? t('delete.inUseBin') : t('opening.tag'), on: false, busy: item.inUse }}
+                subtitle={item.inUse ? t('opening.usedLine') : itemLine(item, stage, t)}
                 locked={item.inUse} onPress={item.inUse ? undefined : () => setEditing(item)} />
             ))}
           </AdminGroup>
@@ -105,6 +107,7 @@ function EditItem({ stage, item, onBack, onDone }: {
   stage: Stage; item: OpeningItem; onBack: () => void; onDone: (notice: string) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const update = useOpeningUpdate();
   const remove = useOpeningDelete();
   const saved = lineFromItem(item);
@@ -118,7 +121,7 @@ function EditItem({ stage, item, onBack, onDone }: {
 
   // The machine, or a bundle's mold and gauge, is fixed on an edit (the database keeps it and checks the rest again).
   const bundle = stage.id === 'bundles';
-  const problems = editProblems(line, saved, stage, factoryDate(new Date()));
+  const problems = editProblems(line, saved, stage, factoryDate(new Date()), t);
   const shown = [...(tried ? problems : []), ...serverErrors];
   const errorFor = (field: LineField) => shown.find((problem) => problem.field === field)?.message;
   const changed = lineChanged(line, saved);
@@ -136,17 +139,17 @@ function EditItem({ stage, item, onBack, onDone }: {
     update.mutate({ id: item.id, line, bundle }, {
       onSuccess: (result) => {
         if (!result.ok) { setServerErrors(result.errors); return; }
-        onDone(`${line.code.trim() || item.code} saved. It is live now.`);
+        onDone(t('opening.itemSaved', { code: line.code.trim() || item.code }));
       },
-      onError: (error) => setFormError(messageOf(error)),
+      onError: (error) => setFormError(messageOf(error, t)),
     });
   };
 
   const onDelete = () => {
     setDeleteError(null);
     remove.mutate(item.id, {
-      onSuccess: () => { setConfirmOpen(false); onDone(`${item.code} deleted.`); },
-      onError: (error) => setDeleteError(messageOf(error)),
+      onSuccess: () => { setConfirmOpen(false); onDone(t('delete.done', { label: item.code })); },
+      onError: (error) => setDeleteError(messageOf(error, t)),
     });
   };
 
@@ -163,42 +166,42 @@ function EditItem({ stage, item, onBack, onDone }: {
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={onBack} disabled={busy} />
-        <Appbar.Content title={`Edit ${item.code}`} titleStyle={f.title} />
+        <Appbar.Content title={t('molds.title.edit', { code: item.code })} titleStyle={f.title} />
       </Appbar.Header>
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           {item.machineName ? (
             <View>
-              <Text style={s.label}>Machine</Text>
+              <Text style={s.label}>{t('opening.machine')}</Text>
               <Text style={s.value}>{item.machineName}</Text>
               {errorFor('machine_id') ? <HelperText type="error" visible style={s.noPad}>{errorFor('machine_id')}</HelperText> : null}
             </View>
           ) : null}
           {bundle ? (
             <View>
-              <Text style={s.label}>Mold and gauge</Text>
+              <Text style={s.label}>{t('opening.moldGauge')}</Text>
               <Text style={s.value}>{[item.moldCode, item.gaugeName].filter(Boolean).join(' · ')}</Text>
             </View>
           ) : null}
           <View>
-            <TextInput mode="outlined" label={bundle ? 'Bundle ID' : 'ID'} value={line.code} maxLength={40} autoCapitalize="characters" autoCorrect={false}
+            <TextInput mode="outlined" label={bundle ? t('opening.label.bundleIdEdit') : t('opening.label.id')} value={line.code} maxLength={40} autoCapitalize="characters" autoCorrect={false}
               error={Boolean(errorFor('code'))} onChangeText={(text) => change({ code: text })} />
             <HelperText type={errorFor('code') ? 'error' : 'info'} visible style={s.noPad}>
-              {errorFor('code') ?? (bundle ? 'Empty keeps this ID.' : 'Type what is written on the tag today.')}
+              {errorFor('code') ?? (bundle ? t('opening.hint.keepId') : t('opening.hint.tag'))}
             </HelperText>
           </View>
-          {bundle ? field('pipes', 'pipes_qty', 'Pipes') : null}
-          {bundle ? null : field('thicknessMm', 'thickness_mm', 'Thickness (mm)')}
-          {bundle ? null : field('widthMm', 'width_mm', 'Width (mm)')}
-          {field('weightKg', 'weight_kg', `${stage.weightLabel} (kg)`, 'Weigh it now.')}
+          {bundle ? field('pipes', 'pipes_qty', t('opening.label.pipes')) : null}
+          {bundle ? null : field('thicknessMm', 'thickness_mm', t('opening.label.thickness'))}
+          {bundle ? null : field('widthMm', 'width_mm', t('molds.label.width'))}
+          {field('weightKg', 'weight_kg', `${stageText(stage, t).weightLabel} (kg)`, t('opening.hint.weigh'))}
           <Button mode="outlined" icon="delete-outline" textColor={c.err} disabled={busy} style={s.delete}
             onPress={() => { setDeleteError(null); setConfirmOpen(true); }}>
             Delete
           </Button>
         </ScrollView>
-        <SaveFooter label="Save" busy={update.isPending} disabled={!changed || remove.isPending} onPress={onSave} error={formError} />
+        <SaveFooter label={t('machines.action.save')} busy={update.isPending} disabled={!changed || remove.isPending} onPress={onSave} error={formError} />
       </KeyboardAvoidingView>
-      <ConfirmDialog visible={confirmOpen} title={deleteTitle(item.code)} body={deleteBody(stage)} action="Delete"
+      <ConfirmDialog visible={confirmOpen} title={deleteTitle(item.code, t)} body={deleteBody(stage, t)} action={t('delete.action')}
         busy={remove.isPending} error={deleteError} onCancel={() => setConfirmOpen(false)} onConfirm={onDelete} />
     </View>
   );

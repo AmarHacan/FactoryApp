@@ -17,6 +17,7 @@ import { mm, moldLabel, sortMolds } from '@/src/features/molds/molds-logic';
 import { DeleteSection } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -37,6 +38,7 @@ const kgText = (value: string | null) => (value ? decimals(value) : '');
 function GaugeEditScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const canEdit = useCan('gauges.edit');
   const gauges = useGauges();
@@ -82,19 +84,19 @@ function GaugeEditScreen() {
   );
 
   if (!editing && !canEdit) {
-    return <View style={f.screen}>{header('Add gauge')}<View style={s.content}><Text style={s.info}>You don&apos;t have access to add gauges.</Text></View></View>;
+    return <View style={f.screen}>{header(t('gauges.add'))}<View style={s.content}><Text style={s.info}>{t('gauges.noAccessAdd')}</Text></View></View>;
   }
   if ((editing && !gauge) || molds.isError) {
     return (
       <View style={f.screen}>
-        {header('Gauge')}
+        {header(t('gauges.title.gauge'))}
         <View style={s.content}>
           {gauges.isError || molds.isError ? (
             <>
-              <Text style={s.info}>Couldn&apos;t load the gauge. Check your connection.</Text>
-              <Button mode="outlined" onPress={() => { void gauges.refetch(); void molds.refetch(); }} style={s.start}>Retry</Button>
+              <Text style={s.info}>{t('gauges.loadOneFailed')}</Text>
+              <Button mode="outlined" onPress={() => { void gauges.refetch(); void molds.refetch(); }} style={s.start}>{t('common.retry')}</Button>
             </>
-          ) : <Text style={s.info}>{gauges.data ? 'This gauge no longer exists.' : 'Loading gauge…'}</Text>}
+          ) : <Text style={s.info}>{gauges.data ? t('gauges.gone') : t('gauges.loadingOne')}</Text>}
         </View>
       </View>
     );
@@ -108,20 +110,20 @@ function GaugeEditScreen() {
   const clearServer = (...places: GaugeField[]) => {
     if (serverError && (places.includes(serverError.place) || serverError.place === 'form')) setServerError(null);
   };
-  const range = rangeErrors(lower, upper);
-  const tolerance = toleranceErrors(std, min, max);
+  const range = rangeErrors(lower, upper, t);
+  const tolerance = toleranceErrors(std, min, max, t);
   const overlap = !range.lower && !range.upper && moldId
-    ? overlapError(gauges.data ?? [], { id: id ?? null, moldId, fromMm: lower.trim(), toMm: upper.trim(), isActive: active }) : null;
+    ? overlapError(gauges.data ?? [], { id: id ?? null, moldId, fromMm: lower.trim(), toMm: upper.trim(), isActive: active }, t) : null;
   const local: Record<Exclude<GaugeField, 'form'>, string | null> = {
-    mold: moldId ? null : 'Choose the mold.',
-    name: nameError(name, gauges.data ?? [], moldId, id ?? null),
+    mold: moldId ? null : t('gauges.error.chooseMold'),
+    name: nameError(name, gauges.data ?? [], moldId, id ?? null, t),
     lower: range.lower,
     upper: range.upper ?? overlap,
     std: tolerance.std,
     min: tolerance.min,
     max: tolerance.max,
     // FR-SET-002: turning a gauge on a machine off is refused here first, in the database's words.
-    active: gauge && gauge.isActive && !active ? deactivateBlocked(gauge) : null,
+    active: gauge && gauge.isActive && !active ? deactivateBlocked(gauge, t) : null,
   };
   const errors = Object.fromEntries(ORDER.map((field) => [field, (tried ? local[field] : null) ?? server(field)])) as typeof local;
   const firstProblem = ORDER.find((field) => errors[field]) ?? null;
@@ -129,7 +131,7 @@ function GaugeEditScreen() {
   const preview = previewOk ? gaugePreview({
     moldCode: mold.code, name, fromMm: lower.trim(), toMm: upper.trim(),
     stdKg: std.trim() || null, minKg: min.trim() || null, maxKg: max.trim() || null,
-  }) : null;
+  }, t) : null;
 
   const onSave = () => {
     setTried(true);
@@ -142,21 +144,22 @@ function GaugeEditScreen() {
     }, {
       onSuccess: (gaugeId) => router.navigate({
         pathname: '/gauges',
-        params: { highlight: gaugeId, notice: editing ? `${mold.code} · ${saved} saved.` : addedNotice(mold.code, saved) },
+        params: { highlight: gaugeId, notice: editing ? t('settingsList.saved', { name: `${mold.code} · ${saved}` }) : addedNotice(mold.code, saved, t) },
       }),
       onError: (error) => {
         const message = errorText(error);
         if (!message) { setServerError({ place: 'form', message: SAVE_CONNECTION_ERROR }); return; }
         const place = gaugeErrorPlace(message);
-        setServerError({ place, message: message === 'This name already exists.' ? `“${saved}” is already a gauge of ${mold.code}.` : message });
+        setServerError({ place, message: message === 'This name already exists.' ? t('gauges.error.taken', { name: saved, mold: mold.code }) : message });
       },
     });
   };
 
-  const title = !editing ? 'Add gauge' : readOnly ? (gauge?.name ?? 'Gauge') : `Edit ${gauge?.name ?? 'gauge'}`;
+  const title = !editing ? t('gauges.add') : readOnly ? (gauge?.name ?? t('gauges.title.gauge'))
+    : gauge ? t('molds.title.edit', { code: gauge.name }) : t('gauges.title.editFallback');
   const disabled = !ready || readOnly;
   // On edit the mold can't change (FR-SET-002); it may be inactive by now, so it comes from the gauge itself.
-  const moldText = mold ? moldLabel(mold) : gauge ? gauge.moldCode : 'Choose a mold';
+  const moldText = mold ? moldLabel(mold) : gauge ? gauge.moldCode : t('gauges.pick.title');
 
   return (
     <View style={f.screen}>
@@ -165,75 +168,75 @@ function GaugeEditScreen() {
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           <View>
             <Pressable disabled={disabled || editing} onPress={() => setPicking(true)} accessibilityRole="button"
-              accessibilityLabel={`Mold, ${moldText}`}
+              accessibilityLabel={`${t('molds.title.mold')}, ${moldText}`}
               style={({ pressed }) => [s.select, errors.mold ? s.selectError : null, pressed ? s.pressed : null]}>
               <View style={s.selectMain}>
-                <Text style={s.selectLabel}>Mold</Text>
+                <Text style={s.selectLabel}>{t('molds.title.mold')}</Text>
                 <Text style={[s.selectValue, !mold && !gauge ? s.placeholder : null]}>{moldText}</Text>
               </View>
               {editing ? <MaterialCommunityIcons name="lock-outline" size={18} color={c.outline} />
                 : <MaterialCommunityIcons name="menu-down" size={24} color={c.outline} />}
             </Pressable>
             <HelperText type={errors.mold ? 'error' : 'info'} visible>
-              {errors.mold ?? (editing ? 'A saved gauge keeps its mold.' : 'Limits are for this pipe size.')}
+              {errors.mold ?? (editing ? t('gauges.hint.moldKept') : t('gauges.hint.mold'))}
             </HelperText>
           </View>
-          <Field label="Name" value={name} maxLength={10} error={errors.name} hint="e.g. 16 G" disabled={disabled}
+          <Field label={t('gauges.label.name')} value={name} maxLength={10} error={errors.name} hint={t('gauges.hint.name')} disabled={disabled}
             onChange={(next) => { setName(next); clearServer('name'); }} />
           <View style={s.pair}>
             <View style={s.half}>
-              <Field label="Lower (mm)" value={lower} maxLength={8} error={errors.lower} disabled={disabled} decimal
+              <Field label={t('gauges.label.lower')} value={lower} maxLength={8} error={errors.lower} disabled={disabled} decimal
                 onChange={(next) => { setLower(next); clearServer('lower', 'upper'); }} />
             </View>
             <View style={s.half}>
-              <Field label="Upper (mm)" value={upper} maxLength={8} error={errors.upper} disabled={disabled} decimal
+              <Field label={t('gauges.label.upper')} value={upper} maxLength={8} error={errors.upper} disabled={disabled} decimal
                 onChange={(next) => { setUpper(next); clearServer('lower', 'upper'); }} />
             </View>
           </View>
-          <Text style={s.section}>Standard weight per pipe (optional)</Text>
-          <Field label="Standard (kg/pipe)" value={std} maxLength={12} error={errors.std} disabled={disabled} decimal
+          <Text style={s.section}>{t('gauges.section.std')}</Text>
+          <Field label={t('gauges.label.std')} value={std} maxLength={12} error={errors.std} disabled={disabled} decimal
             onChange={(next) => { setStd(next); clearServer('std', 'min', 'max'); }} />
           <View style={s.pair}>
             <View style={s.half}>
-              <Field label="Tolerance low (kg)" value={min} maxLength={12} error={errors.min} disabled={disabled} decimal
+              <Field label={t('gauges.label.min')} value={min} maxLength={12} error={errors.min} disabled={disabled} decimal
                 onChange={(next) => { setMin(next); clearServer('min'); }} />
             </View>
             <View style={s.half}>
-              <Field label="Tolerance high (kg)" value={max} maxLength={12} error={errors.max} disabled={disabled} decimal
+              <Field label={t('gauges.label.max')} value={max} maxLength={12} error={errors.max} disabled={disabled} decimal
                 onChange={(next) => { setMax(next); clearServer('max'); }} />
             </View>
           </View>
           <View>
             <View style={s.activeRow}>
-              <Text style={s.activeLabel}>Active</Text>
+              <Text style={s.activeLabel}>{t('settingsList.active')}</Text>
               <Switch value={active} disabled={disabled} onValueChange={(next) => { setActive(next); clearServer('active', 'upper'); }}
-                accessibilityLabel="Active" />
+                accessibilityLabel={t('settingsList.active')} />
             </View>
             {errors.active ? <HelperText type="error" visible style={s.noPad}>{errors.active}</HelperText> : null}
           </View>
           {preview ? (
             <View style={s.preview}>
-              <Text style={s.previewLabel}>Preview</Text>
+              <Text style={s.previewLabel}>{t('settingsList.preview')}</Text>
               <Text style={s.previewText}>{preview}</Text>
             </View>
           ) : null}
-          {gauge ? <Text style={s.info}>{gaugeUseLine(gauge)}</Text> : null}
-          {editing ? <Text style={s.info}>Processes already started keep the limits they started with; only new ones use a change.</Text> : null}
+          {gauge ? <Text style={s.info}>{gaugeUseLine(gauge, t)}</Text> : null}
+          {editing ? <Text style={s.info}>{t('gauges.keepNote')}</Text> : null}
           {gauge && canEdit ? (
             <DeleteSection kind="gauge" id={gauge.id} label={gaugeTitle(gauge)}
               onDeleted={(notice) => router.navigate({ pathname: '/gauges', params: { notice } })} />
           ) : null}
         </ScrollView>
         {readOnly ? null
-          : <SaveFooter label={saveLabel(name, Boolean(moldId), firstProblem)} busy={save.isPending} onPress={onSave} error={server('form')} />}
+          : <SaveFooter label={saveLabel(name, Boolean(moldId), firstProblem, t)} busy={save.isPending} onPress={onSave} error={server('form')} />}
       </KeyboardAvoidingView>
 
       <Portal>
         <Dialog visible={picking} onDismiss={() => setPicking(false)}>
-          <Dialog.Title>Choose a mold</Dialog.Title>
+          <Dialog.Title>{t('gauges.pick.title')}</Dialog.Title>
           <Dialog.ScrollArea style={s.pickArea}>
             <ScrollView>
-              {choosable.length === 0 ? <Text style={[s.info, s.pickEmpty]}>No active molds. Add one in Settings → Molds.</Text> : null}
+              {choosable.length === 0 ? <Text style={[s.info, s.pickEmpty]}>{t('gauges.pick.none')}</Text> : null}
               {choosable.map((item) => (
                 <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ selected: item.id === moldId }}
                   onPress={() => { setMoldId(item.id); setPicking(false); clearServer('mold', 'name', 'upper'); }}
@@ -242,13 +245,13 @@ function GaugeEditScreen() {
                     color={item.id === moldId ? c.primary : c.outline} />
                   <View style={s.pickMain}>
                     <Text style={s.pickName}>{moldLabel(item)}</Text>
-                    <Text style={s.pickSub}>for {mm(item.stripWidthMm)} mm strips</Text>
+                    <Text style={s.pickSub}>{t('molds.forStrips', { width: mm(item.stripWidthMm) })}</Text>
                   </View>
                 </Pressable>
               ))}
             </ScrollView>
           </Dialog.ScrollArea>
-          <Dialog.Actions><Button onPress={() => setPicking(false)}>Cancel</Button></Dialog.Actions>
+          <Dialog.Actions><Button onPress={() => setPicking(false)}>{t('common.cancel')}</Button></Dialog.Actions>
         </Dialog>
       </Portal>
     </View>

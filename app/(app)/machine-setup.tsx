@@ -11,7 +11,7 @@ import { useMachines, useOperatorCandidates, useSaveSetup } from '@/src/features
 import {
   addOperatorsLabel, busyLine, candidateGroups, chooseMold, draftOf, gaugeHint, gaugeOptions, gaugePickHeader, gaugeValue, hasChanges,
   inactiveLine, leaveBody, leavesNoOperator, leaveTitle, machineLocks, machinesByOperator, moldHint, moldOptions, moldPickHeader, moldValue, nameInitials,
-  NOBODY_LOADS, noOperatorBody, noOperatorTitle, operatorLine, personInitials, personName, savedNotice, setupChanged, setupSaveLabel,
+  nobodyLoads, noOperatorBody, noOperatorTitle, operatorLine, personInitials, personName, savedNotice, setupChanged, setupSaveLabel,
   type Draft, type Machine,
 } from '@/src/features/machines/machines-logic';
 import { Dropdown, MachineCard, machineStyles as m, Notice, OperatorRow, PickRow } from '@/src/features/machines/ui';
@@ -19,6 +19,7 @@ import { useMolds } from '@/src/features/molds/hooks';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { leaveVia, setLeaveGuard } from '@/src/lib/leave-guard';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -40,6 +41,7 @@ export default function MachineSetupRoute() {
 function MachineSetupScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const params = useLocalSearchParams<{ id?: string; notice?: string }>();
   const { can } = useAccess();
   const machines = useMachines();
@@ -64,7 +66,7 @@ function MachineSetupScreen() {
 
   return (
     <View style={f.screen}>
-      {header(machine?.name ?? 'Machine')}
+      {header(machine?.name ?? t('machines.title.machine'))}
       {machine && machines.data ? (
         <Setup machine={machine} all={machines.data} onToast={setToast}
           can={{ setup: can('machines.set_mold_gauge'), assign: can('operators.assign'), edit: can('machines.edit') }} />
@@ -72,10 +74,10 @@ function MachineSetupScreen() {
         <View style={s.content}>
           {machines.isError ? (
             <>
-              <Text style={m.muted}>Couldn&apos;t load the machine. Check your connection.</Text>
-              <Button mode="outlined" onPress={() => { void machines.refetch(); }} style={s.start}>Retry</Button>
+              <Text style={m.muted}>{t('machines.loadOneFailed')}</Text>
+              <Button mode="outlined" onPress={() => { void machines.refetch(); }} style={s.start}>{t('common.retry')}</Button>
             </>
-          ) : <Text style={m.muted}>{machines.data ? 'This machine no longer exists.' : 'Loading machine…'}</Text>}
+          ) : <Text style={m.muted}>{machines.data ? t('machines.gone') : t('machines.loadingOne')}</Text>}
         </View>
       )}
       <Portal>
@@ -89,6 +91,7 @@ function Setup({ machine, all, can, onToast }: {
   machine: Machine; all: readonly Machine[]; can: { setup: boolean; assign: boolean; edit: boolean }; onToast: (text: string) => void;
 }) {
   const router = useRouter();
+  const { t, language, dayMonth } = useText();
   const molds = useMolds();
   const gauges = useGauges();
   const candidates = useOperatorCandidates(can.assign);
@@ -138,6 +141,8 @@ function Setup({ machine, all, can, onToast }: {
   const hintState = locks.setup ? 'edit' : locks.busy ? 'busy' : 'view';
   const byOperator = machinesByOperator(all);
   const operators = [...machine.operators].sort((a, b) => personName(a).localeCompare(personName(b)));
+  // Dates in Chinese form only; English keeps the format it had.
+  const day = language === 'zh' ? dayMonth : undefined;
 
   const onPickMold = (moldId: string) => { update(chooseMold(eff, moldId)); setPick(null); setMoldSearch(''); };
   const onPickGauge = (gaugeId: string) => { update({ ...eff, gaugeId }); setPick(null); };
@@ -146,10 +151,10 @@ function Setup({ machine, all, can, onToast }: {
     setConfirm(false);
     const setup = setupChanged(machine, eff) ? { moldId: eff.moldId, gaugeId: eff.gaugeId } : null;
     const notice = savedNotice(machine.name, {
-      setup: setup ? { mold: fullMold?.code ?? 'no mold', gauge: fullGauge?.name ?? 'no gauge' } : null,
+      setup: setup ? { mold: fullMold?.code ?? t('machines.noMoldLower'), gauge: fullGauge?.name ?? t('machines.noGaugeShort') } : null,
       added: eff.added.map((cand) => cand.name),
-      removed: operators.filter((op) => eff.removed.includes(op.userId)).map(personName),
-    });
+      removed: operators.filter((op) => eff.removed.includes(op.userId)).map((op) => personName(op, t)),
+    }, t);
     save.mutate({ machineId: machine.id, setup, add: eff.added.map((cand) => cand.userId), remove: eff.removed }, {
       // FR-SET-011: stay on the machine; the button goes back to No changes.
       onSuccess: () => { setDraft(null); setPick(null); onToast(notice); },
@@ -162,7 +167,7 @@ function Setup({ machine, all, can, onToast }: {
     else doSave();
   };
 
-  const groups = candidateGroups(candidates.data ?? [], machine.id, eff.added.map((cand) => cand.userId));
+  const groups = candidateGroups(candidates.data ?? [], machine.id, eff.added.map((cand) => cand.userId), t);
   const openSheet = () => { setChosen([]); setSheet(true); setPick(null); };
   const addChosen = () => {
     const picked = (candidates.data ?? []).filter((cand) => chosen.includes(cand.userId));
@@ -178,32 +183,32 @@ function Setup({ machine, all, can, onToast }: {
     <>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <MachineCard machine={machine} />
-        {locks.inactive ? <Notice tone="off" text={inactiveLine(machine.name)} /> : null}
-        {locks.busy && machine.run ? <Notice tone="warn" text={busyLine(machine.run)} /> : null}
+        {locks.inactive ? <Notice tone="off" text={inactiveLine(machine.name, t)} /> : null}
+        {locks.busy && machine.run ? <Notice tone="warn" text={busyLine(machine.run, t)} /> : null}
 
-        <Dropdown label="Mold" value={moldValue(mold)} hint={moldHint(mold, hintState)} open={pick === 'mold'}
+        <Dropdown label={t('molds.title.mold')} value={moldValue(mold, t)} hint={moldHint(mold, hintState, t)} open={pick === 'mold'}
           onToggle={locks.setup && molds.data ? () => setPick(pick === 'mold' ? null : 'mold') : undefined}
-          options={moldOptions(molds.data ?? [], machine, moldSearch)} selectedId={eff.moldId} onPick={onPickMold}
-          empty="No active molds. Add one in Settings → Molds."
+          options={moldOptions(molds.data ?? [], machine, moldSearch, t)} selectedId={eff.moldId} onPick={onPickMold}
+          empty={t('gauges.pick.none')}
           top={(
             <View style={s.pickTop}>
-              <Searchbar placeholder="Search mold code or size" value={moldSearch} onChangeText={setMoldSearch} style={f.search} inputStyle={f.searchInput} />
-              <Text style={s.pickHead}>{moldPickHeader(molds.data ?? [])}</Text>
+              <Searchbar placeholder={t('machines.searchMold')} value={moldSearch} onChangeText={setMoldSearch} style={f.search} inputStyle={f.searchInput} />
+              <Text style={s.pickHead}>{moldPickHeader(molds.data ?? [], t)}</Text>
             </View>
           )} />
-        <Dropdown label="Gauge" value={gaugeValue(fullGauge)} hint={locks.setup && mold ? gaugeHint(mold.code) : null} open={pick === 'gauge'}
+        <Dropdown label={t('gauges.title.gauge')} value={gaugeValue(fullGauge, t)} hint={locks.setup && mold ? gaugeHint(mold.code, t) : null} open={pick === 'gauge'}
           onToggle={locks.setup && mold && gauges.data ? () => setPick(pick === 'gauge' ? null : 'gauge') : undefined}
-          options={gaugeOptions(gauges.data ?? [], eff.moldId, machine)} selectedId={eff.gaugeId} onPick={onPickGauge}
-          empty={mold ? `No active gauges for ${mold.code}. Add one in Settings → Gauges.` : undefined}
-          top={mold ? <Text style={[s.pickHead, s.pickTop]}>{gaugePickHeader(mold.code)}</Text> : undefined} />
+          options={gaugeOptions(gauges.data ?? [], eff.moldId, machine, t)} selectedId={eff.gaugeId} onPick={onPickGauge}
+          empty={mold ? t('machines.noGauges', { mold: mold.code }) : undefined}
+          top={mold ? <Text style={[s.pickHead, s.pickTop]}>{gaugePickHeader(mold.code, t)}</Text> : undefined} />
 
-        <Text style={m.sectionLabel}>Operators</Text>
+        <Text style={m.sectionLabel}>{t('machines.operators')}</Text>
         <View style={s.ops}>
           {operators.map((op) => {
             const removed = eff.removed.includes(op.userId);
             return (
-              <OperatorRow key={op.userId} initials={personInitials(op)} name={personName(op)} state={removed ? 'removed' : 'saved'}
-                line={operatorLine(op.since, (byOperator.get(op.userId) ?? []).filter((name) => name !== machine.name))}
+              <OperatorRow key={op.userId} initials={personInitials(op)} name={personName(op, t)} state={removed ? 'removed' : 'saved'}
+                line={operatorLine(op.since, (byOperator.get(op.userId) ?? []).filter((name) => name !== machine.name), t, day)}
                 onRemove={locks.operators ? () => update({ ...eff, removed: [...eff.removed, op.userId] }) : undefined}
                 onUndo={locks.operators ? () => update({ ...eff, removed: eff.removed.filter((userId) => userId !== op.userId) }) : undefined} />
             );
@@ -213,54 +218,54 @@ function Setup({ machine, all, can, onToast }: {
               onRemove={() => update({ ...eff, added: eff.added.filter((x) => x.userId !== cand.userId) })} />
           ))}
           {operators.length === 0 && eff.added.length === 0
-            ? <Text style={s.opsEmpty}>{locks.operators ? 'No operator yet.' : 'No operator.'}</Text> : null}
+            ? <Text style={s.opsEmpty}>{locks.operators ? t('machines.noOperatorYet') : t('machines.noOperatorDot')}</Text> : null}
         </View>
         {locks.operators ? (
-          <Button mode="outlined" icon="account-plus-outline" onPress={openSheet} style={s.btn} contentStyle={s.btnContent}>Assign operator</Button>
+          <Button mode="outlined" icon="account-plus-outline" onPress={openSheet} style={s.btn} contentStyle={s.btnContent}>{t('machines.assign')}</Button>
         ) : null}
         {locks.edit ? (
           <Button mode="outlined" icon="pencil-outline" onPress={() => leaveVia(() => router.push({ pathname: '/machine-edit', params: { id: machine.id } }))}
-            style={s.btn} contentStyle={s.btnContent}>Edit machine</Button>
+            style={s.btn} contentStyle={s.btnContent}>{t('machines.edit')}</Button>
         ) : null}
       </ScrollView>
       {showFooter ? (
-        <SaveFooter label={setupSaveLabel(machine.name, machine, eff)} busy={save.isPending} disabled={!hasChanges(machine, eff)}
+        <SaveFooter label={setupSaveLabel(machine.name, machine, eff, t)} busy={save.isPending} disabled={!hasChanges(machine, eff)}
           onPress={onSave} error={formError} />
       ) : null}
 
-      <ConfirmDialog visible={confirm} title={noOperatorTitle(machine.name)} body={noOperatorBody(machine.name)} action="Save"
+      <ConfirmDialog visible={confirm} title={noOperatorTitle(machine.name, t)} body={noOperatorBody(machine.name, t)} action={t('machines.action.save')}
         onCancel={() => setConfirm(false)} onConfirm={doSave} />
-      <ConfirmDialog visible={leaving !== null} title={leaveTitle(machine.name)} body={leaveBody(machine, eff)} action="Leave" cancel="Stay"
+      <ConfirmDialog visible={leaving !== null} title={leaveTitle(machine.name, t)} body={leaveBody(machine, eff, t)} action={t('machines.action.leave')} cancel={t('machines.action.stay')}
         onCancel={() => setLeaving(null)} onConfirm={() => { const go = leaving; setLeaving(null); setDraft(null); go?.(); }} />
 
       <Portal>
         <Modal visible={sheet} onDismiss={() => setSheet(false)} contentContainerStyle={s.sheet}>
-          <Text style={s.sheetTitle}>Assign to {machine.name}</Text>
-          <Text style={m.muted}>People in Users who may load strips (Pipe making › Load strip).</Text>
-          {candidates.isLoading ? <Text style={m.muted}>Loading…</Text> : null}
+          <Text style={s.sheetTitle}>{t('machines.sheet.title', { name: machine.name })}</Text>
+          <Text style={m.muted}>{t('machines.sheet.who')}</Text>
+          {candidates.isLoading ? <Text style={m.muted}>{t('settings.tolerance.loading')}</Text> : null}
           {candidates.isError ? (
             <View style={s.sheetMessage}>
-              <Text style={m.muted}>Couldn&apos;t load the people. Check your connection.</Text>
-              <Button mode="outlined" onPress={() => { void candidates.refetch(); }}>Retry</Button>
+              <Text style={m.muted}>{t('machines.sheet.loadFailed')}</Text>
+              <Button mode="outlined" onPress={() => { void candidates.refetch(); }}>{t('common.retry')}</Button>
             </View>
           ) : null}
-          {candidates.data && candidates.data.length === 0 ? <Notice tone="warn" text={NOBODY_LOADS} /> : null}
+          {candidates.data && candidates.data.length === 0 ? <Notice tone="warn" text={nobodyLoads(t)} /> : null}
           {candidates.data && candidates.data.length > 0 ? (
             <ScrollView style={s.sheetList}>
-              {groups.free.length > 0 ? <Text style={[m.sectionLabel, s.groupTitle]}>Not on a machine</Text> : null}
+              {groups.free.length > 0 ? <Text style={[m.sectionLabel, s.groupTitle]}>{t('machines.sheet.free')}</Text> : null}
               {groups.free.map((cand) => (
                 <PickRow key={cand.userId} name={cand.name} sub={cand.sub} checked={chosen.includes(cand.userId)} onPress={() => toggle(cand.userId)} />
               ))}
-              {groups.elsewhere.length > 0 ? <Text style={[m.sectionLabel, s.groupTitle]}>On other machines</Text> : null}
+              {groups.elsewhere.length > 0 ? <Text style={[m.sectionLabel, s.groupTitle]}>{t('machines.sheet.elsewhere')}</Text> : null}
               {groups.elsewhere.map((cand) => (
                 <PickRow key={cand.userId} name={cand.name} sub={cand.sub} checked={chosen.includes(cand.userId)} onPress={() => toggle(cand.userId)} />
               ))}
               {groups.free.length === 0 && groups.elsewhere.length === 0
-                ? <Text style={m.muted}>Everyone who may load strips is already on {machine.name}.</Text> : null}
+                ? <Text style={m.muted}>{t('machines.sheet.everyone', { name: machine.name })}</Text> : null}
             </ScrollView>
           ) : null}
           <Button mode="contained" onPress={addChosen} disabled={chosen.length === 0} style={s.btn} contentStyle={s.btnContent}>
-            {addOperatorsLabel(chosen.length)}
+            {addOperatorsLabel(chosen.length, t)}
           </Button>
         </Modal>
       </Portal>

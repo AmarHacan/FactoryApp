@@ -14,6 +14,7 @@ import {
 import { DeleteSection } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
+import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -32,6 +33,7 @@ const ORDER: Exclude<MoldField, 'form'>[] = ['code', 'width', 'length', 'strip',
 function MoldEditScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const canEdit = useCan('molds.edit');
   const molds = useMolds();
@@ -69,19 +71,19 @@ function MoldEditScreen() {
   );
 
   if (!editing && !canEdit) {
-    return <View style={f.screen}>{header('Add mold')}<View style={s.content}><Text style={s.info}>You don&apos;t have access to add molds.</Text></View></View>;
+    return <View style={f.screen}>{header(t('molds.add'))}<View style={s.content}><Text style={s.info}>{t('molds.noAccessAdd')}</Text></View></View>;
   }
   if (editing && !mold) {
     return (
       <View style={f.screen}>
-        {header('Mold')}
+        {header(t('molds.title.mold'))}
         <View style={s.content}>
           {molds.isError ? (
             <>
-              <Text style={s.info}>Couldn&apos;t load the mold. Check your connection.</Text>
-              <Button mode="outlined" onPress={() => { void molds.refetch(); }} style={s.start}>Retry</Button>
+              <Text style={s.info}>{t('molds.loadOneFailed')}</Text>
+              <Button mode="outlined" onPress={() => { void molds.refetch(); }} style={s.start}>{t('common.retry')}</Button>
             </>
-          ) : <Text style={s.info}>{molds.data ? 'This mold no longer exists.' : 'Loading mold…'}</Text>}
+          ) : <Text style={s.info}>{molds.data ? t('molds.gone') : t('molds.loadingOne')}</Text>}
         </View>
       </View>
     );
@@ -92,19 +94,19 @@ function MoldEditScreen() {
   const server = (place: MoldField) => (serverError?.place === place ? serverError.message : null);
   const clearServer = (place: MoldField) => { if (serverError?.place === place || serverError?.place === 'form') setServerError(null); };
   // FR-SET-001: turning an attached mold off is refused here first, in the database's words.
-  const blocked = mold && mold.isActive && !active ? deactivateBlocked(mold) : null;
+  const blocked = mold && mold.isActive && !active ? deactivateBlocked(mold, t) : null;
   const local: Record<Exclude<MoldField, 'form'>, string | null> = {
-    code: codeError(code, molds.data ?? [], id ?? null),
-    width: mmError(width, 'the width', false),
-    length: lengthError(width, length),
-    strip: mmError(strip, 'the strip width', true),
+    code: codeError(code, molds.data ?? [], id ?? null, t),
+    width: mmError(width, t('molds.field.width'), false, 2, t),
+    length: lengthError(width, length, t),
+    strip: mmError(strip, t('molds.field.strip'), true, 2, t),
     active: blocked,
   };
   const errors = Object.fromEntries(ORDER.map((field) => [field, (tried ? local[field] : null) ?? server(field)])) as typeof local;
   const firstProblem = ORDER.find((field) => errors[field]) ?? null;
   const sizesOk = !local.width && !local.length && !local.strip && code.trim() !== '';
   const preview = sizesOk
-    ? moldPreview({ code, widthMm: width.trim() || null, lengthMm: length.trim() || null, stripWidthMm: strip.trim() })
+    ? moldPreview({ code, widthMm: width.trim() || null, lengthMm: length.trim() || null, stripWidthMm: strip.trim() }, t)
     : null;
 
   const onSave = () => {
@@ -116,18 +118,19 @@ function MoldEditScreen() {
       id: id ?? null, code: saved, widthMm: width.trim() || null, lengthMm: length.trim() || null, stripWidthMm: strip.trim(), isActive: active,
     }, {
       onSuccess: (moldId) => router.navigate({
-        pathname: '/molds', params: { highlight: moldId, notice: editing ? `${saved} saved.` : addedNotice(saved) },
+        pathname: '/molds', params: { highlight: moldId, notice: editing ? t('settingsList.saved', { name: saved }) : addedNotice(saved, t) },
       }),
       onError: (error) => {
         const message = errorText(error);
         if (!message) { setServerError({ place: 'form', message: SAVE_CONNECTION_ERROR }); return; }
         const place = moldErrorPlace(message);
-        setServerError({ place, message: message === 'This code already exists.' ? `“${saved}” is already a mold.` : message });
+        setServerError({ place, message: message === 'This code already exists.' ? t('molds.error.taken', { code: saved }) : message });
       },
     });
   };
 
-  const title = !editing ? 'Add mold' : readOnly ? (mold?.code ?? 'Mold') : `Edit ${mold?.code ?? 'mold'}`;
+  const title = !editing ? t('molds.add') : readOnly ? (mold?.code ?? t('molds.title.mold'))
+    : mold ? t('molds.title.edit', { code: mold.code }) : t('molds.title.editFallback');
   const disabled = !ready || readOnly;
 
   return (
@@ -135,44 +138,44 @@ function MoldEditScreen() {
       {header(title)}
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-          <Field label="Code" value={code} maxLength={20} error={errors.code} hint="As on the floor, e.g. RT-4060." disabled={disabled}
+          <Field label={t('molds.label.code')} value={code} maxLength={20} error={errors.code} hint={t('molds.hint.code')} disabled={disabled}
             autoCapitalize="characters" onChange={(next) => { setCode(next); clearServer('code'); }} />
           <View style={s.pair}>
             <View style={s.half}>
-              <Field label="Width (mm)" value={width} maxLength={10} error={errors.width} disabled={disabled} decimal
+              <Field label={t('molds.label.width')} value={width} maxLength={10} error={errors.width} disabled={disabled} decimal
                 onChange={(next) => { setWidth(next); clearServer('width'); clearServer('length'); }} />
             </View>
             <View style={s.half}>
-              <Field label="Length (mm)" value={length} maxLength={10} error={errors.length} disabled={disabled} decimal
+              <Field label={t('molds.label.length')} value={length} maxLength={10} error={errors.length} disabled={disabled} decimal
                 onChange={(next) => { setLength(next); clearServer('length'); }} />
             </View>
           </View>
-          <Text style={s.hint}>Optional. Round: width only (Ø).</Text>
-          <Field label="Strip width (mm)" value={strip} maxLength={10} error={errors.strip} hint="The only strip width this mold takes."
+          <Text style={s.hint}>{t('molds.hint.size')}</Text>
+          <Field label={t('molds.label.strip')} value={strip} maxLength={10} error={errors.strip} hint={t('molds.hint.strip')}
             disabled={disabled} decimal onChange={(next) => { setStrip(next); clearServer('strip'); }} />
           <View>
             <View style={s.activeRow}>
-              <Text style={s.activeLabel}>Active</Text>
+              <Text style={s.activeLabel}>{t('settingsList.active')}</Text>
               <Switch value={active} disabled={disabled} onValueChange={(next) => { setActive(next); clearServer('active'); }}
-                accessibilityLabel="Active" />
+                accessibilityLabel={t('settingsList.active')} />
             </View>
             {errors.active ? <HelperText type="error" visible style={s.noPad}>{errors.active}</HelperText> : null}
           </View>
           {preview ? (
             <View style={s.preview}>
-              <Text style={s.previewLabel}>Preview</Text>
+              <Text style={s.previewLabel}>{t('settingsList.preview')}</Text>
               <Text style={s.previewText}>{preview}</Text>
             </View>
           ) : null}
-          {mold ? <Text style={s.info}>{moldUseLine(mold)}</Text> : null}
-          {editing ? <Text style={s.info}>Processes already started keep the mold as it was; only new ones use a change.</Text> : null}
+          {mold ? <Text style={s.info}>{moldUseLine(mold, t)}</Text> : null}
+          {editing ? <Text style={s.info}>{t('molds.keepNote')}</Text> : null}
           {mold && canEdit ? (
             <DeleteSection kind="mold" id={mold.id} label={mold.code}
               onDeleted={(notice) => router.navigate({ pathname: '/molds', params: { notice } })} />
           ) : null}
         </ScrollView>
         {readOnly ? null
-          : <SaveFooter label={saveLabel(code, firstProblem)} busy={save.isPending} onPress={onSave} error={server('form')} />}
+          : <SaveFooter label={saveLabel(code, firstProblem, t)} busy={save.isPending} onPress={onSave} error={server('form')} />}
       </KeyboardAvoidingView>
     </View>
   );

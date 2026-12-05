@@ -3,17 +3,21 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { accessColors as c } from '@/src/features/access/ui';
+import { useText } from '@/src/i18n/language';
+import { english, type Translate } from '@/src/i18n/text';
 import { machineStatus, nameInitials, type Machine, type PickOption } from './machines-logic';
 
 /** Free (green), Busy (amber) or Inactive (grey), for AdminRow's tag and the machine card. */
-export function statusTag(machine: Pick<Machine, 'isActive' | 'run'>) {
-  const label = machineStatus(machine);
-  return { label, on: label !== 'Inactive', busy: label === 'Busy' };
+export function statusTag(machine: Pick<Machine, 'isActive' | 'run'>, t: Translate = english) {
+  const status = machineStatus(machine);
+  const label = t(({ Free: 'machines.status.free', Busy: 'machines.status.busy', Inactive: 'settingsList.inactive' } as const)[status]);
+  return { label, on: status !== 'Inactive', busy: status === 'Busy' };
 }
 
 /** The machine card on the setup screen: name, status, note. */
 export function MachineCard({ machine }: { machine: Machine }) {
-  const tag = statusTag(machine);
+  const { t } = useText();
+  const tag = statusTag(machine, t);
   return (
     <View style={s.card}>
       <View style={s.cardTitle}>
@@ -84,17 +88,18 @@ export function Dropdown({ label, value, hint, open, onToggle, options, selected
 export function OperatorRow({ initials, name, line, state, onRemove, onUndo }: {
   initials: string; name: string; line: string; state: 'saved' | 'added' | 'removed'; onRemove?: () => void; onUndo?: () => void;
 }) {
+  const { t } = useText();
   return (
     <View style={[s.opRow, state === 'added' ? s.opAdded : null]}>
       <View style={s.avatar}><Text style={s.avatarText}>{initials}</Text></View>
       <View style={s.opMain}>
         <Text style={[s.opName, state === 'removed' ? s.struck : null]}>{name}</Text>
-        <Text style={s.muted}>{state === 'added' ? 'new · not saved' : state === 'removed' ? 'will be removed' : line}</Text>
+        <Text style={s.muted}>{state === 'added' ? t('machines.op.new') : state === 'removed' ? t('machines.op.willRemove') : line}</Text>
       </View>
       {state === 'removed'
-        ? (onUndo ? <Button compact onPress={onUndo}>Undo</Button> : null)
+        ? (onUndo ? <Button compact onPress={onUndo}>{t('machines.op.undo')}</Button> : null)
         : onRemove ? (
-          <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${name}`} hitSlop={8} style={s.remove}>
+          <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={t('machines.op.remove', { name })} hitSlop={8} style={s.remove}>
             <MaterialCommunityIcons name="close" size={20} color={c.outline} />
           </Pressable>
         ) : null}

@@ -11,11 +11,13 @@ import { useMolds } from '@/src/features/molds/hooks';
 import { moldLabel, moldSubtitle, sortMolds } from '@/src/features/molds/molds-logic';
 import { useOpeningItems, useOpeningMachines, useOpeningSave, useOpeningSummary } from '@/src/features/opening/hooks';
 import {
-  bundleProblems, isTyped, lineAfter, lineProblems, machineText, MAX_LINES, saveLabel, savedNotice, shippedStages, stageById, totalLine,
+  bundleProblems, isTyped, lineAfter, lineProblems, machineText, MAX_LINES, saveLabel, savedNotice, shippedStages, stageById, stageText, totalLine,
   type BundleSetup, type Line, type LineField, type LineProblem,
 } from '@/src/features/opening/opening-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { factoryDate } from '@/src/lib/factory-time';
+import { useText } from '@/src/i18n/language';
+import { countText } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -35,11 +37,11 @@ const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) 
   const r = (Math.random() * 16) | 0;
   return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
 });
-const CONNECTION = 'Couldn’t save. Check your connection and try again; nothing is saved twice.';
 
 function OpeningStockAddScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const { stage: stageId } = useLocalSearchParams<{ stage?: string }>();
   const stage = stageById(stageId ?? '');
   const summary = useOpeningSummary(true);
@@ -78,15 +80,16 @@ function OpeningStockAddScreen() {
       <View style={f.screen}>
         <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
           <Appbar.BackAction onPress={back} />
-          <Appbar.Content title="Opening stock" titleStyle={f.title} />
+          <Appbar.Content title={t('settings.opening.title')} titleStyle={f.title} />
         </Appbar.Header>
-        <View style={s.content}><Text style={s.info}>This stage isn&apos;t in the app yet.</Text></View>
+        <View style={s.content}><Text style={s.info}>{t('opening.notBuilt')}</Text></View>
       </View>
     );
   }
 
-  const problems = bundles ? bundleProblems(lines, setup, factoryDate(new Date()))
-    : lineProblems(lines, onMachine ? machines.data ?? [] : undefined);
+  const problems = bundles ? bundleProblems(lines, setup, factoryDate(new Date()), t)
+    : lineProblems(lines, onMachine ? machines.data ?? [] : undefined, t);
+  const words = stageText(stage, t);
   const shown = [...(tried ? problems : []), ...serverErrors];
   // Mold and gauge problems show under their fields at the top (they are reported on line 1).
   const isSetup = (problem: LineProblem) => problem.field === 'mold_id' || problem.field === 'gauge_id';
@@ -120,28 +123,28 @@ function OpeningStockAddScreen() {
         setLines([lineAfter(undefined, uuid())]);
         setTried(false);
         setServerErrors([]);
-        setToast(savedNotice(result.count, stage));
+        setToast(savedNotice(result.count, stage, t));
       },
-      onError: (error) => setFormError((error as { message?: string } | null)?.message || CONNECTION),
+      onError: (error) => setFormError((error as { message?: string } | null)?.message || t('opening.saveOffline')),
     });
   };
 
-  const label = saveLabel(lines.length, [...problems, ...serverErrors].sort((a, b) => a.line - b.line));
+  const label = saveLabel(lines.length, [...problems, ...serverErrors].sort((a, b) => a.line - b.line), t);
 
   return (
     <View style={f.screen}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={close} />
-        <Appbar.Content title={stage.title} titleStyle={f.title} />
+        <Appbar.Content title={words.title} titleStyle={f.title} />
       </Appbar.Header>
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           <Text style={s.info}>
-            Joins {stage.joins} · {entered} entered here
+            {t('opening.joins', { joins: words.joins, n: entered })}
             {seen.data && entered > 0 ? (
               <>
                 {' · '}
-                <Text style={s.link} onPress={openSee} accessibilityRole="link">See {entered}</Text>
+                <Text style={s.link} onPress={openSee} accessibilityRole="link">{t('opening.see', { n: entered })}</Text>
               </>
             ) : null}
           </Text>
@@ -159,33 +162,33 @@ function OpeningStockAddScreen() {
               <View key={line.key} style={s.line}>
                 {onMachine ? (
                   <View>
-                    <Picker icon="cog-outline" name="Machine" placeholder={machines.isPending ? 'Loading machines…' : 'Choose a machine'} empty="No machine has a mold and gauge set"
-                      options={(machines.data ?? []).map((machine) => ({ id: machine.id, label: machineText(machine), short: machine.name }))}
+                    <Picker icon="cog-outline" name={t('opening.machine')} placeholder={machines.isPending ? t('machines.loading') : t('opening.chooseMachine')} empty={t('opening.noMachine')}
+                      options={(machines.data ?? []).map((machine) => ({ id: machine.id, label: machineText(machine, t), short: machine.name }))}
                       disabled={machines.isPending} failed={machines.isError}
                       value={line.machineId} error={hasError(n, 'machine_id')} onPick={(machineId) => update(index, { machineId })} />
-                    <HelperText type="info" visible style={s.noPad}>Only machines with a mold and gauge set.</HelperText>
+                    <HelperText type="info" visible style={s.noPad}>{t('opening.onlyMachines')}</HelperText>
                   </View>
                 ) : null}
                 <View style={s.lineTop}>
                   <Text style={s.lineNo}>{n}</Text>
-                  <TextInput mode="outlined" dense label={bundles ? 'Bundle ID (empty = new ID)' : 'ID on the tag'} value={line.code} maxLength={40}
+                  <TextInput mode="outlined" dense label={bundles ? t('opening.label.bundleId') : t('opening.label.tagId')} value={line.code} maxLength={40}
                     autoCapitalize="characters" autoCorrect={false} error={hasError(n, 'code')} style={s.flex}
                     onChangeText={(text) => update(index, { code: text })} />
-                  <IconButton icon="close" size={20} accessibilityLabel={`Remove line ${n}`} onPress={() => removeLine(index)} />
+                  <IconButton icon="close" size={20} accessibilityLabel={t('opening.removeLine', { n })} onPress={() => removeLine(index)} />
                 </View>
                 {bundles ? (
                   <View style={s.measures}>
-                    <TextInput mode="outlined" dense label="Pipes" value={line.pipes} keyboardType="number-pad" maxLength={9}
+                    <TextInput mode="outlined" dense label={t('opening.label.pipes')} value={line.pipes} keyboardType="number-pad" maxLength={9}
                       error={hasError(n, 'pipes_qty')} style={s.flex} onChangeText={(text) => update(index, { pipes: text })} />
-                    <TextInput mode="outlined" dense label={`${stage.weightLabel} (kg)`} value={line.weightKg} keyboardType="decimal-pad"
+                    <TextInput mode="outlined" dense label={`${words.weightLabel} (kg)`} value={line.weightKg} keyboardType="decimal-pad"
                       maxLength={12} error={hasError(n, 'weight_kg')} style={s.flex} onChangeText={(text) => update(index, { weightKg: text })} />
                   </View>
                 ) : <View style={s.measures}>
-                  <TextInput mode="outlined" dense label="Thick. (mm)" value={line.thicknessMm} keyboardType="decimal-pad" maxLength={10}
+                  <TextInput mode="outlined" dense label={t('opening.label.thick')} value={line.thicknessMm} keyboardType="decimal-pad" maxLength={10}
                     error={hasError(n, 'thickness_mm')} style={s.flex} onChangeText={(text) => update(index, { thicknessMm: text })} />
-                  <TextInput mode="outlined" dense label="Width (mm)" value={line.widthMm} keyboardType="decimal-pad" maxLength={10}
+                  <TextInput mode="outlined" dense label={t('molds.label.width')} value={line.widthMm} keyboardType="decimal-pad" maxLength={10}
                     error={hasError(n, 'width_mm')} style={s.flex} onChangeText={(text) => update(index, { widthMm: text })} />
-                  <TextInput mode="outlined" dense label={`${stage.weightLabel} (kg)`} value={line.weightKg} keyboardType="decimal-pad"
+                  <TextInput mode="outlined" dense label={`${words.weightLabel} (kg)`} value={line.weightKg} keyboardType="decimal-pad"
                     maxLength={12} error={hasError(n, 'weight_kg')} style={s.flex} onChangeText={(text) => update(index, { weightKg: text })} />
                 </View>}
                 {errorsFor(n).map((problem) => (
@@ -194,14 +197,14 @@ function OpeningStockAddScreen() {
               </View>
             );
           })}
-          <Button mode="outlined" icon="plus" onPress={addLine} disabled={lines.length >= MAX_LINES} style={s.start}>Add line</Button>
-          {lines.length >= MAX_LINES ? <Text style={s.info}>At most {MAX_LINES} lines per save.</Text> : null}
-          <Text style={s.total}>{totalLine(lines)}</Text>
+          <Button mode="outlined" icon="plus" onPress={addLine} disabled={lines.length >= MAX_LINES} style={s.start}>{t('opening.addLine')}</Button>
+          {lines.length >= MAX_LINES ? <Text style={s.info}>{t('opening.maxLines', { n: MAX_LINES })}</Text> : null}
+          <Text style={s.total}>{totalLine(lines, t)}</Text>
         </ScrollView>
         <SaveFooter label={label} busy={save.isPending} onPress={onSave} error={formError} />
       </KeyboardAvoidingView>
-      <ConfirmDialog visible={discardTo !== null} title={`Discard ${typed} line${typed === 1 ? '' : 's'}?`}
-        body="They aren't saved yet." action="Discard" onCancel={() => setDiscardTo(null)}
+      <ConfirmDialog visible={discardTo !== null} title={countText(t, 'opening.discard', typed)}
+        body={t('opening.discardBody')} action={t('opening.discardAction')} onCancel={() => setDiscardTo(null)}
         onConfirm={() => { const to = discardTo; setDiscardTo(null); if (to === 'see') see(); else back(); }} />
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000} style={f.toastOk}>{toast ?? ''}</Snackbar>
@@ -225,16 +228,17 @@ function BundleSetupFields({ setup, molds, gauges, moldError, gaugeError, onChan
   const activeMolds = sortMolds((molds.data ?? []).filter((mold) => mold.isActive));
   const mold = activeMolds.find((item) => item.id === setup.moldId);
   const moldGauges = (gauges.data ?? []).filter((gauge) => gauge.isActive && gauge.moldId === setup.moldId);
+  const { t } = useText();
   return (
     <View style={s.line}>
-      <Picker icon="pipe" name="Mold (all lines)" placeholder={molds.isPending ? 'Loading molds…' : 'Choose the mold'} empty="No active mold" value={setup.moldId}
+      <Picker icon="pipe" name={t('opening.moldAll')} placeholder={molds.isPending ? t('molds.loading') : t('gauges.chooseMold')} empty={t('opening.noMold')} value={setup.moldId}
         options={activeMolds.map((item) => ({ id: item.id, label: moldLabel(item), short: item.code }))}
         disabled={molds.isPending} failed={molds.isError} error={Boolean(moldError)}
         onPick={(moldId) => onChange({ moldId, gaugeId: moldId === setup.moldId ? setup.gaugeId : '' })} />
-      {mold ? <HelperText type="info" visible style={s.noPad}>{moldSubtitle(mold)}</HelperText> : null}
+      {mold ? <HelperText type="info" visible style={s.noPad}>{moldSubtitle(mold, t)}</HelperText> : null}
       {moldError ? <HelperText type="error" visible style={s.noPad}>{moldError}</HelperText> : null}
-      <Picker icon="ruler" name="Gauge (all lines)" placeholder={!mold ? 'Choose the mold first' : gauges.isPending ? 'Loading gauges…' : 'Choose the gauge'}
-        empty={`No active gauge for ${mold?.code ?? 'this mold'}`} value={setup.gaugeId}
+      <Picker icon="ruler" name={t('opening.gaugeAll')} placeholder={!mold ? t('opening.moldFirst') : gauges.isPending ? t('gauges.loading') : t('opening.chooseGauge')}
+        empty={mold ? t('opening.noGauge', { mold: mold.code }) : t('opening.noGaugeThis')} value={setup.gaugeId}
         options={moldGauges.map((gauge) => ({ id: gauge.id, label: `${gauge.name} · ${gaugeRange(gauge)}`, short: gauge.name }))}
         disabled={gauges.isPending || !mold} failed={gauges.isError} error={Boolean(gaugeError)}
         onPick={(gaugeId) => onChange({ ...setup, gaugeId })} />
@@ -251,7 +255,8 @@ function Picker({ icon, name, placeholder, empty, options, disabled, failed, val
 }) {
   const [open, setOpen] = useState(false);
   const chosen = options.find((option) => option.id === value);
-  const label = chosen ? chosen.label : failed ? 'Couldn’t load the list' : placeholder;
+  const { t } = useText();
+  const label = chosen ? chosen.label : failed ? t('opening.listFailed') : placeholder;
   return (
     <Menu visible={open} onDismiss={() => setOpen(false)} anchor={
       <Button mode="outlined" icon={icon} onPress={() => setOpen(true)} disabled={disabled} textColor={error ? c.err : undefined}

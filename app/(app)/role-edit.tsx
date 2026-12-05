@@ -3,13 +3,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { hasView, keysToSave, roleNameError, usersText } from '@/src/features/access/access-logic';
+import { hasView, keysToSave, roleNameError } from '@/src/features/access/access-logic';
 import { AccessPicker } from '@/src/features/access/access-picker';
 import type { AccessKey } from '@/src/features/access/catalog';
 import { RequireAdmin } from '@/src/features/access/guards';
 import { useDeleteRole, useRoles, useSaveRole } from '@/src/features/access/hooks';
 import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
+import { useText } from '@/src/i18n/language';
+import { countText, type Translate } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -30,11 +32,12 @@ function placeError(message: string): 'name' | 'access' | 'form' {
   return 'form';
 }
 
-const userHave = (n: number) => `${usersText(n)} ${n === 1 ? 'has' : 'have'} this role.`;
+const userHave = (n: number, t: Translate) => countText(t, 'roles.have', n);
 
 function RoleEditScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useText();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const roles = useRoles();
   const save = useSaveRole();
@@ -62,19 +65,19 @@ function RoleEditScreen() {
   const back = (notice?: string) => router.navigate(notice ? { pathname: '/roles', params: { notice } } : '/roles');
   useBackTo(back);
 
-  const nameError = (tried ? roleNameError(name, others) : null) ?? (serverError?.place === 'name' ? serverError.message : null);
-  const accessError = (tried && !hasView(keys) ? 'Tick at least one view.' : null) ?? (serverError?.place === 'access' ? serverError.message : null);
+  const nameError = (tried ? roleNameError(name, others, t) : null) ?? (serverError?.place === 'name' ? serverError.message : null);
+  const accessError = (tried && !hasView(keys) ? t('roles.error.tickView') : null) ?? (serverError?.place === 'access' ? serverError.message : null);
 
   const onSave = () => {
     setTried(true);
     setServerError(null);
     if (roleNameError(name, others) || !hasView(keys) || save.isPending) return;
     save.mutate({ id: id ?? null, name: name.trim(), keys: keysToSave(keys) }, {
-      onSuccess: () => back(editing && role ? `Saved. ${userHave(role.userCount)}` : 'Saved.'),
+      onSuccess: () => back(editing && role ? `${t('roles.saved')} ${userHave(role.userCount, t)}` : t('roles.saved')),
       onError: (error) => {
         const message = error instanceof Error ? error.message : String((error as { message?: string }).message ?? error);
         const place = placeError(message);
-        setServerError({ place, message: place === 'form' && !message ? 'Couldn’t save. Check your connection and try again.' : message });
+        setServerError({ place, message: place === 'form' && !message ? t('roles.saveOffline') : message });
       },
     });
   };
@@ -83,15 +86,15 @@ function RoleEditScreen() {
     if (!role) return;
     setDeleteError(null);
     remove.mutate(role.id, {
-      onSuccess: () => { setConfirm(false); back(`Deleted “${role.name}”.`); },
-      onError: (error) => setDeleteError(error instanceof Error ? error.message : 'Couldn’t delete. Try again.'),
+      onSuccess: () => { setConfirm(false); back(t('roles.deleted', { name: role.name })); },
+      onError: (error) => setDeleteError(error instanceof Error ? error.message : t('roles.deleteFailed')),
     });
   };
 
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={() => back()} />
-      <Appbar.Content title={editing ? (role?.name ?? 'Role') : 'Add role'} titleStyle={f.title} />
+      <Appbar.Content title={editing ? (role?.name ?? t('roles.title.role')) : t('roles.add')} titleStyle={f.title} />
     </Appbar.Header>
   );
 
@@ -100,14 +103,14 @@ function RoleEditScreen() {
       <View style={f.screen}>
         {header}
         <View style={s.content}>
-          {roles.isLoading ? <Text style={s.info}>Loading role…</Text> : null}
+          {roles.isLoading ? <Text style={s.info}>{t('roles.loadingOne')}</Text> : null}
           {roles.isError ? (
             <>
-              <Text style={s.info}>Couldn&apos;t load the role. Check your connection.</Text>
-              <Button mode="outlined" onPress={() => void roles.refetch()} style={s.start}>Retry</Button>
+              <Text style={s.info}>{t('roles.loadOneFailed')}</Text>
+              <Button mode="outlined" onPress={() => void roles.refetch()} style={s.start}>{t('common.retry')}</Button>
             </>
           ) : null}
-          {roles.data ? <Text style={s.info}>This role no longer exists.</Text> : null}
+          {roles.data ? <Text style={s.info}>{t('roles.gone')}</Text> : null}
         </View>
       </View>
     );
@@ -121,17 +124,17 @@ function RoleEditScreen() {
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           <View>
-            <TextInput mode="outlined" label="Role name" value={name} maxLength={30} disabled={!loaded}
+            <TextInput mode="outlined" label={t('roles.label.name')} value={name} maxLength={30} disabled={!loaded}
               onChangeText={(text) => { setName(text); if (serverError?.place === 'name') setServerError(null); }}
               error={Boolean(nameError)} />
             <HelperText type={nameError ? 'error' : 'info'} visible>
-              {nameError ?? 'e.g. Coil receiver, Washing supervisor'}
+              {nameError ?? t('roles.hint.name')}
             </HelperText>
           </View>
-          {role ? <Text style={s.info}>{userHave(role.userCount)}</Text> : null}
+          {role ? <Text style={s.info}>{userHave(role.userCount, t)}</Text> : null}
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Access</Text>
-            <Text style={s.info}>Tick what people with this role can see and do. An operation needs its view.</Text>
+            <Text style={s.sectionTitle}>{t('roles.access')}</Text>
+            <Text style={s.info}>{t('roles.accessHint')}</Text>
             {accessError ? <HelperText type="error" visible style={s.noPad}>{accessError}</HelperText> : null}
             <AccessPicker value={keys} disabled={!loaded}
               onChange={(next) => { setKeys(next); if (serverError?.place === 'access') setServerError(null); }} />
@@ -139,16 +142,16 @@ function RoleEditScreen() {
           {role ? (
             <View style={s.section}>
               <Button mode="outlined" icon="delete-outline" textColor={c.err} disabled={inUse}
-                onPress={() => { setDeleteError(null); setConfirm(true); }} style={s.start}>Delete role</Button>
-              {inUse ? <Text style={s.info}>{userHave(role.userCount)} Change their roles first.</Text> : null}
+                onPress={() => { setDeleteError(null); setConfirm(true); }} style={s.start}>{t('roles.delete')}</Button>
+              {inUse ? <Text style={s.info}>{userHave(role.userCount, t)} {t('roles.changeFirst')}</Text> : null}
             </View>
           ) : null}
         </ScrollView>
-        <SaveFooter label="Save role" busy={save.isPending} onPress={onSave}
+        <SaveFooter label={t('roles.save')} busy={save.isPending} onPress={onSave}
           error={serverError?.place === 'form' ? serverError.message : null} />
       </KeyboardAvoidingView>
-      <ConfirmDialog visible={confirm} title={`Delete “${role?.name ?? ''}”?`} body="No user has this role. This can't be undone."
-        action="Delete" busy={remove.isPending} error={deleteError} onCancel={() => setConfirm(false)} onConfirm={onDelete} />
+      <ConfirmDialog visible={confirm} title={t('roles.deleteTitle', { name: role?.name ?? '' })} body={t('roles.deleteBody')}
+        action={t('delete.action')} busy={remove.isPending} error={deleteError} onCancel={() => setConfirm(false)} onConfirm={onDelete} />
     </View>
   );
 }

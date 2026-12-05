@@ -1,6 +1,6 @@
 import { catalogRows, type AccessKey } from './catalog.ts';
 import type { LockedKey } from './access-logic.ts';
-import { english, type Language, type Translate } from '../../i18n/text.ts';
+import { dayMonth, english, type Language, type Translate } from '../../i18n/text.ts';
 
 /**
  * Pure user rules for the Users screens and sign-in (docs/03 §3a FR-USR-002–010; unit-tested in access.test.mjs).
@@ -28,21 +28,21 @@ export function signInError(error: { code?: string; message?: string } | null | 
   return t('signIn.offline');
 }
 
-export function usernameError(username: string, taken: readonly string[] = []): string | null {
+export function usernameError(username: string, taken: readonly string[] = [], t: Translate = english): string | null {
   const text = username.trim();
-  if (!USERNAME_RULE.test(text)) return 'Use 3–20 lowercase letters, numbers, dot or underscore.';
-  if (taken.some((other) => other.toLowerCase() === text.toLowerCase())) return `“${text}” is already used. Try another username.`;
+  if (!USERNAME_RULE.test(text)) return t('users.error.username');
+  if (taken.some((other) => other.toLowerCase() === text.toLowerCase())) return t('users.error.usernameTaken', { name: text });
   return null;
 }
 
-export function nameError(name: string, which: 'first' | 'last'): string | null {
+export function nameError(name: string, which: 'first' | 'last', t: Translate = english): string | null {
   const text = name.trim();
-  if (!text) return which === 'first' ? 'Enter a first name.' : 'Enter a last name.';
-  if (text.length > 40) return 'Use at most 40 characters.';
+  if (!text) return t(which === 'first' ? 'users.error.first' : 'users.error.last');
+  if (text.length > 40) return t('users.error.nameLength');
   return null;
 }
 
-export const passwordError = (password: string) => (password.length < 8 ? 'Use at least 8 characters.' : null);
+export const passwordError = (password: string, t: Translate = english) => (password.length < 8 ? t('users.error.password') : null);
 
 export interface UserRow {
   id: string;
@@ -78,19 +78,20 @@ export function matchesUser(user: Pick<UserRow, 'firstName' | 'lastName' | 'user
 }
 
 /** FR-USR-002 second line: "{username} · {roles}" (+ extra), "Extra access only", "No access"; "Disabled" when off. */
-export function userSubtitle(user: Pick<UserRow, 'username' | 'isActive' | 'roleIds' | 'extraKeys'>, roles: readonly RoleRef[]): string {
-  if (!user.isActive) return `${user.username} · Disabled`;
+export function userSubtitle(user: Pick<UserRow, 'username' | 'isActive' | 'roleIds' | 'extraKeys'>, roles: readonly RoleRef[],
+  t: Translate = english): string {
+  if (!user.isActive) return `${user.username} · ${t('users.disabled')}`;
   const names = roles.filter((role) => user.roleIds.includes(role.id)).map((role) => role.name)
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const extra = user.extraKeys.length > 0;
-  const what = names.length > 0 ? `${names.join(', ')}${extra ? ' + extra' : ''}` : extra ? 'Extra access only' : 'No access';
+  const what = names.length > 0 ? `${names.join(', ')}${extra ? t('users.plusExtra') : ''}` : extra ? t('users.extraOnly') : t('roles.noAccess');
   return `${user.username} · ${what}`;
 }
 
 /** FR-USR-002 header. */
-export function usersHeader(users: readonly Pick<UserRow, 'isActive'>[]): string {
+export function usersHeader(users: readonly Pick<UserRow, 'isActive'>[], t: Translate = english): string {
   const active = users.filter((user) => user.isActive).length;
-  return `${active} active · ${users.length - active} disabled`;
+  return t('users.header', { active, disabled: users.length - active });
 }
 
 /**
@@ -121,11 +122,11 @@ export function pickRoles(current: readonly string[], add: readonly string[], ro
 }
 
 /** "Added 28 Nov by Ahmed Raza" (FR-USR-006); "Added 28 Nov" when the creator is unknown (back-filled accounts). */
-export function addedLine(createdAt: string, by: string | null): string {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function addedLine(createdAt: string, by: string | null, t: Translate = english, language: Language = 'en'): string {
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) return '';
-  return `Added ${date.getDate()} ${months[date.getMonth()]}${by ? ` by ${by}` : ''}`;
+  const day = dayMonth(language, date);
+  return by ? t('users.addedBy', { date: day, name: by }) : t('users.added', { date: day });
 }
 
 export type UserField = 'first' | 'last' | 'username' | 'password' | 'access' | 'form';
