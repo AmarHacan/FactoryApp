@@ -13,6 +13,7 @@ import { WashingRepository } from '@/src/features/washing/repository';
 import { formatDiff, formatMilli, hhmm, storedToMilli } from '@/src/features/washing/washing-math';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { fromParent } from '@/src/features/opening/opening-logic';
 import { WithOpeningTag } from '@/src/features/opening/ui';
 import { useText } from '@/src/i18n/language';
@@ -20,6 +21,7 @@ import { countText, type Language } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 type Tab = 'ready' | 'in_washing' | 'inventory';
+const TABS: readonly Tab[] = ['ready', 'in_washing', 'inventory'];
 type Item =
   | { kind: 'ready'; key: string; coil: WashCandidate }
   | { kind: 'in_washing'; key: string; run: WashingRun; coil: WashingRunCoil }
@@ -54,7 +56,8 @@ function WashingScreen() {
   const candidates = useWashCandidates(repository);
   const [search, setSearch] = useState('');
   const [picked, setTab] = useState<Tab>('ready');
-  const { tab, allowed } = useProcessTabs('washing', picked, ['ready', 'in_washing', 'inventory']);
+  const { tab, allowed } = useProcessTabs('washing', picked, TABS);
+  const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
 
   // A start or save arrives as params: switch to the tab it names and show the toast.
@@ -168,7 +171,7 @@ function WashingScreen() {
   };
 
   return (
-    <View style={f.screen}>
+    <View style={f.screen} {...swipe}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('washing.title')} titleStyle={f.title} />

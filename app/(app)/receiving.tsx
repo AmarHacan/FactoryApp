@@ -15,6 +15,7 @@ import { CountBar } from '@/src/features/slitting/ui';
 import { OpeningTag } from '@/src/features/opening/ui';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { useProcessTabs } from '@/src/features/access/hooks';
+import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { useText } from '@/src/i18n/language';
 import { around } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -26,6 +27,7 @@ import { useBackTo } from '@/src/lib/use-back-to';
  * Operators without History access (FR-REC-024) see only Available, with a count line instead of the tabs.
  */
 type Tab = 'available' | 'history';
+const TABS: readonly Tab[] = ['available', 'history'];
 const mono = Platform.select({ android: 'monospace', ios: 'Menlo' });
 
 /** FR-USR-017: opens with any receiving view; each tab needs its own view. */
@@ -46,7 +48,8 @@ function ReceivingScreen() {
 
   const [search, setSearch] = useState('');
   const [tabChoice, setTab] = useState<Tab>('available');
-  const { tab, allowed } = useProcessTabs('receiving', tabChoice, ['available', 'history']);
+  const { tab, allowed } = useProcessTabs('receiving', tabChoice, TABS);
+  const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
   // FR-REC-024: without the History view the tab bar becomes a single count line.
   const showHistory = allowed('history');
   const [selected, setSelected] = useState<ReceivingRegisterEntry | null>(null);
@@ -127,7 +130,7 @@ function ReceivingScreen() {
   );
 
   return (
-    <View style={s.screen}>
+    <View style={s.screen} {...swipe}>
       <Appbar.Header style={s.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('receiving.title')} titleStyle={s.title} />

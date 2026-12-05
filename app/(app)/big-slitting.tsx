@@ -13,11 +13,13 @@ import { completionOutcome, formatMilli, operationBalance, pctToMilli, storedToM
 import { childLabel, CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { useText } from '@/src/i18n/language';
 import { countText } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 type Tab = 'available' | 'inventory' | 'history';
+const TABS: readonly Tab[] = ['available', 'inventory', 'history'];
 type Item =
   | { kind: 'inProgress'; key: string; operation: BigSlittingOperation }
   | { kind: 'ready'; key: string; parent: ParentCoil }
@@ -62,7 +64,8 @@ function BigSlittingScreen() {
   };
   const [search, setSearch] = useState('');
   const [picked, setTab] = useState<Tab>('available');
-  const { tab, allowed } = useProcessTabs('big_slitting', picked, ['available', 'inventory', 'history']);
+  const { tab, allowed } = useProcessTabs('big_slitting', picked, TABS);
+  const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
 
   const allOps = useMemo(() => operations.data ?? [], [operations.data]);
   // Available coils = not-finished operations + coils ready to slit, the same function as Home's figure (FR-APP-011).
@@ -233,7 +236,7 @@ function BigSlittingScreen() {
   };
 
   return (
-    <View style={f.screen}>
+    <View style={f.screen} {...swipe}>
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('bigSlitting.title')} titleStyle={f.title} />

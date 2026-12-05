@@ -197,3 +197,9 @@ Built step by step (owner 30 Nov: "move step by step for this so we complete inc
 | V2: Ready to wash / In washing / Inventory tabs; one coil per wash; weigh one coil; heavier warning with kg | FR-WSH-001–009, 013, 015, 017–020 | `app/(app)/washing.tsx`, `washing-start.tsx`, `washing-weigh.tsx`; `checkWeigh` unit tests in `washing.test.mjs`; reads under existing RLS select grants. |
 | V2: a coil is washed only once | FR-WSH-004, 014, 016 | Migration `20261126170000_washing_once.sql` (DEC-038, applied 2026-11-27); pgTAP `washing.test.sql` 17–18. |
 | One-time reset of all factory data | DEC-039 | `supabase/migrations/20261127090000_reset_factory_data.sql`; users and `big_slitting_settings` kept. Schema check 2026-11-27: the remote database has the same tables as the repository; the only unused table is `receiving_edit_requests` (DEC-024). Remote-only drift: index `receiving_draft_audit_draft_occurred_idx`. |
+
+## Swipe between tabs — DEC-057
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| NAV-001: swipe left/right = tap the next/previous visible tab on HR coil receiving, Big slitting, Acid washing, Cold rolling, Small slitting and Pipe making; no wrap, hidden tabs skipped, no design change; no migration | FR-NAV-001–005 (DEC-057) | Process tab screens via `useProcessTabs` (`app/(app)/receiving.tsx`, `big-slitting.tsx`, `washing.tsx`, `rolling.tsx`, `small-slitting.tsx`) and Pipe making's own tabs (`pipeTabs` in `app/(app)/pipe-making.tsx`); `useTabSwipe` in `src/lib/use-tab-swipe.ts`, rules in `src/lib/tab-swipe.ts`; unit tests `src/lib/tab-swipe.test.mjs` |
