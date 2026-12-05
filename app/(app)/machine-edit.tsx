@@ -11,6 +11,7 @@ import {
   deactivateBlocked, machineAddedNotice, machineErrorPlace, machineSaveLabel, nameError, NAME_MAX, noteError, type MachineField,
 } from '@/src/features/machines/machines-logic';
 import { machineStyles as m } from '@/src/features/machines/ui';
+import { DeleteSection } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -138,6 +139,10 @@ function MachineEditScreen() {
             </View>
             {errors.active ? <HelperText type="error" visible style={s.noPad}>{errors.active}</HelperText> : null}
           </View>
+          {machine ? (
+            <DeleteSection kind="machine" id={machine.id} label={machine.name}
+              onDeleted={(notice) => router.navigate({ pathname: '/manage-machines', params: { notice } })} />
+          ) : null}
         </ScrollView>
         <SaveFooter label={machineSaveLabel(name, firstProblem)} busy={save.isPending} onPress={onSave} error={server('form')} />
       </KeyboardAvoidingView>

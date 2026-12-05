@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { Button, Dialog, HelperText, Portal, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -45,6 +45,59 @@ export function AdminRow({ title, subtitle, icon, initials, locked, right, last,
         ? <MaterialCommunityIcons name="lock-outline" size={18} color={c.outline} />
         : onPress ? <MaterialCommunityIcons name="chevron-right" size={20} color={c.outline} /> : null}
     </Pressable>
+  );
+}
+
+const SWIPE_WIDTH = 88;
+
+/**
+ * Swipe left on a list row (DEL-001, FR-SET-014/015/016): a bin behind the row, red "Delete" or grey "In use". The
+ * screen keeps which row is open (one at a time) and closes it on a tap or scroll elsewhere. With no action the row
+ * doesn't swipe. Core PanResponder and Animated only: no gesture library is installed.
+ */
+export function SwipeRow({ open, onOpenChange, action, onAction, children }: {
+  open: boolean; onOpenChange: (open: boolean) => void;
+  action: { label: string; danger: boolean } | null; onAction: () => void; children: ReactNode;
+}) {
+  const x = useRef(new Animated.Value(0)).current;
+  const state = useRef({ open, onOpenChange });
+  useEffect(() => { state.current = { open, onOpenChange }; });
+
+  useEffect(() => {
+    Animated.spring(x, { toValue: open ? -SWIPE_WIDTH : 0, useNativeDriver: true, bounciness: 0 }).start();
+  }, [open, x]);
+
+  const responder = useMemo(() => {
+    const settle = (dx: number) => {
+      const next = (state.current.open ? -SWIPE_WIDTH : 0) + dx < -SWIPE_WIDTH / 2;
+      Animated.spring(x, { toValue: next ? -SWIPE_WIDTH : 0, useNativeDriver: true, bounciness: 0 }).start();
+      if (next !== state.current.open) state.current.onOpenChange(next);
+    };
+    return PanResponder.create({
+      // Horizontal moves only, so the list still scrolls; taken from the row's own press.
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => {
+        x.setValue(Math.min(0, Math.max(-SWIPE_WIDTH * 1.25, (state.current.open ? -SWIPE_WIDTH : 0) + g.dx)));
+      },
+      onPanResponderRelease: (_, g) => settle(g.dx),
+      onPanResponderTerminate: () => settle(0),
+    });
+  }, [x]);
+
+  if (!action) return <>{children}</>;
+  return (
+    <View style={s.swipe}>
+      <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action.label}
+        style={[s.swipeAction, { backgroundColor: action.danger ? c.err : c.outline }]}>
+        <MaterialCommunityIcons name="trash-can-outline" size={22} color="#FFFFFF" />
+        <Text style={s.swipeLabel}>{action.label}</Text>
+      </Pressable>
+      <Animated.View {...responder.panHandlers} style={[s.swipeFront, { transform: [{ translateX: x }] }]}
+        accessibilityActions={[{ name: 'delete', label: action.label }]} onAccessibilityAction={onAction}>
+        {children}
+      </Animated.View>
+    </View>
   );
 }
 
@@ -120,6 +173,10 @@ const s = StyleSheet.create({
   title: { color: c.fg, fontSize: 15, fontWeight: '600' },
   subtitle: { color: c.muted, fontSize: 13 },
   right: { color: c.muted, fontSize: 13, fontVariant: ['tabular-nums'] },
+  swipe: { overflow: 'hidden' },
+  swipeAction: { alignItems: 'center', bottom: 0, gap: 2, justifyContent: 'center', position: 'absolute', right: 0, top: 0, width: SWIPE_WIDTH },
+  swipeLabel: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  swipeFront: { backgroundColor: c.surface },
   group: { gap: 6 },
   groupTitle: { color: c.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.5, paddingHorizontal: 4, textTransform: 'uppercase' },
   card: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
