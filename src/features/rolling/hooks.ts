@@ -8,6 +8,7 @@ export const rollingQueryKeys = {
   all: ['rolling'] as const,
   candidates: () => [...rollingQueryKeys.all, 'candidates'] as const,
   runs: () => [...rollingQueryKeys.all, 'runs'] as const,
+  weighs: () => [...rollingQueryKeys.all, 'weighs'] as const,
 };
 
 export function useRollCandidates(repository: RollingRepository) {
@@ -15,6 +16,11 @@ export function useRollCandidates(repository: RollingRepository) {
 }
 export function useRollingRuns(repository: RollingRepository) {
   return useQuery({ queryKey: rollingQueryKeys.runs(), queryFn: () => repository.listRuns() });
+}
+
+/** Whether the database takes the actual weight yet (PROP-025). */
+export function useRollingWeighs(repository: RollingRepository) {
+  return useQuery({ queryKey: rollingQueryKeys.weighs(), queryFn: () => repository.weighs() });
 }
 
 /** A start or finish changes Washing's Inventory and Big Slitting's History too. */

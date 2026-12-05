@@ -186,7 +186,7 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 | FR-PROD-012 | Cold rolling records shall preserve input thickness, required target thickness, actual achieved thickness and rolling time. **Cold rolling V2 (DEC-040, 2026-11-26): no target thickness is asked or stored; see FR-ROL-004.** | P0 | DB/UI |
 | FR-PROD-013 | Small slitting shall record input width, target/actual strip width, output strip identities and remaining width. | P0 | DB/UI |
 | FR-PROD-014 | Pipe-making runs shall identify their input strip material and link produced pipe output to the strip genealogy. | P0 | DB/API/E2E |
-| FR-PROD-015 | Each process run shall preserve its input and output dimensions/weights as separate historical measurements. **Exception (DEC-040): Cold rolling records no weight; the weight after washing carries forward (FR-ROL-013).** | P0 | DB |
+| FR-PROD-015 | Each process run shall preserve its input and output dimensions/weights as separate historical measurements. | P0 | DB |
 | FR-PROD-016 | Production records shall capture process start/end time or the stage-specific duration required by the approved workflow. | P1 | DB/UI |
 
 ### 6.1 Big Slitting (V1 2026-11-20, V2 2026-11-23)
@@ -279,11 +279,12 @@ Canonical detail: [28-cold-rolling.md](28-cold-rolling.md) (DEC-040, PROP-012).
 | [FR-ROL-010](28-cold-rolling.md) | Check before finishing shall show before / after / change for thickness and width, the carried weight, the … |
 | [FR-ROL-011](28-cold-rolling.md) | The operator is the signed-in user |
 | [FR-ROL-012](28-cold-rolling.md) | Start and Finish each send one idempotency key per attempt |
-| [FR-ROL-013](28-cold-rolling.md) | The coil is not weighed at rolling |
+| [FR-ROL-013](28-cold-rolling.md) | The coil is weighed once, at Finish |
 | [FR-ROL-014](28-cold-rolling.md) | Any number of coils can be in rolling at the same time, each its own rolling |
 | [FR-ROL-015](28-cold-rolling.md) | Withdrawn |
 | [FR-ROL-016](28-cold-rolling.md) | A coil is rolled once |
 | [FR-ROL-017](28-cold-rolling.md) | Inventory (renamed from Rolled, 26 Nov) lists only rolled coils not yet small slit and available for Small … |
+| [FR-ROL-018](28-cold-rolling.md) | Rolling waste = weight in − weight after rolling, stored, never edited |
 | [FR-ROL-019](28-cold-rolling.md) | All test process data removed at every stage before the rolling weight ships (DAT-001) |
 
 ### 6.4 Small slitting (V2, 2026-11-27)

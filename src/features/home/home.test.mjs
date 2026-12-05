@@ -88,6 +88,9 @@ describe('shared tab counts and today figures (FR-APP-011)', () => {
     const tabs = rollingTabs(runs, [{ childId: 'x' }, { childId: 'y' }]);
     assert.deepEqual([tabs.ready.length, tabs.onMill.length, tabs.rolled.length], [2, 1, 1]);
     assert.deepEqual(rollingToday(runs, day), { count: 1, kgMilli: 3_931_000 });
+    // After PROP-025: the weight after rolling (ROL-001).
+    assert.deepEqual(rollingToday(runs.map((run) => ({ ...run, weightOutKg: run.status === 'finished' ? '3878' : null })), day),
+      { count: 1, kgMilli: 3_878_000 });
   });
 
   it('Small slitting: available strips in Inventory; strips saved today, waste not counted', () => {

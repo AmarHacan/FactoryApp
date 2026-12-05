@@ -28,8 +28,11 @@ export interface RollingRun {
   widthInMm: string;
   actualThicknessMm: string | null;
   widthOutMm: string | null;
-  /** The weight after washing, carried forward. */
+  /** The weight after washing (the weight in). */
   weightKg: string;
+  /** Weight after rolling and rolling waste, set at finish (PROP-025); null while rolling or before PROP-025 is applied. */
+  weightOutKg: string | null;
+  wasteKg: string | null;
   status: 'rolling' | 'finished';
   startedAt: string;
   finishedAt: string | null;
@@ -50,5 +53,7 @@ export interface FinishRollingInput {
   finishedAt: string;
   actualThicknessMm: string;
   widthMm: string;
+  /** The actual weight; null when the database doesn't take it yet (PROP-025 not applied). */
+  weightOutKg: string | null;
   idempotencyKey: string;
 }

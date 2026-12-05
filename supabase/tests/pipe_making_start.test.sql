@@ -63,7 +63,7 @@ begin
   perform public.start_rolling((select id from public.big_slitting_children where child_code='PS-C'),
     now() - interval '3 hours','PSROL-C',null,'f6100000-0000-4000-8000-000000000001');
   perform public.finish_rolling((select id from public.rolling_runs where reference='PSROL-C'),
-    now() - interval '2 hours', 1.52, 620, 'f7100000-0000-4000-8000-000000000001');
+    now() - interval '2 hours', 1.52, 620, 2650, 'f7100000-0000-4000-8000-000000000001');
   perform public.add_small_slitting_outputs(date '2026-11-28',null,(select id from public.big_slitting_children where child_code='PS-C'),
     '[{"output_type":"strip","code":"PS-S1","width_mm":200,"weight_kg":1000,"weight_source":"typed"},
       {"output_type":"strip","code":"PS-S2","width_mm":200,"weight_kg":800,"weight_source":"typed"},

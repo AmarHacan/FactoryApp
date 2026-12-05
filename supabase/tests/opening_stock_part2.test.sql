@@ -53,7 +53,7 @@ select is(public.open_stock_save('on_mill', pg_temp.line('OP2-MILL'), gen_random
 select is((select (r.is_opening, r.status, r.thickness_in_mm, w.weight_after_kg)::text from public.rolling_runs r
   join public.washing_run_coils w on w.child_id = r.child_id where r.child_id = pg_temp.child('OP2-MILL')), '(t,rolling,2.500,3000.000)',
   '… in an opening rolling; weight after wash = the entered "Before rolling"');
-select lives_ok($$ select public.finish_rolling((select id from public.rolling_runs where child_id = pg_temp.child('OP2-MILL')), now(), 2.0, 600,
+select lives_ok($$ select public.finish_rolling((select id from public.rolling_runs where child_id = pg_temp.child('OP2-MILL')), now(), 2.0, 600, 3000,
   gen_random_uuid()) $$, 'Finish rolling finishes it normally');
 
 -- 14-16: Rolled, not small slit: a finished rolling with actual thickness = thickness in; Small slitting uses it.

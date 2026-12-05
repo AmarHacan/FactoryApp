@@ -75,7 +75,7 @@ begin
     perform public.start_rolling((select id from public.big_slitting_children where child_code=v_code),
       now() - interval '3 hours','PROL-'||v_code,null,('f6000000-0000-4000-8000-00000000000'||v_n)::uuid);
     perform public.finish_rolling((select id from public.rolling_runs where reference='PROL-'||v_code),
-      now() - interval '2 hours', case when v_code = 'PM-E' then 1.80 else 1.52 end, 620,
+      now() - interval '2 hours', case when v_code = 'PM-E' then 1.80 else 1.52 end, 620, 2650,
       ('f7000000-0000-4000-8000-00000000000'||v_n)::uuid);
   end loop;
   perform public.add_small_slitting_outputs(date '2026-11-28',null,(select id from public.big_slitting_children where child_code='PM-C'),

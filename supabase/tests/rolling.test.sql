@@ -76,26 +76,26 @@ select throws_ok(
 -- 8-11: finish rules.
 select throws_ok(
   $$ select public.finish_rolling((select id from public.rolling_runs where reference='ROL-REF-1'),
-     now(), 2.5, 620, 'd7000000-0000-4000-8000-000000000009') $$,
+     now(), 2.5, 620, 3878, 'd7000000-0000-4000-8000-000000000009') $$,
   'P0001','Actual thickness must be thinner than 2.5 mm','actual thickness must be thinner than the thickness in');
 select throws_ok(
   $$ select public.finish_rolling((select id from public.rolling_runs where reference='ROL-REF-1'),
-     now() - interval '2 hours', 1.52, 620, 'd7000000-0000-4000-8000-000000000008') $$,
+     now() - interval '2 hours', 1.52, 620, 3878, 'd7000000-0000-4000-8000-000000000008') $$,
   'P0001','End time must be after the start time','end time must be after the start');
 select throws_ok(
   $$ select public.finish_rolling((select id from public.rolling_runs where reference='ROL-REF-1'),
-     now(), 1.5205, 620, 'd7000000-0000-4000-8000-000000000007') $$,
+     now(), 1.5205, 620, 3878, 'd7000000-0000-4000-8000-000000000007') $$,
   'P0001',null,'more than 3 decimals is refused');
 select throws_ok(
   $$ select public.finish_rolling((select id from public.rolling_runs where reference='ROL-REF-1'),
-     now(), 1.52, 0, 'd7000000-0000-4000-8000-000000000006') $$,
+     now(), 1.52, 0, 3878, 'd7000000-0000-4000-8000-000000000006') $$,
   'P0001',null,'width must be above 0');
 
--- 12-16: finish; no weighing, the weight after washing carries forward.
+-- 12-16: finish; the rolling movement carries the weight after rolling (PROP-025).
 select lives_ok(
   $$ select public.finish_rolling((select id from public.rolling_runs where reference='ROL-REF-1'),
-     now() - interval '10 minutes', 1.52, 621.5, 'd7000000-0000-4000-8000-000000000001') $$,
-  'a rolling can be finished with actual thickness and width');
+     now() - interval '10 minutes', 1.52, 621.5, 3878, 'd7000000-0000-4000-8000-000000000001') $$,
+  'a rolling can be finished with actual thickness, width and weight');
 select results_eq(
   $$ select status, actual_thickness_mm, width_out_mm from public.rolling_runs where reference='ROL-REF-1' $$,
   $$ values ('finished'::text, 1.520::numeric, 621.500::numeric) $$,
@@ -103,10 +103,10 @@ select results_eq(
 select is(
   (select quantity_kg from public.coil_movements where movement_type='rolling'
     and rolling_run_id=(select id from public.rolling_runs where reference='ROL-REF-1')),
-  3931.000::numeric,'the rolling movement carries the weight after washing');
+  3878.000::numeric,'the rolling movement carries the weight after rolling');
 select is(
   public.finish_rolling((select id from public.rolling_runs where reference='ROL-REF-1'),
-    now() - interval '10 minutes', 1.52, 621.5, 'd7000000-0000-4000-8000-000000000001'),
+    now() - interval '10 minutes', 1.52, 621.5, 3878, 'd7000000-0000-4000-8000-000000000001'),
   (select id from public.rolling_runs where reference='ROL-REF-1'),
   'retrying a finish with the same key is a no-op');
 select is(
@@ -116,7 +116,7 @@ select is(
 -- 17-18: finished is final; a coil is rolled once.
 select throws_ok(
   $$ select public.finish_rolling((select id from public.rolling_runs where reference='ROL-REF-1'),
-     now(), 1.4, 620, 'd7000000-0000-4000-8000-000000000002') $$,
+     now(), 1.4, 620, 3878, 'd7000000-0000-4000-8000-000000000002') $$,
   'P0001','This rolling is already finished','a finished rolling cannot be finished again');
 select throws_ok(
   $$ select public.start_rolling((select id from public.big_slitting_children where child_code='ROL-C1'),

@@ -6,10 +6,10 @@ import { ActivityIndicator, Appbar, Button, Dialog, HelperText, Portal, Text, Te
 import { DatePickerModal, en, registerTranslation, TimePickerModal, zh } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatLongDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
-import { useFinishRolling, useRollingRuns } from '@/src/features/rolling/hooks';
+import { useFinishRolling, useRollingRuns, useRollingWeighs } from '@/src/features/rolling/hooks';
 import { RollingRepository } from '@/src/features/rolling/repository';
 import {
-  changePercent, finishProblem, formatChange, formatMilli, reductionText, storedToMilli, toMilli,
+  changePercent, finishProblem, formatChange, formatMilli, reductionText, storedToMilli, toMilli, wasteOf, wasteText, weightProblem,
 } from '@/src/features/rolling/rolling-math';
 import { flowStyles as f, slittingColors as c } from '@/src/features/slitting/ui';
 import { formatDuration } from '@/src/features/washing/washing-math';
@@ -30,7 +30,8 @@ const hhmm = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${Stri
 
 /**
  * FR-ROL-005–010: finish one coil on the mill. Thickness in at the top; end time, actual thickness (thinner than
- * the thickness in) and width after rolling (prefilled). No weight: the weight after washing carries forward.
+ * the thickness in), width after rolling (prefilled) and the actual weight (not more than the weight in; the waste
+ * shows as it is typed, FR-ROL-006, 018). Before PROP-025 is applied the database takes no weight, so none is asked.
  */
 /** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
 export default function FinishRollingRoute() {
@@ -45,12 +46,15 @@ function FinishRollingScreen() {
   const repository = useMemo(() => new RollingRepository(), []);
   const runs = useRollingRuns(repository);
   const finish = useFinishRolling(repository);
+  const weighsQuery = useRollingWeighs(repository);
+  const weighs = weighsQuery.data === true;
   const submitting = useRef(false);
 
   const run = (runs.data ?? []).find((item) => item.id === params.id);
 
   const [actual, setActual] = useState('');
   const [width, setWidth] = useState('');
+  const [weight, setWeight] = useState('');
   const [endAt, setEndAt] = useState<Date>(() => new Date());
   const [step, setStep] = useState<'measure' | 'review'>('measure');
   const [dateOpen, setDateOpen] = useState(false);
@@ -62,7 +66,7 @@ function FinishRollingScreen() {
 
   // Tabs keep screens mounted; start fresh on every visit. The end time fills with now (FR-ROL-006).
   useFocusEffect(useCallback(() => {
-    setActual(''); setWidth(''); setPrefilledFor(null); setEndAt(new Date()); setStep('measure');
+    setActual(''); setWidth(''); setWeight(''); setPrefilledFor(null); setEndAt(new Date()); setStep('measure');
     setConfirmDiscard(false); setError(null); setAttemptKey(null);
   }, []));
   // Width after rolling is prefilled with the width in, once per visit (FR-ROL-006).
@@ -76,8 +80,8 @@ function FinishRollingScreen() {
   }, [router]);
   const requestClose = useCallback(() => {
     if (step === 'review') { setStep('measure'); setError(null); setAttemptKey(null); return; }
-    if (actual.trim()) setConfirmDiscard(true); else backToInRolling();
-  }, [actual, backToInRolling, step]);
+    if (actual.trim() || weight.trim()) setConfirmDiscard(true); else backToInRolling();
+  }, [actual, backToInRolling, step, weight]);
   useBackTo(requestClose);
 
   function setEndPart(part: { date?: Date; hours?: number; minutes?: number }) {
@@ -92,13 +96,20 @@ function FinishRollingScreen() {
     submitting.current = true;
     setError(null);
     try {
-      await finish.mutateAsync({ runId: run.id, finishedAt: endAt.toISOString(), actualThicknessMm: actual, widthMm: width, idempotencyKey: attemptKey });
-      backToInRolling(t('rolling.finish.done', { code: run.childCode, mm: formatMilli(toMilli(actual) ?? 0) }));
+      await finish.mutateAsync({
+        runId: run.id, finishedAt: endAt.toISOString(), actualThicknessMm: actual, widthMm: width,
+        weightOutKg: weighs ? weight : null, idempotencyKey: attemptKey,
+      });
+      const mm = formatMilli(toMilli(actual) ?? 0);
+      const outMilli = toMilli(weight) ?? 0;
+      backToInRolling(weighs
+        ? t('rolling.finish.doneWeight', { code: run.childCode, mm, kg: formatMilli(outMilli), waste: wasteOf(storedToMilli(run.weightKg), outMilli).kg })
+        : t('rolling.finish.done', { code: run.childCode, mm }));
     } catch (e) {
       const message = messageOf(e);
       if (/already finished|not found/i.test(message)) {
         backToInRolling(t('rolling.finish.taken', { code: run.childCode }), 'error');
-      } else if (/thickness|Width|End time/i.test(message)) {
+      } else if (/thickness|Width|End time|weight/i.test(message)) {
         setError(message); setStep('measure'); setAttemptKey(null);
       } else {
         setError(t('common.saveFailedStraight'));
@@ -117,14 +128,14 @@ function FinishRollingScreen() {
     </Appbar.Header>
   );
 
-  if (runs.isLoading || runs.isError || !run || run.status !== 'rolling') {
+  if (runs.isLoading || weighsQuery.isLoading || runs.isError || weighsQuery.isError || !run || run.status !== 'rolling') {
     return (
       <View style={f.screen}>
         {header(t('rolling.finish.title'), 'close')}
         <View style={[f.message, s.center]}>
-          {runs.isLoading ? <ActivityIndicator /> : runs.isError ? <>
+          {runs.isLoading || weighsQuery.isLoading ? <ActivityIndicator /> : runs.isError || weighsQuery.isError ? <>
             <Text style={f.messageText}>{t('common.loadCoilFailed')}</Text>
-            <Button mode="outlined" onPress={() => void runs.refetch()}>{t('common.retry')}</Button>
+            <Button mode="outlined" onPress={() => { void runs.refetch(); void weighsQuery.refetch(); }}>{t('common.retry')}</Button>
           </> : <>
             <Text style={f.messageText}>{t('rolling.finish.gone')}</Text>
             <Button mode="outlined" onPress={() => backToInRolling()}>{t('rolling.finish.back')}</Button>
@@ -139,7 +150,13 @@ function FinishRollingScreen() {
   const widthInMilli = storedToMilli(run.widthInMm);
   const actualMilli = toMilli(actual);
   const widthMilli = toMilli(width);
-  const found = finishProblem({ thicknessInMm: run.thicknessInMm, actualThickness: actual, width, startedAt: started, endAt, now: new Date() }, t);
+  const weightInMilli = storedToMilli(run.weightKg);
+  const weightMilli = toMilli(weight);
+  const weightOk = weightMilli !== null && weightMilli <= weightInMilli;
+  const found = finishProblem({
+    thicknessInMm: run.thicknessInMm, actualThickness: actual, width, weightInKg: run.weightKg, weight: weighs ? weight : undefined,
+    startedAt: started, endAt, now: new Date(),
+  }, t);
   const problem = found?.text ?? null;
   const onMill = formatDuration(endAt.getTime() - started.getTime(), t);
   const thinnerOk = actualMilli !== null && actualMilli < inMilli;
@@ -186,13 +203,20 @@ function FinishRollingScreen() {
                 style={s.input} right={<TextInput.Affix text="mm" />} error={width.trim() !== '' && widthMilli === null} />
               <HelperText type="info">{t('rolling.finish.prefilled')}</HelperText>
             </View>
+            {weighs ? <View>
+              <TextInput mode="outlined" label={t('rolling.finish.weight')} value={weight} onChangeText={setWeight} keyboardType="decimal-pad"
+                style={s.input} right={<TextInput.Affix text="kg" />} error={weight.trim() !== '' && !weightOk} />
+              {weightOk && weightMilli !== null
+                ? <HelperText type="info">{wasteText(weightInMilli, weightMilli, t)}</HelperText>
+                : weight.trim() ? <HelperText type="error">{weightProblem(run.weightKg, weight, t)}</HelperText> : null}
+            </View> : null}
             {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={s.body}>
             <View style={f.note} accessibilityRole="alert">
               <MaterialCommunityIcons name="alert-outline" size={18} color={c.warnFg} />
-              <Text style={f.noteText}>{t('rolling.finish.note')}</Text>
+              <Text style={f.noteText}>{t(weighs ? 'rolling.finish.noteWeight' : 'rolling.finish.note')}</Text>
             </View>
             <View>
               <View style={[f.grid, f.th]}>
@@ -207,15 +231,23 @@ function FinishRollingScreen() {
                 <Text style={[f.nv, f.nvBold, f.right, s.col]}>{formatMilli(actualMilli ?? 0)}</Text>
                 <Text style={[f.nv, f.right, s.col]}>{formatChange(inMilli, actualMilli ?? inMilli)}</Text>
               </View>
-              <View style={[f.grid, f.row, f.rowLast]}>
+              <View style={[f.grid, f.row, weighs ? null : f.rowLast]}>
                 <View style={f.colMain}><Text style={s.rowLabel}>{t('rolling.finish.widthMm')}</Text></View>
                 <Text style={[f.nv, f.right, s.col]}>{formatMilli(widthInMilli)}</Text>
                 <Text style={[f.nv, f.nvBold, f.right, s.col]}>{formatMilli(widthMilli ?? 0)}</Text>
                 <Text style={[f.nv, f.right, s.col]}>{formatChange(widthInMilli, widthMilli ?? widthInMilli)}</Text>
               </View>
+              {weighs ? <View style={[f.grid, f.row, f.rowLast]}>
+                <View style={f.colMain}><Text style={s.rowLabel}>{t('rolling.finish.weightKg')}</Text><Text style={f.small}>{changePercent(weightInMilli, weightMilli ?? weightInMilli)}</Text></View>
+                <Text style={[f.nv, f.right, s.col]}>{formatMilli(weightInMilli)}</Text>
+                <Text style={[f.nv, f.nvBold, f.right, s.col]}>{formatMilli(weightMilli ?? 0)}</Text>
+                <Text style={[f.nv, f.right, s.col]}>{formatChange(weightInMilli, weightMilli ?? weightInMilli)}</Text>
+              </View> : null}
             </View>
             <View style={f.card}>
-              <View style={f.dl}><Text style={f.dt}>{t('rolling.finish.weightFrom')}</Text><Text style={f.dd}>{formatDecimal(run.weightKg)} kg</Text></View>
+              {weighs
+                ? <View style={f.dl}><Text style={f.dt}>{t('rolling.finish.rollingWaste')}</Text><Text style={f.dd}>{wasteOf(weightInMilli, weightMilli ?? weightInMilli).kg} kg</Text></View>
+                : <View style={f.dl}><Text style={f.dt}>{t('rolling.finish.weightFrom')}</Text><Text style={f.dd}>{formatDecimal(run.weightKg)} kg</Text></View>}
               <View style={f.dl}><Text style={f.dt}>{t('common.time')}</Text><Text style={f.dd}>{hhmm(started)}–{hhmm(endAt)} · {onMill}</Text></View>
               {run.reference ? <View style={f.dl}><Text style={f.dt}>{t('common.reference')}</Text><Text style={f.dd}>{run.reference}</Text></View> : null}
               <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('rolling.finish.afterFinishing')}</Text><Text style={f.dd}>{t('rolling.finish.afterValue')}</Text></View>

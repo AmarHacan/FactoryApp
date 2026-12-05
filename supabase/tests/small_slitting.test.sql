@@ -44,7 +44,7 @@ begin
     perform public.start_rolling((select id from public.big_slitting_children where child_code=v_code),
       now() - interval '3 hours','ROL-'||v_code,null,('e6000000-0000-4000-8000-00000000000'||v_n)::uuid);
     perform public.finish_rolling((select id from public.rolling_runs where reference='ROL-'||v_code),
-      now() - interval '2 hours',1.52,620,('e7000000-0000-4000-8000-00000000000'||v_n)::uuid);
+      now() - interval '2 hours',1.52,620,2650,('e7000000-0000-4000-8000-00000000000'||v_n)::uuid);
   end loop;
 end
 $$;
