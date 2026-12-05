@@ -50,6 +50,8 @@ export default function SettingsScreen() {
     version: String(Constants.expoConfig?.version ?? t('common.unknown')), build: String(Constants.expoConfig?.android?.versionCode ?? t('common.unknown')),
   });
   const setup = SETUP_ROWS.filter((row) => can(row.key));
+  // Prices (docs/41 FR-SAL-005, SAL-PRICES): under Admin, for admins and anyone with the Prices list.
+  const prices = can('prices.list');
   const fullName = [access.firstName, access.lastName].filter(Boolean).join(' ');
   const signedInAs = fullName ? `${fullName}${access.username ? ` · ${access.username}` : ''}` : (session?.user.email ?? t('common.unknown'));
   const roleCount = roles.data ? countText(t, 'settings.roles.count', roles.data.length) : undefined;
@@ -69,8 +71,9 @@ export default function SettingsScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        {access.isAdmin ? (
+        {access.isAdmin || prices ? (
           <AdminGroup title={t('settings.group.admin')}>
+            {access.isAdmin ? <>
             <AdminRow icon="account-outline" title={t('settings.users.title')} subtitle={t('settings.users.subtitle')}
               right={users.data ? t('settings.users.active', { n: users.data.filter((user) => user.isActive).length }) : undefined}
               onPress={() => router.push('/users')} />
@@ -81,8 +84,13 @@ export default function SettingsScreen() {
                 onPress={() => router.push('/opening-stock')} />
             ) : null}
             {/* SPL-001 (docs/40 FR-SPL-002, 012): an admin tool, not linked to any process. */}
-            <AdminRow icon="content-cut" title={t('settings.planner.title')} subtitle={t('settings.planner.subtitle')} last
+            <AdminRow icon="content-cut" title={t('settings.planner.title')} subtitle={t('settings.planner.subtitle')} last={!prices}
               onPress={() => router.push('/slitting-planner')} />
+            </> : null}
+            {prices ? (
+              <AdminRow icon="tag-text-outline" title={t('settings.prices.title')} subtitle={t('settings.prices.subtitle')} last
+                onPress={() => router.push('/prices')} />
+            ) : null}
           </AdminGroup>
         ) : null}
         {setup.length > 0 ? (

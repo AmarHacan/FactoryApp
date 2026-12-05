@@ -147,11 +147,23 @@ describe('roles list (FR-ACC-001)', () => {
   });
 });
 
+describe('Sales access entries (docs/41 FR-SAL-008, SAL-001)', () => {
+  it('come after the processes as the Sales group: Customers, then Prices, each with a list and an Add / edit', () => {
+    const grouped = ACCESS_CATALOG.filter((p) => p.group);
+    assert.deepEqual(ACCESS_CATALOG.slice(-grouped.length).map((p) => p.id), grouped.map((p) => p.id), 'grouped cards are last');
+    assert.deepEqual(grouped.map((p) => [p.id, p.group]), [['customers', 'sales'], ['prices', 'sales']]);
+    assert.deepEqual(catalogRows().filter((r) => r.process === 'customers' || r.process === 'prices').map((r) => [r.key, r.needsKey]), [
+      ['customers.list', null], ['customers.edit', 'customers.list'], ['prices.list', null], ['prices.edit', 'prices.list'],
+    ]);
+  });
+});
+
 describe('Manage machines process (USR-008)', () => {
   const machines = ACCESS_CATALOG.find((p) => p.id === 'machines');
   it('is one process after Gauges, with Assign operators on the Machines list view', () => {
     assert.equal(machines.name, 'Manage machines');
-    assert.deepEqual(ACCESS_CATALOG.slice(-3).map((p) => p.id), ['molds', 'gauges', 'machines']);
+    // The grouped cards (Sales, docs/41) follow the processes.
+    assert.deepEqual(ACCESS_CATALOG.filter((p) => !p.group).slice(-3).map((p) => p.id), ['molds', 'gauges', 'machines']);
     assert.ok(!ACCESS_CATALOG.some((p) => p.id === 'operators'));
     assert.deepEqual(machines.operations.map((op) => [op.key, op.needs]), [
       ['machines.edit', 'machines.list'], ['machines.set_mold_gauge', 'machines.list'], ['operators.assign', 'machines.list'],

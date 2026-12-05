@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -20,10 +21,14 @@ export function AccessPicker({ value, locked = [], onChange, disabled }: {
   const { t } = useText();
   return (
     <View style={s.list}>
-      {(ACCESS_CATALOG as readonly CatalogProcess[]).map((process) => {
+      {(ACCESS_CATALOG as readonly CatalogProcess[]).map((process, index, all) => {
         const count = processCount(process, value, locked);
+        // A group heading (Sales, SAL-ACCESS-ROLE) over its first card.
+        const heading = process.group && all[index - 1]?.group !== process.group ? process.group : null;
         return (
-          <View key={process.id} style={s.card}>
+          <Fragment key={process.id}>
+          {heading ? <Text style={s.group}>{catalogText(t, `group.${heading}`, heading)}</Text> : null}
+          <View style={s.card}>
             <View style={s.head}>
               <Text style={s.process}>{catalogText(t, `process.${process.id}`, process.name)}</Text>
               <Text style={s.count}>{t('access.count', { on: count.on, total: count.total })}</Text>
@@ -31,6 +36,7 @@ export function AccessPicker({ value, locked = [], onChange, disabled }: {
             <Section title={t('access.views')} items={process.views} value={value} locked={locked} onChange={onChange} disabled={disabled} />
             <Section title={t('access.operations')} items={process.operations} value={value} locked={locked} onChange={onChange} disabled={disabled} />
           </View>
+          </Fragment>
         );
       })}
     </View>
@@ -73,6 +79,7 @@ function Section({ title, items, value, locked, onChange, disabled }: {
 
 const s = StyleSheet.create({
   list: { gap: 10 },
+  group: { color: c.fg, fontSize: 13, fontWeight: '700', letterSpacing: 0.5, marginTop: 8, paddingHorizontal: 2, textTransform: 'uppercase' },
   card: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, gap: 6, paddingBottom: 8, paddingHorizontal: 12, paddingTop: 10 },
   head: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' },
   process: { color: c.fg, fontSize: 15, fontWeight: '700' },

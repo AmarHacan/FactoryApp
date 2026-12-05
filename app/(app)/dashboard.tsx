@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
@@ -25,6 +26,7 @@ import { SmallSlittingRepository } from '@/src/features/small-slitting/repositor
 import { useWashCandidates, useWashingRuns } from '@/src/features/washing/hooks';
 import { WashingRepository } from '@/src/features/washing/repository';
 import { useText } from '@/src/i18n/language';
+import { appTheme } from '@/src/theme/app-theme';
 import type { Translate } from '@/src/i18n/text';
 
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -122,6 +124,9 @@ export default function HomeScreen() {
 
   // Rows wait for access so nothing flashes (FR-USR-017 e).
   const shown = access.ready ? rows.filter((row) => access.canProcess(row.process)) : [];
+  // Sales (docs/41, SAL-001): after the processes, with the Customers list key. No count until SAL-002 adds orders
+  // (FR-SAL-009) and the card's other keys (lead, 6 Dec 2026).
+  const sales = access.ready && access.can('customers.list');
   const built = shown.filter((row) => row.queries.length > 0);
   const allFailed = built.length > 0 && built.every((row) => row.queries.some((query) => query.isError));
   const updatedMs = Math.max(0, ...all.filter((query) => !query.isError).map((query) => query.dataUpdatedAt));
@@ -140,15 +145,28 @@ export default function HomeScreen() {
         <Text style={s.updated}>{updatedMs > 0 ? t('home.updated', { time: hhmm(updatedMs) }) : t('home.updatedNone')}</Text>
       </View>
       {access.ready && !access.access.isActive ? <Text style={s.info}>{t('access.disabled')}</Text>
-        : access.ready && shown.length === 0 ? <Text style={s.info}>{t('home.noAccess')}</Text> : null}
-      {shown.length > 0 ? <View style={s.grid}>
+        : access.ready && shown.length === 0 && !sales ? <Text style={s.info}>{t('home.noAccess')}</Text> : null}
+      {shown.length > 0 || sales ? <View style={s.grid}>
         {shown.map((row) => (
           <ProcessCard key={row.process} row={row} t={t}
             onPress={() => (row.href ? router.push(row.href) : setNotice(t('home.notBuilt', { name: row.name })))} />
         ))}
+        {sales ? <SalesCard t={t} onPress={() => router.push('/sales')} /> : null}
       </View> : null}
       <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={3000}>{notice ?? ''}</Snackbar>
     </ScrollView>
+  );
+}
+
+/** Home's Sales card (SAL-HOME): the same card without figures; it opens the Sales screen. */
+function SalesCard({ t, onPress }: { t: Translate; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${t('sales.title')}, ${t('home.short.sales')}`}
+      style={({ pressed }) => [s.card, pressed && s.pressed]}>
+      <View style={s.tile}><MaterialCommunityIcons name="receipt-text-outline" size={30} color={appTheme.colors.onSecondaryContainer} /></View>
+      <Text style={s.name} numberOfLines={2}>{t('sales.title')}</Text>
+      <Text style={s.short} numberOfLines={2}>{t('home.short.sales')}</Text>
+    </Pressable>
   );
 }
 
