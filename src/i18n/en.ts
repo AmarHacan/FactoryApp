@@ -32,7 +32,7 @@ export const en = {
   // Process names (Home cards; later the process screens)
   'process.receiving': 'HR coil receiving',
   'process.big_slitting': 'Big slitting',
-  'process.washing': 'Washing',
+  'process.washing': 'Acid washing',
   'process.cold_rolling': 'Cold rolling',
   'process.small_slitting': 'Small slitting',
   'process.pipe_making': 'Pipe making',

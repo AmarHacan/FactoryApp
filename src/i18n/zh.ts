@@ -29,9 +29,9 @@ export const zh: Partial<Record<TextKey, string>> = {
   'signIn.offline': '无法登录。请检查网络连接后重试。',
 
   // Process names
-  'process.receiving': '热轧卷收货',
-  'process.big_slitting': '大分条',
-  'process.washing': '清洗',
+  'process.receiving': '热卷收货',
+  'process.big_slitting': '大纵剪机',
+  'process.washing': '酸洗',
   'process.cold_rolling': '冷轧',
   'process.small_slitting': '小分条',
   'process.pipe_making': '制管',
@@ -91,7 +91,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'settings.machines.title': '机器管理',
   'settings.machines.subtitle': '添加、编辑、模具、规格、操作员',
   'settings.group.app': '应用',
-  'settings.tolerance.title': '大分条公差',
+  'settings.tolerance.title': '大纵剪机公差',
   'settings.tolerance.loading': '加载中…',
   'settings.tolerance.failed': '无法加载。请检查网络连接。',
   'settings.tolerance.value': '母卷重量的 {pct}% · 只读',
