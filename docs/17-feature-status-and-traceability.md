@@ -157,6 +157,12 @@ Built step by step (owner 30 Nov: "move step by step for this so we complete inc
 | Each section only with its operation; read-only with Machines list alone | FR-PIP-021, 023, 025 | `machine-setup.tsx` (`machineLocks`); pgTAP `manage_machines.test.sql` (14–17, 20) |
 | Access catalog: Machines and Manage operators merged into Manage machines; operators.list grants moved to machines.list | FR-ACC-002, FR-USR-017 | `src/features/access/catalog.ts`; `supabase/migrations/20261130190000_access_catalog_manage_machines.sql` (generated), `20261130190100_manage_machines.sql` (`move_access_grants`); pgTAP `manage_machines.test.sql` (1–5); unit test `access.test.mjs` |
 
+## Remove test process data — PROP-026
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| Empty the 24 process tables (every stage, the coil ledger, opening stock, the bundle day counter, machine operators and their history); keep users, roles, access, molds, gauges, machines and settings. One TRUNCATE without CASCADE; stops if a public table is in neither list. Irreversible, no backup | FR-ROL-019 | `supabase/migrations/20261207100000_remove_test_process_data.sql` (data only); pgTAP `supabase/tests/remove_test_process_data.test.sql` (9) |
+
 ## Delete unused molds, gauges and machines — PROP-023
 
 | Feature | Requirement IDs | Code, migration and tests |
