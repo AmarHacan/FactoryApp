@@ -4,8 +4,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
-import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
+import { useCan } from '@/src/features/access/hooks';
+import { accessColors as c, AdminGroup, AdminRow, SwipeRow } from '@/src/features/access/ui';
 import { useMolds, useReadyStripWidths } from '@/src/features/molds/hooks';
+import { useListDelete } from '@/src/features/settings-delete/ui';
 import {
   matchesMold, missingWidthLine, missingWidths, moldBadge, moldsHeader, moldSubtitle, sortMolds,
 } from '@/src/features/molds/molds-logic';
@@ -31,6 +33,7 @@ function MoldsScreen() {
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
+  const del = useListDelete('mold', useCan('molds.edit'), setToast);
 
   useEffect(() => {
     if (!params.notice && !params.highlight) return;
@@ -50,7 +53,7 @@ function MoldsScreen() {
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title="Molds" titleStyle={f.title} />
       </Appbar.Header>
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {all.length > 0
           ? <Searchbar placeholder="Search mold" value={search} onChangeText={setSearch} style={f.search} inputStyle={f.searchInput} />
           : null}
@@ -70,10 +73,12 @@ function MoldsScreen() {
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((mold, index) => (
-                  <AdminRow key={mold.id} initials={moldBadge(mold.code)} title={mold.code} subtitle={moldSubtitle(mold)}
-                    tag={{ label: mold.isActive ? 'Active' : 'Inactive', on: mold.isActive }} highlight={mold.id === highlight}
-                    last={index === shown.length - 1}
-                    onPress={() => router.push({ pathname: '/mold-edit', params: { id: mold.id } })} />
+                  <SwipeRow key={mold.id} {...del.swipe(mold.id, mold.code)}>
+                    <AdminRow initials={moldBadge(mold.code)} title={mold.code} subtitle={moldSubtitle(mold)}
+                      tag={{ label: mold.isActive ? 'Active' : 'Inactive', on: mold.isActive }} highlight={mold.id === highlight}
+                      last={index === shown.length - 1}
+                      onPress={() => { if (!del.closeOpen()) router.push({ pathname: '/mold-edit', params: { id: mold.id } }); }} />
+                  </SwipeRow>
                 ))}
               </AdminGroup>
             ) : null}
@@ -87,6 +92,7 @@ function MoldsScreen() {
           </Button>
         </Operation>
       </ScrollView>
+      {del.dialog}
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={5000} style={f.toastOk}>{toast ?? ''}</Snackbar>
       </Portal>

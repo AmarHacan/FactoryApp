@@ -11,6 +11,7 @@ import {
   addedNotice, codeError, deactivateBlocked, lengthError, mm, mmError, moldErrorPlace, moldPreview, moldUseLine, saveLabel,
   type MoldField,
 } from '@/src/features/molds/molds-logic';
+import { DeleteSection } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -165,6 +166,10 @@ function MoldEditScreen() {
           ) : null}
           {mold ? <Text style={s.info}>{moldUseLine(mold)}</Text> : null}
           {editing ? <Text style={s.info}>Processes already started keep the mold as it was; only new ones use a change.</Text> : null}
+          {mold && canEdit ? (
+            <DeleteSection kind="mold" id={mold.id} label={mold.code}
+              onDeleted={(notice) => router.navigate({ pathname: '/molds', params: { notice } })} />
+          ) : null}
         </ScrollView>
         {readOnly ? null
           : <SaveFooter label={saveLabel(code, firstProblem)} busy={save.isPending} onPress={onSave} error={server('form')} />}

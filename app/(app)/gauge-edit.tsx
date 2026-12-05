@@ -8,12 +8,13 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useCan } from '@/src/features/access/hooks';
 import { accessColors as c, SaveFooter } from '@/src/features/access/ui';
 import {
-  addedNotice, deactivateBlocked, decimals, gaugeErrorPlace, gaugePreview, gaugeUseLine, nameError, overlapError, rangeErrors,
+  addedNotice, deactivateBlocked, decimals, gaugeErrorPlace, gaugePreview, gaugeTitle, gaugeUseLine, nameError, overlapError, rangeErrors,
   saveLabel, toleranceErrors, type GaugeField,
 } from '@/src/features/gauges/gauges-logic';
 import { useGauges, useSaveGauge } from '@/src/features/gauges/hooks';
 import { useMolds } from '@/src/features/molds/hooks';
 import { mm, moldLabel, sortMolds } from '@/src/features/molds/molds-logic';
+import { DeleteSection } from '@/src/features/settings-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -218,6 +219,10 @@ function GaugeEditScreen() {
           ) : null}
           {gauge ? <Text style={s.info}>{gaugeUseLine(gauge)}</Text> : null}
           {editing ? <Text style={s.info}>Processes already started keep the limits they started with; only new ones use a change.</Text> : null}
+          {gauge && canEdit ? (
+            <DeleteSection kind="gauge" id={gauge.id} label={gaugeTitle(gauge)}
+              onDeleted={(notice) => router.navigate({ pathname: '/gauges', params: { notice } })} />
+          ) : null}
         </ScrollView>
         {readOnly ? null
           : <SaveFooter label={saveLabel(name, Boolean(moldId), firstProblem)} busy={save.isPending} onPress={onSave} error={server('form')} />}

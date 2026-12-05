@@ -154,6 +154,12 @@ Built step by step (owner 30 Nov: "move step by step for this so we complete inc
 | Each section only with its operation; read-only with Machines list alone | FR-PIP-021, 023, 025 | `machine-setup.tsx` (`machineLocks`); pgTAP `manage_machines.test.sql` (14–17, 20) |
 | Access catalog: Machines and Manage operators merged into Manage machines; operators.list grants moved to machines.list | FR-ACC-002, FR-USR-017 | `src/features/access/catalog.ts`; `supabase/migrations/20261130190000_access_catalog_manage_machines.sql` (generated), `20261130190100_manage_machines.sql` (`move_access_grants`); pgTAP `manage_machines.test.sql` (1–5); unit test `access.test.mjs` |
 
+## Delete unused molds, gauges and machines — PROP-023
+
+| Feature | Requirement IDs | Code, migration and tests |
+|---|---|---|
+| Delete a mold, gauge or machine that nothing refers to, from its Edit screen (red outlined "Delete {code}"; used: greyed Delete and why) and by swiping a list row left (red "Delete" bin; used: grey "In use" bin and why). Same dialog and toast "{code} deleted."; a mold with gauges first needs its gauges deleted; one row open at a time; only with the Add / edit key | FR-SET-014, 015, 016 | `supabase/migrations/20261206200000_settings_delete.sql` (`settings_delete_state`, `settings_delete`; use = any foreign key to the item, or a machine's mold; audit in `app_access_log`; `private.pipe_guard` allows the delete only there); `SwipeRow` in `src/features/access/ui.tsx`; `src/features/settings-delete/` (`delete-logic.ts`, `ui.tsx` `useListDelete`, `DeleteSection`); `molds.tsx`, `gauges.tsx`, `manage-machines.tsx`, `mold-edit.tsx`, `gauge-edit.tsx`, `machine-edit.tsx`; unit test `settings-delete.test.mjs`; pgTAP `supabase/tests/settings_delete.test.sql`. Swipe not unit-tested (gesture); check on the phone. |
+
 ## Small slitting — DEC-041, PROP-013
 
 | Feature | Requirement IDs | Code, migration and tests |
