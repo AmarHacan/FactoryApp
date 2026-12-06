@@ -78,8 +78,11 @@ export function keepSessionFresh(): () => void {
   return () => { subscription.remove(); void supabase.auth.stopAutoRefresh(); };
 }
 
-/** BUG-001 C: once the token works again, the queries that failed meanwhile load again by themselves. */
+/**
+ * BUG-001 C: once the token works again, the queries that failed meanwhile load again by themselves. Deferred out of
+ * the auth-change callback, as the library asks: the refetched queries call Supabase, which reads the session again.
+ */
 export function refetchFailedQueries(event: AuthChangeEvent, client: QueryClient): void {
   if (!refetchesFailed(event)) return;
-  void client.refetchQueries({ predicate: (query) => query.state.status === 'error' });
+  setTimeout(() => { void client.refetchQueries({ predicate: (query) => query.state.status === 'error' }); }, 0);
 }
