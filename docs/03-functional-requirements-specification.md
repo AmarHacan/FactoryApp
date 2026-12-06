@@ -498,6 +498,8 @@ Process screens' tabs, NAV-001. Design: `User Flow Design/swipe-tabs/` (approved
 | FR-SAL-023 | Pipe making inventory: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
 | FR-SAL-024 | Prices are visible only: see [docs/41](41-sales-and-dispatch.md). | P0 | DB |
 | FR-SAL-025 | Audit: see [docs/41](41-sales-and-dispatch.md). | P1 | DB |
+| FR-SAL-026 | Price grid: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-SAL-027 | Set a price from the grid: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
 | FR-DSP-006 | Dispatch: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
 | FR-DSP-007 | New dispatch: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
 | FR-DSP-008 | Pipes to send: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |

@@ -1,7 +1,6 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Dialog, HelperText, Portal, SegmentedButtons, Switch, Text, TextInput } from 'react-native-paper';
 import { DatePickerModal, en, registerTranslation, zh } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +16,7 @@ import { usePrices, useSavePrice } from '@/src/features/sales/hooks';
 import {
   otherRate, paiseText, priceErrorPlace, priceState, priceTitle, rateError, ratePerLength, savedPaise, type PriceField, type RateBasis,
 } from '@/src/features/sales/sales-logic';
+import { PickRow, Select } from '@/src/features/sales/price-ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
@@ -225,38 +225,6 @@ function PriceEditScreen() {
   );
 }
 
-function Select({ label, value, empty, locked, disabled, error, hint, icon, onPress }: {
-  label: string; value: string; empty?: boolean; locked?: boolean; disabled?: boolean; error: string | null; hint?: string;
-  icon?: 'calendar'; onPress: () => void;
-}) {
-  return (
-    <View>
-      <Pressable disabled={disabled || locked} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}, ${value}`}
-        style={({ pressed }) => [s.select, error ? s.selectError : null, pressed ? s.pressed : null]}>
-        <View style={s.selectMain}>
-          <Text style={s.selectLabel}>{label}</Text>
-          <Text style={[s.selectValue, empty ? s.placeholder : null]}>{value}</Text>
-        </View>
-        <MaterialCommunityIcons name={locked ? 'lock-outline' : icon ?? 'menu-down'} size={locked || icon ? 18 : 24} color={c.outline} />
-      </Pressable>
-      {error || hint ? <HelperText type={error ? 'error' : 'info'} visible>{error ?? hint}</HelperText> : null}
-    </View>
-  );
-}
-
-function PickRow({ title, subtitle, selected, onPress }: { title: string; subtitle?: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress}
-      style={({ pressed }) => [s.pickRow, pressed ? s.pressed : null]}>
-      <MaterialCommunityIcons size={22} name={selected ? 'radiobox-marked' : 'radiobox-blank'} color={selected ? c.primary : c.outline} />
-      <View style={s.pickMain}>
-        <Text style={s.pickName}>{title}</Text>
-        {subtitle ? <Text style={s.pickSub}>{subtitle}</Text> : null}
-      </View>
-    </Pressable>
-  );
-}
-
 const s = StyleSheet.create({
   content: { gap: 10, padding: 14, paddingBottom: 32 },
   info: { color: c.muted, fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
@@ -267,21 +235,9 @@ const s = StyleSheet.create({
   worked: { backgroundColor: c.newBg, borderRadius: 4, justifyContent: 'center', marginTop: 6, paddingHorizontal: 14 },
   workedLabel: { color: c.muted, fontSize: 12 },
   workedValue: { color: c.fg, fontSize: 16, fontVariant: ['tabular-nums'] },
-  select: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.outline, borderRadius: 4, borderWidth: 1,
-    flexDirection: 'row', minHeight: 56, paddingHorizontal: 14 },
-  selectError: { borderColor: c.err, borderWidth: 2 },
-  selectMain: { flex: 1, gap: 2 },
-  selectLabel: { color: c.muted, fontSize: 12 },
-  selectValue: { color: c.fg, fontSize: 16 },
-  placeholder: { color: c.muted },
-  pressed: { backgroundColor: c.newBg },
   activeRow: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.line, borderRadius: 10, borderWidth: 1,
     flexDirection: 'row', justifyContent: 'space-between', minHeight: 52, paddingHorizontal: 14 },
   activeLabel: { color: c.fg, fontSize: 15, fontWeight: '600' },
   pickArea: { maxHeight: 380, paddingHorizontal: 0 },
   pickEmpty: { padding: 20 },
-  pickRow: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 56, paddingHorizontal: 20, paddingVertical: 8 },
-  pickMain: { flex: 1, gap: 2 },
-  pickName: { color: c.fg, fontSize: 15, fontWeight: '600' },
-  pickSub: { color: c.muted, fontSize: 13 },
 });
