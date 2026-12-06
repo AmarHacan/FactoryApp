@@ -16,7 +16,7 @@
  */
 export interface CatalogView { key: string; label: string; inactive?: boolean; wider?: boolean }
 export interface CatalogOperation { key: string; label: string; needs: string; inactive?: boolean }
-export type CatalogGroup = 'sales' | 'admin';
+export type CatalogGroup = 'sales' | 'short_orders' | 'admin';
 export interface CatalogProcess {
   id: string;
   name: string;
@@ -119,7 +119,20 @@ export const ACCESS_CATALOG = [
       { key: 'operators.assign', label: 'Assign operators', needs: 'machines.list' },
     ],
   },
-  // Sales (docs/41 FR-SAL-008, SAL-001): Customers and Prices; SAL-002 adds Sales orders and Approvals before them.
+  // Sales (docs/41 FR-SAL-008): Sales orders and Approvals (SAL-002), Customers and Prices (SAL-001); then Short orders (SAL-002).
+  {
+    id: 'sales_orders', name: 'Sales orders', group: 'sales',
+    views: [{ key: 'sales_orders.list', label: 'Orders' }],
+    operations: [
+      { key: 'sales_orders.edit', label: 'Create / edit order', needs: 'sales_orders.list' },
+      { key: 'sales_orders.submit', label: 'Submit to CEO', needs: 'sales_orders.list' },
+    ],
+  },
+  {
+    id: 'approvals', name: 'Approvals', group: 'sales',
+    views: [{ key: 'approvals.pending', label: 'Pending' }, { key: 'approvals.approved', label: 'Approved' }],
+    operations: [{ key: 'approvals.decide', label: 'Approve / reject', needs: 'approvals.pending' }],
+  },
   {
     id: 'customers', name: 'Customers', group: 'sales',
     views: [{ key: 'customers.list', label: 'Customers list' }],
@@ -129,6 +142,11 @@ export const ACCESS_CATALOG = [
     id: 'prices', name: 'Prices', group: 'sales',
     views: [{ key: 'prices.list', label: 'Prices list' }],
     operations: [{ key: 'prices.edit', label: 'Add / edit prices', needs: 'prices.list' }],
+  },
+  {
+    id: 'short_orders', name: 'Short orders', group: 'short_orders',
+    views: [{ key: 'short_orders.list', label: 'Short orders' }],
+    operations: [],
   },
   // Admin features (ACC-001, docs/03 FR-ACC-007–011): what was Admin only, as tick boxes for a CEO role. Adding and
   // changing users and roles stays Admin only (no operation keys).

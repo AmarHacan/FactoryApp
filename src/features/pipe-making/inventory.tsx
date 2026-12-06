@@ -7,7 +7,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import {
-  bundleTotals, inventoryFooter, inventoryRow, inventorySizes, matchesBundle, sizeBundleRow, sizeCard, sizeRow,
+  bundleTotals, inventoryFooter, inventoryRow, inventorySizes, matchesBundle, sizeBundleRow, sizeCard, sizeLockText, sizeRow,
   type InventoryBundle, type InventorySize,
 } from './pipe-logic';
 
@@ -15,10 +15,13 @@ import {
  * Pipe making › Inventory (docs/35 FR-PIP-016 revised 4 Dec; V3 steps 13, 13a; PIP-038). The tab shows one row per pipe
  * size and gauge; with text in the search it shows the matching bundles as one list. A size opens its bundles, where a
  * bundle outside the tolerance is a whole red (above) or yellow (below) row. An opening bundle shows the grey Opening tag
- * where the machine would be (docs/39 FR-OPN-011).
+ * where the machine would be (docs/39 FR-OPN-011). With Sales (docs/41 FR-SAL-023) a size also shows its locked and free
+ * pipes.
  */
-export function InventoryTab({ bundles, search, empty, onSize, onBundle }: {
+export function InventoryTab({ bundles, locks, search, empty, onSize, onBundle }: {
   bundles: readonly InventoryBundle[];
+  /** Pipes locked to Sales orders per size (docs/41 FR-SAL-023); null or undefined while not known. */
+  locks?: ReadonlyMap<string, number> | null;
   search: string;
   /** Shown when nothing is listed (it says when that is because of the search). */
   empty: (text: string) => ReactNode;
@@ -57,12 +60,14 @@ export function InventoryTab({ bundles, search, empty, onSize, onBundle }: {
         <Head title={t('pipe.ui.head.size')} />
         {sizes.map((size, index) => {
           const row = sizeRow(size, t);
+          const lock = locks ? sizeLockText(Number(row.pipes), locks.get(size.key) ?? 0, t) : null;
           return (
             <Row key={size.key} label={size.title} last={index === sizes.length - 1} pipes={row.pipes} kg={row.kg}
               onPress={() => onSize(size.key)} title={size.title} sub={<>
                 {row.count}
                 {row.above ? <Text style={s.above}> · {row.above}</Text> : null}
                 {row.below ? <Text style={s.below}> · {row.below}</Text> : null}
+                {lock ? <Text style={lock.gap ? s.below : null}> · {lock.text}</Text> : null}
               </>} />
           );
         })}
@@ -73,14 +78,21 @@ export function InventoryTab({ bundles, search, empty, onSize, onBundle }: {
 }
 
 /** One size (step 13a): mold, size and gauge with its totals and standard, then its bundles, newest first. */
-export function SizeBundles({ size, onBundle }: { size: InventorySize; onBundle: (id: string) => void }) {
+export function SizeBundles({ size, locked, onBundle }: {
+  size: InventorySize;
+  /** Pipes of this size locked to Sales orders (FR-SAL-023); undefined while not known. */
+  locked?: number;
+  onBundle: (id: string) => void;
+}) {
   const { t } = useText();
   const card = sizeCard(size, t);
+  const lock = sizeLockText(size.bundles.reduce((n, b) => n + b.pipes, 0), locked, t);
   return (
     <>
       <View style={[f.card, s.top]}>
         <Text style={s.title}>{card.size}</Text>
         <Text style={s.muted}>{card.totals}</Text>
+        {lock ? <Text style={[s.muted, lock.gap ? s.below : null]}>{lock.text}</Text> : null}
         {card.standard ? <Text style={s.muted}>{card.standard}</Text> : null}
       </View>
       <View style={f.card}>

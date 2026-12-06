@@ -149,11 +149,16 @@ describe('roles list (FR-ACC-001)', () => {
   });
 });
 
-describe('Sales access entries (docs/41 FR-SAL-008, SAL-001)', () => {
-  it('come after the processes as the Sales group: Customers, then Prices, each with a list and an Add / edit', () => {
+describe('Sales access entries (docs/41 FR-SAL-008, SAL-001, SAL-002)', () => {
+  it('come after the processes: Sales (Sales orders, Approvals, Customers, Prices), then Short orders', () => {
     const grouped = ACCESS_CATALOG.filter((p) => p.group);
     assert.deepEqual(ACCESS_CATALOG.slice(-grouped.length).map((p) => p.id), grouped.map((p) => p.id), 'grouped cards are last');
-    assert.deepEqual(grouped.filter((p) => p.group === 'sales').map((p) => p.id), ['customers', 'prices']);
+    assert.deepEqual(grouped.filter((p) => p.group === 'sales').map((p) => p.id), ['sales_orders', 'approvals', 'customers', 'prices']);
+    assert.deepEqual(grouped.filter((p) => p.group === 'short_orders').map((p) => p.id), ['short_orders']);
+    assert.deepEqual(catalogRows().filter((r) => ['sales_orders', 'approvals', 'short_orders'].includes(r.process)).map((r) => [r.key, r.needsKey]), [
+      ['sales_orders.list', null], ['sales_orders.edit', 'sales_orders.list'], ['sales_orders.submit', 'sales_orders.list'],
+      ['approvals.pending', null], ['approvals.approved', null], ['approvals.decide', 'approvals.pending'], ['short_orders.list', null],
+    ]);
     assert.deepEqual(catalogRows().filter((r) => r.process === 'customers' || r.process === 'prices').map((r) => [r.key, r.needsKey]), [
       ['customers.list', null], ['customers.edit', 'customers.list'], ['prices.list', null], ['prices.edit', 'prices.list'],
     ]);

@@ -14,6 +14,7 @@ import { ProcessPicture, type PictureProcess } from '@/src/features/home/process
 import { useInventory, useMachineDays, useReadyStrips } from '@/src/features/pipe-making/hooks';
 import { pipeTabs, runningDays } from '@/src/features/pipe-making/pipe-logic';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
+import { useSalesHomeCounts } from '@/src/features/sales/hooks';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
@@ -124,9 +125,19 @@ export default function HomeScreen() {
 
   // Rows wait for access so nothing flashes (FR-USR-017 e).
   const shown = access.ready ? rows.filter((row) => access.canProcess(row.process)) : [];
-  // Sales (docs/41, SAL-001): after the processes, with the Customers list key. No count until SAL-002 adds orders
-  // (FR-SAL-009) and the card's other keys (lead, 6 Dec 2026).
-  const sales = access.ready && access.can('customers.list');
+  // Sales and Short orders (docs/41 FR-SAL-009): after the processes, each with any of its view keys. Sales counts
+  // pending orders (Approvals) and sent-back ones (Orders); Short orders counts the sizes to make, in red.
+  const sales = access.ready && (['sales_orders', 'approvals', 'customers'] as const).some((process) => access.canProcess(process));
+  const shortCard = access.ready && access.can('short_orders.list');
+  const salesCounts = useSalesHomeCounts(access.ready && (shortCard || access.canProcess('sales_orders') || access.canProcess('approvals')));
+  const counts = salesCounts.data;
+  const salesNow: NowPart[] = [
+    ...(counts?.pending !== null && counts?.pending !== undefined ? [{ text: t('home.sales.pending', { n: counts.pending }), amber: counts.pending > 0 }] : []),
+    ...(counts?.sentBack ? [{ text: t('home.sales.sentBack', { n: counts.sentBack }), amber: true }] : []),
+  ];
+  const shortNow: (NowPart & { red?: boolean })[] = counts?.shortSizes === null || counts?.shortSizes === undefined ? []
+    : [{ text: counts.shortSizes > 0 ? t(counts.shortSizes === 1 ? 'home.short.sizes.one' : 'home.short.sizes.other', { n: counts.shortSizes })
+      : t('home.short.none'), amber: false, red: counts.shortSizes > 0 }];
   const built = shown.filter((row) => row.queries.length > 0);
   const allFailed = built.length > 0 && built.every((row) => row.queries.some((query) => query.isError));
   const updatedMs = Math.max(0, ...all.filter((query) => !query.isError).map((query) => query.dataUpdatedAt));
@@ -145,27 +156,40 @@ export default function HomeScreen() {
         <Text style={s.updated}>{updatedMs > 0 ? t('home.updated', { time: hhmm(updatedMs) }) : t('home.updatedNone')}</Text>
       </View>
       {access.ready && !access.access.isActive ? <Text style={s.info}>{t('access.disabled')}</Text>
-        : access.ready && shown.length === 0 && !sales ? <Text style={s.info}>{t('home.noAccess')}</Text> : null}
-      {shown.length > 0 || sales ? <View style={s.grid}>
+        : access.ready && shown.length === 0 && !sales && !shortCard ? <Text style={s.info}>{t('home.noAccess')}</Text> : null}
+      {shown.length > 0 || sales || shortCard ? <View style={s.grid}>
         {shown.map((row) => (
           <ProcessCard key={row.process} row={row} t={t}
             onPress={() => (row.href ? router.push(row.href) : setNotice(t('home.notBuilt', { name: row.name })))} />
         ))}
-        {sales ? <SalesCard t={t} onPress={() => router.push('/sales')} /> : null}
+        {sales ? <ExtraCard icon="receipt-text-outline" name={t('sales.title')} short={t('home.short.sales')} now={salesNow}
+          onPress={() => router.push('/sales')} /> : null}
+        {shortCard ? <ExtraCard icon="clipboard-alert-outline" name={t('short.title')} short={t('home.short.short')} now={shortNow}
+          onPress={() => router.push('/short-orders')} /> : null}
       </View> : null}
       <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={3000}>{notice ?? ''}</Snackbar>
     </ScrollView>
   );
 }
 
-/** Home's Sales card (SAL-HOME): the same card without figures; it opens the Sales screen. */
-function SalesCard({ t, onPress }: { t: Translate; onPress: () => void }) {
+/** Home's Sales and Short orders cards (SAL-HOME): the process card's look with an icon and one line of counts. */
+function ExtraCard({ icon, name, short, now, onPress }: {
+  icon: 'receipt-text-outline' | 'clipboard-alert-outline'; name: string; short: string; now: (NowPart & { red?: boolean })[]; onPress: () => void;
+}) {
+  const nowText = now.map((part) => part.text).join(' · ');
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${t('sales.title')}, ${t('home.short.sales')}`}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={[name, short, nowText].filter(Boolean).join(', ')}
       style={({ pressed }) => [s.card, pressed && s.pressed]}>
-      <View style={s.tile}><MaterialCommunityIcons name="receipt-text-outline" size={30} color={appTheme.colors.onSecondaryContainer} /></View>
-      <Text style={s.name} numberOfLines={2}>{t('sales.title')}</Text>
-      <Text style={s.short} numberOfLines={2}>{t('home.short.sales')}</Text>
+      <View style={s.tile}><MaterialCommunityIcons name={icon} size={30} color={appTheme.colors.onSecondaryContainer} /></View>
+      <Text style={s.name} numberOfLines={2}>{name}</Text>
+      <Text style={s.short} numberOfLines={2}>{short}</Text>
+      {now.length > 0 ? (
+        <Text style={[s.nowText, s.nowLine]} numberOfLines={2}>
+          {now.map((part, i) => (
+            <Text key={part.text} style={part.red ? s.red : part.amber ? s.amber : undefined}>{i > 0 ? ' · ' : ''}{part.text}</Text>
+          ))}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -226,6 +250,7 @@ const s = StyleSheet.create({
   dot: { backgroundColor: c.ok, borderRadius: 4, height: 8, width: 8 },
   nowText: { color: c.muted, flexShrink: 1, fontSize: 13 },
   amber: { color: c.warnFg, fontWeight: '600' },
+  red: { color: c.err, fontWeight: '700' },
   todayLine: { fontVariant: ['tabular-nums'] },
   todayMain: { color: c.fg, fontSize: 13, fontWeight: '600' },
   todaySub: { color: c.muted, fontSize: 12 },

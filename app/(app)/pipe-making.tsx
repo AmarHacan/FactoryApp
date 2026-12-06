@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccessKey } from '@/src/features/access/catalog';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
-import { useInventory, useMachineDays, useMyMachines, usePipePeople, useReadyStrips } from '@/src/features/pipe-making/hooks';
+import { useInventory, useMachineDays, useMyMachines, usePipePeople, useReadyStrips, useSizeLocks } from '@/src/features/pipe-making/hooks';
 import {
   matchesStrip, onMachineRow, pipeTab, pipeTabs, readyRow, runningDays, supervisionReady,
   TAB_LABELS, type PipeTab,
@@ -47,6 +47,7 @@ function PipeMakingScreen() {
   const ready = useReadyStrips();
   const machines = useMachineDays(null);
   const inventory = useInventory(tabs.includes('inventory'));
+  const locks = useSizeLocks(tabs.includes('inventory'));
   const people = usePipePeople();
 
   const readyRows = supervisionReady(ready.data ?? [], (machines.data ?? []).map((day) => day.machine), t);
@@ -58,7 +59,7 @@ function PipeMakingScreen() {
     || (day.run?.strips ?? []).some((strip) => strip.code.toLowerCase().includes(q)));
 
   const current = tab === 'ready' ? ready : tab === 'on_machine' ? machines : inventory;
-  const refetchAll = () => Promise.all([ready.refetch(), machines.refetch(), inventory.refetch()]);
+  const refetchAll = () => Promise.all([ready.refetch(), machines.refetch(), inventory.refetch(), locks.refetch()]);
   const onRefresh = async () => { setRefreshing(true); try { await refetchAll(); } finally { setRefreshing(false); } };
   const empty = (text: string) => <Text style={[f.info, s.empty]}>{q ? t('pipe.list.noMatch') : text}</Text>;
 
@@ -152,7 +153,7 @@ function PipeMakingScreen() {
         )) : null}
 
         {tab === 'inventory' && inventory.data ? (
-          <InventoryTab bundles={bundles} search={search} empty={empty}
+          <InventoryTab bundles={bundles} locks={locks.data} search={search} empty={empty}
             onSize={(size) => router.push({ pathname: '/pipe-size', params: { size } })}
             onBundle={(id) => router.push({ pathname: '/pipe-bundle', params: { id } })} />
         ) : null}
