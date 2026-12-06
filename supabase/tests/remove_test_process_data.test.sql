@@ -21,7 +21,8 @@ insert into keep_list values
 -- Tables created by migrations after DAT-001 ran (it never touched them): Sales part 1 (PROP-028, SAL-001).
 create temp table later_list(name text primary key) on commit drop;
 insert into later_list values
-  ('customers'), ('pipe_prices'), ('sales_settings'), ('document_counters'), ('sales_settings_log');
+  ('customers'), ('pipe_prices'), ('sales_settings'), ('document_counters'), ('sales_settings_log'),
+  ('sales_orders'), ('sales_order_lines'), ('short_orders'), ('stock_reservations'), ('sales_audit');
 
 create function pg_temp.row_count(p_table text) returns bigint language plpgsql
 as $$ declare v bigint; begin execute format('select count(*) from public.%I', p_table) into v; return v; end $$;

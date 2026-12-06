@@ -46,10 +46,17 @@ select results_eq(
     ('machines.edit', 'machines', 'operation', 'Add / edit machines', 'machines.list', true, 360),
     ('machines.set_mold_gauge', 'machines', 'operation', 'Set mold & gauge', 'machines.list', true, 370),
     ('operators.assign', 'machines', 'operation', 'Assign operators', 'machines.list', true, 380),
-    ('customers.list', 'customers', 'section', 'Customers list', null::text, true, 390),
-    ('customers.edit', 'customers', 'operation', 'Add / edit customers', 'customers.list', true, 400),
-    ('prices.list', 'prices', 'section', 'Prices list', null::text, true, 410),
-    ('prices.edit', 'prices', 'operation', 'Add / edit prices', 'prices.list', true, 420)
+    ('sales_orders.list', 'sales_orders', 'section', 'Orders', null::text, true, 390),
+    ('sales_orders.edit', 'sales_orders', 'operation', 'Create / edit order', 'sales_orders.list', true, 400),
+    ('sales_orders.submit', 'sales_orders', 'operation', 'Submit to CEO', 'sales_orders.list', true, 410),
+    ('approvals.pending', 'approvals', 'section', 'Pending', null::text, true, 420),
+    ('approvals.approved', 'approvals', 'section', 'Approved', null::text, true, 430),
+    ('approvals.decide', 'approvals', 'operation', 'Approve / reject', 'approvals.pending', true, 440),
+    ('customers.list', 'customers', 'section', 'Customers list', null::text, true, 450),
+    ('customers.edit', 'customers', 'operation', 'Add / edit customers', 'customers.list', true, 460),
+    ('prices.list', 'prices', 'section', 'Prices list', null::text, true, 470),
+    ('prices.edit', 'prices', 'operation', 'Add / edit prices', 'prices.list', true, 480),
+    ('short_orders.list', 'short_orders', 'section', 'Short orders', null::text, true, 490)
   $$,
   'database access catalog equals the registry snapshot'
 );
