@@ -20,6 +20,9 @@ function AppTabs() {
   // LNG-001 (FR-LNG-003): the signed-in user's saved language applies once access has loaded.
   useApplyLanguage(useAccess().access.language);
   const { t } = useText();
+  // ANL-001 (docs/42 FR-ANL-001): the Analytics tab only with the Analytics view; Admin always.
+  const access = useAccess();
+  const analytics = access.ready && (access.access.isAdmin || access.can('analytics.view'));
   return (
     <Tabs
       // A screen with unsaved changes (src/lib/leave-guard) asks before a tab press leaves it.
@@ -56,6 +59,19 @@ function AppTabs() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="analytics"
+        options={{
+          href: analytics ? undefined : null,
+          title: t('tabs.analytics'),
+          tabBarIcon: ({ color, size, focused }) => (
+            <MaterialCommunityIcons name={focused ? 'chart-box' : 'chart-box-outline'} color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen name="stock-report" options={{ href: null, title: 'Stock report', headerShown: false }} />
+      <Tabs.Screen name="stock-sizes" options={{ href: null, title: 'Stock report', headerShown: false }} />
+      <Tabs.Screen name="stock-pipes" options={{ href: null, title: 'Pipe inventory', headerShown: false }} />
       <Tabs.Screen
         name="receiving"
         options={{

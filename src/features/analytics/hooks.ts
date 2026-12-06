@@ -1,0 +1,60 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { useInventory, useMachineDays, useReadyStrips } from '@/src/features/pipe-making/hooks';
+import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
+import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
+import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
+import { useRollCandidates, useRollingRuns } from '@/src/features/rolling/hooks';
+import { RollingRepository } from '@/src/features/rolling/repository';
+import { useSmallCandidates } from '@/src/features/small-slitting/hooks';
+import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
+import { useWashCandidates } from '@/src/features/washing/hooks';
+import { WashingRepository } from '@/src/features/washing/repository';
+import type { StockInput } from './stock-logic';
+
+/** Query state the screens need: loading, failed, when it loaded, and a refetch. */
+export type StockQuery = { isLoading: boolean; isError: boolean; dataUpdatedAt: number; refetch: () => unknown };
+
+/**
+ * The process screens' own queries (same keys as Home and the tabs), so Analytics can't differ from them (FR-ANL-007)
+ * and every save that refreshes a process screen refreshes Analytics too. Everything is read only.
+ */
+export function useStock(): {
+  input: StockInput;
+  rollingRuns: ReturnType<typeof useRollingRuns>['data'];
+  queries: StockQuery[];
+  loading: boolean;
+  failed: boolean;
+  updatedMs: number;
+  refetch: () => Promise<unknown>;
+} {
+  const receivingService = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
+  const washingRepo = useMemo(() => new WashingRepository(), []);
+  const rollingRepo = useMemo(() => new RollingRepository(), []);
+  const smallRepo = useMemo(() => new SmallSlittingRepository(), []);
+
+  const register = useReceivingRegister(receivingService);
+  const washCandidates = useWashCandidates(washingRepo);
+  const rollCandidates = useRollCandidates(rollingRepo);
+  const rollRuns = useRollingRuns(rollingRepo);
+  const smallCandidates = useSmallCandidates(smallRepo);
+  const readyStrips = useReadyStrips();
+  const machines = useMachineDays(null);
+  const bundles = useInventory();
+
+  const queries: StockQuery[] = [register, washCandidates, rollCandidates, rollRuns, smallCandidates, readyStrips, machines, bundles];
+  const client = useQueryClient();
+  const refetch = useCallback(() => client.refetchQueries({ type: 'active' }), [client]);
+  return {
+    input: {
+      register: register.data ?? [], washCandidates: washCandidates.data ?? [], rollCandidates: rollCandidates.data ?? [],
+      smallCandidates: smallCandidates.data ?? [], readyStrips: readyStrips.data ?? [], machines: machines.data ?? [], bundles: bundles.data ?? [],
+    },
+    rollingRuns: rollRuns.data,
+    queries,
+    loading: queries.some((query) => query.isLoading),
+    failed: queries.some((query) => query.isError),
+    updatedMs: Math.max(0, ...queries.filter((query) => !query.isError).map((query) => query.dataUpdatedAt)),
+    refetch,
+  };
+}
