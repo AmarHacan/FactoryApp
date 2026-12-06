@@ -63,6 +63,19 @@ describe('feature access: what the CEO gets (FR-ACC-008–010)', () => {
   });
 });
 
+describe('feature access: before PROP-027 is applied', () => {
+  it('Admin keeps every admin feature even when the database doesn’t list the new keys yet', () => {
+    const admin = toAccess({ is_admin: true, roles: ['Admin'], extra_keys: [], access_keys: PROCESS_VIEWS, is_active: true,
+      first_name: 'Ada', last_name: 'Raza', username: 'ada' });
+    for (const process of ['users', 'roles', 'opening_stock', 'slitting_planner']) assert.equal(canAnyView(admin, process), true, process);
+    assert.equal(admin.keys.has('opening_stock.enter'), true);
+    assert.equal(admin.keys.has('pipe_making.all_machines'), true);
+  });
+  it('a non-admin gets only what the database gives', () => {
+    assert.equal(access(['washing.ready']).keys.has('users.list'), false);
+  });
+});
+
 describe('feature access: the roles list summary (FR-ACC-011)', () => {
   it('a CEO reads "Views all · Users, Roles, Opening stock, Planner"', () => {
     assert.equal(roleSummary([...PROCESS_VIEWS, ...ADMIN_VIEWS]), 'Views all · Users, Roles, Opening stock, Planner');

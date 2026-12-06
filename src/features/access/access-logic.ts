@@ -53,7 +53,9 @@ export function toAccess(row: MyAccessRow | null): Access {
     isAdmin: Boolean(row.is_admin) && active,
     isActive: active,
     roles: row.roles ?? [],
-    keys: new Set(active ? onlyKnown(row.access_keys) : []),
+    // Admin has every key (FR-ACC-005), also those the database doesn’t list yet: an app update can ship before its
+    // migration (ACC-001: without this, Admin lost Users, Roles, Opening stock and the planner until PROP-027 is applied).
+    keys: new Set(!active ? [] : row.is_admin ? ALL_KEYS : onlyKnown(row.access_keys)),
     firstName: row.first_name, lastName: row.last_name, username: row.username, language: asLanguage(row.language),
   };
 }
