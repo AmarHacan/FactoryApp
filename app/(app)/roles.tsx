@@ -4,16 +4,17 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { initials, roleSummary, usersText } from '@/src/features/access/access-logic';
-import { RequireAdmin } from '@/src/features/access/guards';
-import { useRoles } from '@/src/features/access/hooks';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useAccess, useRoles } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
-/** Settings → Roles (FR-ACC-001): Admin first and locked, then every role A–Z; Add role at the bottom. Admin only. */
+/** Settings → Roles (FR-ACC-001): Admin first and locked, then every role A–Z; Add role at the bottom (Admin only).
+ * Anyone with Roles list sees it read-only: no Add role (FR-ACC-009). */
 export default function RolesRoute() {
-  return <RequireAdmin><RolesScreen /></RequireAdmin>;
+  return <RequireAccess process="roles"><RolesScreen /></RequireAccess>;
 }
 
 function RolesScreen() {
@@ -24,6 +25,7 @@ function RolesScreen() {
   const { t } = useText();
   const params = useLocalSearchParams<{ notice?: string }>();
   const roles = useRoles();
+  const isAdmin = useAccess().access.isAdmin;
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
@@ -69,7 +71,7 @@ function RolesScreen() {
         {roles.data && others.length === 0
           ? <Text style={s.info}>{t('roles.empty')}</Text> : null}
         {roles.data && others.length > 0 && shown.length === 0 ? <Text style={s.info}>{t('settingsList.noMatch')}</Text> : null}
-        <Button mode="contained" icon="plus" onPress={() => router.push('/role-edit')} style={s.add} contentStyle={s.addContent}>{t('roles.add')}</Button>
+        {isAdmin ? <Button mode="contained" icon="plus" onPress={() => router.push('/role-edit')} style={s.add} contentStyle={s.addContent}>{t('roles.add')}</Button> : null}
       </ScrollView>
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000} style={f.toastOk}>{toast ?? ''}</Snackbar>

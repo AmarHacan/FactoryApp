@@ -3,7 +3,8 @@ import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, HelperText, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RequireAdmin } from '@/src/features/access/guards';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useAccess } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { useOpeningDelete, useOpeningItems, useOpeningUpdate } from '@/src/features/opening/hooks';
 import {
@@ -20,12 +21,13 @@ import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
  * Opening stock → a stage → See {n} (docs/39 FR-OPN-009; OS-…-SEE, EDIT, DELETE): the stage's opening items. Tapping one
- * opens it in the single form, with Delete (asks first). An item normal work has used is locked. Admin only.
+ * opens it in the single form, with Delete (asks first). An item normal work has used is locked. Without Enter opening
+ * stock the list is read-only and Back goes to Opening stock (FR-ACC-007).
  */
 export default function OpeningStockItemsRoute() {
   // Fresh each time the screen opens (it stays mounted between visits).
   const formKey = useFreshFormKey();
-  return <RequireAdmin><OpeningStockItemsScreen key={formKey} /></RequireAdmin>;
+  return <RequireAccess process="opening_stock"><OpeningStockItemsScreen key={formKey} /></RequireAccess>;
 }
 
 const messageOf = (error: unknown, t: Translate) => (error as { message?: string } | null)?.message || t('roles.saveOffline');
@@ -37,14 +39,15 @@ function OpeningStockItemsScreen() {
   const { stage: stageId } = useLocalSearchParams<{ stage?: string }>();
   const stage = stageById(stageId ?? '');
   const items = useOpeningItems(stage?.id);
+  const canEnter = useAccess().can('opening_stock.enter');
   const [editing, setEditing] = useState<OpeningItem | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const back = useCallback(() => {
     if (editing) setEditing(null);
-    else if (stage) router.navigate({ pathname: '/opening-stock-add', params: { stage: stage.id } });
+    else if (stage && canEnter) router.navigate({ pathname: '/opening-stock-add', params: { stage: stage.id } });
     else router.navigate('/opening-stock');
-  }, [editing, stage, router]);
+  }, [editing, stage, canEnter, router]);
   useBackTo(back);
 
   if (!stage) {
@@ -90,7 +93,7 @@ function OpeningStockItemsScreen() {
               <AdminRow key={item.id} title={item.code} last={index === list.length - 1}
                 tag={{ label: item.inUse ? t('delete.inUseBin') : t('opening.tag'), on: false, busy: item.inUse }}
                 subtitle={item.inUse ? t('opening.usedLine') : itemLine(item, stage, t)}
-                locked={item.inUse} onPress={item.inUse ? undefined : () => setEditing(item)} />
+                locked={item.inUse} onPress={item.inUse || !canEnter ? undefined : () => setEditing(item)} />
             ))}
           </AdminGroup>
         ) : null}

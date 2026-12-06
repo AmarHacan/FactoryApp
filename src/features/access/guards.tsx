@@ -39,11 +39,6 @@ export function RequireAccess({ op, process, children }: PropsWithChildren<{ op?
   return <Gate allowed={(state) => (op ? state.can(op) : true) && (process ? state.canProcess(process) : true)}>{children}</Gate>;
 }
 
-/** Admin-only screens (Roles; later Users). */
-export function RequireAdmin({ children }: PropsWithChildren) {
-  return <Gate allowed={(state) => state.access.isAdmin}>{children}</Gate>;
-}
-
 /** In-screen buttons only (Receive coil, Record more): renders nothing without the key, or `fallback`. */
 export function Operation({ op, children, fallback = null }: PropsWithChildren<{ op: AccessKey; fallback?: ReactNode }>) {
   const state = useAccess();

@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, HelperText, IconButton, Menu, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RequireAdmin } from '@/src/features/access/guards';
+import { RequireAccess } from '@/src/features/access/guards';
 import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { useGauges } from '@/src/features/gauges/hooks';
 import { gaugeRange } from '@/src/features/gauges/gauges-logic';
@@ -30,7 +30,7 @@ import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 export default function OpeningStockAddRoute() {
   // A fresh form each time the screen opens (it stays mounted between visits).
   const formKey = useFreshFormKey();
-  return <RequireAdmin><OpeningStockAddScreen key={formKey} /></RequireAdmin>;
+  return <RequireAccess op="opening_stock.enter"><OpeningStockAddScreen key={formKey} /></RequireAccess>;
 }
 
 const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {

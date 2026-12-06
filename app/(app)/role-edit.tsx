@@ -6,8 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hasView, keysToSave, roleNameError } from '@/src/features/access/access-logic';
 import { AccessPicker } from '@/src/features/access/access-picker';
 import type { AccessKey } from '@/src/features/access/catalog';
-import { RequireAdmin } from '@/src/features/access/guards';
-import { useDeleteRole, useRoles, useSaveRole } from '@/src/features/access/hooks';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useAccess, useDeleteRole, useRoles, useSaveRole } from '@/src/features/access/hooks';
 import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
@@ -15,11 +15,13 @@ import { countText, type Translate } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
-/** Settings → Roles → Add role / a role (FR-ACC-002, FR-ACC-003). Admin only; the Admin role itself can't be opened. */
+/** Settings → Roles → Add role / a role (FR-ACC-002, FR-ACC-003). Changing is Admin only; anyone
+ * with Roles list opens a role read-only, with no Save or Delete, and can't add one (FR-ACC-009). The Admin role itself
+ * can't be opened. */
 export default function RoleEditRoute() {
   // A fresh form each time the screen opens (it stays mounted between visits).
   const formKey = useFreshFormKey();
-  return <RequireAdmin><RoleEditScreen key={formKey} /></RequireAdmin>;
+  return <RequireAccess process="roles"><RoleEditScreen key={formKey} /></RequireAccess>;
 }
 
 const NAME_ERRORS = ['Enter a role name.', 'Use at most 30 characters.'];
@@ -42,6 +44,7 @@ function RoleEditScreen() {
   const roles = useRoles();
   const save = useSaveRole();
   const remove = useDeleteRole();
+  const readOnly = !useAccess().access.isAdmin;
 
   const role = id ? roles.data?.find((item) => item.id === id && !item.isAdmin) : undefined;
   const editing = Boolean(id);
@@ -98,6 +101,11 @@ function RoleEditScreen() {
     </Appbar.Header>
   );
 
+  // Add role without Admin (a deep link): nothing to show.
+  if (readOnly && !editing) {
+    return <View style={f.screen}>{header}<View style={s.content}><Text style={s.info}>{t('access.noScreen')}</Text></View></View>;
+  }
+
   if (editing && !role) {
     return (
       <View style={f.screen}>
@@ -124,22 +132,22 @@ function RoleEditScreen() {
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           <View>
-            <TextInput mode="outlined" label={t('roles.label.name')} value={name} maxLength={30} disabled={!loaded}
+            <TextInput mode="outlined" label={t('roles.label.name')} value={name} maxLength={30} disabled={!loaded || readOnly}
               onChangeText={(text) => { setName(text); if (serverError?.place === 'name') setServerError(null); }}
               error={Boolean(nameError)} />
             <HelperText type={nameError ? 'error' : 'info'} visible>
-              {nameError ?? t('roles.hint.name')}
+              {nameError ?? (readOnly ? t('roles.viewOnly') : t('roles.hint.name'))}
             </HelperText>
           </View>
           {role ? <Text style={s.info}>{userHave(role.userCount, t)}</Text> : null}
           <View style={s.section}>
             <Text style={s.sectionTitle}>{t('roles.access')}</Text>
-            <Text style={s.info}>{t('roles.accessHint')}</Text>
+            {readOnly ? null : <Text style={s.info}>{t('roles.accessHint')}</Text>}
             {accessError ? <HelperText type="error" visible style={s.noPad}>{accessError}</HelperText> : null}
-            <AccessPicker value={keys} disabled={!loaded}
+            <AccessPicker value={keys} disabled={!loaded || readOnly}
               onChange={(next) => { setKeys(next); if (serverError?.place === 'access') setServerError(null); }} />
           </View>
-          {role ? (
+          {role && !readOnly ? (
             <View style={s.section}>
               <Button mode="outlined" icon="delete-outline" textColor={c.err} disabled={inUse}
                 onPress={() => { setDeleteError(null); setConfirm(true); }} style={s.start}>{t('roles.delete')}</Button>
@@ -147,8 +155,10 @@ function RoleEditScreen() {
             </View>
           ) : null}
         </ScrollView>
-        <SaveFooter label={t('roles.save')} busy={save.isPending} onPress={onSave}
-          error={serverError?.place === 'form' ? serverError.message : null} />
+        {readOnly ? null : (
+          <SaveFooter label={t('roles.save')} busy={save.isPending} onPress={onSave}
+            error={serverError?.place === 'form' ? serverError.message : null} />
+        )}
       </KeyboardAvoidingView>
       <ConfirmDialog visible={confirm} title={t('roles.deleteTitle', { name: role?.name ?? '' })} body={t('roles.deleteBody')}
         action={t('delete.action')} busy={remove.isPending} error={deleteError} onCancel={() => setConfirm(false)} onConfirm={onDelete} />
