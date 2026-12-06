@@ -8,6 +8,8 @@ export const salesQueryKeys = {
   all: ['sales'] as const,
   customers: () => ['sales', 'customers'] as const,
   prices: () => ['sales', 'prices'] as const,
+  /** Under prices(), so every price save reloads the grid too. */
+  priceGrid: () => ['sales', 'prices', 'grid'] as const,
   taxRate: () => ['sales', 'tax-rate'] as const,
   orderOptions: () => ['sales', 'order-options'] as const,
   orders: () => ['sales', 'orders'] as const,
@@ -41,6 +43,20 @@ export function useSavePrice() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: Parameters<SalesRepository['savePrice']>[0]) => repository.savePrice(input),
+    onSuccess: () => Promise.all([salesQueryKeys.prices(), moldsQueryKeys.all, gaugesQueryKeys.all]
+      .map((queryKey) => client.invalidateQueries({ queryKey }))),
+  });
+}
+
+export function usePriceGrid() {
+  return useQuery({ queryKey: salesQueryKeys.priceGrid(), queryFn: () => repository.priceGrid() });
+}
+
+/** As useSavePrice: prices (and the grid under them), molds and gauges reload. */
+export function useSavePriceSet() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<SalesRepository['savePriceSet']>[0]) => repository.savePriceSet(input),
     onSuccess: () => Promise.all([salesQueryKeys.prices(), moldsQueryKeys.all, gaugesQueryKeys.all]
       .map((queryKey) => client.invalidateQueries({ queryKey }))),
   });

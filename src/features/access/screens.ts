@@ -69,6 +69,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'customer-edit': { kind: 'process', process: 'customers' },
   prices: { kind: 'process', process: 'prices' },
   'price-edit': { kind: 'process', process: 'prices' },
+  'price-grid': { kind: 'process', process: 'prices' },
+  'price-set': { kind: 'process', process: 'prices' },
 };
 
 /** The guard JSX a screen file must contain for its entry (checked as text by the test). */

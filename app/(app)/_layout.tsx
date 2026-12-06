@@ -99,6 +99,8 @@ export default function AppLayout() {
       <Tabs.Screen name="customer-edit" options={{ href: null, title: 'Customer', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="prices" options={{ href: null, title: 'Prices', headerShown: false }} />
       <Tabs.Screen name="price-edit" options={{ href: null, title: 'Price', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="price-grid" options={{ href: null, title: 'Price grid', headerShown: false }} />
+      <Tabs.Screen name="price-set" options={{ href: null, title: 'Set price', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{
