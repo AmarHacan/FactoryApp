@@ -524,6 +524,7 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-SAL-025 | Audit: see [docs/41](41-sales-and-dispatch.md). | P1 | DB |
 | FR-SAL-026 | Price grid: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
 | FR-SAL-027 | Set a price from the grid: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-SAL-028 | Price list Excel: see [docs/41](41-sales-and-dispatch.md). | P2 | UI |
 | FR-DSP-006 | Dispatch: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
 | FR-DSP-007 | New dispatch: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
 | FR-DSP-008 | Pipes to send: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
