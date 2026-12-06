@@ -20,8 +20,12 @@ begin;
 
 -- 1. Pipes left per bundle (FR-DSP-011) ----------------------------------------------------------------------------------
 alter table public.pipe_bundles add column pipes_left integer;
+-- Saved bundles pass two guards: pipe_bundles_immutable (off for this fill) and Pipe making's pipe_bundles_guard, which
+-- lets a bundle change only with pipe_write on. supabase/tests/dispatch_backfill.test.sql runs this fill on a saved bundle.
 alter table public.pipe_bundles disable trigger pipe_bundles_immutable;
+select private.pipe_write(true);
 update public.pipe_bundles set pipes_left = pipes_qty;
+select private.pipe_write(false);
 alter table public.pipe_bundles enable trigger pipe_bundles_immutable;
 alter table public.pipe_bundles alter column pipes_left set not null;
 alter table public.pipe_bundles add constraint pipe_bundles_pipes_left check (pipes_left between 0 and pipes_qty);
