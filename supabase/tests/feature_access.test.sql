@@ -1,7 +1,7 @@
 begin;
 
 -- Feature access (PROP-027; ACC-001, docs/03 FR-ACC-007–011): admin features as keys, so the admin can build a CEO role.
-select plan(24);
+select plan(28);
 
 -- Users: 1 an admin; 2 the CEO (role built below); 3 a worker with one view; 4 opening stock entry only.
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data) values
@@ -80,6 +80,10 @@ select throws_ok($$ select public.app_user_password_reset('acc00000-0000-4000-80
   'Only an admin can do this.', 'the CEO can''t reset a password');
 select throws_ok($$ select public.open_stock_save('coils', '[]'::jsonb, gen_random_uuid()) $$, '42501',
   'You don''t have access to do this.', 'the CEO can''t enter opening stock');
+select throws_ok($$ select public.open_stock_update(gen_random_uuid(), '{}'::jsonb) $$, '42501',
+  'You don''t have access to do this.', 'the CEO can''t fix an opening stock item');
+select throws_ok($$ select public.open_stock_delete(gen_random_uuid()) $$, '42501',
+  'You don''t have access to do this.', 'the CEO can''t delete an opening stock item');
 
 -- 19-21: a worker without the keys sees only themselves and no opening stock.
 select pg_temp.as_user(3);
@@ -93,6 +97,11 @@ select throws_ok($$ select public.open_stock_items('coils') $$, '42501', 'You do
 select pg_temp.as_user(4);
 select is(pg_temp.state($$ select public.open_stock_save('coils', '[]'::jsonb, gen_random_uuid()) $$), 'P0001',
   'Enter opening stock without Admin passes the key check and reaches the line check');
+-- Fix and delete (lead, 6 Dec: the screen offers them, so they share the Enter key): past the key check, an unknown item.
+select is(pg_temp.state($$ select public.open_stock_update(gen_random_uuid(), '{}'::jsonb) $$), 'P0001',
+  'Enter opening stock without Admin may fix an item (passes the key check: "already deleted")');
+select is(pg_temp.state($$ select public.open_stock_delete(gen_random_uuid()) $$), 'P0001',
+  'Enter opening stock without Admin may delete an item (passes the key check: "already deleted")');
 
 -- 23-24: the functions' checks and the helper's grants.
 reset role;
