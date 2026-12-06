@@ -4,7 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useInventory } from '@/src/features/pipe-making/hooks';
+import { useInventory, useSizeLocks } from '@/src/features/pipe-making/hooks';
 import { SizeBundles } from '@/src/features/pipe-making/inventory';
 import { inventorySizes } from '@/src/features/pipe-making/pipe-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -29,9 +29,10 @@ function PipeSizeScreen() {
   const insets = useSafeAreaInsets();
   const { size: key } = useLocalSearchParams<{ size?: string }>();
   const inventory = useInventory();
+  const locks = useSizeLocks();
   const [refreshing, setRefreshing] = useState(false);
   const size = inventorySizes(inventory.data ?? [], t).find((item) => item.key === key);
-  const onRefresh = async () => { setRefreshing(true); try { await inventory.refetch(); } finally { setRefreshing(false); } };
+  const onRefresh = async () => { setRefreshing(true); try { await Promise.all([inventory.refetch(), locks.refetch()]); } finally { setRefreshing(false); } };
 
   return (
     <View style={f.screen}>
@@ -49,7 +50,7 @@ function PipeSizeScreen() {
       ) : (
         <ScrollView contentContainerStyle={s.content}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
-          <SizeBundles size={size} onBundle={(id) => router.push({ pathname: '/pipe-bundle', params: { id, size: size.key } })} />
+          <SizeBundles size={size} locked={locks.data ? locks.data.get(size.key) ?? 0 : undefined} onBundle={(id) => router.push({ pathname: '/pipe-bundle', params: { id, size: size.key } })} />
         </ScrollView>
       )}
     </View>

@@ -57,7 +57,7 @@ function CustomerEditScreen() {
     setLoadedFor(customer.id);
   }, [customer, loadedFor]);
 
-  const back = () => router.navigate('/sales');
+  const back = () => router.navigate({ pathname: '/sales', params: { tab: 'customers' } });
   useBackTo(back);
   const header = (title: string) => (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
@@ -103,7 +103,7 @@ function CustomerEditScreen() {
     save.mutate({ id: id ?? null, name, city, address, phone, isActive: active }, {
       onSuccess: (saved) => router.navigate({
         pathname: '/sales',
-        params: { highlight: saved.id, notice: t(editing ? 'customers.saved' : 'customers.added', { code: saved.code, name: name.trim() }) },
+        params: { tab: 'customers', highlight: saved.id, notice: t(editing ? 'customers.saved' : 'customers.added', { code: saved.code, name: name.trim() }) },
       }),
       onError: (error) => {
         const message = errorText(error);

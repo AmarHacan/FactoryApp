@@ -153,6 +153,20 @@ export class PipeMakingRepository {
       .map((row) => ({ userId: String(row.user_id), firstName: text(row.first_name), lastName: text(row.last_name) }));
   }
 
+  /**
+   * Pipes locked to Sales orders per size (docs/41 FR-SAL-023), keyed like sizeKey ("mold:gauge"). Null until PROP-029
+   * is applied (the function is missing), so Inventory shows as before.
+   */
+  async sizeLocks(): Promise<Map<string, number> | null> {
+    const { data, error } = await supabase.rpc('pipe_size_locks');
+    if (error) {
+      if (error.code === 'PGRST202') return null;
+      throw error;
+    }
+    type Row = { mold_id: string; gauge_id: string; locked_pipes: number };
+    return new Map(((data ?? []) as Row[]).map((row) => [`${row.mold_id}:${row.gauge_id}`, Number(row.locked_pipes)]));
+  }
+
   /** Inventory (FR-PIP-016): every saved bundle, newest first, with its process. */
   async listInventory(): Promise<InventoryBundle[]> {
     const { data, error } = await withOpeningColumns((opening) => supabase.from('pipe_bundles').select(INVENTORY_SELECT + opening)

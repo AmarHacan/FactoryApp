@@ -34,9 +34,17 @@ function Gate({ allowed, children }: PropsWithChildren<{ allowed: (state: Return
 /**
  * - `op`: an operation screen (Record outputs, Start washing …); also covers deep links.
  * - `process`: a process or detail screen that opens with any of its views (FR-USR-017 a).
+ * - `anyOf`: a screen shared by several processes (Sales: Orders, Approvals, Customers), open with a view of any of them.
  */
-export function RequireAccess({ op, process, children }: PropsWithChildren<{ op?: AccessKey; process?: ProcessId }>) {
-  return <Gate allowed={(state) => (op ? state.can(op) : true) && (process ? state.canProcess(process) : true)}>{children}</Gate>;
+export function RequireAccess({ op, process, anyOf, children }: PropsWithChildren<{
+  op?: AccessKey; process?: ProcessId; anyOf?: readonly ProcessId[];
+}>) {
+  return (
+    <Gate allowed={(state) => (op ? state.can(op) : true) && (process ? state.canProcess(process) : true)
+      && (anyOf ? anyOf.some((id) => state.canProcess(id)) : true)}>
+      {children}
+    </Gate>
+  );
 }
 
 /** Admin-only screens (Roles; later Users). */

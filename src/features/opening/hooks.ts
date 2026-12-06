@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { salesQueryKeys } from '@/src/features/sales/hooks';
 import { receivingQueryKeys } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { machinesQueryKeys } from '@/src/features/machines/hooks';
 import { pipeQueryKeys } from '@/src/features/pipe-making/hooks';
@@ -43,6 +44,8 @@ function useInvalidateOpening() {
     client.invalidateQueries({ queryKey: smallSlittingQueryKeys.all }),
     client.invalidateQueries({ queryKey: pipeQueryKeys.all }),
     client.invalidateQueries({ queryKey: machinesQueryKeys.all }),
+    // Opening pipe bundles fill short orders (docs/41 FR-SAL-022).
+    client.invalidateQueries({ queryKey: salesQueryKeys.all }),
   ]);
 }
 

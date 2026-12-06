@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '@/src/features/access/hooks';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { machinesQueryKeys } from '@/src/features/machines/hooks';
+import { salesQueryKeys } from '@/src/features/sales/hooks';
 import { smallSlittingQueryKeys } from '@/src/features/small-slitting/hooks';
 import { PipeMakingRepository } from './repository';
 
@@ -45,6 +46,8 @@ function useInvalidatePipe() {
     client.invalidateQueries({ queryKey: pipeQueryKeys.all }),
     client.invalidateQueries({ queryKey: smallSlittingQueryKeys.all }),
     client.invalidateQueries({ queryKey: machinesQueryKeys.all }),
+    // New pipes fill short orders and change free pipes (docs/41 FR-SAL-022).
+    client.invalidateQueries({ queryKey: salesQueryKeys.all }),
   ]);
 }
 
@@ -125,4 +128,9 @@ export function useCorrectBundle() {
     mutationFn: (input: Parameters<PipeMakingRepository['correctBundle']>[0]) => repository.correctBundle(input),
     onSettled: invalidate,
   });
+}
+
+/** Pipes locked to Sales orders per size (FR-SAL-023); null before PROP-029. Reloads with every Sales change. */
+export function useSizeLocks(enabled = true) {
+  return useQuery({ queryKey: salesQueryKeys.pipeLocks(), queryFn: () => repository.sizeLocks(), enabled });
 }

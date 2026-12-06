@@ -11,8 +11,17 @@ import type { AccessKey, ProcessId } from './catalog.ts';
 export type ScreenAccess =
   | { kind: 'process'; process: ProcessId }
   | { kind: 'op'; op: AccessKey }
+  | { kind: 'anyOf'; name: keyof typeof SCREEN_PROCESSES }
   | { kind: 'admin' }
   | { kind: 'open' };
+
+/** Screens shared by several processes open with a view of any of them (RequireAccess anyOf). */
+export const SCREEN_PROCESSES = {
+  /** Sales: the Orders, Approvals and Customers tabs (docs/41 FR-SAL-010). */
+  SALES_SCREEN: ['sales_orders', 'approvals', 'customers'],
+  /** One order and the order editor: salespeople and the CEO (FR-SAL-016, 017, 020). */
+  ORDER_SCREEN: ['sales_orders', 'approvals'],
+} as const satisfies Record<string, readonly ProcessId[]>;
 
 export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   dashboard: { kind: 'open' },
@@ -53,8 +62,11 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'pipe-size': { kind: 'op', op: 'pipe_making.inventory' },
   'pipe-bundle': { kind: 'op', op: 'pipe_making.inventory' },
   'pipe-correct': { kind: 'op', op: 'pipe_making.correct_bundle' },
-  // Sales (docs/41, SAL-001): the Sales screen has the Customers tab only until SAL-002.
-  sales: { kind: 'process', process: 'customers' },
+  // Sales (docs/41): Orders · Approvals · Customers, each by its key (SAL-002).
+  sales: { kind: 'anyOf', name: 'SALES_SCREEN' },
+  'sales-order': { kind: 'anyOf', name: 'ORDER_SCREEN' },
+  'order-edit': { kind: 'anyOf', name: 'ORDER_SCREEN' },
+  'short-orders': { kind: 'process', process: 'short_orders' },
   'customer-edit': { kind: 'process', process: 'customers' },
   prices: { kind: 'process', process: 'prices' },
   'price-edit': { kind: 'process', process: 'prices' },
@@ -65,6 +77,7 @@ export function guardMarkup(entry: ScreenAccess): string | null {
   switch (entry.kind) {
     case 'process': return `<RequireAccess process="${entry.process}">`;
     case 'op': return `<RequireAccess op="${entry.op}">`;
+    case 'anyOf': return `<RequireAccess anyOf={SCREEN_PROCESSES.${entry.name}}>`;
     case 'admin': return '<RequireAdmin>';
     case 'open': return null;
   }

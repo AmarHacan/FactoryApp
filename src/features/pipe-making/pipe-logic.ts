@@ -603,6 +603,17 @@ export function sizeRow(size: InventorySize, t: Translate = english) {
   };
 }
 
+/**
+ * Sales locks on a size (docs/41 FR-SAL-023): "all free", "72 locked · 120 free", or when corrections left fewer pipes
+ * than are locked, "72 locked · 4 short of locks" (the locks stay). Null while the locks are not known (before PROP-029).
+ */
+export function sizeLockText(pipes: number, locked: number | undefined, t: Translate = english): { text: string; gap: boolean } | null {
+  if (locked === undefined) return null;
+  if (locked <= 0) return { text: t('pipe.size.allFree'), gap: false };
+  if (locked > pipes) return { text: t('pipe.size.lockGap', { locked, gap: locked - pipes }), gap: true };
+  return { text: t('pipe.size.locks', { locked, free: pipes - locked }), gap: false };
+}
+
 /** Step 13a, top card: "SQ-50 · 50 × 50 mm · 16 G"; totals; "Per pipe: standard 13.75 kg · tolerance 13.4–14.1 kg" (the newest process's copy). */
 export function sizeCard(size: InventorySize, t: Translate = english) {
   const { latest } = size;
