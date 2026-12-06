@@ -26,6 +26,8 @@ export const SCREEN_PROCESSES = {
 export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   dashboard: { kind: 'open' },
   settings: { kind: 'open' },
+  // Notifications (docs/43 FR-NTF-005): everyone; each person sees only their own messages.
+  notifications: { kind: 'open' },
   // Analytics (docs/42 FR-ANL-001): the tab, the Stock report and its lists, with the Analytics view.
   analytics: { kind: 'process', process: 'analytics' },
   'stock-report': { kind: 'process', process: 'analytics' },
@@ -92,5 +94,17 @@ export function guardMarkup(entry: ScreenAccess): string | null {
     case 'op': return `<RequireAccess op="${entry.op}">`;
     case 'anyOf': return `<RequireAccess anyOf={SCREEN_PROCESSES.${entry.name}}>`;
     case 'open': return null;
+  }
+}
+
+/** Whether the signed-in user may open a screen now, by its entry above (the guard's rule; used before opening a link). */
+export function canOpenScreen(name: string, access: { can: (key: AccessKey) => boolean; canProcess: (process: ProcessId) => boolean }): boolean {
+  const entry = SCREEN_ACCESS[name];
+  if (!entry) return false;
+  switch (entry.kind) {
+    case 'open': return true;
+    case 'process': return access.canProcess(entry.process);
+    case 'op': return access.can(entry.op);
+    case 'anyOf': return SCREEN_PROCESSES[entry.name].some((process) => access.canProcess(process));
   }
 }
