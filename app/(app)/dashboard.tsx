@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Banner, Snackbar, Text } from 'react-native-paper';
 import {
@@ -97,6 +97,13 @@ export default function HomeScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // NTF-002 (docs/43 FR-NTF-006): a notification whose screen the person can no longer open lands here with a message.
+  const params = useLocalSearchParams<{ notice?: string }>();
+  useEffect(() => {
+    if (!params.notice) return;
+    setNotice(params.notice);
+    router.setParams({ notice: undefined });
+  }, [params.notice, router]);
 
   const ops = operations.data ?? [];
   const big = bigSlittingAvailable(ops, readyParents.data ?? []);
