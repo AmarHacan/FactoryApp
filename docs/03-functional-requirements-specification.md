@@ -432,6 +432,30 @@ Process screens' tabs, NAV-001. Design: `User Flow Design/swipe-tabs/` (approved
 | FR-NAV-004 | A swiped tab behaves exactly as a tapped tab (counts, search, filters, scroll position). Tapping tabs is unchanged. | P2 |
 | FR-NAV-005 | No clash: vertical scroll and pull-to-refresh are unchanged; horizontally scrolling content (wide tables, Width/Sort lists, chips) scrolls first; a swipe starting at the left screen edge stays the phone's back gesture. Single screens (Start, Finish, Record, Check, detail) don't swipe. | P1 |
 
+## Analytics (docs/42)
+
+Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
+
+| ID | Summary | Pri | Full text |
+|---|---|---|---|
+| FR-ANL-001 | Analytics tab between Home and Settings, shown with the Analytics view; Admin always. | P0 | [docs/42](42-analytics.md) |
+| FR-ANL-002 | Dashboard: five tiles, then the Reports list. | P0 | [docs/42](42-analytics.md) |
+| FR-ANL-003 | Stock report: stock now, one row per stage with count, kg and share bar. | P0 | [docs/42](42-analytics.md) |
+| FR-ANL-004 | Coil stage size list: width × thickness, count, kg, oldest date; tap lists coil IDs. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-005 | Ready strips size list with the machine that takes them. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-006 | Pipe inventory by pipe size, gauges under each size. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-007 | Counting rules: each stage matches its process screen. | P0 | [docs/42](42-analytics.md) |
+| FR-ANL-008 | Dashboard tiles: material at site, HR, pipes, pipe and CR production this month. | P0 | [docs/42](42-analytics.md) |
+| FR-ANL-009 | Pipes made per day chart. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-010 | How long HR coils wait. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-011 | Pipe stock by size bars. | P2 | [docs/42](42-analytics.md) |
+| FR-ANL-012 | Yield and waste report. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-013 | Machine use report. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-014 | Daily production report, Excel. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-015 | Export access (Export Excel operation). | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-016 | Waste tile. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-017 | Waste rule, view only. | P1 | [docs/42](42-analytics.md) |
+
 ## 7. Batch genealogy
 
 | ID | Requirement | Priority | Verification |
