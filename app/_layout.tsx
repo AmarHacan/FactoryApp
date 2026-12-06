@@ -1,8 +1,6 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-
-import { useAuth } from '@/src/features/auth/auth-provider';
+import { SessionSpinner, useAuth } from '@/src/features/auth/auth-provider';
 import { AppProviders } from '@/src/providers/app-providers';
 
 function RouteGuard() {
@@ -25,11 +23,7 @@ function RouteGuard() {
   }, [isLoading, router, segments, session]);
 
   if (isLoading) {
-    return (
-      <View style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <SessionSpinner />;
   }
 
   return <Stack screenOptions={{ headerShown: false }} />;
