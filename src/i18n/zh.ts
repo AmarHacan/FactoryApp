@@ -1403,6 +1403,8 @@ export const zh: Partial<Record<TextKey, string>> = {
   'priceGrid.noGauges': '还没有启用的规格。请在 设置 › 规格 中添加。',
   'priceGrid.hint': '点价格可修改，点 + 添加 可为尺寸定价。左右滑动查看更多规格。',
   'priceGrid.kgNote': 'kg = 每支（20 英尺）的标准重量（最小–最大），来自 设置 › 规格。',
+  'priceGrid.excel': '价格表 Excel',
+  'priceGrid.excelFailed': '无法生成 Excel 文件。请重试。',
   'priceSet.title.add': '添加价格 · {name}',
   'priceSet.title.edit': '修改价格 · {name}',
   'priceSet.weight': '每支重量：{range} kg（设置 › 规格）',
