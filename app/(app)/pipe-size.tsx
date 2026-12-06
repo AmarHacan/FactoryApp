@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useInventory, useSizeLocks } from '@/src/features/pipe-making/hooks';
 import { SizeBundles } from '@/src/features/pipe-making/inventory';
-import { inventorySizes } from '@/src/features/pipe-making/pipe-logic';
+import { inventorySizes, inYard } from '@/src/features/pipe-making/pipe-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
@@ -31,7 +31,7 @@ function PipeSizeScreen() {
   const inventory = useInventory();
   const locks = useSizeLocks();
   const [refreshing, setRefreshing] = useState(false);
-  const size = inventorySizes(inventory.data ?? [], t).find((item) => item.key === key);
+  const size = inventorySizes(inYard(inventory.data ?? []), t).find((item) => item.key === key);
   const onRefresh = async () => { setRefreshing(true); try { await Promise.all([inventory.refetch(), locks.refetch()]); } finally { setRefreshing(false); } };
 
   return (

@@ -509,6 +509,8 @@ export const bundleWhen = (bundle: Bundle, people: People) => `${hhmm(new Date(b
  */
 export interface InventoryBundle extends Bundle {
   perPipeKg: string;
+  /** Pipes still in the yard after dispatch (SAL-003, FR-DSP-011); = pipes before PROP-030 is applied. */
+  pipesLeft: number;
   tolerance: ToleranceState | null;
   corrected: boolean;
   isOpening: boolean;
@@ -529,6 +531,17 @@ export function matchesBundle(bundle: Pick<InventoryBundle, 'code' | 'machine'>,
   return !q || bundle.code.toLowerCase().includes(q) || (bundle.machine ?? '').toLowerCase().includes(q);
 }
 
+/**
+ * What of a bundle is still in the yard (SAL-003, FR-DSP-011): its pipes left and their kg (per pipe × left; the bundle's
+ * own weight while nothing of it is dispatched). Inventory counts this; a bundle with none left leaves Inventory.
+ */
+export function yardPart(bundle: Pick<InventoryBundle, 'pipes' | 'pipesLeft' | 'weightKg' | 'perPipeKg'>): { pipes: number; weightKg: string } {
+  // Before PROP-030 is applied a bundle has no pipes left: all of it is in the yard.
+  if (!(bundle.pipesLeft < bundle.pipes)) return { pipes: bundle.pipes, weightKg: bundle.weightKg };
+  return { pipes: bundle.pipesLeft, weightKg: ((storedToMilli(bundle.perPipeKg) * bundle.pipesLeft) / 1000).toFixed(3) };
+}
+export const inYard = <T extends Pick<InventoryBundle, 'pipesLeft'>>(bundles: readonly T[]): T[] => bundles.filter((bundle) => !(bundle.pipesLeft <= 0));
+
 /** Inventory row (step 13): tag Below / Above / Corrected; "M2 · SQ-40 · 18:30" (+ "· 9.9 kg/pipe" outside tolerance); no machine beside the Opening tag. */
 export function inventoryRow(bundle: InventoryBundle, t: Translate = english) {
   const outside = bundle.tolerance === 'below' || bundle.tolerance === 'above';
@@ -537,13 +550,13 @@ export function inventoryRow(bundle: InventoryBundle, t: Translate = english) {
     corrected: bundle.corrected,
     sub: [bundle.isOpening ? null : bundle.machine ?? t('opening.tag'), bundle.moldCode, hhmm(new Date(bundle.createdAt)),
       outside ? t('pipe.perPipeKg', { kg: kg(storedToMilli(bundle.perPipeKg)) }) : null].filter(Boolean).join(' · '),
-    pipes: String(bundle.pipes),
-    kg: kg(storedToMilli(bundle.weightKg)),
+    pipes: String(yardPart(bundle).pipes),
+    kg: kg(storedToMilli(yardPart(bundle).weightKg)),
   };
 }
 
 /** "8 bundles · 330 pipes · 4,432 kg": the totals of these bundles. */
-export const bundleTotals = (bundles: readonly InventoryBundle[], t: Translate = english) => totalsText(bundles, t);
+export const bundleTotals = (bundles: readonly InventoryBundle[], t: Translate = english) => totalsText(bundles.map(yardPart), t);
 
 /** "{n} bundles · {n} pipes · {kg} kg" for any list of bundles. */
 function totalsText(bundles: readonly Pick<Bundle, 'pipes' | 'weightKg'>[], t: Translate): string {
@@ -598,8 +611,8 @@ export function sizeRow(size: InventorySize, t: Translate = english) {
     count: bundlesText(t, size.bundles.length),
     above: above > 0 ? t('pipe.size.above', { n: above }) : null,
     below: below > 0 ? t('pipe.size.below', { n: below }) : null,
-    pipes: String(size.bundles.reduce((n, b) => n + b.pipes, 0)),
-    kg: kg(sum(size.bundles.map((b) => b.weightKg))),
+    pipes: String(size.bundles.reduce((n, b) => n + yardPart(b).pipes, 0)),
+    kg: kg(sum(size.bundles.map((b) => yardPart(b).weightKg))),
   };
 }
 
@@ -638,8 +651,8 @@ export function sizeBundleRow(bundle: InventoryBundle, t: Translate = english) {
     corrected: bundle.corrected,
     sub: [bundle.isOpening ? null : bundle.machine ?? t('opening.tag'), dayTime(bundle.createdAt, t), t('pipe.perPipeKg', { kg: kg(storedToMilli(bundle.perPipeKg)) })]
       .filter(Boolean).join(' · '),
-    pipes: String(bundle.pipes),
-    kg: kg(storedToMilli(bundle.weightKg)),
+    pipes: String(yardPart(bundle).pipes),
+    kg: kg(storedToMilli(yardPart(bundle).weightKg)),
   };
 }
 

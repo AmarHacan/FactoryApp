@@ -1,9 +1,10 @@
 import { withOpeningColumns } from '@/src/features/opening/repository';
 import { factoryDate } from '@/src/lib/factory-time';
+import { withOptionalColumns } from '@/src/lib/not-applied';
 import { supabase } from '@/src/lib/supabase';
 import { storedToMilli } from '@/src/features/slitting/slitting-math';
 import {
-  BUNDLE_OPENING_COLUMNS, INVENTORY_SELECT, one, text, toBundle, toInventory, type BundleRow, type InventoryRow,
+  BUNDLE_OPENING_COLUMNS, INVENTORY_SELECT, PIPES_LEFT_COLUMN, one, text, toBundle, toInventory, type BundleRow, type InventoryRow,
 } from './inventory-rows';
 import type {
   Bundle, BundleDetail, InventoryBundle, Leftover, MachineDay, OpenRun, PipeMachine, PipePerson, ReadyStrip, RunStrip,
@@ -169,8 +170,8 @@ export class PipeMakingRepository {
 
   /** Inventory (FR-PIP-016): every saved bundle, newest first, with its process. */
   async listInventory(): Promise<InventoryBundle[]> {
-    const { data, error } = await withOpeningColumns((opening) => supabase.from('pipe_bundles').select(INVENTORY_SELECT + opening)
-      .order('created_at', { ascending: false }), BUNDLE_OPENING_COLUMNS);
+    const { data, error } = await withOptionalColumns((left) => withOpeningColumns((opening) => supabase.from('pipe_bundles')
+      .select(INVENTORY_SELECT + opening + left).order('created_at', { ascending: false }), BUNDLE_OPENING_COLUMNS), PIPES_LEFT_COLUMN);
     if (error) throw error;
     return ((data ?? []) as unknown as InventoryRow[]).map(toInventory);
   }
@@ -178,8 +179,8 @@ export class PipeMakingRepository {
   /** One bundle with its corrections and where a correction is booked (FR-PIP-016a, 016b). */
   async getBundle(bundleId: string): Promise<BundleDetail | null> {
     const [bundle, corrections] = await Promise.all([
-      withOpeningColumns((opening) => supabase.from('pipe_bundles').select(INVENTORY_SELECT + opening).eq('id', bundleId).maybeSingle(),
-        BUNDLE_OPENING_COLUMNS),
+      withOptionalColumns((left) => withOpeningColumns((opening) => supabase.from('pipe_bundles').select(INVENTORY_SELECT + opening + left)
+        .eq('id', bundleId).maybeSingle(), BUNDLE_OPENING_COLUMNS), PIPES_LEFT_COLUMN),
       supabase.from('pipe_bundle_corrections')
         .select('corrected_at, corrected_by, old_pipes_qty, new_pipes_qty, old_weight_kg, new_weight_kg, reason').eq('bundle_id', bundleId),
     ]);
