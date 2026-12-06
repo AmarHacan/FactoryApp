@@ -29,7 +29,7 @@ as $$ select id from public.pipe_molds where code = p_code $$;
 create function pg_temp.gauge(p_name text) returns uuid language sql
 as $$ select id from public.pipe_gauges where name = p_name $$;
 create function pg_temp.line(p_mold text, p_gauge text, p_pipes integer) returns jsonb language sql
-as $$ select jsonb_build_object('mold_id', pg_temp.mold(p_mold), 'gauge_id', pg_temp.gauge(p_gauge), 'pipes', p_pipes) $$;
+as $$ select jsonb_build_array(jsonb_build_object('mold_id', pg_temp.mold(p_mold), 'gauge_id', pg_temp.gauge(p_gauge), 'pipes', p_pipes)) $$;
 create function pg_temp.customer() returns uuid language sql
 as $$ select (c->>'id')::uuid from jsonb_array_elements(public.sales_order_options()->'customers') c where c->>'name' = 'SO Traders' $$;
 create function pg_temp.so(p_code text) returns uuid language sql
