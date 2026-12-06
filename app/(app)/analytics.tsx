@@ -6,7 +6,7 @@ import { Banner, Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useStock } from '@/src/features/analytics/hooks';
 import {
-  countGroup, kgText, monthPipes, monthRangeText, monthRolled, stockStages, stockTotal, totalCounts, unitText,
+  countGroup, kgText, monthPipes, yardStock, monthRangeText, monthRolled, stockStages, stockTotal, totalCounts, unitText,
 } from '@/src/features/analytics/stock-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { countText } from '@/src/i18n/text';
@@ -36,10 +36,8 @@ function AnalyticsScreen() {
   const stages = stockStages(stock.input);
   const total = stockTotal(stages);
   const hr = stages.find((stage) => stage.id === 'hr');
-  const pipes = stock.input.bundles;
-  const pipeCount = pipes.reduce((n, bundle) => n + bundle.pipes, 0);
-  const pipeKg = stages.find((stage) => stage.id === 'pipes')?.kgMilli ?? 0;
-  const made = monthPipes(pipes, now);
+  const yard = yardStock(stock.input.bundles);
+  const made = monthPipes(stock.input.bundles, now);
   const rolled = monthRolled(stock.rollingRuns ?? [], now);
   const range = monthRangeText(now, language);
   const dash = '–';
@@ -59,8 +57,8 @@ function AnalyticsScreen() {
           sub={known ? totalCounts(total, t) : ''} tonal onPress={() => router.push('/stock-report')} />
         <Tile title={t('analytics.tile.hr')} value={known && hr ? t('analytics.kg', { kg: kgText(hr.kgMilli) }) : dash}
           sub={known && hr ? unitText('coil', hr.count, t) : ''} onPress={() => router.push({ pathname: '/stock-sizes', params: { stage: 'hr', from: 'dashboard' } } as Href)} />
-        <Tile title={t('analytics.tile.pipes')} value={known ? countGroup(pipeCount) : dash}
-          sub={known ? t('analytics.tile.pipesSub', { bundles: unitText('bundle', pipes.length, t), kg: kgText(pipeKg) }) : ''}
+        <Tile title={t('analytics.tile.pipes')} value={known ? countGroup(yard.pipes) : dash}
+          sub={known ? t('analytics.tile.pipesSub', { bundles: unitText('bundle', yard.bundles, t), kg: kgText(yard.kgMilli) }) : ''}
           onPress={() => router.push({ pathname: '/stock-pipes', params: { from: 'dashboard' } } as Href)} />
         <Tile title={t('analytics.tile.pipeMonth')} range={range} value={known ? countGroup(made.count) : dash}
           sub={known ? t('analytics.tile.pipeMonthSub', { kg: kgText(made.kgMilli) }) : ''} />

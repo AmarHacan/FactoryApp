@@ -9,7 +9,7 @@
 import { countText, dayMonth, english, type Translate } from '../../i18n/text.ts';
 import { pipeMakingToday, receivingAvailable, rollingToday, type Day, type Today } from '../home/process-counts.ts';
 import {
-  inventorySizes, processBalance, readyFor, type InventoryBundle, type InventorySize, type MachineDay, type ReadyStrip,
+  inventorySizes, inYard, processBalance, readyFor, yardPart, type InventoryBundle, type InventorySize, type MachineDay, type ReadyStrip,
 } from '../pipe-making/pipe-logic.ts';
 import type { ReceivingRegisterEntry } from '../receiving/models/receiving-draft.ts';
 import { formatDecimal } from '../receiving/services/receiving-format.ts';
@@ -96,7 +96,7 @@ export function stockStages(input: StockInput): Stage[] {
   const onMachines = machineStock(input.machines).flatMap((machine) => machine.strips);
   return STAGES.map((id): Stage => {
     if (id === 'on_machines') return { id, count: onMachines.length, kgMilli: onMachines.reduce((n, strip) => n + strip.leftMilli, 0) };
-    if (id === 'pipes') return { id, count: input.bundles.length, kgMilli: input.bundles.reduce((n, bundle) => n + milli(bundle.weightKg), 0) };
+    if (id === 'pipes') { const yard = yardStock(input.bundles); return { id, count: yard.bundles, kgMilli: yard.kgMilli }; }
     const items = stageItems(id, input);
     return { id, count: items.length, kgMilli: amount(items) };
   });
@@ -166,7 +166,17 @@ export function stripMachines(group: Pick<SizeGroup, 'items'>, days: readonly Ma
 export interface PipeGauge { size: InventorySize; pipes: number; kgMilli: number; above: number; below: number }
 export interface PipeSize { key: string; code: string | null; widthMm: string | null; lengthMm: string | null; bundles: number; pipes: number; kgMilli: number; bar: number; gauges: PipeGauge[] }
 
-const bundleKg = (bundles: readonly InventoryBundle[]) => bundles.reduce((n, bundle) => n + milli(bundle.weightKg), 0);
+/**
+ * Pipes in the yard (FR-ANL-007, SAL-003): Pipe making › Inventory's bundles with pipes left, counting only the pipes
+ * left and their kg (yardPart), so dispatched pipes leave stock.
+ */
+export function yardStock(bundles: readonly InventoryBundle[]): { bundles: number; pipes: number; kgMilli: number } {
+  const yard = inYard(bundles).map(yardPart);
+  return { bundles: yard.length, pipes: yard.reduce((n, part) => n + part.pipes, 0), kgMilli: yard.reduce((n, part) => n + milli(part.weightKg), 0) };
+}
+
+const yardPipes = (bundles: readonly InventoryBundle[]) => bundles.reduce((n, bundle) => n + yardPart(bundle).pipes, 0);
+const bundleKg = (bundles: readonly InventoryBundle[]) => bundles.reduce((n, bundle) => n + milli(yardPart(bundle).weightKg), 0);
 
 /**
  * Pipe sizes (molds) largest kg first, each with its gauges (Pipe making › Inventory's size rows) largest kg first, and
@@ -174,11 +184,11 @@ const bundleKg = (bundles: readonly InventoryBundle[]) => bundles.reduce((n, bun
  */
 export function pipeSizes(bundles: readonly InventoryBundle[], t: Translate = english): PipeSize[] {
   const sizes = new Map<string, PipeSize>();
-  for (const size of inventorySizes(bundles, t)) {
+  for (const size of inventorySizes(inYard(bundles), t)) {
     const key = size.latest.moldId ?? '';
     const pipe = sizes.get(key) ?? { key, code: size.latest.moldCode, widthMm: size.latest.moldWidthMm, lengthMm: size.latest.moldLengthMm,
       bundles: 0, pipes: 0, kgMilli: 0, bar: 0, gauges: [] };
-    const pipes = size.bundles.reduce((n, bundle) => n + bundle.pipes, 0);
+    const pipes = yardPipes(size.bundles);
     const kgMilli = bundleKg(size.bundles);
     pipe.gauges.push({ size, pipes, kgMilli, above: size.bundles.filter((b) => b.tolerance === 'above').length,
       below: size.bundles.filter((b) => b.tolerance === 'below').length });

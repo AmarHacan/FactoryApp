@@ -5,7 +5,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useStock } from '@/src/features/analytics/hooks';
-import { countGroup, kgText, pipeSizes, pipeSizeText, type PipeGauge } from '@/src/features/analytics/stock-logic';
+import { countGroup, kgText, pipeSizes, pipeSizeText, yardStock, type PipeGauge } from '@/src/features/analytics/stock-logic';
 import { analyticsStyles as a, ShareBar, StockHeader, StockState } from '@/src/features/analytics/ui';
 import { WithOpeningTag } from '@/src/features/opening/ui';
 import { sizeBundleRow } from '@/src/features/pipe-making/pipe-logic';
@@ -31,10 +31,8 @@ function StockPipesScreen() {
   const stock = useStock();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = async () => { setRefreshing(true); try { await stock.refetch(); } finally { setRefreshing(false); } };
-  const bundles = stock.input.bundles;
-  const sizes = pipeSizes(bundles, t);
-  const pipes = sizes.reduce((n, size) => n + size.pipes, 0);
-  const kg = sizes.reduce((n, size) => n + size.kgMilli, 0);
+  const sizes = pipeSizes(stock.input.bundles, t);
+  const yard = yardStock(stock.input.bundles);
 
   return (
     <View style={f.screen}>
@@ -42,11 +40,11 @@ function StockPipesScreen() {
       <ScrollView contentContainerStyle={a.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
         <StockState loading={stock.loading} failed={stock.failed} retry={() => void stock.refetch()}>
-          {bundles.length === 0 ? <View style={f.message}><Text style={f.messageText}>{t('analytics.empty')}</Text></View> : <>
+          {yard.bundles === 0 ? <View style={f.message}><Text style={f.messageText}>{t('analytics.empty')}</Text></View> : <>
             <View style={s.sum} accessible>
-              <Sum value={countGroup(bundles.length)} label={t('analytics.sum.bundles')} />
-              <Sum value={countGroup(pipes)} label={t('analytics.sum.pipes')} />
-              <Sum value={kgText(kg)} label={t('analytics.sum.kg')} on />
+              <Sum value={countGroup(yard.bundles)} label={t('analytics.sum.bundles')} />
+              <Sum value={countGroup(yard.pipes)} label={t('analytics.sum.pipes')} />
+              <Sum value={kgText(yard.kgMilli)} label={t('analytics.sum.kg')} on />
             </View>
             <View style={f.card}>
               <View style={a.head}>
