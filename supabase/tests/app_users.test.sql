@@ -48,7 +48,9 @@ select is((select array_agg(p.oid::regprocedure::text order by 1) from pg_catalo
     and p.prorettype <> 'pg_catalog.trigger'::pg_catalog.regtype
     and pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE')
     and p.prosrc not like '%require_access%' and p.prosrc not like '%require_admin%'
-    and p.prosrc not like '%pipe_require_operate%'), null,
+    and p.prosrc not like '%pipe_require_operate%'
+    -- Marks only the caller's own messages read; every signed-in user may (PROP-033, docs/43 FR-NTF-005).
+    and p.proname <> 'mark_notifications_read'), null,
   'every save function the app can call checks access');
 
 set local role authenticated;

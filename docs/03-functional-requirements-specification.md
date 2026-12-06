@@ -456,6 +456,25 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-ANL-016 | Waste tile. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-017 | Waste rule, view only. | P1 | [docs/42](42-analytics.md) |
 
+## Notifications (docs/43)
+
+Full text: `docs/43-notifications.md`. DEC-062; tables PROP-033 (NTF-002), PROP-034 (NTF-003).
+
+| ID | Summary | Pri | Full text |
+|---|---|---|---|
+| FR-NTF-001 | Events and recipients N1–N11 from the access ticks at the time; Admin holds every key; the actor is never told. | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-002 | Saved messages: `notifications` table written in the action's transaction; own rows only; 30 days. | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-003 | No money in any message. | P0 | [docs/43](43-notifications.md) |
+| FR-NTF-004 | Home bell with the unread count. | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-005 | Notifications list: Today / Yesterday / Earlier, unread dot, icon by kind, Mark all read. | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-006 | Tap opens the screen to act on; current state read only; no access → Home with a message. | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-007 | Allow prompt, once per phone (NTF-003). | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-008 | Push tokens (NTF-003). | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-009 | Sending through Expo push from an Edge Function (NTF-003). | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-010 | Settings › Notifications switches (NTF-003). | P2 | [docs/43](43-notifications.md) |
+| FR-NTF-011 | Every message line in English and Chinese. | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-012 | Tick rename "Order Approve / Reject" (shipped in ANL-001). | P2 | [docs/43](43-notifications.md) |
+
 ## 7. Batch genealogy
 
 | ID | Requirement | Priority | Verification |

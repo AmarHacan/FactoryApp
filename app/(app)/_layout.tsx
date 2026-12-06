@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Image } from 'react-native';
 import { useAccess } from '@/src/features/access/hooks';
+import { NotificationBell } from '@/src/features/notifications/bell';
 import { SessionSpinner, useAuth } from '@/src/features/auth/auth-provider';
 import { useApplyLanguage, useText } from '@/src/i18n/language';
 import { leaveBlocked } from '@/src/lib/leave-guard';
@@ -54,6 +55,8 @@ function AppTabs() {
             <Image source={require('@/assets/images/logo-header.png')} style={{ height: 24, width: 134 }} resizeMode="contain"
               accessibilityRole="image" accessibilityLabel="Forest Steel" />
           ),
+          // NTF-002 (docs/43 FR-NTF-004): the bell with the unread count, top right of Home.
+          headerRight: () => <NotificationBell />,
           tabBarIcon: ({ color, size, focused }) => (
             <MaterialCommunityIcons name={focused ? 'view-dashboard' : 'view-dashboard-outline'} color={color} size={size} />
           ),
@@ -69,6 +72,7 @@ function AppTabs() {
           ),
         }}
       />
+      <Tabs.Screen name="notifications" options={{ href: null, title: 'Notifications', headerShown: false }} />
       <Tabs.Screen name="stock-report" options={{ href: null, title: 'Stock report', headerShown: false }} />
       <Tabs.Screen name="stock-sizes" options={{ href: null, title: 'Stock report', headerShown: false }} />
       <Tabs.Screen name="stock-pipes" options={{ href: null, title: 'Pipe inventory', headerShown: false }} />
