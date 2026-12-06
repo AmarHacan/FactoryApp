@@ -228,8 +228,11 @@ select is((select string_agg(code || ':' || status, ' ') from public.list_order_
 select pg_temp.as_user(6);
 select is((select count(*)::int from storage.objects where bucket_id = 'dispatch-photos'), 0, 'no Dispatch or order key: photos are not read');
 reset role;
+-- With Pipe making's own guard open, only the pipes-left guard stands in the way.
+select set_config('factoryapp.pipe_write', 'on', true);
 select throws_ok($$ update public.pipe_bundles set pipes_left = 0 $$, 'P0001', 'Pipes left change only through a dispatch',
   'pipes left change only through a dispatch');
+select set_config('factoryapp.pipe_write', 'off', true);
 
 select * from finish();
 rollback;

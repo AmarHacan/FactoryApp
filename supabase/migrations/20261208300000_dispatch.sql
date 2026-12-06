@@ -437,8 +437,10 @@ begin
         update public.short_orders set status = 'filled' where id = v_mine.id;
       end if;
     end if;
-    -- Off the bundles: opening stock first, then the oldest made (FR-DSP-011); a bundle may be taken in part.
+    -- Off the bundles: opening stock first, then the oldest made (FR-DSP-011); a bundle may be taken in part. Pipe making's
+    -- guard lets bundles change only with pipe_write on; private.pipe_bundle_pipes_left allows pipes_left with sales_write.
     v_left := v_dl.pipes;
+    perform private.pipe_write(true);
     for v_bundle in select b.id, b.pipes_left, b.per_pipe_kg from public.pipe_bundles b left join public.pipe_runs r on r.id = b.run_id
       where not b.is_deleted and b.pipes_left > 0 and coalesce(b.mold_id, r.mold_id) = v_dl.mold_id
         and coalesce(b.gauge_id, r.gauge_id) = v_dl.gauge_id
@@ -451,6 +453,7 @@ begin
       values (v_d.id, v_dl.id, v_bundle.id, v_take, round(v_take * v_bundle.per_pipe_kg, 3));
       v_left := v_left - v_take;
     end loop;
+    perform private.pipe_write(false);
     update public.sales_order_lines set sent_pipes = sent_pipes + v_dl.pipes where id = v_dl.line_id;
     v_pipes := v_pipes + v_dl.pipes;
   end loop;
@@ -507,9 +510,11 @@ begin
   end loop;
   v_relock := v_order.status in ('approved', 'partly', 'closed');
   perform private.sales_write(true);
+  perform private.pipe_write(true);
   for v_move in select bundle_id, pipes from public.dispatch_stock_moves where dispatch_id = v_d.id order by bundle_id loop
     update public.pipe_bundles set pipes_left = pipes_left + v_move.pipes where id = v_move.bundle_id;
   end loop;
+  perform private.pipe_write(false);
   if v_relock then
     update public.stock_reservations set state = 'active', dispatch_id = null where dispatch_id = v_d.id and state = 'consumed';
   else
