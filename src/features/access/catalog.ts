@@ -16,7 +16,7 @@
  */
 export interface CatalogView { key: string; label: string; inactive?: boolean; wider?: boolean }
 export interface CatalogOperation { key: string; label: string; needs: string; inactive?: boolean }
-export type CatalogGroup = 'sales' | 'short_orders' | 'analytics' | 'admin';
+export type CatalogGroup = 'sales' | 'short_orders' | 'dispatch' | 'analytics' | 'admin';
 export interface CatalogProcess {
   id: string;
   name: string;
@@ -147,6 +147,16 @@ export const ACCESS_CATALOG = [
     id: 'short_orders', name: 'Short orders', group: 'short_orders',
     views: [{ key: 'short_orders.list', label: 'Short orders' }],
     operations: [],
+  },
+  // Dispatch (SAL-003, docs/41 FR-SAL-008, FR-DSP-006): its own card for a Dispatcher role. Cancelling a posted dispatch is
+  // Admin only, not a tick box (FR-DSP-014).
+  {
+    id: 'dispatch', name: 'Dispatch', group: 'dispatch',
+    views: [{ key: 'dispatch.ready', label: 'Ready' }, { key: 'dispatch.dispatched', label: 'Dispatched' }],
+    operations: [
+      { key: 'dispatch.create', label: 'Create dispatch', needs: 'dispatch.ready' },
+      { key: 'dispatch.post', label: 'Post dispatch', needs: 'dispatch.ready' },
+    ],
   },
   // Analytics (docs/42 FR-ANL-001, 015; PROP-032): the Analytics tab; Export Excel comes with ANL-003.
   {

@@ -19,6 +19,8 @@ export const SCREEN_PROCESSES = {
   SALES_SCREEN: ['sales_orders', 'approvals', 'customers'],
   /** One order and the order editor: salespeople and the CEO (FR-SAL-016, 017, 020). */
   ORDER_SCREEN: ['sales_orders', 'approvals'],
+  /** One dispatch and its challan: Dispatch users and those who see its order (FR-DSP-012, 013, FR-SAL-020). */
+  DISPATCH_SCREEN: ['dispatch', 'sales_orders', 'approvals'],
 } as const satisfies Record<string, readonly ProcessId[]>;
 
 export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
@@ -76,6 +78,11 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'price-edit': { kind: 'process', process: 'prices' },
   'price-grid': { kind: 'process', process: 'prices' },
   'price-set': { kind: 'process', process: 'prices' },
+  // Dispatch (docs/41 FR-DSP-006 to 014, SAL-003).
+  dispatch: { kind: 'process', process: 'dispatch' },
+  'dispatch-new': { kind: 'op', op: 'dispatch.create' },
+  'dispatch-detail': { kind: 'anyOf', name: 'DISPATCH_SCREEN' },
+  'dispatch-challan': { kind: 'anyOf', name: 'DISPATCH_SCREEN' },
 };
 
 /** The guard JSX a screen file must contain for its entry (checked as text by the test). */

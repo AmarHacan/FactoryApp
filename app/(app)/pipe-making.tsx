@@ -9,7 +9,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { useInventory, useMachineDays, useMyMachines, usePipePeople, useReadyStrips, useSizeLocks } from '@/src/features/pipe-making/hooks';
 import {
-  matchesStrip, onMachineRow, pipeTab, pipeTabs, readyRow, runningDays, supervisionReady,
+  inYard, matchesStrip, onMachineRow, pipeTab, pipeTabs, readyRow, runningDays, supervisionReady,
   TAB_LABELS, type PipeTab,
 } from '@/src/features/pipe-making/pipe-logic';
 import { InventoryTab } from '@/src/features/pipe-making/inventory';
@@ -52,7 +52,8 @@ function PipeMakingScreen() {
 
   const readyRows = supervisionReady(ready.data ?? [], (machines.data ?? []).map((day) => day.machine), t);
   const running = runningDays(machines.data ?? []);
-  const bundles = inventory.data ?? [];
+  // In the yard: a bundle sent out in full by Dispatch leaves Inventory (SAL-003, FR-DSP-011).
+  const bundles = inYard(inventory.data ?? []);
   const q = search.trim().toLowerCase();
   const shownReady = readyRows.filter((row) => matchesStrip(row.strip, search));
   const shownRunning = running.filter((day) => !q || day.machine.name.toLowerCase().includes(q)

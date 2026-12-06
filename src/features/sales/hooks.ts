@@ -96,10 +96,13 @@ export function useSalesHomeCounts(enabled = true) {
   return useQuery({ queryKey: salesQueryKeys.home(), queryFn: () => repository.homeCounts(), enabled });
 }
 
-/** Every order change can move stock, so all Sales lists reload (orders, sizes, short orders, Home, inventory locks). */
+/**
+ * Every order change can move stock, so all Sales lists reload (orders, sizes, short orders, Home, inventory locks), and
+ * Dispatch's Ready list (approval and close short change what is locked; SAL-003).
+ */
 function useInvalidateSales() {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: salesQueryKeys.all });
+  return () => Promise.all([salesQueryKeys.all, ['dispatch'] as const].map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 
 export function useSaveOrder() {

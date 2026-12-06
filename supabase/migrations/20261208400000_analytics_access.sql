@@ -57,17 +57,21 @@ insert into public.app_access_catalog(key, process, kind, label, needs_key, is_a
   ('prices.list', 'prices', 'section', 'Prices list', null::text, true, 480),
   ('prices.edit', 'prices', 'operation', 'Add / edit prices', 'prices.list', true, 490),
   ('short_orders.list', 'short_orders', 'section', 'Short orders', null::text, true, 500),
-  ('analytics.view', 'analytics', 'section', 'Analytics', null::text, true, 510),
-  ('analytics.export', 'analytics', 'operation', 'Export Excel', 'analytics.view', true, 520),
-  ('users.list', 'users', 'section', 'Users list', null::text, true, 530),
-  ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 540),
-  ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 550),
-  ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 560),
-  ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 570)
+  ('dispatch.ready', 'dispatch', 'section', 'Ready', null::text, true, 510),
+  ('dispatch.dispatched', 'dispatch', 'section', 'Dispatched', null::text, true, 520),
+  ('dispatch.create', 'dispatch', 'operation', 'Create dispatch', 'dispatch.ready', true, 530),
+  ('dispatch.post', 'dispatch', 'operation', 'Post dispatch', 'dispatch.ready', true, 540),
+  ('analytics.view', 'analytics', 'section', 'Analytics', null::text, true, 550),
+  ('analytics.export', 'analytics', 'operation', 'Export Excel', 'analytics.view', true, 560),
+  ('users.list', 'users', 'section', 'Users list', null::text, true, 570),
+  ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 580),
+  ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 590),
+  ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 600),
+  ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 610)
 on conflict (key) do update set process = excluded.process, kind = excluded.kind, label = excluded.label,
   needs_key = excluded.needs_key, is_active = excluded.is_active, sort = excluded.sort;
 
 update public.app_access_catalog set is_active = false
-where key not in ('receiving.available', 'receiving.history', 'receiving.receive_coil', 'big_slitting.available', 'big_slitting.inventory', 'big_slitting.history', 'big_slitting.slit_coil', 'washing.ready', 'washing.in_washing', 'washing.inventory', 'washing.start', 'washing.weigh_out', 'cold_rolling.ready', 'cold_rolling.in_rolling', 'cold_rolling.inventory', 'cold_rolling.start', 'cold_rolling.finish', 'small_slitting.available', 'small_slitting.inventory', 'small_slitting.history', 'small_slitting.slit_coil', 'pipe_making.my_machines', 'pipe_making.on_machine', 'pipe_making.inventory', 'pipe_making.all_machines', 'pipe_making.load_strip', 'pipe_making.start_process', 'pipe_making.add_bundle', 'pipe_making.add_production', 'pipe_making.end_complete', 'pipe_making.correct_bundle', 'molds.list', 'molds.edit', 'gauges.list', 'gauges.edit', 'machines.list', 'machines.edit', 'machines.set_mold_gauge', 'operators.assign', 'sales_orders.list', 'sales_orders.edit', 'sales_orders.submit', 'approvals.pending', 'approvals.approved', 'approvals.decide', 'customers.list', 'customers.edit', 'prices.list', 'prices.edit', 'short_orders.list', 'analytics.view', 'analytics.export', 'users.list', 'roles.list', 'opening_stock.list', 'opening_stock.enter', 'slitting_planner.use');
+where key not in ('receiving.available', 'receiving.history', 'receiving.receive_coil', 'big_slitting.available', 'big_slitting.inventory', 'big_slitting.history', 'big_slitting.slit_coil', 'washing.ready', 'washing.in_washing', 'washing.inventory', 'washing.start', 'washing.weigh_out', 'cold_rolling.ready', 'cold_rolling.in_rolling', 'cold_rolling.inventory', 'cold_rolling.start', 'cold_rolling.finish', 'small_slitting.available', 'small_slitting.inventory', 'small_slitting.history', 'small_slitting.slit_coil', 'pipe_making.my_machines', 'pipe_making.on_machine', 'pipe_making.inventory', 'pipe_making.all_machines', 'pipe_making.load_strip', 'pipe_making.start_process', 'pipe_making.add_bundle', 'pipe_making.add_production', 'pipe_making.end_complete', 'pipe_making.correct_bundle', 'molds.list', 'molds.edit', 'gauges.list', 'gauges.edit', 'machines.list', 'machines.edit', 'machines.set_mold_gauge', 'operators.assign', 'sales_orders.list', 'sales_orders.edit', 'sales_orders.submit', 'approvals.pending', 'approvals.approved', 'approvals.decide', 'customers.list', 'customers.edit', 'prices.list', 'prices.edit', 'short_orders.list', 'dispatch.ready', 'dispatch.dispatched', 'dispatch.create', 'dispatch.post', 'analytics.view', 'analytics.export', 'users.list', 'roles.list', 'opening_stock.list', 'opening_stock.enter', 'slitting_planner.use');
 
 commit;

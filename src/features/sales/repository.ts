@@ -31,7 +31,7 @@ export interface ShortOrder {
   id: string; orderId: string; orderCode: string; customerName: string; moldCode: string; moldWidthMm: string | null; moldLengthMm: string | null;
   gaugeName: string; needed: number; locked: number; left: number; avgKgPerPipe: string | null; status: 'open' | 'filled'; queuedAt: string;
 }
-export interface SalesHomeCounts { pending: number | null; sentBack: number | null; shortSizes: number | null }
+export interface SalesHomeCounts { pending: number | null; sentBack: number | null; shortSizes: number | null; dispatchReady: number | null }
 /** The order header as save_order takes it. */
 export interface OrderInput { id: string | null; customerId: string; requiredOn: string; reference: string; withTax: boolean; lines: DraftLine[] }
 
@@ -224,6 +224,6 @@ export class SalesRepository {
     if (error) throw error;
     const row = (data ?? {}) as Json;
     const count = (value: unknown) => (value === null || value === undefined ? null : Number(value));
-    return { pending: count(row.pending), sentBack: count(row.sent_back), shortSizes: count(row.short_sizes) };
+    return { pending: count(row.pending), sentBack: count(row.sent_back), shortSizes: count(row.short_sizes), dispatchReady: count(row.dispatch_ready) };
   }
 }

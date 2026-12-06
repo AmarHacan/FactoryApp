@@ -24,17 +24,20 @@ export type SetupCopy = { mold_id?: string | null; mold_code?: string | null; mo
 export type InventoryRun = SetupCopy & { id: string; status: InventoryBundle['runStatus']; waste_weight_kg?: unknown;
   machine: { name: string } | { name: string }[] | null };
 export type InventoryRow = BundleRow & SetupCopy & { per_pipe_kg: unknown; tolerance_state: ToleranceState | null; corrected: boolean;
-  is_opening?: boolean; run: InventoryRun | InventoryRun[] | null };
+  is_opening?: boolean; pipes_left?: number; run: InventoryRun | InventoryRun[] | null };
 export const INVENTORY_SELECT = 'id, bundle_code, created_at, created_by, pipes_qty, weight_kg, per_pipe_kg, tolerance_state, corrected, '
   + `run:pipe_runs(id, status, ${SETUP_COLUMNS}, waste_weight_kg, machine:pipe_machines(name))`;
 /** The bundle's own opening flag and copies (part 4); asked again without them until that part is applied. */
 export const BUNDLE_OPENING_COLUMNS = `, is_opening, ${SETUP_COLUMNS}`;
+/** Pipes left after dispatch (PROP-030, SAL-003); asked again without it until that migration is applied. */
+export const PIPES_LEFT_COLUMN = ', pipes_left';
 export const toInventory = (row: InventoryRow): InventoryBundle => {
   const run = one(row.run);
   const setup: SetupCopy = run ?? row;
   return {
     ...toBundle(row), perPipeKg: String(row.per_pipe_kg), tolerance: row.tolerance_state, corrected: Boolean(row.corrected),
     isOpening: row.is_opening === true,
+    pipesLeft: row.pipes_left === undefined || row.pipes_left === null ? Number(row.pipes_qty) : Number(row.pipes_left),
     runId: run ? String(run.id) : null, runStatus: run?.status ?? null, machine: text(one(run?.machine ?? null)?.name),
     moldId: text(setup.mold_id), moldCode: text(setup.mold_code), moldWidthMm: text(setup.mold_width_mm), moldLengthMm: text(setup.mold_length_mm),
     gaugeId: text(setup.gauge_id), gaugeName: text(setup.gauge_name),

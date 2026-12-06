@@ -1,12 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Dialog, HelperText, Portal, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { SCREEN_PROCESSES } from '@/src/features/access/screens';
 import { accessColors as c } from '@/src/features/access/ui';
+import { useOrderDispatches } from '@/src/features/dispatch/hooks';
 import { formatDateTime, formatLongDate } from '@/src/features/receiving/services/receiving-format';
 import { useApproveOrder, useDecideOrder, useOrder } from '@/src/features/sales/hooks';
 import {
@@ -41,6 +42,8 @@ function SalesOrderScreen() {
   const params = useLocalSearchParams<{ id?: string; notice?: string }>();
   const id = params.id ?? '';
   const order = useOrder(id);
+  // Its dispatches (FR-SAL-020, SAL-003): once approved; hidden until the Dispatch migration is applied.
+  const shipped = useOrderDispatches(id, ['approved', 'partly', 'closed', 'closed_short'].includes(order.data?.status ?? ''));
   const approve = useApproveOrder();
   const decide = useDecideOrder();
   const [toast, setToast] = useState<string | null>(null);
@@ -224,6 +227,27 @@ function SalesOrderScreen() {
           <Button mode="outlined" style={s.wide} textColor={c.err} onPress={() => { setError(null); setAction('cancel'); }}>{t('orders.action.cancel')}</Button>
         ) : null}
 
+        {shipped.data && shipped.data.length > 0 ? (
+          <>
+            <Text style={s.section}>{t('orders.dispatches')}</Text>
+            <View style={s.card}>
+              {shipped.data.map((row, index) => {
+                const actual = toGrams(row.actualKg);
+                return (
+                  <Pressable key={row.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/dispatch-detail', params: { id: row.id } })}
+                    style={({ pressed }) => [s.line, index < shipped.data.length - 1 ? s.lineBorder : null, pressed ? s.pressed : null]}>
+                    <Text style={[s.historyTitle, row.status === 'cancelled' ? s.struck : null]}>
+                      {[row.challanCode, row.code].filter(Boolean).join(' · ')}{row.status === 'cancelled' ? ` · ${t('dispatch.status.cancelled')}` : ''}
+                    </Text>
+                    <Text style={s.sub}>{[row.dispatchDate ? formatLongDate(row.dispatchDate, language) : null, pipesText(row.pipes, t),
+                      actual === null ? null : kgText(actual)].filter(Boolean).join(' · ')}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+
         {data.history.length > 0 ? (
           <>
             <Text style={s.section}>{t('orders.history')}</Text>
@@ -282,6 +306,14 @@ function historyDetail(entry: HistoryEntry, t: Translate): string[] {
   }
   if (entry.action === 'submitted' && entry.after?.price_pct !== undefined) out.push(t('orders.history.submittedPct', { pct: pct(entry.after.price_pct) }));
   if (entry.action === 'short_fill' && entry.after?.pipes) out.push(t('orders.history.filled', { n: groupInt(entry.after.pipes) }));
+  // Dispatch (SAL-003): the dispatch and challan, pipes; pipes moved between orders' locks (FR-DSP-009).
+  const after = (entry.after ?? {}) as Record<string, unknown>;
+  const str = (key: string) => (after[key] === undefined || after[key] === null ? '' : String(after[key]));
+  if (entry.action === 'dispatched' || entry.action === 'dispatch_cancelled') {
+    out.push(t('orders.history.dispatchLine', { dispatch: str('dispatch'), challan: str('challan'), n: groupInt(Number(str('pipes') || 0)) }));
+  }
+  if (entry.action === 'lock_given') out.push(t('orders.history.lockGiven', { n: groupInt(Number(str('pipes') || 0)), size: `${str('mold_code')} · ${str('gauge_name')}`, code: str('to_order') }));
+  if (entry.action === 'lock_taken') out.push(t('orders.history.lockTaken', { n: groupInt(Number(str('pipes') || 0)), size: `${str('mold_code')} · ${str('gauge_name')}`, code: str('from_order') }));
   if (entry.note) out.push(`“${entry.note}”`);
   return out;
 }
@@ -337,6 +369,8 @@ const s = StyleSheet.create({
   wideContent: { minHeight: 52 },
   section: { color: c.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.5, paddingHorizontal: 4, textTransform: 'uppercase' },
   historyTitle: { color: c.fg, fontSize: 14, fontWeight: '600' },
+  struck: { color: c.muted, textDecorationLine: 'line-through' },
+  pressed: { opacity: 0.7 },
   dialogContent: { gap: 6 },
 });
 
