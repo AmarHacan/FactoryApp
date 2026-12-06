@@ -6,7 +6,7 @@ import {
   allowedTab, canAnyView, isMissingFunction, keysToSave, LEGACY_ACCESS, processCount, roleNameError, roleSummary, tickState,
   toAccess, toggleKey,
 } from './access-logic.ts';
-import { ACCESS_CATALOG, ALL_KEYS, catalogRows, processOf } from './catalog.ts';
+import { ACCESS_CATALOG, ALL_KEYS, catalogRows, isAdminFeature, processOf } from './catalog.ts';
 import { catalogSnapshotSql } from './catalog-sql.ts';
 import { guardMarkup, SCREEN_ACCESS } from './screens.ts';
 
@@ -15,7 +15,8 @@ const norm = (text) => text.replace(/\r\n/g, '\n').trimEnd();
 const row = (over = {}) => ({
   is_admin: false, roles: [], extra_keys: [], access_keys: [], is_active: true, first_name: 'Ali', last_name: 'Khan', username: 'ali', ...over,
 });
-const VIEWS = catalogRows().filter((r) => r.kind === 'section' && r.isActive).map((r) => r.key);
+// Process views ("Views all"); admin features (ACC-001) are named on their own.
+const VIEWS = catalogRows().filter((r) => r.kind === 'section' && r.isActive && !isAdminFeature(r.key)).map((r) => r.key);
 
 describe('access registry', () => {
   it('equals the committed database snapshot (run npm run access:sql after changing catalog.ts)', () => {
@@ -80,7 +81,8 @@ describe('toAccess', () => {
   it('legacy mode (PROP-015 not applied) keeps every key but no admin screens', () => {
     assert.equal(LEGACY_ACCESS.mode, 'legacy');
     assert.equal(LEGACY_ACCESS.isAdmin, false);
-    assert.equal(LEGACY_ACCESS.keys.size, ALL_KEYS.length);
+    assert.deepEqual([...LEGACY_ACCESS.keys], ALL_KEYS.filter((key) => !isAdminFeature(key)));
+    assert.equal(LEGACY_ACCESS.keys.has('users.list'), false, 'no admin features (ACC-001)');
     assert.equal(isMissingFunction({ code: 'PGRST202' }), true);
     assert.equal(isMissingFunction({ code: '42883' }), true);
     assert.equal(isMissingFunction({ code: '42501' }), false);
@@ -151,8 +153,8 @@ describe('Sales access entries (docs/41 FR-SAL-008, SAL-001, SAL-002)', () => {
   it('come after the processes: Sales (Sales orders, Approvals, Customers, Prices), then Short orders', () => {
     const grouped = ACCESS_CATALOG.filter((p) => p.group);
     assert.deepEqual(ACCESS_CATALOG.slice(-grouped.length).map((p) => p.id), grouped.map((p) => p.id), 'grouped cards are last');
-    assert.deepEqual(grouped.map((p) => [p.id, p.group]), [['sales_orders', 'sales'], ['approvals', 'sales'], ['customers', 'sales'],
-      ['prices', 'sales'], ['short_orders', 'short_orders']]);
+    assert.deepEqual(grouped.filter((p) => p.group === 'sales').map((p) => p.id), ['sales_orders', 'approvals', 'customers', 'prices']);
+    assert.deepEqual(grouped.filter((p) => p.group === 'short_orders').map((p) => p.id), ['short_orders']);
     assert.deepEqual(catalogRows().filter((r) => ['sales_orders', 'approvals', 'short_orders'].includes(r.process)).map((r) => [r.key, r.needsKey]), [
       ['sales_orders.list', null], ['sales_orders.edit', 'sales_orders.list'], ['sales_orders.submit', 'sales_orders.list'],
       ['approvals.pending', null], ['approvals.approved', null], ['approvals.decide', 'approvals.pending'], ['short_orders.list', null],

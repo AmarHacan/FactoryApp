@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RequireAdmin } from '@/src/features/access/guards';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useAccess } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { useOpeningSummary } from '@/src/features/opening/hooks';
 import { formatKg, shippedStages, STAGES, stageText } from '@/src/features/opening/opening-logic';
@@ -13,11 +14,12 @@ import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Settings → Opening stock (docs/39 FR-OPN-002, 003, 010; OS-ALL-STAGES): the stages by process in factory order, each
- * with where its items show up and what has been entered. Tapping a stage opens its Add screen. Admin only.
+ * with where its items show up and what has been entered. Tapping a stage opens its Add screen with Enter opening stock,
+ * else its saved items, read-only (Opening stock view only, FR-ACC-007).
  * Only the stages whose database part is applied are listed (owner 30 Nov: step by step; PM: no row opens an unbuilt screen).
  */
 export default function OpeningStockRoute() {
-  return <RequireAdmin><OpeningStockScreen /></RequireAdmin>;
+  return <RequireAccess process="opening_stock"><OpeningStockScreen /></RequireAccess>;
 }
 
 function OpeningStockScreen() {
@@ -27,6 +29,7 @@ function OpeningStockScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useText();
   const summary = useOpeningSummary(true);
+  const canEnter = useAccess().can('opening_stock.enter');
   const shipped = shippedStages(summary.data?.part ?? 0);
   const stages = STAGES.filter((stage) => shipped.includes(stage.id));
   const processes = [...new Set(stages.map((stage) => stage.process))];
@@ -63,7 +66,7 @@ function OpeningStockScreen() {
                   return (
                     <AdminRow key={stage.id} title={words.title} subtitle={t('opening.showsIn', { joins: words.joins })} last={index === list.length - 1}
                       right={item ? `${item.count} · ${formatKg(item.kg)} kg` : '0'}
-                      onPress={() => router.push({ pathname: '/opening-stock-add', params: { stage: stage.id } })} />
+                      onPress={() => router.push({ pathname: canEnter ? '/opening-stock-add' : '/opening-stock-items', params: { stage: stage.id } })} />
                   );
                 })}
               </AdminGroup>

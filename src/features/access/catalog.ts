@@ -10,9 +10,13 @@
  * - An operation names the view it needs (`needs`).
  */
 
-export interface CatalogView { key: string; label: string; inactive?: boolean }
+/**
+ * `wider`: not a tab of its own; it widens another view (Pipe making › All machines, FR-ACC-008). It doesn't open the
+ * process screen and isn't part of "Views all" in the roles list.
+ */
+export interface CatalogView { key: string; label: string; inactive?: boolean; wider?: boolean }
 export interface CatalogOperation { key: string; label: string; needs: string; inactive?: boolean }
-export type CatalogGroup = 'sales' | 'short_orders';
+export type CatalogGroup = 'sales' | 'short_orders' | 'admin';
 export interface CatalogProcess {
   id: string;
   name: string;
@@ -20,6 +24,10 @@ export interface CatalogProcess {
   setup?: boolean;
   /** A heading over the cards after the processes (Sales design rev 15, SAL-ACCESS-ROLE): the cards that share it sit under it. */
   group?: CatalogGroup;
+  /** Admin features (FR-ACC-009): the card says what stays Admin only (adding and changing users or roles). */
+  adminOnly?: boolean;
+  /** A shorter name for the roles list summary ("Planner", FR-ACC-011). */
+  short?: string;
   views: readonly CatalogView[];
   operations: readonly CatalogOperation[];
 }
@@ -78,6 +86,8 @@ export const ACCESS_CATALOG = [
       { key: 'pipe_making.my_machines', label: 'My machines' },
       { key: 'pipe_making.on_machine', label: 'On machine' },
       { key: 'pipe_making.inventory', label: 'Inventory' },
+      // ACC-001 (FR-ACC-008): My machines lists every active machine, as for Admin.
+      { key: 'pipe_making.all_machines', label: 'All machines', wider: true },
     ],
     operations: [
       { key: 'pipe_making.load_strip', label: 'Load strip', needs: 'pipe_making.my_machines' },
@@ -138,6 +148,28 @@ export const ACCESS_CATALOG = [
     views: [{ key: 'short_orders.list', label: 'Short orders' }],
     operations: [],
   },
+  // Admin features (ACC-001, docs/03 FR-ACC-007–011): what was Admin only, as tick boxes for a CEO role. Adding and
+  // changing users and roles stays Admin only (no operation keys).
+  {
+    id: 'users', name: 'Users', group: 'admin', adminOnly: true,
+    views: [{ key: 'users.list', label: 'Users list' }],
+    operations: [],
+  },
+  {
+    id: 'roles', name: 'Roles', group: 'admin', adminOnly: true,
+    views: [{ key: 'roles.list', label: 'Roles list' }],
+    operations: [],
+  },
+  {
+    id: 'opening_stock', name: 'Opening stock', group: 'admin',
+    views: [{ key: 'opening_stock.list', label: 'Opening stock' }],
+    operations: [{ key: 'opening_stock.enter', label: 'Enter opening stock', needs: 'opening_stock.list' }],
+  },
+  {
+    id: 'slitting_planner', name: 'Slitting planner', group: 'admin', short: 'Planner',
+    views: [{ key: 'slitting_planner.use', label: 'Slitting planner' }],
+    operations: [],
+  },
 ] as const satisfies readonly CatalogProcess[];
 
 type Catalog = typeof ACCESS_CATALOG;
@@ -177,6 +209,16 @@ export const ALL_KEYS: readonly AccessKey[] = catalogRows().filter((row) => row.
 /** The view an operation needs, or null for a view. */
 export function neededView(key: AccessKey): AccessKey | null {
   return catalogRows().find((row) => row.key === key)?.needsKey ?? null;
+}
+
+/**
+ * Admin features (FR-ACC-007, 008): the Admin features group and wider views (All machines). They are not part of
+ * "every view" in the roles list, and the app's legacy mode (no roles in the database) doesn't give them.
+ */
+export function isAdminFeature(key: string): boolean {
+  return (ACCESS_CATALOG as readonly CatalogProcess[]).some((process) =>
+    (process.group === 'admin' && [...process.views, ...process.operations].some((item) => item.key === key))
+    || process.views.some((view) => view.key === key && view.wider));
 }
 
 /** The process that lists the key (by membership: operators.assign belongs to Manage machines, USR-008). */

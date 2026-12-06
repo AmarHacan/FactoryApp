@@ -51,7 +51,7 @@ select public.open_stock_save('coils', jsonb_build_array(pg_temp.coil('OP5-C1'),
 select is((select count(*)::integer from jsonb_array_elements(public.open_stock_items('coils')) e
   where e->>'code' like 'OP5-%' and not (e->>'in_use')::boolean), 3, 'See lists the stage''s items, none in use');
 select set_config('request.jwt.claim.sub', 'd7000000-0000-4000-8000-000000000002', true);
-select throws_ok($$ select public.open_stock_items('coils') $$, '42501', 'Only an admin can do this.', 'a non-admin can''t see them');
+select throws_ok($$ select public.open_stock_items('coils') $$, '42501', 'You don''t have access to do this.', 'a user without the Opening stock view can''t see them (FR-ACC-011)');
 select set_config('request.jwt.claim.sub', 'd7000000-0000-4000-8000-000000000001', true);
 
 -- 3-5: Edit a coil: same ID, new weight; the old coil is reversed and the new one is live.

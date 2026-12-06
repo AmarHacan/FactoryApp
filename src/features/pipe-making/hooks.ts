@@ -19,12 +19,16 @@ export const pipeQueryKeys = {
 
 const repository = new PipeMakingRepository();
 
-/** My machines: the machines the person is assigned to; for Admin, every active machine (FR-PIP-016c, PIP-035). */
+/**
+ * My machines: the machines the person is assigned to; for Admin or with Pipe making › All machines, every active
+ * machine (FR-PIP-016c, PIP-035, FR-ACC-008). Operating an unassigned machine still needs Admin in the database.
+ */
 export function useMyMachines() {
   const { session } = useAuth();
-  const { access } = useAccess();
+  const { access, can } = useAccess();
   const userId = session?.user.id ?? null;
-  const everyActive = access.isAdmin;
+  // isAdmin too: before PROP-027 is applied the database has no All machines key.
+  const everyActive = access.isAdmin || can('pipe_making.all_machines');
   return useQuery({
     queryKey: pipeQueryKeys.myMachines(userId, everyActive),
     queryFn: () => repository.listMyMachines(userId ?? '', everyActive),

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hasView, keysToSave, roleSummary } from '@/src/features/access/access-logic';
 import { AccessPicker } from '@/src/features/access/access-picker';
 import type { AccessKey } from '@/src/features/access/catalog';
-import { RequireAdmin } from '@/src/features/access/guards';
+import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useCreateUser, useResetPassword, useRoles, useSaveUser, useSetUserActive, useUsers } from '@/src/features/access/hooks';
 import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
@@ -23,12 +23,14 @@ import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
  * Settings → Users → Add user / a user (FR-USR-003–009): one screen for add and edit. Roles' ticks show locked and
- * grey; any other tick is extra access for this person. Admin only; the database and admin-users check everything again.
+ * grey; any other tick is extra access for this person. Changing is Admin only; anyone with Users list opens a user
+ * read-only, with no Save, Disable, Enable or Reset password, and can't add one (FR-ACC-009). The database and
+ * admin-users check everything again.
  */
 export default function UserEditRoute() {
   // A fresh form each time the screen opens (it stays mounted between visits).
   const formKey = useFreshFormKey();
-  return <RequireAdmin><UserEditScreen key={formKey} /></RequireAdmin>;
+  return <RequireAccess process="users"><UserEditScreen key={formKey} /></RequireAccess>;
 }
 
 
@@ -46,8 +48,10 @@ function UserEditScreen() {
   const reset = useResetPassword();
   const setActive = useSetUserActive();
   const { t, language: appLanguage } = useText();
+  const { access: me } = useAccess();
   // LNG-001: the Language section shows once PROP-024 is applied (my_access then returns a language).
-  const languageReady = useAccess().access.language !== null;
+  const languageReady = me.language !== null;
+  const readOnly = !me.isAdmin;
 
   const editing = Boolean(id);
   const user = id ? users.data?.find((item) => item.id === id) : undefined;
@@ -183,6 +187,11 @@ function UserEditScreen() {
     </Appbar.Header>
   );
 
+  // Add user without Admin (a deep link): nothing to show.
+  if (readOnly && !editing) {
+    return <View style={f.screen}>{header}<View style={s.content}><Text style={s.info}>{t('access.noScreen')}</Text></View></View>;
+  }
+
   // Right after Create the list may not have the new user yet: keep the form (loadedFor) rather than "no longer exists".
   if ((editing && !user && loadedFor !== id) || users.isError || roles.isError) {
     const failed = users.isError || roles.isError;
@@ -211,14 +220,14 @@ function UserEditScreen() {
       {header}
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-          <Field label={t('users.label.first')} value={firstName} maxLength={40} error={errors.first} disabled={!ready}
+          <Field label={t('users.label.first')} value={firstName} maxLength={40} error={errors.first} disabled={!ready || readOnly}
             onChange={(text) => { setFirstName(text); clearServer('first'); }} />
-          <Field label={t('users.label.last')} value={lastName} maxLength={40} error={errors.last} disabled={!ready}
+          <Field label={t('users.label.last')} value={lastName} maxLength={40} error={errors.last} disabled={!ready || readOnly}
             onChange={(text) => { setLastName(text); clearServer('last'); }} />
           <Field label={t('signIn.username')} value={username} maxLength={20} error={errors.username} disabled={!ready || editing}
             hint={editing ? t('users.hint.usernameFixed') : t('users.hint.username')} autoCapitalize="none"
             onChange={(text) => { setUsername(text.toLowerCase()); clearServer('username'); }} />
-          {editing ? (
+          {editing && readOnly ? null : editing ? (
             <Button mode="outlined" icon="lock-reset" disabled={!ready} style={s.start}
               onPress={() => { setNewPassword(''); setResetError(null); setResetOpen(true); }}>{t('users.resetPassword')}</Button>
           ) : (
@@ -236,9 +245,9 @@ function UserEditScreen() {
             <View style={s.section}>
               <Text style={s.sectionTitle}>{t('users.language.title')}</Text>
               <SegmentedButtons value={language} onValueChange={(value) => setLanguage(value as Language)}
-                buttons={[{ value: 'en', label: t('language.en'), disabled: !ready },
-                  { value: 'zh', label: t('language.zh'), disabled: !ready }]} />
-              <Text style={s.info}>{t('users.language.hint')}</Text>
+                buttons={[{ value: 'en', label: t('language.en'), disabled: !ready || readOnly },
+                  { value: 'zh', label: t('language.zh'), disabled: !ready || readOnly }]} />
+              {readOnly ? null : <Text style={s.info}>{t('users.language.hint')}</Text>}
             </View>
           ) : null}
 
@@ -246,39 +255,41 @@ function UserEditScreen() {
             <Text style={s.sectionTitle}>{t('settings.roles.title')}</Text>
             <View style={s.chips}>
               {picked.map((role) => (
-                <Chip key={role.id} onClose={() => { setRoleIds(roleIds.filter((roleId) => roleId !== role.id)); clearServer('access'); }}
+                <Chip key={role.id} onClose={readOnly ? undefined : () => { setRoleIds(roleIds.filter((roleId) => roleId !== role.id)); clearServer('access'); }}
                   closeIconAccessibilityLabel={t('machines.op.remove', { name: role.name })} style={s.chip}>{role.name}</Chip>
               ))}
-              <Button mode="text" icon="plus" disabled={!ready || choosable.length === 0} onPress={() => setPicker(new Set())}>{t('roles.add')}</Button>
+              {readOnly ? null : (
+                <Button mode="text" icon="plus" disabled={!ready || choosable.length === 0} onPress={() => setPicker(new Set())}>{t('roles.add')}</Button>
+              )}
             </View>
           </View>
 
           <View style={s.section}>
             <Text style={s.sectionTitle}>{t('roles.access')}</Text>
             <Text style={s.info}>
-              {isAdminUser ? t('users.adminAll') : t('users.accessHint')}
+              {isAdminUser ? t('users.adminAll') : readOnly ? t('users.viewOnly') : t('users.accessHint')}
             </Text>
             {errors.access ? <HelperText type="error" visible style={s.noPad}>{errors.access}</HelperText> : null}
-            <AccessPicker value={extra} locked={locked} disabled={!ready || isAdminUser}
+            <AccessPicker value={extra} locked={locked} disabled={!ready || isAdminUser || readOnly}
               onChange={(next) => { setExtra(next); clearServer('access'); }} />
           </View>
 
           {editing && user ? (
             <View style={s.section}>
-              {user.isActive ? (
+              {readOnly ? null : user.isActive ? (
                 <Button mode="outlined" icon="account-off-outline" textColor={c.err} style={s.start} disabled={isMe}
                   onPress={() => { setActiveError(null); setDisableOpen(true); }}>{t('users.disable')}</Button>
               ) : (
                 <Button mode="outlined" icon="account-check-outline" style={s.start} loading={setActive.isPending}
                   disabled={setActive.isPending} onPress={() => changeActive(true)}>{t('users.enable')}</Button>
               )}
-              {isMe ? <Text style={s.info}>{t('users.notYourself')}</Text> : null}
+              {isMe && !readOnly ? <Text style={s.info}>{t('users.notYourself')}</Text> : null}
               {!user.isActive && activeError ? <HelperText type="error" visible style={s.noPad}>{activeError}</HelperText> : null}
               <Text style={s.info}>{addedLine(user.createdAt, creator ? fullName(creator) : null, t, appLanguage)}</Text>
             </View>
           ) : null}
         </ScrollView>
-        <SaveFooter label={editing ? t('machines.action.save') : t('users.create')} busy={busy} onPress={onSave} error={server('form')} />
+        {readOnly ? null : <SaveFooter label={editing ? t('machines.action.save') : t('users.create')} busy={busy} onPress={onSave} error={server('form')} />}
       </KeyboardAvoidingView>
 
       <Portal>

@@ -3,17 +3,18 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RequireAdmin } from '@/src/features/access/guards';
-import { useRoles, useUsers } from '@/src/features/access/hooks';
+import { RequireAccess } from '@/src/features/access/guards';
+import { useAccess, useRoles, useUsers } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { fullName, matchesUser, sortUsers, userInitials, usersHeader, userSubtitle } from '@/src/features/access/users-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
-/** Settings → Users (FR-USR-002): first name A–Z, disabled last; search; Add user at the bottom. Admin only. */
+/** Settings → Users (FR-USR-002): first name A–Z, disabled last; search; Add user at the bottom (Admin only).
+ * Anyone with Users list sees it read-only: no Add user (FR-ACC-009). */
 export default function UsersRoute() {
-  return <RequireAdmin><UsersScreen /></RequireAdmin>;
+  return <RequireAccess process="users"><UsersScreen /></RequireAccess>;
 }
 
 function UsersScreen() {
@@ -25,6 +26,7 @@ function UsersScreen() {
   const params = useLocalSearchParams<{ notice?: string }>();
   const users = useUsers();
   const roles = useRoles();
+  const isAdmin = useAccess().access.isAdmin;
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
@@ -73,9 +75,11 @@ function UsersScreen() {
             {all.length > 0 && shown.length === 0 ? <Text style={s.info}>{t('settingsList.noMatch')}</Text> : null}
           </>
         ) : null}
-        <Button mode="contained" icon="account-plus-outline" onPress={() => router.push('/user-edit')} style={s.add} contentStyle={s.addContent}>
-          {t('users.add')}
-        </Button>
+        {isAdmin ? (
+          <Button mode="contained" icon="account-plus-outline" onPress={() => router.push('/user-edit')} style={s.add} contentStyle={s.addContent}>
+            {t('users.add')}
+          </Button>
+        ) : null}
       </ScrollView>
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000} style={f.toastOk}>{toast ?? ''}</Snackbar>

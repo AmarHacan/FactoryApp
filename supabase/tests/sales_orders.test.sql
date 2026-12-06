@@ -2,7 +2,7 @@ begin;
 
 -- Sales part 2: orders, CEO approval, locking by pipe quantity and Short orders (PROP-029, SAL-002; docs/41 FR-SAL-008 to
 -- FR-SAL-025).
-select plan(49);
+select plan(51);
 
 -- Users: 1 Admin; 2 salesperson (Orders, Create / edit, Submit); 3 CEO (Pending, Approved, Approve / reject);
 -- 4 production (Pipe making Inventory, Short orders); 5 no Sales key.
@@ -74,6 +74,8 @@ $$;
 -- keys; nobody without them reads or writes; money never reaches Short orders or Pipe making users (FR-SAL-024).
 select is((select count(*)::int from public.app_access_catalog where is_active and key in ('sales_orders.list','sales_orders.edit',
   'sales_orders.submit','approvals.pending','approvals.approved','approvals.decide','short_orders.list')), 7, 'the seven new keys are active');
+select is((select count(*)::int from public.app_access_catalog where is_active and key in ('pipe_making.all_machines','users.list',
+  'roles.list','opening_stock.list','opening_stock.enter','slitting_planner.use')), 6, 'the six ACC-001 keys stay active after this migration');
 select pg_temp.as_user(5);
 select throws_ok($$ select * from public.list_sales_orders() $$, '42501', null, 'no Sales key: orders are refused');
 select throws_ok($$ select public.save_order(null, gen_random_uuid(), current_date, null, false, pg_temp.line('SO-A','SO 16 G',1)) $$,
@@ -174,6 +176,9 @@ select pg_temp.as_user(3);
 select is(public.close_order_short(pg_temp.so('SO-0001'), 'Customer stopped')->>'released', '124', 'close short releases 100 + 24 pipes');
 select is(((pg_temp.size('SO 16 G'))->>'free')::int, 112, 'SO-A · SO 16 G: 100 released + 12 free');
 select is((select status from public.list_sales_orders() where code = 'SO-0001'), 'closed_short', 'the order is Closed short');
+select is((select l->>'weight_kg' from jsonb_array_elements(public.get_sales_order(pg_temp.so('SO-0001'))->'lines') l
+  where l->>'gauge_id' = pg_temp.gauge('SO 18 G')::text), null,
+  'a submitted line keeps "kg not known" after a bundle of its size is made (FR-SAL-012)');
 
 -- no price, cancel, the guard.
 select pg_temp.as_user(2);

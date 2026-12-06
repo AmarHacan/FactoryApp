@@ -280,6 +280,12 @@ export const en = {
   'access.count': '{on} of {total}',
   'access.views': 'Views',
   'access.operations': 'Operations',
+  'access.adminOnly.users': 'Add, edit, disable and reset password: Admin only',
+  'access.adminOnly.roles': 'Add, edit and delete roles: Admin only',
+  'roles.listJoin': ', ',
+  'roles.viewOnly': 'View only. Only an admin can change roles.',
+  'users.viewOnly': 'View only. Only an admin can change users or their access.',
+  'settings.viewOnly': 'View',
   'access.fromRole': ', from {role}',
   // Users
   'users.error.username': 'Use 3–20 lowercase letters, numbers, dot or underscore.',
@@ -584,7 +590,7 @@ export const en = {
   'settings.opening.title': 'Opening stock',
   'settings.opening.subtitle': 'Stock already on the floor',
   'settings.planner.title': 'Slitting planner',
-  'settings.planner.subtitle': 'Plan a coil into strips · admin only',
+  'settings.planner.subtitle': 'Plan a coil into strips',
   'settings.molds.title': 'Molds',
   'settings.molds.subtitle': 'Add, edit',
   'settings.gauges.title': 'Gauges',
@@ -1589,6 +1595,19 @@ export const en = {
   'accessCatalog.approvals.decide': 'Approve / reject',
   'accessCatalog.process.short_orders': 'Short orders',
   'accessCatalog.short_orders.list': 'Short orders',
+  // ACC-001 (FR-ACC-007, 008): admin features
+  'accessCatalog.pipe_making.all_machines': 'All machines',
+  'accessCatalog.group.admin': 'Admin features',
+  'accessCatalog.process.users': 'Users',
+  'accessCatalog.users.list': 'Users list',
+  'accessCatalog.process.roles': 'Roles',
+  'accessCatalog.roles.list': 'Roles list',
+  'accessCatalog.process.opening_stock': 'Opening stock',
+  'accessCatalog.opening_stock.list': 'Opening stock',
+  'accessCatalog.opening_stock.enter': 'Enter opening stock',
+  'accessCatalog.process.slitting_planner': 'Slitting planner',
+  'accessCatalog.slitting_planner.use': 'Slitting planner',
+  'accessCatalog.short.slitting_planner': 'Planner',
 } as const;
 
 export type TextKey = keyof typeof en;

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RequireAdmin } from '@/src/features/access/guards';
+import { RequireAccess } from '@/src/features/access/guards';
 import { useGauges } from '@/src/features/gauges/hooks';
 import { Dropdown } from '@/src/features/machines/ui';
 import { useMolds } from '@/src/features/molds/hooks';
@@ -30,7 +30,7 @@ const KEPT = ['width', 'thickness', 'scrapMin', 'scrapMax', 'tolerance'] as cons
  * molds and gauges; saves nothing.
  */
 export default function SlittingPlannerRoute() {
-  return <RequireAdmin><SlittingPlannerScreen /></RequireAdmin>;
+  return <RequireAccess process="slitting_planner"><SlittingPlannerScreen /></RequireAccess>;
 }
 
 function SlittingPlannerScreen() {
