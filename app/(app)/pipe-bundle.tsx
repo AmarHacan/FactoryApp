@@ -66,6 +66,7 @@ function PipeBundleScreen() {
           <View style={f.card}>
             <Row label={t('pipe.bundle.setup')} value={bundleSetup(data, t)} />
             <Row label={t('pipe.ui.pipes')} value={String(data.pipes)} />
+            {data.pipesLeft < data.pipes ? <Row label={t('pipe.ui.pipesLeft')} value={t('pipe.ui.pipesLeftValue', { left: data.pipesLeft, sent: data.pipes - data.pipesLeft })} /> : null}
             <Row label={t('pipe.ui.weight')} value={bundleWeightLine(data, t)} />
             <Row label={t('pipe.bundle.saved')} value={`${formatLongDate(factoryDate(data.createdAt), language)} ${hhmm(new Date(data.createdAt))} · ${whoName(people, data.createdBy)}`} last />
           </View>

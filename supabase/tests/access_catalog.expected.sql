@@ -58,11 +58,15 @@ select results_eq(
     ('prices.list', 'prices', 'section', 'Prices list', null::text, true, 480),
     ('prices.edit', 'prices', 'operation', 'Add / edit prices', 'prices.list', true, 490),
     ('short_orders.list', 'short_orders', 'section', 'Short orders', null::text, true, 500),
-    ('users.list', 'users', 'section', 'Users list', null::text, true, 510),
-    ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 520),
-    ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 530),
-    ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 540),
-    ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 550)
+    ('dispatch.ready', 'dispatch', 'section', 'Ready', null::text, true, 510),
+    ('dispatch.dispatched', 'dispatch', 'section', 'Dispatched', null::text, true, 520),
+    ('dispatch.create', 'dispatch', 'operation', 'Create dispatch', 'dispatch.ready', true, 530),
+    ('dispatch.post', 'dispatch', 'operation', 'Post dispatch', 'dispatch.ready', true, 540),
+    ('users.list', 'users', 'section', 'Users list', null::text, true, 550),
+    ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 560),
+    ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 570),
+    ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 580),
+    ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 590)
   $$,
   'database access catalog equals the registry snapshot'
 );

@@ -7,7 +7,7 @@ import { receivingColors as c } from '@/src/features/receiving/receiving-colors'
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import {
-  bundleTotals, inventoryFooter, inventoryRow, inventorySizes, matchesBundle, sizeBundleRow, sizeCard, sizeLockText, sizeRow,
+  bundleTotals, inventoryFooter, inventoryRow, inventorySizes, matchesBundle, sizeBundleRow, sizeCard, sizeLockText, sizeRow, yardPart,
   type InventoryBundle, type InventorySize,
 } from './pipe-logic';
 
@@ -86,7 +86,7 @@ export function SizeBundles({ size, locked, onBundle }: {
 }) {
   const { t } = useText();
   const card = sizeCard(size, t);
-  const lock = sizeLockText(size.bundles.reduce((n, b) => n + b.pipes, 0), locked, t);
+  const lock = sizeLockText(size.bundles.reduce((n, b) => n + yardPart(b).pipes, 0), locked, t);
   return (
     <>
       <View style={[f.card, s.top]}>

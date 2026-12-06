@@ -188,7 +188,7 @@ select throws_ok($$ select public.submit_order(pg_temp.so('SO-0003'), 0) $$, 'P0
 select lives_ok($$ select public.cancel_order(pg_temp.so('SO-0003'), null) $$, 'sales cancels a draft');
 select is((select status from public.list_sales_orders() where code = 'SO-0003'), 'cancelled', '… it is Cancelled');
 select pg_temp.as_user(3);
-select is(public.sales_home_counts(), '{"pending": 0, "sent_back": null, "short_sizes": null}'::jsonb,
+select is(public.sales_home_counts(), '{"pending": 0, "sent_back": null, "short_sizes": null, "dispatch_ready": null}'::jsonb,
   'Home counts only what the user''s keys allow');
 reset role;
 select throws_ok($$ update public.sales_orders set total = 1 $$, 'P0001', 'Sales records change only through their functions',

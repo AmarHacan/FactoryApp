@@ -136,7 +136,9 @@ export default function HomeScreen() {
   // pending orders (Approvals) and sent-back ones (Orders); Short orders counts the sizes to make, in red.
   const sales = access.ready && (['sales_orders', 'approvals', 'customers'] as const).some((process) => access.canProcess(process));
   const shortCard = access.ready && access.can('short_orders.list');
-  const salesCounts = useSalesHomeCounts(access.ready && (shortCard || access.canProcess('sales_orders') || access.canProcess('approvals')));
+  // Dispatch (FR-DSP-006): with any Dispatch view; counts the orders ready to send.
+  const dispatchCard = access.ready && access.canProcess('dispatch');
+  const salesCounts = useSalesHomeCounts(access.ready && (shortCard || dispatchCard || access.canProcess('sales_orders') || access.canProcess('approvals')));
   const counts = salesCounts.data;
   const salesNow: NowPart[] = [
     ...(counts?.pending !== null && counts?.pending !== undefined ? [{ text: t('home.sales.pending', { n: counts.pending }), amber: counts.pending > 0 }] : []),
@@ -145,6 +147,8 @@ export default function HomeScreen() {
   const shortNow: (NowPart & { red?: boolean })[] = counts?.shortSizes === null || counts?.shortSizes === undefined ? []
     : [{ text: counts.shortSizes > 0 ? t(counts.shortSizes === 1 ? 'home.short.sizes.one' : 'home.short.sizes.other', { n: counts.shortSizes })
       : t('home.short.none'), amber: false, red: counts.shortSizes > 0 }];
+  const dispatchNow: NowPart[] = counts?.dispatchReady === null || counts?.dispatchReady === undefined ? []
+    : [{ text: t(counts.dispatchReady === 1 ? 'home.dispatch.ready.one' : 'home.dispatch.ready.other', { n: counts.dispatchReady }), amber: false }];
   const built = shown.filter((row) => row.queries.length > 0);
   const allFailed = built.length > 0 && built.every((row) => row.queries.some((query) => query.isError));
   const updatedMs = Math.max(0, ...all.filter((query) => !query.isError).map((query) => query.dataUpdatedAt));
@@ -163,8 +167,8 @@ export default function HomeScreen() {
         <Text style={s.updated}>{updatedMs > 0 ? t('home.updated', { time: hhmm(updatedMs) }) : t('home.updatedNone')}</Text>
       </View>
       {access.ready && !access.access.isActive ? <Text style={s.info}>{t('access.disabled')}</Text>
-        : access.ready && shown.length === 0 && !sales && !shortCard ? <Text style={s.info}>{t('home.noAccess')}</Text> : null}
-      {shown.length > 0 || sales || shortCard ? <View style={s.grid}>
+        : access.ready && shown.length === 0 && !sales && !shortCard && !dispatchCard ? <Text style={s.info}>{t('home.noAccess')}</Text> : null}
+      {shown.length > 0 || sales || shortCard || dispatchCard ? <View style={s.grid}>
         {shown.map((row) => (
           <ProcessCard key={row.process} row={row} t={t}
             onPress={() => (row.href ? router.push(row.href) : setNotice(t('home.notBuilt', { name: row.name })))} />
@@ -173,15 +177,17 @@ export default function HomeScreen() {
           onPress={() => router.push('/sales')} /> : null}
         {shortCard ? <ExtraCard icon="clipboard-alert-outline" name={t('short.title')} short={t('home.short.short')} now={shortNow}
           onPress={() => router.push('/short-orders')} /> : null}
+        {dispatchCard ? <ExtraCard icon="truck-delivery-outline" name={t('dispatch.title')} short={t('home.short.dispatch')} now={dispatchNow}
+          onPress={() => router.push('/dispatch')} /> : null}
       </View> : null}
       <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={3000}>{notice ?? ''}</Snackbar>
     </ScrollView>
   );
 }
 
-/** Home's Sales and Short orders cards (SAL-HOME): the process card's look with an icon and one line of counts. */
+/** Home's Sales, Short orders and Dispatch cards (SAL-HOME): the process card's look with an icon and one line of counts. */
 function ExtraCard({ icon, name, short, now, onPress }: {
-  icon: 'receipt-text-outline' | 'clipboard-alert-outline'; name: string; short: string; now: (NowPart & { red?: boolean })[]; onPress: () => void;
+  icon: 'receipt-text-outline' | 'clipboard-alert-outline' | 'truck-delivery-outline'; name: string; short: string; now: (NowPart & { red?: boolean })[]; onPress: () => void;
 }) {
   const nowText = now.map((part) => part.text).join(' · ');
   return (
