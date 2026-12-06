@@ -1,6 +1,6 @@
 import { en, type TextKey } from '../../i18n/en.ts';
 import { asLanguage, countText, english, type Language, type Translate } from '../../i18n/text.ts';
-import { ACCESS_CATALOG, ALL_KEYS, catalogRows, type AccessKey, type CatalogProcess, type CatalogView, type ProcessId } from './catalog.ts';
+import { ACCESS_CATALOG, ALL_KEYS, catalogRows, isAdminFeature, type AccessKey, type CatalogProcess, type CatalogView, type ProcessId } from './catalog.ts';
 
 /**
  * Pure access rules shared by the hooks, the access picker and the role list (unit-tested in access.test.mjs).
@@ -38,9 +38,9 @@ export interface Access {
 const known = new Set<string>(catalogRows().map((row) => row.key));
 const onlyKnown = (keys: readonly string[] | null | undefined) => (keys ?? []).filter((key): key is AccessKey => known.has(key));
 
-/** Before PROP-015 is applied: everything the app had before roles, and no admin screens. */
+/** Before PROP-015 is applied: everything the app had before roles, and no admin screens (no admin features). */
 export const LEGACY_ACCESS: Access = {
-  mode: 'legacy', isAdmin: false, isActive: true, roles: [], keys: new Set(ALL_KEYS),
+  mode: 'legacy', isAdmin: false, isActive: true, roles: [], keys: new Set(ALL_KEYS.filter((key) => !isAdminFeature(key))),
   firstName: null, lastName: null, username: null, language: null,
 };
 
@@ -71,9 +71,9 @@ export function processById(id: ProcessId): CatalogProcess {
   return found;
 }
 
-/** FR-USR-017 (a, c): a process opens with any of its active views. */
+/** FR-USR-017 (a, c): a process opens with any of its active views (not a wider one: All machines alone opens nothing). */
 export const canAnyView = (access: Access, process: ProcessId) =>
-  (processById(process).views as readonly CatalogView[]).some((view) => !view.inactive && access.keys.has(view.key as AccessKey));
+  (processById(process).views as readonly CatalogView[]).some((view) => !view.inactive && !view.wider && access.keys.has(view.key as AccessKey));
 
 /** FR-USR-017 (d): the selected tab if allowed, else the first allowed tab, else null. */
 export function allowedTab<K extends string>(items: { key: K; accessKey: AccessKey }[], selected: K, keys: ReadonlySet<AccessKey>): K | null {
@@ -156,24 +156,34 @@ export function catalogText(t: Translate, id: string, word: string): string {
 /**
  * The one-line summary under a role: "Everything" for Admin; "Views all" when it has every view; then the processes
  * it covers (with "Views all": only those where it has an operation); Pipe making setup processes become "Pipe making
- * setup". Example: "Views all · Pipe making setup".
+ * setup"; the admin features it has come last (FR-ACC-011). "Views all" leaves out admin features (All machines, Users …).
+ * Example: "Views all · Pipe making setup"; a CEO: "Views all · Users, Roles, Opening stock, Planner".
  */
 export function roleSummary(keys: readonly string[], isAdmin = false, t: Translate = english): string {
   if (isAdmin) return t('roles.everything');
   const set = new Set(keys);
   const rows = catalogRows().filter((row) => row.isActive);
-  const allViews = rows.filter((row) => row.kind === 'section').every((row) => set.has(row.key));
+  const allViews = rows.filter((row) => row.kind === 'section' && !isAdminFeature(row.key)).every((row) => set.has(row.key));
   const parts: string[] = allViews ? [t('roles.viewsAll')] : [];
+  const admin: string[] = [];
   let setup = false;
   for (const process of ACCESS_CATALOG as readonly CatalogProcess[]) {
+    const items = [...process.views, ...process.operations].filter((item) => !item.inactive);
+    if (process.group === 'admin') {
+      if (items.some((item) => set.has(item.key))) {
+        admin.push(process.short ? catalogText(t, `short.${process.id}`, process.short) : catalogText(t, `process.${process.id}`, process.name));
+      }
+      continue;
+    }
     const covered = allViews
       ? process.operations.some((op) => set.has(op.key))
-      : [...process.views, ...process.operations].some((item) => set.has(item.key));
+      : items.some((item) => set.has(item.key));
     if (!covered) continue;
     if (process.setup) setup = true;
     else parts.push(catalogText(t, `process.${process.id}`, process.name));
   }
   if (setup) parts.push(t('roles.setup'));
+  if (admin.length > 0) parts.push(admin.join(t('roles.listJoin')));
   return parts.length > 0 ? parts.join(' · ') : t('roles.noAccess');
 }
 

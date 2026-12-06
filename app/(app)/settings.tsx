@@ -29,16 +29,23 @@ const SETUP_ROWS: {
   { title: 'settings.machines.title', subtitle: 'settings.machines.subtitle', icon: 'cog-outline', key: 'machines.list', route: '/manage-machines' },
 ];
 
+/** One row of the Settings Admin group (FR-ACC-010). */
+interface AdminLink {
+  key: string; icon: 'account-outline' | 'shield-account-outline' | 'package-variant' | 'content-cut' | 'tag-text-outline';
+  title: string; subtitle: string; right?: string; route: '/users' | '/roles' | '/opening-stock' | '/slitting-planner' | '/prices';
+}
+
 export default function SettingsScreen() {
   const router = useRouter();
   const { t } = useText();
   useBackTo(() => router.navigate('/dashboard'));
   const { session } = useAuth();
   const { access, can } = useAccess();
-  const roles = useRoles(access.isAdmin);
-  const users = useUsers(access.isAdmin);
-  // Opening stock (docs/39 FR-OPN-001): admin only, and only once its database part is applied (null before).
-  const opening = useOpeningSummary(access.isAdmin);
+  // Admin features (FR-ACC-010): each row by its key (Admin has every key); Users and Roles say "View" without Admin.
+  const roles = useRoles(can('roles.list'));
+  const users = useUsers(can('users.list'));
+  // Opening stock (docs/39 FR-OPN-001): only once its database part is applied (null before).
+  const opening = useOpeningSummary(can('opening_stock.list'));
   const [isSigningOut, setIsSigningOut] = useState(false);
   const slitting = useMemo(() => new SlittingRepository(), []);
   const tolerance = useSlittingTolerance(slitting);
@@ -50,11 +57,20 @@ export default function SettingsScreen() {
     version: String(Constants.expoConfig?.version ?? t('common.unknown')), build: String(Constants.expoConfig?.android?.versionCode ?? t('common.unknown')),
   });
   const setup = SETUP_ROWS.filter((row) => can(row.key));
-  // Prices (docs/41 FR-SAL-005, SAL-PRICES): under Admin, for admins and anyone with the Prices list.
-  const prices = can('prices.list');
+  const viewOnly = t('settings.viewOnly');
+  const adminRows = [
+    can('users.list') ? { key: 'users', icon: 'account-outline', title: t('settings.users.title'), subtitle: access.isAdmin ? t('settings.users.subtitle') : viewOnly,
+      right: users.data ? t('settings.users.active', { n: users.data.filter((user) => user.isActive).length }) : undefined, route: '/users' } : null,
+    can('roles.list') ? { key: 'roles', icon: 'shield-account-outline', title: t('settings.roles.title'), subtitle: access.isAdmin ? t('settings.roles.subtitle') : viewOnly,
+      right: roles.data ? countText(t, 'settings.roles.count', roles.data.length) : undefined, route: '/roles' } : null,
+    can('opening_stock.list') && opening.data ? { key: 'opening', icon: 'package-variant', title: t('settings.opening.title'), subtitle: t('settings.opening.subtitle'), route: '/opening-stock' } : null,
+    // SPL-001 (docs/40 FR-SPL-002, 012): a tool, not linked to any process.
+    can('slitting_planner.use') ? { key: 'planner', icon: 'content-cut', title: t('settings.planner.title'), subtitle: t('settings.planner.subtitle'), route: '/slitting-planner' } : null,
+    // Prices (docs/41 FR-SAL-005, SAL-PRICES): for admins and anyone with the Prices list.
+    can('prices.list') ? { key: 'prices', icon: 'tag-text-outline', title: t('settings.prices.title'), subtitle: t('settings.prices.subtitle'), route: '/prices' } : null,
+  ].filter((row) => row !== null) as AdminLink[];
   const fullName = [access.firstName, access.lastName].filter(Boolean).join(' ');
   const signedInAs = fullName ? `${fullName}${access.username ? ` · ${access.username}` : ''}` : (session?.user.email ?? t('common.unknown'));
-  const roleCount = roles.data ? countText(t, 'settings.roles.count', roles.data.length) : undefined;
 
   async function signOut() {
     setIsSigningOut(true);
@@ -71,26 +87,12 @@ export default function SettingsScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        {access.isAdmin || prices ? (
+        {adminRows.length > 0 ? (
           <AdminGroup title={t('settings.group.admin')}>
-            {access.isAdmin ? <>
-            <AdminRow icon="account-outline" title={t('settings.users.title')} subtitle={t('settings.users.subtitle')}
-              right={users.data ? t('settings.users.active', { n: users.data.filter((user) => user.isActive).length }) : undefined}
-              onPress={() => router.push('/users')} />
-            <AdminRow icon="shield-account-outline" title={t('settings.roles.title')} subtitle={t('settings.roles.subtitle')}
-              right={roleCount} onPress={() => router.push('/roles')} />
-            {opening.data ? (
-              <AdminRow icon="package-variant" title={t('settings.opening.title')} subtitle={t('settings.opening.subtitle')}
-                onPress={() => router.push('/opening-stock')} />
-            ) : null}
-            {/* SPL-001 (docs/40 FR-SPL-002, 012): an admin tool, not linked to any process. */}
-            <AdminRow icon="content-cut" title={t('settings.planner.title')} subtitle={t('settings.planner.subtitle')} last={!prices}
-              onPress={() => router.push('/slitting-planner')} />
-            </> : null}
-            {prices ? (
-              <AdminRow icon="tag-text-outline" title={t('settings.prices.title')} subtitle={t('settings.prices.subtitle')} last
-                onPress={() => router.push('/prices')} />
-            ) : null}
+            {adminRows.map((row, index) => (
+              <AdminRow key={row.key} icon={row.icon} title={row.title} subtitle={row.subtitle} right={row.right}
+                last={index === adminRows.length - 1} onPress={() => router.push(row.route)} />
+            ))}
           </AdminGroup>
         ) : null}
         {setup.length > 0 ? (

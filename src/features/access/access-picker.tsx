@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { useText } from '@/src/i18n/language';
+import type { TextKey } from '@/src/i18n/text';
 import { catalogText, processCount, tickState, toggleKey, type LockedKey } from './access-logic';
 import { ACCESS_CATALOG, type AccessKey, type CatalogProcess } from './catalog';
 
@@ -35,6 +36,8 @@ export function AccessPicker({ value, locked = [], onChange, disabled }: {
             </View>
             <Section title={t('access.views')} items={process.views} value={value} locked={locked} onChange={onChange} disabled={disabled} />
             <Section title={t('access.operations')} items={process.operations} value={value} locked={locked} onChange={onChange} disabled={disabled} />
+            {/* FR-ACC-009: adding and changing users and roles stays Admin only, so these cards have a view only. */}
+            {process.adminOnly ? <Text style={s.adminOnly}>{t(`access.adminOnly.${process.id}` as TextKey)}</Text> : null}
           </View>
           </Fragment>
         );
@@ -93,4 +96,5 @@ const s = StyleSheet.create({
   labelOff: { color: c.outline },
   labelLocked: { color: c.muted },
   lockedBy: { color: c.muted, flexShrink: 1, fontSize: 12, marginLeft: 'auto' },
+  adminOnly: { color: c.muted, fontSize: 12.5, lineHeight: 18, marginTop: 2 },
 });

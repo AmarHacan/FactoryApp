@@ -5,26 +5,25 @@ import type { AccessKey, ProcessId } from './catalog.ts';
  * here and wraps itself in the guard listed, so a new screen can't ship without deciding its access.
  * - process: any view of the process (RequireAccess process=…)
  * - op: one operation key (RequireAccess op=…)
- * - admin: Admin only (RequireAdmin)
  * - open: every signed-in user; the screen hides its own rows (Home, Settings)
  */
 export type ScreenAccess =
   | { kind: 'process'; process: ProcessId }
   | { kind: 'op'; op: AccessKey }
-  | { kind: 'admin' }
   | { kind: 'open' };
 
 export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   dashboard: { kind: 'open' },
   settings: { kind: 'open' },
-  roles: { kind: 'admin' },
-  'role-edit': { kind: 'admin' },
-  users: { kind: 'admin' },
-  'user-edit': { kind: 'admin' },
-  'opening-stock': { kind: 'admin' },
-  'opening-stock-add': { kind: 'admin' },
-  'opening-stock-items': { kind: 'admin' },
-  'slitting-planner': { kind: 'admin' },
+  // Admin features (ACC-001, FR-ACC-010): by key; Users and Roles open read-only without the Admin role (FR-ACC-009).
+  roles: { kind: 'process', process: 'roles' },
+  'role-edit': { kind: 'process', process: 'roles' },
+  users: { kind: 'process', process: 'users' },
+  'user-edit': { kind: 'process', process: 'users' },
+  'opening-stock': { kind: 'process', process: 'opening_stock' },
+  'opening-stock-add': { kind: 'op', op: 'opening_stock.enter' },
+  'opening-stock-items': { kind: 'process', process: 'opening_stock' },
+  'slitting-planner': { kind: 'process', process: 'slitting_planner' },
   molds: { kind: 'process', process: 'molds' },
   'mold-edit': { kind: 'process', process: 'molds' },
   gauges: { kind: 'process', process: 'gauges' },
@@ -65,7 +64,6 @@ export function guardMarkup(entry: ScreenAccess): string | null {
   switch (entry.kind) {
     case 'process': return `<RequireAccess process="${entry.process}">`;
     case 'op': return `<RequireAccess op="${entry.op}">`;
-    case 'admin': return '<RequireAdmin>';
     case 'open': return null;
   }
 }
