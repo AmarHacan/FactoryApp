@@ -111,6 +111,32 @@ export function pipeMakingToday(bundles: readonly { createdAt: string; pipes: nu
   return { count: today.reduce((n, bundle) => n + bundle.pipes, 0), kgMilli: today.reduce((n, bundle) => n + storedToMilli(bundle.weightKg), 0) };
 }
 
+// Waste saved today (HOM-002; FR-ANL-017, view only) ---------------------------------------------------------------
+// Only the processes that already record waste; kg in milli-kg, by the day the waste was saved, deleted rows left out
+// (the process screens' own queries already drop them). Washing and Receiving record none.
+const sumKg = <T>(items: T[], kg: (item: T) => string | null) => items.reduce((sum, item) => sum + storedToMilli(kg(item) ?? '0'), 0);
+
+/** Big slitting: waste children saved today (tolerance waste included). */
+export const bigSlittingWaste = (operations: readonly BigSlittingOperation[], day: Day): number =>
+  sumKg(operations.flatMap((operation) => operation.children)
+    .filter((child) => child.childType === 'waste' && within(child.createdAt, day)), (child) => child.weightKg);
+
+/** Cold rolling: the waste of coils finished today (weight in − weight out, saved at finish). */
+export const rollingWaste = (runs: readonly RollingRun[], day: Day): number =>
+  sumKg(runs.filter((run) => run.status === 'finished' && within(run.finishedAt, day)), (run) => run.wasteKg);
+
+/** Small slitting: waste outputs saved today (tolerance waste included). */
+export const smallSlittingWaste = (operations: readonly SmallOperation[], day: Day): number =>
+  sumKg(operations.flatMap((operation) => operation.outputs)
+    .filter((output) => output.outputType === 'waste' && within(output.createdAt, day)), (output) => output.weightKg);
+
+/**
+ * Pipe making: the waste of processes completed today. Completing sets pipe_runs.waste_weight_kg and spreads the same kg
+ * over its pipe_run_strips.waste_kg, and a later bundle correction changes both, so the run's figure counts it once.
+ */
+export const pipeMakingWaste = (runs: readonly { finishedAt: string | null; wasteKg: string | null }[], day: Day): number =>
+  sumKg(runs.filter((run) => within(run.finishedAt, day)), (run) => run.wasteKg);
+
 // Home text (FR-APP-003, FR-APP-004) ------------------------------------------------------------------------------------
 export type NowCounts =
   | { process: 'receiving'; available: number }
@@ -150,3 +176,7 @@ export function formatToday(today: Today, unit: 'coil' | 'strip' | 'pipe', t: Tr
   if (today.count === 0) return { main: '–', sub: t('home.today.none') };
   return { main: countText(t, `home.today.${unit}`, today.count), sub: `${formatMilli(today.kgMilli)} kg` };
 }
+
+/** The muted line under today's figure: "{kg} kg waste", or null when no waste was saved today (HOM-002). */
+export const formatWaste = (wasteMilli: number, t: Translate = english): string | null =>
+  (wasteMilli > 0 ? t('home.today.waste', { kg: formatMilli(wasteMilli) }) : null);

@@ -573,6 +573,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'home.today.strip.other': '{n} 条',
   'home.today.pipe.one': '{n} 支',
   'home.today.pipe.other': '{n} 支',
+  'home.today.waste': '废料 {kg} kg',
   'home.card.today': '今日 {main}',
   'home.card.notAvailable': '不可用',
   'home.card.label': '{name}。{now}。今日 {today}',

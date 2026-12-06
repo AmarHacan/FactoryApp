@@ -5,13 +5,14 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Banner, Snackbar, Text } from 'react-native-paper';
 import {
-  bigSlittingAvailable, bigSlittingToday, formatNow, formatToday, localDay, pipeMakingToday, receivingAvailable, receivingToday, rollingTabs,
-  rollingToday, smallSlittingAvailable, smallSlittingToday, washingTabs, washingToday, type NowCounts, type NowPart, type Today,
+  bigSlittingAvailable, bigSlittingToday, bigSlittingWaste, formatNow, formatToday, formatWaste, localDay, pipeMakingToday, pipeMakingWaste,
+  receivingAvailable, receivingToday, rollingTabs, rollingToday, rollingWaste, smallSlittingAvailable, smallSlittingToday, smallSlittingWaste,
+  washingTabs, washingToday, type NowCounts, type NowPart, type Today,
 } from '@/src/features/home/process-counts';
 import type { AccessKey, ProcessId } from '@/src/features/access/catalog';
 import { useAccess } from '@/src/features/access/hooks';
 import { ProcessPicture, type PictureProcess } from '@/src/features/home/process-picture';
-import { useInventory, useMachineDays, useReadyStrips } from '@/src/features/pipe-making/hooks';
+import { useCompletedRuns, useInventory, useMachineDays, useReadyStrips } from '@/src/features/pipe-making/hooks';
 import { pipeTabs, runningDays } from '@/src/features/pipe-making/pipe-logic';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { useSalesHomeCounts } from '@/src/features/sales/hooks';
@@ -47,6 +48,10 @@ interface Row {
   /** Null when the figures aren't available (not built yet). */
   now: NowCounts | null;
   today: Today | null;
+  /** Waste saved today in milli-kg, for the processes that record waste (HOM-002, FR-ANL-017); absent for the others. */
+  waste?: number;
+  /** Extra queries the waste line alone needs (Pipe making's completed processes); the output figures don't wait on them. */
+  wasteQueries?: Q[];
   unit: 'coil' | 'strip' | 'pipe';
 }
 
@@ -86,10 +91,12 @@ export default function HomeScreen() {
   const pipeReady = useReadyStrips();
   const pipeMachines = useMachineDays(null);
   const pipeBundles = useInventory();
+  const day = localDay(new Date());
+  // HOM-002: Pipe making's waste is saved on its completed process (pipe_runs), counted once on its finished day.
+  const pipeRuns = useCompletedRuns(new Date(day.startMs).toISOString(), new Date(day.endMs).toISOString());
 
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const day = localDay(new Date());
 
   const ops = operations.data ?? [];
   const big = bigSlittingAvailable(ops, readyParents.data ?? []);
@@ -100,21 +107,21 @@ export default function HomeScreen() {
       { name: t('process.receiving'), short: t('home.short.receiving'), process: 'receiving', href: '/receiving', queries: [register], unit: 'coil',
         now: { process: 'receiving', available: receivingAvailable(entries).length }, today: receivingToday(entries, day) },
       { name: t('process.big_slitting'), short: t('home.short.big_slitting'), process: 'big_slitting', href: '/big-slitting', queries: [operations, readyParents], unit: 'coil',
-        now: { process: 'big-slitting', toSlit: big.ready.length, notFinished: big.inProgress.length }, today: bigSlittingToday(ops, day) },
+        now: { process: 'big-slitting', toSlit: big.ready.length, notFinished: big.inProgress.length }, today: bigSlittingToday(ops, day), waste: bigSlittingWaste(ops, day) },
       { name: t('process.washing'), short: t('home.short.washing'), process: 'washing', href: '/washing', queries: [washRuns, washCandidates], unit: 'coil',
         now: { process: 'washing', ready: wash.ready.length, inProcess: wash.inTank.length }, today: washingToday(washRuns.data ?? [], day) },
       { name: t('process.cold_rolling'), short: t('home.short.cold_rolling'), process: 'cold_rolling', href: '/rolling', queries: [rollRuns, rollCandidates], unit: 'coil',
-        now: { process: 'rolling', ready: roll.ready.length, inProcess: roll.onMill.length }, today: rollingToday(rollRuns.data ?? [], day) },
+        now: { process: 'rolling', ready: roll.ready.length, inProcess: roll.onMill.length }, today: rollingToday(rollRuns.data ?? [], day), waste: rollingWaste(rollRuns.data ?? [], day) },
       { name: t('process.small_slitting'), short: t('home.short.small_slitting'), process: 'small_slitting', href: '/small-slitting', queries: [smallCandidates, smallOperations], unit: 'strip',
         now: { process: 'small-slitting', toSlit: smallSlittingAvailable(smallCandidates.data ?? []).length },
-        today: smallSlittingToday(smallOperations.data ?? [], day) },
+        today: smallSlittingToday(smallOperations.data ?? [], day), waste: smallSlittingWaste(smallOperations.data ?? [], day) },
       { name: t('process.pipe_making'), short: t('home.short.pipe_making'), process: 'pipe_making', href: pipeMakingHref(access.can), queries: [pipeReady, pipeMachines, pipeBundles],
         unit: 'pipe', now: { process: 'pipe-making', ready: (pipeReady.data ?? []).length, running: runningDays(pipeMachines.data ?? []).length },
-        today: pipeMakingToday(pipeBundles.data ?? [], day) },
+        today: pipeMakingToday(pipeBundles.data ?? [], day), waste: pipeMakingWaste(pipeRuns.data ?? [], day), wasteQueries: [pipeRuns] },
   ];
 
   const all: Q[] = [register, operations, readyParents, washRuns, washCandidates, rollRuns, rollCandidates, smallCandidates, smallOperations,
-    pipeReady, pipeMachines, pipeBundles];
+    pipeReady, pipeMachines, pipeBundles, pipeRuns];
   // Home's queries are the process screens' own (same keys), so refetching the active ones refreshes every row and
   // saves elsewhere already invalidate them. Stable callback: the focus effect must not re-run on every render.
   const client = useQueryClient();
@@ -204,11 +211,15 @@ function ProcessCard({ row, t, onPress }: { row: Row; t: Translate; onPress: () 
   const today = known && row.today ? formatToday(row.today, row.unit, t) : { main: '–', sub: '' };
   const waiting = now !== null && !(now.length === 1 && now[0]?.idle);
   const nowText = now === null ? '–' : now.map((part) => part.text).join(' · ');
+  // HOM-002: the muted waste line, only once its figures loaded and above 0; nothing for Receiving and Washing.
+  const wasteKnown = known && !(row.wasteQueries ?? []).some((query) => query.isLoading || query.isError);
+  const waste = wasteKnown && row.waste !== undefined ? formatWaste(row.waste, t) : null;
+  const label = t('home.card.label', {
+    name: row.name, now: nowText, today: today.main === '–' ? (today.sub || t('home.card.notAvailable')) : `${today.main}, ${today.sub}`,
+  });
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
-      accessibilityLabel={t('home.card.label', {
-        name: row.name, now: nowText, today: today.main === '–' ? (today.sub || t('home.card.notAvailable')) : `${today.main}, ${today.sub}`,
-      })}
+      accessibilityLabel={waste ? `${label}, ${waste}` : label}
       style={({ pressed }) => [s.card, pressed && s.pressed]}>
       <View style={s.tile}><ProcessPicture process={row.process} /></View>
       <Text style={s.name} numberOfLines={2}>{row.name}</Text>
@@ -225,6 +236,7 @@ function ProcessCard({ row, t, onPress }: { row: Row; t: Translate; onPress: () 
         <Text style={s.todayMain}>{t('home.card.today', { main: today.main })}</Text>
         {today.sub ? <Text style={s.todaySub}> · {today.sub}</Text> : null}
       </Text>
+      {waste ? <Text style={s.wasteLine} numberOfLines={1}>{waste}</Text> : null}
     </Pressable>
   );
 }
@@ -254,4 +266,5 @@ const s = StyleSheet.create({
   todayLine: { fontVariant: ['tabular-nums'] },
   todayMain: { color: c.fg, fontSize: 13, fontWeight: '600' },
   todaySub: { color: c.muted, fontSize: 12 },
+  wasteLine: { color: c.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
 });

@@ -574,6 +574,7 @@ export const en = {
   'home.today.strip.other': '{n} strips',
   'home.today.pipe.one': '{n} pipe',
   'home.today.pipe.other': '{n} pipes',
+  'home.today.waste': '{kg} kg waste',
   'home.card.today': 'Today {main}',
   'home.card.notAvailable': 'not available',
   'home.card.label': '{name}. {now}. Today {today}',

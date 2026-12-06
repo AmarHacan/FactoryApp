@@ -15,6 +15,8 @@ export const pipeQueryKeys = {
   people: () => ['pipe-making', 'people'] as const,
   inventory: () => ['pipe-making', 'inventory'] as const,
   bundle: (id: string) => ['pipe-making', 'bundle', id] as const,
+  /** Under all, so every pipe save (complete, correction) reloads it. */
+  completedRuns: (fromIso: string, toIso: string) => ['pipe-making', 'completed-runs', fromIso, toIso] as const,
 };
 
 const repository = new PipeMakingRepository();
@@ -120,6 +122,11 @@ export function usePipePeople() {
 
 export function useInventory(enabled = true) {
   return useQuery({ queryKey: pipeQueryKeys.inventory(), queryFn: () => repository.listInventory(), enabled });
+}
+
+/** Processes completed in [from, to) with their waste: Home's waste line (HOM-002). */
+export function useCompletedRuns(fromIso: string, toIso: string, enabled = true) {
+  return useQuery({ queryKey: pipeQueryKeys.completedRuns(fromIso, toIso), queryFn: () => repository.listCompletedRuns(fromIso, toIso), enabled });
 }
 
 export function useBundle(id: string) {
