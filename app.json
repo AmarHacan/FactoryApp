@@ -2,7 +2,7 @@
   "expo": {
     "name": "Forest Steel",
     "slug": "factoryapp",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "icon": "./assets/images/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -10,6 +10,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-notifications",
       [
         "expo-image-picker",
         {
@@ -36,7 +37,8 @@
     },
     "android": {
       "package": "com.factoryapp.mobile",
-      "versionCode": 83,
+      "googleServicesFile": "./google-services.json",
+      "versionCode": 84,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
