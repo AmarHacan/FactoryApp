@@ -1406,7 +1406,7 @@ export const en = {
   'priceGrid.hint': 'Tap a price to change it, or + Add to price a size. Scroll sideways for more gauges.',
   'priceGrid.kgNote': 'kg = standard weight per 20 ft length (min–max) from Settings › Gauges.',
   'priceGrid.excel': 'Price list Excel',
-  'priceGrid.excelFailed': 'Couldn't make the Excel file. Try again.',
+  'priceGrid.excelFailed': 'Couldn\'t make the Excel file. Try again.',
   'priceSet.title.add': 'Add price · {name}',
   'priceSet.title.edit': 'Edit price · {name}',
   'priceSet.weight': 'Weight per length: {range} kg (Settings › Gauges)',

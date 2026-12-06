@@ -41,7 +41,6 @@ export function paiseNumber(paise: number): string {
 }
 
 const escapeXml = (text: string) => text
-  // eslint-disable-next-line no-control-regex
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
