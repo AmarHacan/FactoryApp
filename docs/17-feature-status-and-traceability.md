@@ -221,8 +221,8 @@ Built step by step (owner 30 Nov: "move step by step for this so we complete inc
 |---|---|---|
 | ANL-001: Analytics tab (between Home and Settings, with the Analytics view or Admin), dashboard with five tiles and the Reports list, Stock report and its coil, strip and pipe size lists (pipe size bars); the Analytics group in the access picker; Approvals operation relabelled "Order Approve / Reject" | FR-ANL-001–008, 011 (DEC-060) | `app/(app)/analytics.tsx`, `stock-report.tsx`, `stock-sizes.tsx`, `stock-pipes.tsx`, `_layout.tsx` (tab); rules in `src/features/analytics/stock-logic.ts` (data `hooks.ts`, parts `ui.tsx`), unit tests `src/features/analytics/analytics.test.mjs`; catalog `src/features/access/catalog.ts`; migration `supabase/migrations/20261208400000_analytics_access.sql` (PROP-032), pgTAP snapshot `supabase/tests/access_catalog.expected.sql` |
 
-## Notifications — DEC-061
+## Notifications — DEC-062
 
 | Feature | Requirement IDs | Code, migration and tests |
 |---|---|---|
-| NTF-001: APK 0.1.5 with the notifications module (no feature code; no permission prompt or token yet) | DEC-061 (`User Flow Design/notifications/` build plan) | `app.json` (`expo-notifications` plugin, `android.googleServicesFile`, version 0.1.5, versionCode 84; runtime follows the app version, so OTAs after this reach 0.1.5 only), `google-services.json` (Firebase client config, project foreststeel-b397a, package com.factoryapp.mobile; no secret), `package.json` / `package-lock.json` |
+| NTF-001: APK 0.1.5 with the notifications module (no feature code; no permission prompt or token yet) | DEC-062 (`User Flow Design/notifications/` build plan) | `app.json` (`expo-notifications` plugin, `android.googleServicesFile`, version 0.1.5, versionCode 84; runtime follows the app version, so OTAs after this reach 0.1.5 only), `google-services.json` (Firebase client config, project foreststeel-b397a, package com.factoryapp.mobile; no secret), `package.json` / `package-lock.json` |
