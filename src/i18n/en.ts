@@ -1620,9 +1620,14 @@ export const en = {
   'accessCatalog.process.approvals': 'Approvals',
   'accessCatalog.approvals.pending': 'Pending',
   'accessCatalog.approvals.approved': 'Approved',
-  'accessCatalog.approvals.decide': 'Approve / reject',
+  'accessCatalog.approvals.decide': 'Order Approve / Reject',
   'accessCatalog.process.short_orders': 'Short orders',
   'accessCatalog.short_orders.list': 'Short orders',
+  // ANL-001 (docs/42 FR-ANL-001, 015)
+  'accessCatalog.group.analytics': 'Analytics',
+  'accessCatalog.process.analytics': 'Analytics',
+  'accessCatalog.analytics.view': 'Analytics',
+  'accessCatalog.analytics.export': 'Export Excel',
   // ACC-001 (FR-ACC-007, 008): admin features
   'accessCatalog.pipe_making.all_machines': 'All machines',
   'accessCatalog.group.admin': 'Admin features',

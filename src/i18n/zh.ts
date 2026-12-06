@@ -1632,7 +1632,12 @@ export const zh: Partial<Record<TextKey, string>> = {
   'accessCatalog.process.approvals': '审批',
   'accessCatalog.approvals.pending': '待审批',
   'accessCatalog.approvals.approved': '已批准',
-  'accessCatalog.approvals.decide': '批准 / 拒绝',
+  'accessCatalog.approvals.decide': '订单批准 / 拒绝',
   'accessCatalog.process.short_orders': '短缺订单',
   'accessCatalog.short_orders.list': '短缺订单',
+  // ANL-001 (docs/42 FR-ANL-001, 015)
+  'accessCatalog.group.analytics': '分析',
+  'accessCatalog.process.analytics': '分析',
+  'accessCatalog.analytics.view': '分析',
+  'accessCatalog.analytics.export': '导出 Excel',
 };

@@ -52,17 +52,19 @@ select results_eq(
     ('sales_orders.submit', 'sales_orders', 'operation', 'Submit to CEO', 'sales_orders.list', true, 420),
     ('approvals.pending', 'approvals', 'section', 'Pending', null::text, true, 430),
     ('approvals.approved', 'approvals', 'section', 'Approved', null::text, true, 440),
-    ('approvals.decide', 'approvals', 'operation', 'Approve / reject', 'approvals.pending', true, 450),
+    ('approvals.decide', 'approvals', 'operation', 'Order Approve / Reject', 'approvals.pending', true, 450),
     ('customers.list', 'customers', 'section', 'Customers list', null::text, true, 460),
     ('customers.edit', 'customers', 'operation', 'Add / edit customers', 'customers.list', true, 470),
     ('prices.list', 'prices', 'section', 'Prices list', null::text, true, 480),
     ('prices.edit', 'prices', 'operation', 'Add / edit prices', 'prices.list', true, 490),
     ('short_orders.list', 'short_orders', 'section', 'Short orders', null::text, true, 500),
-    ('users.list', 'users', 'section', 'Users list', null::text, true, 510),
-    ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 520),
-    ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 530),
-    ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 540),
-    ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 550)
+    ('analytics.view', 'analytics', 'section', 'Analytics', null::text, true, 510),
+    ('analytics.export', 'analytics', 'operation', 'Export Excel', 'analytics.view', true, 520),
+    ('users.list', 'users', 'section', 'Users list', null::text, true, 530),
+    ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 540),
+    ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 550),
+    ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 560),
+    ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 570)
   $$,
   'database access catalog equals the registry snapshot'
 );

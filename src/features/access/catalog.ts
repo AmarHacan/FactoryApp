@@ -16,7 +16,7 @@
  */
 export interface CatalogView { key: string; label: string; inactive?: boolean; wider?: boolean }
 export interface CatalogOperation { key: string; label: string; needs: string; inactive?: boolean }
-export type CatalogGroup = 'sales' | 'short_orders' | 'admin';
+export type CatalogGroup = 'sales' | 'short_orders' | 'analytics' | 'admin';
 export interface CatalogProcess {
   id: string;
   name: string;
@@ -131,7 +131,7 @@ export const ACCESS_CATALOG = [
   {
     id: 'approvals', name: 'Approvals', group: 'sales',
     views: [{ key: 'approvals.pending', label: 'Pending' }, { key: 'approvals.approved', label: 'Approved' }],
-    operations: [{ key: 'approvals.decide', label: 'Approve / reject', needs: 'approvals.pending' }],
+    operations: [{ key: 'approvals.decide', label: 'Order Approve / Reject', needs: 'approvals.pending' }],
   },
   {
     id: 'customers', name: 'Customers', group: 'sales',
@@ -147,6 +147,12 @@ export const ACCESS_CATALOG = [
     id: 'short_orders', name: 'Short orders', group: 'short_orders',
     views: [{ key: 'short_orders.list', label: 'Short orders' }],
     operations: [],
+  },
+  // Analytics (docs/42 FR-ANL-001, 015; PROP-032): the Analytics tab; Export Excel comes with ANL-003.
+  {
+    id: 'analytics', name: 'Analytics', group: 'analytics',
+    views: [{ key: 'analytics.view', label: 'Analytics' }],
+    operations: [{ key: 'analytics.export', label: 'Export Excel', needs: 'analytics.view' }],
   },
   // Admin features (ACC-001, docs/03 FR-ACC-007–011): what was Admin only, as tick boxes for a CEO role. Adding and
   // changing users and roles stays Admin only (no operation keys).
