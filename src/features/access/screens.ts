@@ -26,6 +26,11 @@ export const SCREEN_PROCESSES = {
 export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   dashboard: { kind: 'open' },
   settings: { kind: 'open' },
+  // Analytics (docs/42 FR-ANL-001): the tab, the Stock report and its lists, with the Analytics view.
+  analytics: { kind: 'process', process: 'analytics' },
+  'stock-report': { kind: 'process', process: 'analytics' },
+  'stock-sizes': { kind: 'process', process: 'analytics' },
+  'stock-pipes': { kind: 'process', process: 'analytics' },
   // Admin features (ACC-001, FR-ACC-010): by key; Users and Roles open read-only without the Admin role (FR-ACC-009).
   roles: { kind: 'process', process: 'roles' },
   'role-edit': { kind: 'process', process: 'roles' },

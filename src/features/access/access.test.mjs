@@ -155,6 +155,11 @@ describe('Sales access entries (docs/41 FR-SAL-008, SAL-001, SAL-002)', () => {
     assert.deepEqual(ACCESS_CATALOG.slice(-grouped.length).map((p) => p.id), grouped.map((p) => p.id), 'grouped cards are last');
     assert.deepEqual(grouped.filter((p) => p.group === 'sales').map((p) => p.id), ['sales_orders', 'approvals', 'customers', 'prices']);
     assert.deepEqual(grouped.filter((p) => p.group === 'short_orders').map((p) => p.id), ['short_orders']);
+    // ANL-001 (docs/42 FR-ANL-001, 015): Analytics after the Sales groups, before Admin features.
+    assert.deepEqual([...new Set(grouped.map((p) => p.group))], ['sales', 'short_orders', 'dispatch', 'analytics', 'admin']);
+    assert.deepEqual(catalogRows().filter((r) => r.process === 'analytics').map((r) => [r.key, r.kind, r.needsKey]), [
+      ['analytics.view', 'section', null], ['analytics.export', 'operation', 'analytics.view'],
+    ]);
     assert.deepEqual(catalogRows().filter((r) => ['sales_orders', 'approvals', 'short_orders'].includes(r.process)).map((r) => [r.key, r.needsKey]), [
       ['sales_orders.list', null], ['sales_orders.edit', 'sales_orders.list'], ['sales_orders.submit', 'sales_orders.list'],
       ['approvals.pending', null], ['approvals.approved', null], ['approvals.decide', 'approvals.pending'], ['short_orders.list', null],

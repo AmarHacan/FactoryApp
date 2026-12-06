@@ -52,7 +52,7 @@ select results_eq(
     ('sales_orders.submit', 'sales_orders', 'operation', 'Submit to CEO', 'sales_orders.list', true, 420),
     ('approvals.pending', 'approvals', 'section', 'Pending', null::text, true, 430),
     ('approvals.approved', 'approvals', 'section', 'Approved', null::text, true, 440),
-    ('approvals.decide', 'approvals', 'operation', 'Approve / reject', 'approvals.pending', true, 450),
+    ('approvals.decide', 'approvals', 'operation', 'Order Approve / Reject', 'approvals.pending', true, 450),
     ('customers.list', 'customers', 'section', 'Customers list', null::text, true, 460),
     ('customers.edit', 'customers', 'operation', 'Add / edit customers', 'customers.list', true, 470),
     ('prices.list', 'prices', 'section', 'Prices list', null::text, true, 480),
@@ -62,11 +62,13 @@ select results_eq(
     ('dispatch.dispatched', 'dispatch', 'section', 'Dispatched', null::text, true, 520),
     ('dispatch.create', 'dispatch', 'operation', 'Create dispatch', 'dispatch.ready', true, 530),
     ('dispatch.post', 'dispatch', 'operation', 'Post dispatch', 'dispatch.ready', true, 540),
-    ('users.list', 'users', 'section', 'Users list', null::text, true, 550),
-    ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 560),
-    ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 570),
-    ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 580),
-    ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 590)
+    ('analytics.view', 'analytics', 'section', 'Analytics', null::text, true, 550),
+    ('analytics.export', 'analytics', 'operation', 'Export Excel', 'analytics.view', true, 560),
+    ('users.list', 'users', 'section', 'Users list', null::text, true, 570),
+    ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 580),
+    ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 590),
+    ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 600),
+    ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 610)
   $$,
   'database access catalog equals the registry snapshot'
 );
