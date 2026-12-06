@@ -8,12 +8,12 @@ import { useAccess, useRoles, useUsers } from '@/src/features/access/hooks';
 import { useOpeningSummary } from '@/src/features/opening/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
+import { signOut as signOutUser } from '@/src/features/auth/auth-service';
 import { useSlittingTolerance } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-math';
 import { useText } from '@/src/i18n/language';
 import { countText, type TextKey } from '@/src/i18n/text';
-import { supabase } from '@/src/lib/supabase';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
@@ -75,7 +75,7 @@ export default function SettingsScreen() {
   async function signOut() {
     setIsSigningOut(true);
     try {
-      const { error } = await supabase.auth.signOut();
+      const { error } = await signOutUser();
       if (error) Alert.alert(t('settings.signOutFailed'), error.message);
     } catch {
       Alert.alert(t('settings.signOutFailed'), t('settings.signOutOffline'));

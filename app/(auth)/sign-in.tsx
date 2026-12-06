@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { signInEmail, signInError } from '@/src/features/access/users-logic';
+import { signInError } from '@/src/features/access/users-logic';
+import { signIn as signInWithUsername } from '@/src/features/auth/auth-service';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { useText } from '@/src/i18n/language';
-import { supabase } from '@/src/lib/supabase';
 
 /**
  * Sign in (FR-USR-010): username and password. A username maps to the internal sign-in email; text with "@" is used
@@ -25,7 +25,7 @@ export default function SignInScreen() {
     setIsSubmitting(true);
     setError(null);
     try {
-      const { error: authError } = await supabase.auth.signInWithPassword({ email: signInEmail(username), password });
+      const { error: authError } = await signInWithUsername(username, password);
       if (authError) setError(signInError(authError, t));
     } catch {
       setError(signInError(null, t));

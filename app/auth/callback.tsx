@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 
 import { useText } from '@/src/i18n/language';
 import type { TextKey } from '@/src/i18n/text';
-import { supabase } from '@/src/lib/supabase';
+import { completeCallback } from '@/src/features/auth/auth-service';
 import { appTheme } from '@/src/theme/app-theme';
 
 type CallbackState = 'processing' | 'success' | 'error';
@@ -38,30 +38,14 @@ export default function AuthCallbackScreen() {
           throw new Error(errorDescription);
         }
 
-        const code = getParam(url, 'code');
-        const tokenHash = getParam(url, 'token_hash');
-        const accessToken = getParam(url, 'access_token');
-        const refreshToken = getParam(url, 'refresh_token');
-        const type = getParam(url, 'type');
-
-        if (code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
-          if (error) throw error;
-        } else if (tokenHash && (type === 'invite' || type === 'signup' || type === 'recovery' || type === 'email')) {
-          const { error } = await supabase.auth.verifyOtp({
-            token_hash: tokenHash,
-            type,
-          });
-          if (error) throw error;
-        } else if (accessToken && refreshToken) {
-          const { error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-          if (error) throw error;
-        } else {
-          throw new Error(INCOMPLETE);
-        }
+        const signedIn = await completeCallback({
+          code: getParam(url, 'code'),
+          tokenHash: getParam(url, 'token_hash'),
+          type: getParam(url, 'type'),
+          accessToken: getParam(url, 'access_token'),
+          refreshToken: getParam(url, 'refresh_token'),
+        });
+        if (!signedIn) throw new Error(INCOMPLETE);
 
         if (!isMounted) return;
         setState('success');

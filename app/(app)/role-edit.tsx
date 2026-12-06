@@ -12,6 +12,7 @@ import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/acc
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { countText, type Translate } from '@/src/i18n/text';
+import { errorText } from '@/src/lib/errors';
 import { useBackTo } from '@/src/lib/use-back-to';
 import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
@@ -78,7 +79,7 @@ function RoleEditScreen() {
     save.mutate({ id: id ?? null, name: name.trim(), keys: keysToSave(keys) }, {
       onSuccess: () => back(editing && role ? `${t('roles.saved')} ${userHave(role.userCount, t)}` : t('roles.saved')),
       onError: (error) => {
-        const message = error instanceof Error ? error.message : String((error as { message?: string }).message ?? error);
+        const message = errorText(error);
         const place = placeError(message);
         setServerError({ place, message: place === 'form' && !message ? t('roles.saveOffline') : message });
       },
@@ -90,7 +91,7 @@ function RoleEditScreen() {
     setDeleteError(null);
     remove.mutate(role.id, {
       onSuccess: () => { setConfirm(false); back(t('roles.deleted', { name: role.name })); },
-      onError: (error) => setDeleteError(error instanceof Error ? error.message : t('roles.deleteFailed')),
+      onError: (error) => setDeleteError(errorText(error) || t('roles.deleteFailed')),
     });
   };
 
