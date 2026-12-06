@@ -148,8 +148,9 @@ do $$
 declare v_table text;
 begin
   foreach v_table in array array['dispatches','dispatch_lines','dispatch_stock_moves'] loop
-    execute format('create trigger %I before insert or update or delete on public.%I for each row execute function private.sales_guard()',
-      v_table || '_guard', v_table);
+    -- A draft's lines are replaced on each save, so dispatch_lines may be deleted inside the functions, as sales_order_lines.
+    execute format('create trigger %I before insert or update or delete on public.%I for each row execute function private.%I()',
+      v_table || '_guard', v_table, case when v_table = 'dispatch_lines' then 'sales_guard_lines' else 'sales_guard' end);
     execute format('alter table public.%I enable row level security', v_table);
     execute format('revoke all on public.%I from public, anon, authenticated', v_table);
   end loop;

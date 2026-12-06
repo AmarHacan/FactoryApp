@@ -1,7 +1,7 @@
 begin;
 
 -- Sales part 3: Dispatch (PROP-030, SAL-003; docs/41 FR-DSP-006 to FR-DSP-014).
-select plan(52);
+select plan(53);
 
 -- Users: 1 Admin; 2 salesperson; 3 CEO; 4 dispatcher (Ready, Dispatched, Create, Post); 5 production (Inventory, Short
 -- orders, Correct bundle); 6 no Sales or Dispatch key.
@@ -53,11 +53,13 @@ as $$ select string_agg((pipes_qty, pipes_left)::text, ' ' order by created_at) 
 create function pg_temp.locks(p_order text) returns text language sql security definer
 as $$ select string_agg(state || ' ' || n, ', ' order by state) from (select state, sum(pipes) n from public.stock_reservations
   where order_id = pg_temp.so(p_order) group by state) x $$;
+create function pg_temp.draft_pipes(p_n integer) returns text language sql security definer
+as $$ select string_agg(pipes::text, ' ') from public.dispatch_lines where dispatch_id = pg_temp.d(p_n) $$;
 create function pg_temp.opt(p_order text) returns jsonb language sql
 as $$ select public.dispatch_options(pg_temp.so(p_order))->'lines'->0 $$;
 grant execute on function pg_temp.as_user(integer), pg_temp.mold(text), pg_temp.gauge(text), pg_temp.so(text),
   pg_temp.order_line(integer), pg_temp.dl(text, integer), pg_temp.d(integer), pg_temp.photo(integer, text),
-  pg_temp.post(integer, text, integer, text[], text), pg_temp.bundles(), pg_temp.locks(text), pg_temp.opt(text) to authenticated;
+  pg_temp.post(integer, text, integer, text[], text), pg_temp.bundles(), pg_temp.locks(text), pg_temp.opt(text), pg_temp.draft_pipes(integer) to authenticated;
 
 set local role authenticated;
 
@@ -122,11 +124,13 @@ select is((select (l->>'locked_pipes', l->>'in_stock', l->>'avg_kg_per_pipe', l-
   from pg_temp.opt('SO-0001') l)::text, '(60,80,19.000,SO-0002,20)', 'New dispatch: locked 60, 80 in stock, 19 kg a pipe, SO-0002''s lock');
 select is(public.dispatch_options(pg_temp.so('SO-0001'))->>'next_challan', 'CHL-0001', 'the next challan number is shown');
 
--- 13–19: draft and the checks before post (FR-DSP-007, 008, 010).
+-- 13–20: draft and the checks before post (FR-DSP-007, 008, 010).
 select is(public.save_dispatch(pg_temp.d(1), pg_temp.so('SO-0001'), null, ' LES-4471 ', null, null, null, null, pg_temp.dl('SO-0001', 25))
   ->>'code', 'DSP-0001', 'a draft gets DSP-0001');
 select throws_ok($$ select public.save_dispatch(pg_temp.d(9), pg_temp.so('SO-0001'), null, null, null, null, null, null, '[]') $$,
   'P0001', 'Order SO-0001 already has a draft dispatch. Open it from Ready.', 'one draft per order');
+select is((public.save_dispatch(pg_temp.d(1), pg_temp.so('SO-0001'), null, 'LES-4471', null, null, null, null, pg_temp.dl('SO-0001', 30))->>'code',
+  pg_temp.draft_pipes(1))::text, '(DSP-0001,30)', 'saving the draft again replaces its pipes (25 → 30); post below sends 55');
 select throws_ok($$ select pg_temp.post(1, 'SO-0001', 55, '{}') $$, 'P0001', 'Take the photo of the front of the truck',
   'post needs the front photo in storage');
 reset role;
@@ -146,7 +150,7 @@ select throws_ok($$ select public.post_dispatch(pg_temp.d(1), pg_temp.so('SO-000
   '1050', pg_temp.d(1)::text || '/front-x.jpg', pg_temp.photo(1, 'back'), pg_temp.dl('SO-0001', 55), '{}') $$,
   'P0001', 'Take the front photo again', 'a photo path must be the dispatch''s own');
 
--- 20–27: post: the order's locks, oldest bundles first, part bundles, the challan, Partly (FR-DSP-011, 012).
+-- 21–28: post: the order's locks, oldest bundles first, part bundles, the challan, Partly (FR-DSP-011, 012).
 select is(pg_temp.post(1, 'SO-0001', 55, '{}') - 'id', '{"code": "DSP-0001", "taken": [], "status": "posted", "order_code": "SO-0001",
   "challan_code": "CHL-0001", "order_status": "partly"}'::jsonb, 'post: challan CHL-0001, the order is Partly dispatched');
 select is(pg_temp.bundles(), '(50,0) (30,25)', 'the oldest bundle is emptied first, then 5 of the next');
@@ -162,7 +166,7 @@ select is((pg_temp.bundles(), public.dispatch_options(pg_temp.so('SO-0002'))->>'
   '… nothing is taken twice and no challan is used');
 select is((pg_temp.opt('SO-0002')->>'in_stock')::int, 25, 'in stock counts pipes left');
 
--- 28–31: a bundle with dispatched pipes (FR-DSP-011): corrected down, never below what left; never deleted.
+-- 29–32: a bundle with dispatched pipes (FR-DSP-011): corrected down, never below what left; never deleted.
 select pg_temp.as_user(5);
 select throws_like($$ select public.correct_pipe_bundle((select id from public.pipe_bundles where pipes_qty = 50 limit 1), 40, 760,
   'Recount', gen_random_uuid()) $$, '50 pipes of bundle % are dispatched. It needs at least 50 pipes.', 'a correction can''t go below the dispatched pipes');
@@ -173,7 +177,7 @@ select pg_temp.as_user(1);
 select throws_like($$ select public.open_stock_delete((select (i->>'id')::uuid from jsonb_array_elements(public.open_stock_items('bundles')) i
   where (i->>'pipes_qty')::int = 50)) $$, 'Pipes of bundle % are dispatched, so it can''t be deleted.', 'a bundle with dispatched pipes is not deleted');
 
--- 32–38: more than the order's lock takes another order's lock only when confirmed (FR-DSP-009).
+-- 33–39: more than the order's lock takes another order's lock only when confirmed (FR-DSP-009).
 select pg_temp.as_user(4);
 select is((select (l->>'locked_pipes', l->>'in_stock', l->'donors')::text from pg_temp.opt('SO-0002') l),
   '(20,23,"[{""pipes"": 5, ""order_id"": ""' || pg_temp.so('SO-0001') || '"", ""order_code"": ""SO-0001""}]")',
@@ -195,7 +199,7 @@ select is((select string_agg(o.code || ':' || a.action || ':' || (a.after->>'pip
   'both histories record it');
 set local role authenticated;
 
--- 39–44: cancel (FR-DSP-014): Admin only; pipes back; locks again; the challan is void.
+-- 40–45: cancel (FR-DSP-014): Admin only; pipes back; locks again; the challan is void.
 select pg_temp.as_user(4);
 select throws_ok($$ select public.cancel_dispatch(pg_temp.d(2), 'Wrong truck') $$, '42501', null, 'only Admin cancels');
 select pg_temp.as_user(1);
@@ -205,7 +209,7 @@ select is((pg_temp.bundles(), pg_temp.locks('SO-0002'))::text, '("(50,0) (28,23)
 select throws_ok($$ select public.cancel_dispatch(pg_temp.d(2), 'Again') $$, 'P0001', 'Only a posted dispatch can be cancelled', 'cancel happens once');
 select is(public.dispatch_options(pg_temp.so('SO-0002'))->>'next_challan', 'CHL-0003', 'the void challan CHL-0002 is never used again');
 
--- 45–48: the last pipes close the order; a weight far from expected still posts (FR-DSP-010, 011).
+-- 46–49: the last pipes close the order; a weight far from expected still posts (FR-DSP-010, 011).
 select pg_temp.as_user(4);
 select is((pg_temp.post(3, 'SO-0001', 5, '{SO-0002}', '200')->>'order_status'), 'closed', 'all 60 sent: SO-0001 is Closed');
 select is((select (o->>'status', o->>'challan_code', o->>'actual_kg', o->>'expected_kg') from public.get_dispatch(pg_temp.d(3)) o)::text,
@@ -213,14 +217,14 @@ select is((select (o->>'status', o->>'challan_code', o->>'actual_kg', o->>'expec
 select ok(public.get_dispatch(pg_temp.d(3))::text !~* '(rate|amount|total|price|tax)', 'a dispatch carries no money');
 select is(public.sales_home_counts()->>'dispatch_ready', '1', 'Home: one order is ready to dispatch');
 
--- 49–50: the lists (FR-DSP-006, FR-SAL-020).
+-- 50–51: the lists (FR-DSP-006, FR-SAL-020).
 select is((select string_agg(code || ':' || status || ':' || pipes, ' ' order by code) from public.list_dispatches()),
   'DSP-0001:posted:55 DSP-0002:cancelled:23 DSP-0003:posted:5', 'Dispatched lists posted and cancelled dispatches');
 select pg_temp.as_user(2);
 select is((select string_agg(code || ':' || status, ' ') from public.list_order_dispatches(pg_temp.so('SO-0002'))), 'DSP-0002:cancelled',
   'the order detail lists its dispatches');
 
--- 51–52: photos and the guards.
+-- 52–53: photos and the guards.
 select pg_temp.as_user(6);
 select is((select count(*)::int from storage.objects where bucket_id = 'dispatch-photos'), 0, 'no Dispatch or order key: photos are not read');
 reset role;
