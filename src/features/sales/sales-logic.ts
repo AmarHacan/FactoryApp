@@ -169,7 +169,7 @@ export function priceErrorPlace(message: string): PriceField {
   if (/^(Choose the pipe size|Mold )/.test(message)) return 'mold';
   if (/^(Choose a gauge|Gauge )/.test(message)) return 'gauge';
   if (/^(Enter the rate|Rate)/.test(message)) return 'rate';
-  if (/^(Enter the start date|Starts from)/.test(message)) return 'date';
+  if (/^(Enter the start date|Starts from|This size has a price from)/.test(message)) return 'date';
   if (/(already has an active price|can't be turned back on)/.test(message.replace(/’/g, '\''))) return 'active';
   return 'form';
 }

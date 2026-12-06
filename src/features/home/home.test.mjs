@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  bigSlittingAvailable, bigSlittingToday, formatNow, formatToday, localDay, pipeMakingToday, receivingAvailable, receivingToday, rollingTabs,
-  rollingToday, smallSlittingStock, smallSlittingToday, washingTabs, washingToday,
+  bigSlittingAvailable, bigSlittingToday, bigSlittingWaste, formatNow, formatToday, formatWaste, localDay, pipeMakingToday, pipeMakingWaste,
+  receivingAvailable, receivingToday, rollingTabs, rollingToday, rollingWaste, smallSlittingStock, smallSlittingToday, smallSlittingWaste,
+  washingTabs, washingToday,
 } from './process-counts.ts';
 
 const text = (parts) => parts.map((part) => (part.amber ? `[${part.text}]` : part.text)).join(' · ');
@@ -121,5 +122,51 @@ describe('Pipe making row (PIP-025, FR-APP-003, FR-APP-004)', () => {
     const bundles = [{ createdAt: at(9), pipes: 48, weightKg: '660.000', isOpening: false },
       { createdAt: at(10), pipes: 48, weightKg: '655.000', isOpening: true }];
     assert.deepEqual(pipeMakingToday(bundles, day), { count: 48, kgMilli: 660_000 });
+  });
+});
+
+describe('waste line (HOM-002, FR-APP-004, FR-ANL-017)', () => {
+  const day = localDay(new Date(2026, 10, 28, 12));
+  const at = (h) => new Date(2026, 10, 28, h).toISOString();
+  const yesterday = new Date(2026, 10, 27, 23).toISOString();
+
+  it('Big slitting: waste children saved today, tolerance waste included', () => {
+    const operations = [
+      { children: [{ childType: 'coil', createdAt: at(9), weightKg: '3950' }, { childType: 'waste', createdAt: at(9), weightKg: '80' },
+        { childType: 'waste', createdAt: at(10), weightKg: '12.5', isToleranceWaste: true }] },
+      { children: [{ childType: 'waste', createdAt: yesterday, weightKg: '40' }] },
+    ];
+    assert.equal(bigSlittingWaste(operations, day), 92_500);
+  });
+
+  it('Cold rolling: the waste of coils finished today only', () => {
+    const runs = [
+      { status: 'finished', finishedAt: at(8), wasteKg: '53' },
+      { status: 'finished', finishedAt: yesterday, wasteKg: '30' },
+      { status: 'rolling', finishedAt: null, wasteKg: null },
+      { status: 'finished', finishedAt: at(9), wasteKg: null },
+    ];
+    assert.equal(rollingWaste(runs, day), 53_000);
+  });
+
+  it('Small slitting: waste outputs saved today, strips not counted', () => {
+    const operations = [{ outputs: [
+      { outputType: 'strip', createdAt: at(11), weightKg: '1268' },
+      { outputType: 'waste', createdAt: at(11), weightKg: '20' },
+      { outputType: 'waste', createdAt: at(11), weightKg: '4.25', isToleranceWaste: true },
+      { outputType: 'waste', createdAt: yesterday, weightKg: '9' },
+    ] }];
+    assert.equal(smallSlittingWaste(operations, day), 24_250);
+  });
+
+  it('Pipe making: each process counted once, on its finished day', () => {
+    const runs = [{ finishedAt: at(14), wasteKg: '18.400' }, { finishedAt: at(9), wasteKg: '0' }, { finishedAt: yesterday, wasteKg: '30' }];
+    assert.equal(pipeMakingWaste(runs, day), 18_400);
+  });
+
+  it('reads "{kg} kg waste", and nothing when there is none', () => {
+    assert.equal(formatWaste(92_500), '92.5 kg waste');
+    assert.equal(formatWaste(1_250_000), '1,250 kg waste');
+    assert.equal(formatWaste(0), null);
   });
 });

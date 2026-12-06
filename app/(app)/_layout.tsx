@@ -2,11 +2,21 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Image } from 'react-native';
 import { useAccess } from '@/src/features/access/hooks';
+import { SessionSpinner, useAuth } from '@/src/features/auth/auth-provider';
 import { useApplyLanguage, useText } from '@/src/i18n/language';
 import { leaveBlocked } from '@/src/lib/leave-guard';
 import { appTheme } from '@/src/theme/app-theme';
 
+/**
+ * BUG-001 D: no app screen (and so no query) mounts while no one is signed in, e.g. in the frame before the root guard
+ * sends a signed-out phone to Sign in.
+ */
 export default function AppLayout() {
+  const { session } = useAuth();
+  return session ? <AppTabs /> : <SessionSpinner />;
+}
+
+function AppTabs() {
   // LNG-001 (FR-LNG-003): the signed-in user's saved language applies once access has loaded.
   useApplyLanguage(useAccess().access.language);
   const { t } = useText();
@@ -99,6 +109,8 @@ export default function AppLayout() {
       <Tabs.Screen name="customer-edit" options={{ href: null, title: 'Customer', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="prices" options={{ href: null, title: 'Prices', headerShown: false }} />
       <Tabs.Screen name="price-edit" options={{ href: null, title: 'Price', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="price-grid" options={{ href: null, title: 'Price grid', headerShown: false }} />
+      <Tabs.Screen name="price-set" options={{ href: null, title: 'Set price', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{

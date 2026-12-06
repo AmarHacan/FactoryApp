@@ -19,7 +19,7 @@ import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Settings → Admin → Prices (docs/41 FR-SAL-005, 007; SAL-PRICES): one active base price per pipe size × gauge, per
- * length (20 ft) and per ft; chips Active / All; the tax rate. Add price and the tax rate need Add / edit prices.
+ * length (20 ft) and per ft; chips Active / All and Grid (FR-SAL-026); the tax rate. Add price and the tax rate need Add / edit prices.
  */
 export default function PricesRoute() {
   return <RequireAccess process="prices"><PricesScreen /></RequireAccess>;
@@ -89,6 +89,7 @@ function PricesScreen() {
             {prices.data ? t('prices.chip.activeCount', { n: activeCount }) : t('prices.chip.active')}
           </Chip>
           <Chip selected={filter === 'all'} showSelectedOverlay onPress={() => setFilter('all')}>{t('prices.chip.all')}</Chip>
+          <Chip icon="grid" onPress={() => router.push('/price-grid')}>{t('prices.chip.grid')}</Chip>
         </View>
         {prices.isLoading ? <Text style={s.info}>{t('prices.loading')}</Text> : null}
         {prices.isError ? (

@@ -168,6 +168,18 @@ export class PipeMakingRepository {
     return new Map(((data ?? []) as Row[]).map((row) => [`${row.mold_id}:${row.gauge_id}`, Number(row.locked_pipes)]));
   }
 
+  /**
+   * Processes completed between two instants, with their waste (Home waste line, HOM-002). The waste is
+   * pipe_runs.waste_weight_kg: completing sets it and the same kg on the run's strips, and corrections change both.
+   */
+  async listCompletedRuns(fromIso: string, toIso: string): Promise<{ finishedAt: string | null; wasteKg: string | null }[]> {
+    const { data, error } = await supabase.from('pipe_runs').select('finished_at, waste_weight_kg')
+      .eq('status', 'finished').gte('finished_at', fromIso).lt('finished_at', toIso);
+    if (error) throw error;
+    return ((data ?? []) as { finished_at: string | null; waste_weight_kg: unknown }[])
+      .map((row) => ({ finishedAt: row.finished_at, wasteKg: text(row.waste_weight_kg) }));
+  }
+
   /** Inventory (FR-PIP-016): every saved bundle, newest first, with its process. */
   async listInventory(): Promise<InventoryBundle[]> {
     const { data, error } = await withOptionalColumns((left) => withOpeningColumns((opening) => supabase.from('pipe_bundles')

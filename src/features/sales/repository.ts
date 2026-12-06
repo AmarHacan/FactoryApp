@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase';
 import type { DraftLine, HistoryEntry, OrderDetail, OrderLine, OrderOptions, OrderRow, OrderStatus } from './order-logic';
 import { linesPayload } from './order-logic';
+import type { PriceGridRow, PriceSetResult } from './price-grid-logic';
 import type { Customer, CustomerInput, Price } from './sales-logic';
 
 const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
@@ -81,6 +82,37 @@ export class SalesRepository {
     });
     if (error) throw error;
     return String(data);
+  }
+
+  /** Prices › Grid (FR-SAL-026): every active size × active gauge with its weight range and active price. */
+  async priceGrid(): Promise<PriceGridRow[]> {
+    const { data, error } = await supabase.rpc('price_grid');
+    if (error) throw error;
+    return ((data ?? []) as Json[]).map((row) => ({
+      moldId: String(row.mold_id), moldCode: String(row.mold_code), moldWidthMm: text(row.mold_width_mm), moldLengthMm: text(row.mold_length_mm),
+      stripWidthMm: String(row.strip_width_mm), gaugeId: text(row.gauge_id), gaugeName: text(row.gauge_name), gaugeKey: text(row.gauge_key),
+      thicknessFromMm: text(row.thickness_from_mm), stdWeightMinKg: text(row.std_weight_min_kg), stdWeightMaxKg: text(row.std_weight_max_kg),
+      priceId: text(row.price_id), ratePerLength: text(row.rate_per_length), effectiveFrom: text(row.effective_from),
+    }));
+  }
+
+  /** Set a price from the grid (FR-SAL-027), with same strip on for the other sizes, in one save. */
+  async savePriceSet(input: { moldId: string; gaugeId: string; ratePerLength: string; effectiveFrom: string; sameStrip: boolean }): Promise<PriceSetResult> {
+    const { data, error } = await supabase.rpc('save_pipe_price_set', {
+      p_mold_id: input.moldId, p_gauge_id: input.gaugeId, p_rate_per_length: input.ratePerLength, p_effective_from: input.effectiveFrom,
+      p_same_strip: input.sameStrip,
+    });
+    if (error) throw error;
+    const result = (data ?? {}) as { saved?: Json[]; skipped?: Json[] };
+    return {
+      saved: (result.saved ?? []).map((item) => ({
+        priceId: String(item.price_id), moldId: String(item.mold_id), moldCode: String(item.mold_code), gaugeName: String(item.gauge_name),
+        tapped: Boolean(item.tapped),
+      })),
+      skipped: (result.skipped ?? []).map((item) => ({
+        moldId: String(item.mold_id), moldCode: String(item.mold_code), gaugeName: String(item.gauge_name), effectiveFrom: String(item.effective_from),
+      })),
+    };
   }
 
   async taxRate(): Promise<string> {

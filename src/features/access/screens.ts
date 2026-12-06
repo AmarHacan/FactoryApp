@@ -71,6 +71,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'customer-edit': { kind: 'process', process: 'customers' },
   prices: { kind: 'process', process: 'prices' },
   'price-edit': { kind: 'process', process: 'prices' },
+  'price-grid': { kind: 'process', process: 'prices' },
+  'price-set': { kind: 'process', process: 'prices' },
   // Dispatch (docs/41 FR-DSP-006 to 014, SAL-003).
   dispatch: { kind: 'process', process: 'dispatch' },
   'dispatch-new': { kind: 'op', op: 'dispatch.create' },
