@@ -29,6 +29,8 @@
 
 ### SAL-001 Customers and Prices
 
+Built in SAL-001 (PR #100, PROP-028).
+
 | ID | Requirement | Priority | Verify by |
 |---|---|---|---|
 | FR-SAL-003 | **Customers list** (Sales › Customers tab, SAL-CUSTOMERS): code, name, city, phone, Active/Inactive; search by name, city or phone; Add customer. The order picker shows active customers only. | P1 | UI |
@@ -39,6 +41,8 @@
 | FR-SAL-008 | **Access entries** (SAL-ACCESS-ROLE, SAL-ACCESS-USER): three new groups in the Roles / Users access picker, after the processes. **Sales:** Sales orders (view Orders; ops Create / edit order, Submit to CEO), Approvals (views Pending, Approved; op Approve / reject), Customers (view list; op Add / edit), Prices (view list; op Add / edit). **Dispatch:** views Ready, Dispatched; ops Create dispatch, Post dispatch. **Short orders:** view Short orders. Cancelling an order or a posted dispatch is Admin only (not a tick). SAL-001 adds the Customers and Prices keys; SAL-002 and SAL-003 add theirs. | P1 | UI / DB |
 
 ### SAL-002 Orders, CEO approval, locking and Short orders
+
+Built in SAL-002 (PROP-029): FR-SAL-008 (Sales orders, Approvals and Short orders keys) and FR-SAL-009 to FR-SAL-025, except the Dispatch card and the Partly / Closed statuses, which come with SAL-003.
 
 | ID | Requirement | Priority | Verify by |
 |---|---|---|---|
@@ -78,6 +82,7 @@
 
 - **SAL-001:** `customers`, `pipe_prices` (mold_id, gauge_id, rate_per_length, effective_from, is_active, audit), tax rate setting, `document_counters` (CUST, SO, DSP, CHL), catalog rows.
 - **SAL-002:** `sales_orders` (customer snapshot, salesperson, required_on, status, price_pct, tax, subtotal, tax_amount, total, total_kg, avg_rate_per_kg, submitted / approved / sent back / rejected / closed by and at, reasons), `sales_order_lines` (mold, gauge, qty_pipes, weight_kg, base_rate_per_length, rate, amount, locked_pipes, sent_pipes, short_pipes), `stock_reservations` (by quantity: order_line, mold, gauge, pipes, state), `short_orders` (needed / locked / remaining pipes), `sales_audit`; functions `save_order`, `submit_order`, `ceo_edit_order`, `send_back_order`, `reject_order`, `approve_order`, `close_order_short`, `cancel_order`, `allocate_production_pipes` (called from `add_pipe_bundle` and opening stock). All `security definer`, `search_path=''`, access-checked.
+- **SAL-002 as built (PROP-029, `20261208200000_sales_orders.sql`):** locked and short pipes are not stored on the line; they are read from `stock_reservations` (active locks per line) and `short_orders` (needed pipes and queue time), so each fact has one home. Production fills short orders through an AFTER trigger on `pipe_bundles` (insert, or more pipes on a correction or an opening edit) that calls `allocate_production_pipes`, so `add_pipe_bundle` and the opening-stock functions are not rewritten. Every lock, fill and release takes one advisory lock per size × gauge. An approval first fills older short orders of its sizes, then locks what is free. Cancel: a draft or sent-back order by Create / edit order (the salesperson's Cancel order on SAL-REJECTED); a pending order by Admin only. Reads: `sales_order_options`, `list_sales_orders`, `get_sales_order`, `list_short_orders`, `pipe_size_locks`, `sales_home_counts`.
 - **SAL-003:** `dispatches` (order, customer snapshot, date, challan_no, vehicle, driver, expected_kg, actual_kg, front / back photo paths, posted / cancelled), `dispatch_lines` (pipes, expected_kg; no money), `dispatch_stock_moves` (bundle_id, pipes, kg; written by the app, oldest first), photo storage bucket (private); functions `save_dispatch`, `post_dispatch`, `cancel_dispatch`. `pipe_bundles.pipes_left` (default = pipes_qty, CHECK 0..pipes_qty), existing rows filled in the same migration (lead, DR-12).
 
 ## 4. Acceptance
