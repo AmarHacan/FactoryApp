@@ -518,12 +518,22 @@ end;
 $$;
 
 create function public.send_back_order(p_order_id uuid, p_reason text)
-returns jsonb language sql security definer set search_path=''
-as $$ select private.decide_order(p_order_id, 'sent_back', p_reason) $$;
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+begin
+  if not private.require_access('approvals.decide') then perform private.raise_no_access(); end if;
+  return private.decide_order(p_order_id, 'sent_back', p_reason);
+end;
+$$;
 
 create function public.reject_order(p_order_id uuid, p_reason text)
-returns jsonb language sql security definer set search_path=''
-as $$ select private.decide_order(p_order_id, 'rejected', p_reason) $$;
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+begin
+  if not private.require_access('approvals.decide') then perform private.raise_no_access(); end if;
+  return private.decide_order(p_order_id, 'rejected', p_reason);
+end;
+$$;
 
 -- Approve (FR-SAL-019): per line, older short orders of the size are filled first, then min(ordered, free now) locks to
 -- this order and the rest becomes a short order. Returns {id, code, locked, short} in pipes.

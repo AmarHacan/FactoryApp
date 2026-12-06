@@ -121,9 +121,9 @@ select throws_ok($$ select public.approve_order(pg_temp.so('SO-0001')) $$, '4250
 select pg_temp.as_user(3);
 select throws_ok($$ select public.send_back_order(pg_temp.so('SO-0001'), '  ') $$, 'P0001', 'Enter the reason', 'send back needs a reason');
 select lives_ok($$ select public.send_back_order(pg_temp.so('SO-0001'), 'Rate too low') $$, 'the CEO sends it back');
+select pg_temp.as_user(2);
 select is((select (status, decision_reason)::text from public.list_sales_orders() where code = 'SO-0001'), '(sent_back,"Rate too low")',
   '… Sent back, with the reason for sales');
-select pg_temp.as_user(2);
 select lives_ok($$ select public.submit_order(pg_temp.so('SO-0001'), -5) $$, 'sales resubmits at −5%');
 select is((select (status, price_pct, decision_reason)::text from public.list_sales_orders() where code = 'SO-0001'), '(pending,-5,)',
   '… Pending again, the reason cleared');
