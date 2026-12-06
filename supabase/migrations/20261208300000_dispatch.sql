@@ -657,7 +657,7 @@ begin
   if not private.can_any(array['sales_orders.list', 'approvals.pending', 'approvals.approved', 'dispatch.dispatched']) then
     perform private.raise_no_access();
   end if;
-  select status into v_status from public.sales_orders where sales_orders.id = p_order_id;
+  select o.status into v_status from public.sales_orders o where o.id = p_order_id;
   if v_status is null or not (private.order_visible(v_status) or private.require_access('dispatch.dispatched')) then return; end if;
   return query
   select d.id, d.code, d.status, d.challan_code, d.dispatch_date,
