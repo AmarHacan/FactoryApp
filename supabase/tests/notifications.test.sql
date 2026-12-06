@@ -39,10 +39,12 @@ create function pg_temp.d(p_n integer) returns uuid language sql
 as $$ select ('d8500000-0000-4000-8000-0000000000d' || p_n)::uuid $$;
 create function pg_temp.photo(p_n integer, p_side text) returns text language sql
 as $$ select pg_temp.d(p_n)::text || '/' || p_side || '-1111111' || p_n || '-1111-4111-8111-111111111111.jpg' $$;
+create function pg_temp.dl(p_order text, p_pipes integer) returns jsonb language sql security definer
+as $$ select jsonb_build_array(jsonb_build_object('line_id', l.id, 'pipes', p_pipes)) from public.sales_order_lines l
+  where l.order_id = pg_temp.so(p_order) $$;
 create function pg_temp.post(p_n integer, p_order text, p_pipes integer, p_take text[]) returns jsonb language sql
 as $$ select public.post_dispatch(pg_temp.d(p_n), pg_temp.so(p_order), public.pipe_factory_date(), 'LES-4471', 'Imran', '1050.5',
-  pg_temp.photo(p_n, 'front'), pg_temp.photo(p_n, 'back'),
-  (select jsonb_build_array(jsonb_build_object('line_id', l.id, 'pipes', p_pipes)) from public.sales_order_lines l where l.order_id = pg_temp.so(p_order)),
+  pg_temp.photo(p_n, 'front'), pg_temp.photo(p_n, 'back'), pg_temp.dl(p_order, p_pipes),
   (select coalesce(array_agg(pg_temp.so(t)), '{}') from unnest(p_take) t)) $$;
 -- The messages written since the last call, as "user:kind" (users by number), then cleared.
 create function pg_temp.drain() returns text language plpgsql security definer
@@ -57,7 +59,7 @@ $$;
 create function pg_temp.params(p_user integer, p_kind text) returns jsonb language sql security definer
 as $$ select params from public.notifications where user_id = ('d8500000-0000-4000-8000-00000000000' || p_user)::uuid and kind = p_kind limit 1 $$;
 grant execute on function pg_temp.as_user(integer), pg_temp.mold(text), pg_temp.gauge(text), pg_temp.so(text), pg_temp.new_order(integer),
-  pg_temp.d(integer), pg_temp.photo(integer, text), pg_temp.post(integer, text, integer, text[]), pg_temp.drain(),
+  pg_temp.d(integer), pg_temp.photo(integer, text), pg_temp.dl(text, integer), pg_temp.post(integer, text, integer, text[]), pg_temp.drain(),
   pg_temp.params(integer, text) to authenticated;
 
 set local role authenticated;

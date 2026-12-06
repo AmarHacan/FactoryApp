@@ -81,7 +81,7 @@ begin
           then 'order_resubmitted' else 'order_submitted' end,
         v_o.id, null, jsonb_build_object('code', v_o.code, 'customer', v_o.customer_name,
           'pipes', (select coalesce(sum(l.qty_pipes), 0) from public.sales_order_lines l where l.order_id = v_o.id),
-          'from', (select u.first_name from public.app_users u where u.user_id = new.by)));
+          'from', (select u.first_name from public.app_users u where u.user_id = v_o.submitted_by)));
     when 'approved' then
       select coalesce(sum((x->>'locked')::integer), 0), coalesce(sum((x->>'short')::integer), 0) into v_locked, v_short
       from jsonb_array_elements(coalesce(new.after->'lines', '[]'::jsonb)) x;

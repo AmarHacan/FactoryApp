@@ -23,7 +23,8 @@ create temp table later_list(name text primary key) on commit drop;
 insert into later_list values
   ('customers'), ('pipe_prices'), ('sales_settings'), ('document_counters'), ('sales_settings_log'),
   ('sales_orders'), ('sales_order_lines'), ('short_orders'), ('stock_reservations'), ('sales_audit'),
-  ('dispatches'), ('dispatch_lines'), ('dispatch_stock_moves');
+  ('dispatches'), ('dispatch_lines'), ('dispatch_stock_moves'),
+  ('notifications');
 
 create function pg_temp.row_count(p_table text) returns bigint language plpgsql
 as $$ declare v bigint; begin execute format('select count(*) from public.%I', p_table) into v; return v; end $$;
