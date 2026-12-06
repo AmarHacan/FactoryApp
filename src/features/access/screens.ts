@@ -53,6 +53,11 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'pipe-size': { kind: 'op', op: 'pipe_making.inventory' },
   'pipe-bundle': { kind: 'op', op: 'pipe_making.inventory' },
   'pipe-correct': { kind: 'op', op: 'pipe_making.correct_bundle' },
+  // Sales (docs/41, SAL-001): the Sales screen has the Customers tab only until SAL-002.
+  sales: { kind: 'process', process: 'customers' },
+  'customer-edit': { kind: 'process', process: 'customers' },
+  prices: { kind: 'process', process: 'prices' },
+  'price-edit': { kind: 'process', process: 'prices' },
 };
 
 /** The guard JSX a screen file must contain for its entry (checked as text by the test). */

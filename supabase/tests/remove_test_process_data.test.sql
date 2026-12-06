@@ -18,17 +18,21 @@ create temp table keep_list(name text primary key) on commit drop;
 insert into keep_list values
   ('app_users'), ('app_roles'), ('app_user_roles'), ('app_role_access'), ('app_user_access'), ('app_access_catalog'),
   ('app_access_log'), ('pipe_molds'), ('pipe_gauges'), ('pipe_machines'), ('pipe_settings_log'), ('big_slitting_settings');
+-- Tables created by migrations after DAT-001 ran (it never touched them): Sales part 1 (PROP-028, SAL-001).
+create temp table later_list(name text primary key) on commit drop;
+insert into later_list values
+  ('customers'), ('pipe_prices'), ('sales_settings'), ('document_counters'), ('sales_settings_log');
 
 create function pg_temp.row_count(p_table text) returns bigint language plpgsql
 as $$ declare v bigint; begin execute format('select count(*) from public.%I', p_table) into v; return v; end $$;
 create function pg_temp.non_empty() returns text[] language sql
 as $$ select coalesce(array_agg(name order by name) filter (where pg_temp.row_count(name) > 0), '{}') from wipe_list $$;
 
--- 1: every public table is in exactly one list (a new table must be added to the migration's lists on purpose).
+-- 1: every public table is in exactly one list (a table created after DAT-001 goes in later_list on purpose).
 select set_eq($$ select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('r','p') $$,
-  $$ select name from wipe_list union all select name from keep_list $$,
-  'the 24 wiped and 12 kept tables are all the public tables');
+  $$ select name from wipe_list union all select name from keep_list union all select name from later_list $$,
+  'the 24 wiped and 12 kept tables, and the tables added after DAT-001, are all the public tables');
 
 -- 2: after the migration, every wiped table is empty.
 select is(pg_temp.non_empty(), '{}'::text[], 'after the migration every process table is empty');

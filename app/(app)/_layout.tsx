@@ -92,6 +92,10 @@ export default function AppLayout() {
       <Tabs.Screen name="pipe-size" options={{ href: null, title: 'Inventory', headerShown: false }} />
       <Tabs.Screen name="pipe-bundle" options={{ href: null, title: 'Bundle', headerShown: false }} />
       <Tabs.Screen name="pipe-correct" options={{ href: null, title: 'Correct bundle', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="sales" options={{ href: null, title: 'Sales', headerShown: false }} />
+      <Tabs.Screen name="customer-edit" options={{ href: null, title: 'Customer', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="prices" options={{ href: null, title: 'Prices', headerShown: false }} />
+      <Tabs.Screen name="price-edit" options={{ href: null, title: 'Price', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{

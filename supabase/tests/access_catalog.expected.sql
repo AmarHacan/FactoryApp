@@ -45,7 +45,11 @@ select results_eq(
     ('machines.list', 'machines', 'section', 'Machines list', null::text, true, 350),
     ('machines.edit', 'machines', 'operation', 'Add / edit machines', 'machines.list', true, 360),
     ('machines.set_mold_gauge', 'machines', 'operation', 'Set mold & gauge', 'machines.list', true, 370),
-    ('operators.assign', 'machines', 'operation', 'Assign operators', 'machines.list', true, 380)
+    ('operators.assign', 'machines', 'operation', 'Assign operators', 'machines.list', true, 380),
+    ('customers.list', 'customers', 'section', 'Customers list', null::text, true, 390),
+    ('customers.edit', 'customers', 'operation', 'Add / edit customers', 'customers.list', true, 400),
+    ('prices.list', 'prices', 'section', 'Prices list', null::text, true, 410),
+    ('prices.edit', 'prices', 'operation', 'Add / edit prices', 'prices.list', true, 420)
   $$,
   'database access catalog equals the registry snapshot'
 );

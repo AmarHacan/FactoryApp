@@ -12,11 +12,14 @@
 
 export interface CatalogView { key: string; label: string; inactive?: boolean }
 export interface CatalogOperation { key: string; label: string; needs: string; inactive?: boolean }
+export type CatalogGroup = 'sales';
 export interface CatalogProcess {
   id: string;
   name: string;
   /** Pipe making setup (Molds, Gauges, Manage machines): summarised as "setup" in the roles list. */
   setup?: boolean;
+  /** A heading over the cards after the processes (Sales design rev 15, SAL-ACCESS-ROLE): the cards that share it sit under it. */
+  group?: CatalogGroup;
   views: readonly CatalogView[];
   operations: readonly CatalogOperation[];
 }
@@ -105,6 +108,17 @@ export const ACCESS_CATALOG = [
       { key: 'machines.set_mold_gauge', label: 'Set mold & gauge', needs: 'machines.list' },
       { key: 'operators.assign', label: 'Assign operators', needs: 'machines.list' },
     ],
+  },
+  // Sales (docs/41 FR-SAL-008, SAL-001): Customers and Prices; SAL-002 adds Sales orders and Approvals before them.
+  {
+    id: 'customers', name: 'Customers', group: 'sales',
+    views: [{ key: 'customers.list', label: 'Customers list' }],
+    operations: [{ key: 'customers.edit', label: 'Add / edit customers', needs: 'customers.list' }],
+  },
+  {
+    id: 'prices', name: 'Prices', group: 'sales',
+    views: [{ key: 'prices.list', label: 'Prices list' }],
+    operations: [{ key: 'prices.edit', label: 'Add / edit prices', needs: 'prices.list' }],
   },
 ] as const satisfies readonly CatalogProcess[];
 
