@@ -494,7 +494,7 @@ declare
   v_line record;
   v_relock boolean;
 begin
-  if not private.is_admin(auth.uid()) then perform private.raise_no_access(); end if;
+  perform private.require_admin();
   v_reason := private.check_reason(p_reason, true);
   perform pg_advisory_xact_lock(hashtextextended('dispatch:' || p_dispatch_id::text, 0));
   select * into v_d from public.dispatches where id = p_dispatch_id for update;

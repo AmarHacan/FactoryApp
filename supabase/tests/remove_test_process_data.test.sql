@@ -87,9 +87,11 @@ select ok(array['big_slitting_children','big_slitting_operations','coil_movement
     'parent_coils','pipe_bundle_day_counters','pipe_machine_mold_log','pipe_machine_operator_log','pipe_machine_operators',
     'receiving_drafts'] <@ pg_temp.non_empty(), 'test data is in the process tables');
 
--- 5: the migration's TRUNCATE (same 24 tables, no CASCADE) runs.
+-- 5: the migration's TRUNCATE (same 24 tables, no CASCADE) runs. Dispatch (SAL-003) added dispatch_stock_moves, which
+-- refers to pipe_bundles, so a wipe today must name it too.
 select lives_ok($$
   truncate table
+    public.dispatch_stock_moves,
     public.receiving_drafts, public.receiving_draft_audit, public.receiving_edit_requests, public.parent_coils,
     public.big_slitting_operations, public.big_slitting_children, public.washing_runs, public.washing_run_coils,
     public.rolling_runs, public.small_slitting_operations, public.small_slitting_outputs,

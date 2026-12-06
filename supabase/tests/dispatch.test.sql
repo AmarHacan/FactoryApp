@@ -79,7 +79,9 @@ $$;
 -- The 50-pipe bundle is the older one (one transaction gives both the same time).
 reset role;
 alter table public.pipe_bundles disable trigger pipe_bundles_immutable;
+select set_config('factoryapp.pipe_write', 'on', true);
 update public.pipe_bundles set created_at = now() - case when pipes_qty = 50 then interval '2 days' else interval '1 day' end;
+select set_config('factoryapp.pipe_write', 'off', true);
 alter table public.pipe_bundles enable trigger pipe_bundles_immutable;
 set local role authenticated;
 
