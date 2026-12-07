@@ -12,6 +12,7 @@ import {
 import type { AccessKey, ProcessId } from '@/src/features/access/catalog';
 import { useAccess } from '@/src/features/access/hooks';
 import { ProcessPicture, type PictureProcess } from '@/src/features/home/process-picture';
+import { AllowPrompt } from '@/src/features/notifications/allow-prompt';
 import { useCompletedRuns, useInventory, useMachineDays, useReadyStrips } from '@/src/features/pipe-making/hooks';
 import { pipeTabs, runningDays } from '@/src/features/pipe-making/pipe-logic';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
@@ -188,6 +189,8 @@ export default function HomeScreen() {
           onPress={() => router.push('/dispatch')} /> : null}
       </View> : null}
       <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={3000}>{notice ?? ''}</Snackbar>
+      {/* NTF-003 (docs/43 FR-NTF-007): the once-per-phone question. */}
+      {access.ready ? <AllowPrompt /> : null}
     </ScrollView>
   );
 }

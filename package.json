@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test",
-    "access:sql": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/access-sql.mjs"
+    "access:sql": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/access-sql.mjs",
+    "push:text": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/push-text.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

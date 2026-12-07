@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import { Image } from 'react-native';
 import { useAccess } from '@/src/features/access/hooks';
 import { NotificationBell } from '@/src/features/notifications/bell';
+import { usePushSetup } from '@/src/features/notifications/use-push';
 import { SessionSpinner, useAuth } from '@/src/features/auth/auth-provider';
 import { useApplyLanguage, useText } from '@/src/i18n/language';
 import { leaveBlocked } from '@/src/lib/leave-guard';
@@ -24,6 +25,8 @@ function AppTabs() {
   // ANL-001 (docs/42 FR-ANL-001): the Analytics tab only with the Analytics view; Admin always.
   const access = useAccess();
   const analytics = access.ready && (access.access.isAdmin || access.can('analytics.view'));
+  // NTF-003 (docs/43 FR-NTF-006, 008): this phone's registration and opening a tapped phone notification.
+  usePushSetup();
   return (
     <Tabs
       // A screen with unsaved changes (src/lib/leave-guard) asks before a tab press leaves it.
@@ -73,6 +76,7 @@ function AppTabs() {
         }}
       />
       <Tabs.Screen name="notifications" options={{ href: null, title: 'Notifications', headerShown: false }} />
+      <Tabs.Screen name="notification-settings" options={{ href: null, title: 'Notifications', headerShown: false }} />
       <Tabs.Screen name="stock-report" options={{ href: null, title: 'Stock report', headerShown: false }} />
       <Tabs.Screen name="yield-report" options={{ href: null, title: 'Yield and waste', headerShown: false }} />
       <Tabs.Screen name="machine-use" options={{ href: null, title: 'Machine use', headerShown: false }} />
