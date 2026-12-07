@@ -1,9 +1,10 @@
 begin;
 
 -- Delete from Inventory, part 1 (PROP-038, DEL-002; docs/44 FR-DEL-001–006, 011–013): a delete needs the card's Delete key
--- and a reason, works backwards only (In use names what to delete first), writes delete_log, and every total is back to
--- its value before the entry (the day report, the strip ledger and the weight left).
-select plan(38);
+-- and a reason, works backwards only (In use names what to delete first), marks the record deleted (soft, DEC-064), writes
+-- delete_log, keeps the code blocked, and every total is back to its value before the entry (the day report and the
+-- weight left).
+select plan(43);
 
 -- Users: 1 Admin; 2 Washing views and Delete only; 3 Receiving's Available only.
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data)
@@ -100,9 +101,9 @@ select throws_ok($$ select pg_temp.del('receiving', pg_temp.parent('DL-R2')) $$,
 select pg_temp.as_user(1);
 select throws_ok($$ select public.delete_record('receiving', pg_temp.parent('DL-R2'), '  ') $$, '22023', null, 'a reason is required');
 select lives_ok($$ select pg_temp.del('receiving', pg_temp.parent('DL-R2')) $$, 'Admin deletes the coil with a reason');
-select is((select (count(*) filter (where p.id is not null), count(*) filter (where d.deleted_at is not null))::text
-  from public.receiving_drafts d left join public.parent_coils p on p.source_receiving_draft_id = d.id where d.coil_id = 'DL-R2'),
-  '(0,1)', 'the coil leaves stock and its receiving entry is deleted');
+select is((select (p.is_deleted, p.delete_reason, d.deleted_at is not null)::text
+  from public.receiving_drafts d join public.parent_coils p on p.source_receiving_draft_id = d.id where d.coil_id = 'DL-R2'),
+  '(t,"Entered by mistake",t)', 'the coil is kept, marked deleted with the reason, and its receiving entry is deleted');
 select is((select (kind, record_code, reason, jsonb_array_length(removed->'parent_coils'))::text from public.delete_log where card = 'receiving'),
   '(D1,DL-R2,"Entered by mistake",1)', 'delete_log keeps the reason and a copy of what was removed');
 select is(pg_temp.report(), (select r from snap where name = 'r1'), 'the day report is back to its value before the entry');
@@ -126,7 +127,7 @@ select is((select count(*)::integer from public.washing_run_coils where child_id
 select pg_temp.as_user(1);
 select lives_ok($$ select pg_temp.del('big_slitting', pg_temp.child('DL-C2')) $$, 'then the slitting is deleted');
 select is((select (p.status, (select count(*) from public.big_slitting_operations o where o.parent_coil_id = p.id),
-  (select count(*) from public.big_slitting_children c where c.child_code like 'DL-%'))::text from public.parent_coils p where p.coil_code = 'DL-R1'),
+  (select count(*) from public.big_slitting_children c where c.child_code like 'DL-%' and not c.is_deleted))::text from public.parent_coils p where p.coil_code = 'DL-R1'),
   '(available,0,0)', 'every child and the waste are removed; the parent is back in Available coils');
 select is(pg_temp.report(), (select r from snap where name = 'r1'), 'the day report is back to its value before the slitting');
 
@@ -170,6 +171,10 @@ select public.add_pipe_bundle(pg_temp.machine(), 10, 100, gen_random_uuid());
 select is((select b.bundle_no - f.bundle_no from public.pipe_bundles b, first_bundle f where b.id = pg_temp.bundle(200)), 1,
   'the next bundle takes the next number: a deleted number is not used again');
 select public.finish_pipe_run(pg_temp.run(), 0, null, null, 100, null, null, gen_random_uuid());
+reset role;
+create temp table bund as select id, weight_kg from public.pipe_bundles where run_id = pg_temp.run();
+grant select on bund to authenticated;
+set local role authenticated;
 select is((select (can_delete, back)::text from public.delete_states('pipe_making') where id = pg_temp.bundle(100)), '(t,waste)',
   'a bundle of a completed process goes to its waste');
 
@@ -177,11 +182,8 @@ select is((select (can_delete, back)::text from public.delete_states('pipe_makin
 select lives_ok($$ select pg_temp.del('pipe_making', pg_temp.bundle(100)) $$, 'a bundle of the completed process is deleted');
 select is((select (r.waste_weight_kg, rs.used_kg, rs.waste_kg)::text from public.pipe_runs r join public.pipe_run_strips rs on rs.run_id = r.id
   where r.id = pg_temp.run()), '(200.000,200.000,200.000)', '… and its weight is the process''s waste');
-select is((select s.weight_kg - coalesce(sum(case when m.movement_type = 'pipe_making_correction_in' then -m.quantity_kg else m.quantity_kg end), 0)
-  from public.small_slitting_outputs s left join public.coil_movements m on m.small_slitting_output_id = s.id
-    and m.movement_type in ('pipe_making', 'pipe_making_waste', 'pipe_making_correction_in', 'pipe_making_correction_out')
-  where s.code = 'DL-S1' group by s.weight_kg), (select remaining_kg from public.small_slitting_outputs where code = 'DL-S1'),
-  'the strip''s ledger still adds up to its weight left');
+select is((select count(*)::integer from public.coil_movements where pipe_bundle_id = (select id from bund where weight_kg = 100)
+  and movement_type = 'pipe_making'), 1, 'the deleted bundle''s ledger row stays as it was');
 select is((select (can_delete, back)::text from public.delete_states('pipe_making') where id = pg_temp.bundle(200)), '(t,ready_strips)',
   'the last bundle of a completed process sends its strips back to Ready strips');
 
@@ -207,12 +209,33 @@ select lives_ok($$ select pg_temp.del('cold_rolling', (select id from rolled)) $
 select throws_ok($$ select pg_temp.del('cold_rolling', (select id from rolled)) $$,
   'DEL02', 'This record is no longer there. Pull down to refresh.', 'the same record can''t be deleted twice');
 
--- 37-38: Activity and its readers.
+-- 37-38: the record is kept, marked deleted; the coil can be rolled again.
+reset role;
+select is((select (is_deleted, delete_reason, deleted_by is not null, delete_log_id is not null)::text from public.rolling_runs
+  where id = (select id from rolled)), '(t,"Entered by mistake",t,t)', 'the deleted rolling is kept with who, why and its log row');
+set local role authenticated;
+select pg_temp.as_user(1);
+select lives_ok($$ select public.start_rolling(pg_temp.child('DL-C3'), now(), null, null, gen_random_uuid()) $$,
+  'the coil is in Ready to roll again and can be rolled');
+
+-- 39-40: Activity and its readers.
 select pg_temp.as_user(2);
 select is((select (count(*), min(reason), min(by_name))::text from public.process_activity('washing') where kind = 'deleted'),
   '(1,"Entered by mistake","Wash Test")', 'Washing''s Activity lists its deletes with the reason and who');
 select pg_temp.as_user(3);
 select throws_ok($$ select * from public.process_activity('washing') $$, '42501', null, 'without a Washing view there is no Activity');
+
+-- 41-43: codes stay blocked (owner, 7 Dec 2026); an opening stock delete still frees its ID (P-09: the widened index).
+reset role;
+select is((public.coil_code_in_use('DL-R2'), public.coil_code_in_use('DL-C1'), public.coil_code_in_use('DL-S1'))::text, '(t,t,t)',
+  'the codes of a deleted coil, slit coil and strip stay taken');
+select lives_ok($$ insert into public.parent_coils(coil_code, thickness_mm, width_mm, original_weight_kg, created_by, is_opening, is_deleted)
+  values ('DL-P09', 2, 1250, 1000, 'd9100000-0000-4000-8000-000000000001', true, true),
+         ('DL-P09', 2, 1250, 1000, 'd9100000-0000-4000-8000-000000000001', true, false) $$,
+  'an ID deleted as opening stock can be used again');
+select throws_ok($$ insert into public.parent_coils(coil_code, thickness_mm, width_mm, original_weight_kg, created_by, is_opening)
+  values ('DL-R2', 2, 1250, 1000, 'd9100000-0000-4000-8000-000000000001', true) $$, '23505', null,
+  '… but the ID of a coil deleted from Inventory can''t');
 
 select * from finish();
 rollback;
