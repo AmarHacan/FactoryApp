@@ -15,7 +15,7 @@ export interface DailyReport {
   big_slitting: { at: string; parent: string; parent_kg: Num; child: string; type: 'coil' | 'waste'; width_mm: Num; kg: Num; by: By }[];
   washing: { start: string; end: string; code: string; kg_in: Num; kg_out: Num; by: By }[];
   rolling: { start: string; end: string; code: string; thickness_in_mm: Num; thickness_out_mm: Num; kg_in: Num; kg_out: Num; waste_kg: Num; by: By }[];
-  small_slitting: { at: string; operation: string; coil: string; type: 'strip' | 'waste'; width_mm: Num; kg: Num; by: By }[];
+  small_slitting: { at: string; operation: string; coil: string; parent_kg?: Num; type: 'strip' | 'waste'; width_mm: Num; kg: Num; by: By }[];
   pipe_bundles: { at: string; machine_id: string; machine: string; size: string | null; gauge: string | null; pipes: number; kg: Num;
     min_kg: Num; max_kg: Num; by: By }[];
   pipe_machines: { machine_id: string; machine: string; scrap_kg: Num; operators: string | null }[];
@@ -74,7 +74,7 @@ export function processDays(report: DailyReport): ProcessDay[] {
       waste: sum(report.rolling, (row) => row.waste_kg) },
     { process: 'small_slitting', entries: distinct(report.small_slitting.map((row) => row.operation)),
       inCount: distinct(report.small_slitting.map((row) => row.operation)), inUnit: 'coils', outCount: strips.length, outUnit: 'strips',
-      kgIn: sum(report.small_slitting, (row) => row.kg), kgOut: sum(strips, (row) => row.kg), waste: sum(smallWaste, (row) => row.kg) },
+      kgIn: smallParentKg(report), kgOut: sum(strips, (row) => row.kg), waste: sum(smallWaste, (row) => row.kg) },
     { process: 'pipe_making', entries: report.pipe_bundles.length, inCount: null, inUnit: null,
       outCount: report.pipe_bundles.reduce((total, row) => total + row.pipes, 0), outUnit: 'pipes', kgIn: pipeKg + scrap, kgOut: pipeKg, waste: scrap },
   ];
@@ -149,30 +149,43 @@ function rollingSheet(report: DailyReport): XSheet {
   return { name: PROCESS_SHEET.rolling, rows, widths: [8, 8, 18, 11, 12, 10, 10, 10, 16] };
 }
 
-/** Small slitting: one row per strip width of each operation; the operation's waste on its first row. */
+/** Small slitting's kg in: each coil's parent kg once (PROP-041); strips + waste before PROP-041 is applied. */
+function smallParentKg(report: DailyReport): number {
+  const parents = new Map<string, number>();
+  for (const row of report.small_slitting) {
+    const kgIn = row.parent_kg === undefined ? (parents.get(row.operation) ?? 0) + n(row.kg) : n(row.parent_kg);
+    parents.set(row.operation, kgIn);
+  }
+  return [...parents.values()].reduce((a, b) => a + b, 0);
+}
+
+/** "97 × 10, 117 × 2": a coil's strips per width, widths ascending. */
+export function stripsText(strips: readonly { width_mm: Num }[]): string {
+  const counts = new Map<number, number>();
+  for (const strip of strips) counts.set(n(strip.width_mm), (counts.get(n(strip.width_mm)) ?? 0) + 1);
+  return [...counts].sort(([a], [b]) => a - b).map(([width, count]) => `${width} × ${count}`).join(', ');
+}
+
+/** Small slitting: one row per small slitting (parent coil) in time order (ANL-005). */
 function smallSlittingSheet(report: DailyReport): XSheet {
-  const rows: XCell[][] = [head('Time', 'Rolled coil', 'Strip width mm', 'Strips', 'Strip kg', 'Waste kg', 'By')];
+  const rows: XCell[][] = [head('Time', 'Parent coil', 'Parent kg', 'Strips', 'Strip count', 'Strip kg', 'Waste kg', 'By')];
   const operations = [...new Set(report.small_slitting.map((row) => row.operation))];
-  let stripCount = 0;
+  const totals = { parentKg: 0, strips: 0, stripKg: 0, wasteKg: 0 };
   for (const operation of operations) {
     const outputs = report.small_slitting.filter((row) => row.operation === operation);
-    const strips = outputs.filter((row) => row.type === 'strip');
-    const waste = sum(outputs.filter((row) => row.type === 'waste'), (row) => row.kg);
-    const widths = [...new Set(strips.map((row) => String(n(row.width_mm))))];
     const first = outputs[0];
     if (!first) continue;
-    if (widths.length === 0) rows.push([xText(factoryTime(first.at)), xText(first.coil), null, xNum(0), null, kg(waste), by(first.by)]);
-    widths.forEach((width, index) => {
-      const group = strips.filter((row) => String(n(row.width_mm)) === width);
-      stripCount += group.length;
-      rows.push([xText(factoryTime(group[0]?.at ?? first.at)), xText(first.coil), xNum(Number(width)), xNum(group.length), kg(sum(group, (row) => row.kg)),
-        index === 0 && waste > 0 ? kg(waste) : null, by(group[0]?.by ?? first.by)]);
-    });
+    const strips = outputs.filter((row) => row.type === 'strip');
+    const stripKg = sum(strips, (row) => row.kg);
+    const wasteKg = sum(outputs.filter((row) => row.type === 'waste'), (row) => row.kg);
+    const parentKg = first.parent_kg === undefined ? null : n(first.parent_kg);
+    totals.parentKg += parentKg ?? 0; totals.strips += strips.length; totals.stripKg += stripKg; totals.wasteKg += wasteKg;
+    rows.push([xText(factoryTime(first.at)), xText(first.coil), parentKg === null ? null : kg(parentKg),
+      strips.length ? xText(stripsText(strips)) : null, xNum(strips.length), kg(stripKg), kg(wasteKg), by(first.by)]);
   }
-  rows.push([bold('Total'), bold(`${operations.length} coils`), null, xNum(stripCount, XS.bold),
-    boldKg(sum(report.small_slitting.filter((row) => row.type === 'strip'), (row) => row.kg)),
-    boldKg(sum(report.small_slitting.filter((row) => row.type === 'waste'), (row) => row.kg)), null]);
-  return { name: PROCESS_SHEET.small_slitting, rows, widths: [8, 18, 14, 8, 10, 10, 16] };
+  rows.push([bold('Total'), bold(`${operations.length} coils`), boldKg(totals.parentKg), null, xNum(totals.strips, XS.bold),
+    boldKg(totals.stripKg), boldKg(totals.wasteKg), null]);
+  return { name: PROCESS_SHEET.small_slitting, rows, widths: [8, 18, 10, 24, 11, 10, 10, 16] };
 }
 
 /** "OK", "above" or "below": the average kg per length against the size × gauge's standard range. */
