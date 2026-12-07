@@ -21,7 +21,7 @@ grant select on today_k to authenticated;
 grant execute on function pg_temp.child(text), pg_temp.run(text) to authenticated;
 set local role authenticated;
 
--- SR-C1 is washed to 3931 kg, rolled to 3878 kg, then small slit into two widths with waste.
+-- SR-C1 is washed to 3931 kg, rolled to 3878 kg, then small slit into two widths with waste: 3850 kg, within 1% of 3878.
 insert into public.receiving_drafts(id,coil_id,thickness_mm,width_mm,weight_kg,entry_date,created_by)
 values('d9310000-0000-4000-8000-000000000001','SR-PARENT',2.5,1250,4000,(select d from today_k),auth.uid());
 do $$
@@ -40,10 +40,10 @@ begin
   perform public.start_rolling(pg_temp.child('SR-C1'), now() - interval '2 hours','RW-SR',null,'d9350000-0000-4000-8000-000000000001');
   perform public.finish_rolling(pg_temp.run('SR-C1'), now() - interval '1 hour', 1.52, 620, 3878, 'd9360000-0000-4000-8000-000000000001');
   perform public.add_small_slitting_outputs((select d from today_k), null, pg_temp.child('SR-C1'),
-    '[{"output_type":"strip","code":"SR-C1-1","width_mm":117,"weight_kg":900,"weight_source":"typed"},
-      {"output_type":"strip","code":"SR-C1-2","width_mm":117,"weight_kg":900,"weight_source":"typed"},
+    '[{"output_type":"strip","code":"SR-C1-1","width_mm":117,"weight_kg":1500,"weight_source":"typed"},
+      {"output_type":"strip","code":"SR-C1-2","width_mm":117,"weight_kg":1500,"weight_source":"typed"},
       {"output_type":"strip","code":"SR-C1-3","width_mm":97,"weight_kg":700,"weight_source":"typed"},
-      {"output_type":"waste","code":"SR-C1-W","weight_kg":30}]'::jsonb, null, 'd9370000-0000-4000-8000-000000000001');
+      {"output_type":"waste","code":"SR-C1-W","weight_kg":150}]'::jsonb, null, 'd9370000-0000-4000-8000-000000000001');
 end $$;
 
 create temp table report as select public.analytics_daily_report((select d from today_k)) as r;
@@ -53,8 +53,8 @@ select is((select count(distinct e->>'operation')::integer from report, jsonb_ar
   'all from one small slitting');
 select is((select array_agg(distinct (e->>'parent_kg')::numeric) from report, jsonb_array_elements(r->'small_slitting') e),
   array[3878::numeric], 'each row carries the parent kg: the weight after rolling going in');
-select isnt((select (r->'small_slitting'->0->>'parent_kg')::numeric from report), 2530::numeric,
-  'the parent kg is the record, not strips + waste (2530)');
+select isnt((select (r->'small_slitting'->0->>'parent_kg')::numeric from report), 3850::numeric,
+  'the parent kg is the record, not strips + waste (3850, within the 1% tolerance)');
 
 select * from finish();
 rollback;
