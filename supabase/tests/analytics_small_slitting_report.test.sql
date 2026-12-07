@@ -48,13 +48,15 @@ end $$;
 
 create temp table report as select public.analytics_daily_report((select d from today_k)) as r;
 
-select is((select jsonb_array_length(r->'small_slitting') from report), 4, 'every strip and the waste of the day are listed');
+select is((select jsonb_array_length(r->'small_slitting') from report), 5,
+  'every strip and the waste of the day are listed, with the automatic tolerance waste (FR-SSL-009)');
 select is((select count(distinct e->>'operation')::integer from report, jsonb_array_elements(r->'small_slitting') e), 1,
   'all from one small slitting');
 select is((select array_agg(distinct (e->>'parent_kg')::numeric) from report, jsonb_array_elements(r->'small_slitting') e),
   array[3878::numeric], 'each row carries the parent kg: the weight after rolling going in');
-select isnt((select (r->'small_slitting'->0->>'parent_kg')::numeric from report), 3850::numeric,
-  'the parent kg is the record, not strips + waste (3850, within the 1% tolerance)');
+select is((select (r->'small_slitting'->0->>'parent_kg')::numeric from report),
+  (select weight_in_kg from public.small_slitting_operations where child_id = pg_temp.child('SR-C1')),
+  'the parent kg is the operation''s recorded weight in');
 
 select * from finish();
 rollback;
