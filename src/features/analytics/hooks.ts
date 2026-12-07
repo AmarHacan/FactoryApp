@@ -1,16 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
-import { useInventory, useMachineDays, useReadyStrips } from '@/src/features/pipe-making/hooks';
+import { useInventory, useMachineDays, useMonthRuns, useReadyStrips } from '@/src/features/pipe-making/hooks';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
 import { useRollCandidates, useRollingRuns } from '@/src/features/rolling/hooks';
 import { RollingRepository } from '@/src/features/rolling/repository';
-import { useSmallCandidates } from '@/src/features/small-slitting/hooks';
+import { useBigSlittingOperations } from '@/src/features/slitting/hooks';
+import { SlittingRepository } from '@/src/features/slitting/repository';
+import { useSmallCandidates, useSmallOperations } from '@/src/features/small-slitting/hooks';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
-import { useWashCandidates } from '@/src/features/washing/hooks';
+import { useWashCandidates, useWashingRuns } from '@/src/features/washing/hooks';
 import { WashingRepository } from '@/src/features/washing/repository';
+import type { MachineDay } from '@/src/features/pipe-making/pipe-logic';
 import type { StockInput } from './stock-logic';
+import { lastMonth, type MonthRun, type YieldInput } from './yield-logic';
 
 /** Query state the screens need: loading, failed, when it loaded, and a refetch. */
 export type StockQuery = { isLoading: boolean; isError: boolean; dataUpdatedAt: number; refetch: () => unknown };
@@ -56,5 +60,45 @@ export function useStock(): {
     failed: queries.some((query) => query.isError),
     updatedMs: Math.max(0, ...queries.filter((query) => !query.isError).map((query) => query.dataUpdatedAt)),
     refetch,
+  };
+}
+
+/**
+ * Yield and waste (FR-ANL-012, 016): the process screens' own lists plus the pipe making processes since the 1st of last
+ * month (for last month's overall yield). Read only.
+ */
+export function useYield(now: Date): { input: YieldInput; queries: StockQuery[]; loading: boolean; failed: boolean } {
+  const slitting = useMemo(() => new SlittingRepository(), []);
+  const washingRepo = useMemo(() => new WashingRepository(), []);
+  const rollingRepo = useMemo(() => new RollingRepository(), []);
+  const smallRepo = useMemo(() => new SmallSlittingRepository(), []);
+  const fromIso = new Date(lastMonth(now).startMs).toISOString();
+  const operations = useBigSlittingOperations(slitting);
+  const washRuns = useWashingRuns(washingRepo);
+  const rollRuns = useRollingRuns(rollingRepo);
+  const smallOperations = useSmallOperations(smallRepo);
+  const pipeRuns = useMonthRuns(fromIso);
+  const queries: StockQuery[] = [operations, washRuns, rollRuns, smallOperations, pipeRuns];
+  return {
+    input: {
+      operations: operations.data ?? [], washRuns: washRuns.data ?? [], rollRuns: rollRuns.data ?? [],
+      smallOperations: smallOperations.data ?? [], pipeRuns: pipeRuns.data ?? [],
+    },
+    queries,
+    loading: queries.some((query) => query.isLoading),
+    failed: queries.some((query) => query.isError),
+  };
+}
+
+/** Machine use (FR-ANL-013): the machines (with what is on them now) and the pipe making processes since last month. */
+export function useMachineUse(now: Date): {
+  machines: MachineDay[]; runs: MonthRun[]; queries: StockQuery[]; loading: boolean; failed: boolean;
+} {
+  const machines = useMachineDays(null);
+  const runs = useMonthRuns(new Date(lastMonth(now).startMs).toISOString());
+  const queries: StockQuery[] = [machines, runs];
+  return {
+    machines: machines.data ?? [], runs: runs.data ?? [], queries,
+    loading: queries.some((query) => query.isLoading), failed: queries.some((query) => query.isError),
   };
 }

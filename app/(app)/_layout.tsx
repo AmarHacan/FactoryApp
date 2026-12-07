@@ -78,6 +78,8 @@ function AppTabs() {
       <Tabs.Screen name="notifications" options={{ href: null, title: 'Notifications', headerShown: false }} />
       <Tabs.Screen name="notification-settings" options={{ href: null, title: 'Notifications', headerShown: false }} />
       <Tabs.Screen name="stock-report" options={{ href: null, title: 'Stock report', headerShown: false }} />
+      <Tabs.Screen name="yield-report" options={{ href: null, title: 'Yield and waste', headerShown: false }} />
+      <Tabs.Screen name="machine-use" options={{ href: null, title: 'Machine use', headerShown: false }} />
       <Tabs.Screen name="stock-sizes" options={{ href: null, title: 'Stock report', headerShown: false }} />
       <Tabs.Screen name="stock-pipes" options={{ href: null, title: 'Pipe inventory', headerShown: false }} />
       <Tabs.Screen
@@ -135,6 +137,10 @@ function AppTabs() {
       <Tabs.Screen name="price-edit" options={{ href: null, title: 'Price', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="price-grid" options={{ href: null, title: 'Price grid', headerShown: false }} />
       <Tabs.Screen name="price-set" options={{ href: null, title: 'Set price', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="dispatch" options={{ href: null, title: 'Dispatch', headerShown: false }} />
+      <Tabs.Screen name="dispatch-new" options={{ href: null, title: 'New dispatch', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="dispatch-detail" options={{ href: null, title: 'Dispatch', headerShown: false }} />
+      <Tabs.Screen name="dispatch-challan" options={{ href: null, title: 'Challan', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{

@@ -4,10 +4,13 @@ import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Banner, Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useStock } from '@/src/features/analytics/hooks';
+import { pipesPerDay } from '@/src/features/analytics/chart-logic';
+import { PerDayChart } from '@/src/features/analytics/charts';
+import { useMachineUse, useStock, useYield } from '@/src/features/analytics/hooks';
 import {
-  countGroup, kgText, monthPipes, yardStock, monthRangeText, monthRolled, stockStages, stockTotal, totalCounts, unitText,
+  countGroup, kgText, monthPipes, yardStock, monthRangeText, monthRolled, monthToDate, stockStages, stockTotal, totalCounts, unitText,
 } from '@/src/features/analytics/stock-logic';
+import { WASTE_PROCESSES, wasteByProcess, wasteTotal } from '@/src/features/analytics/yield-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { countText } from '@/src/i18n/text';
 import { useText } from '@/src/i18n/language';
@@ -15,7 +18,7 @@ import { useText } from '@/src/i18n/language';
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /**
- * Analytics tab (docs/42 FR-ANL-001, 002, 008; AN-DASH; ANL-001): five tiles (stock now and this month's production),
+ * Analytics tab (docs/42 FR-ANL-001, 002, 008, 016; AN-DASH; ANL-001, ANL-002): six tiles (stock now and this month's production),
  * then the Reports list. Stock tiles use the Stock report's own figures, so they always match it. Pull down to refresh.
  */
 export default function AnalyticsRoute() {
@@ -26,6 +29,8 @@ function AnalyticsScreen() {
   const router = useRouter();
   const { t, dayMonth, language } = useText();
   const stock = useStock();
+  const yieldData = useYield(new Date());
+  const machineData = useMachineUse(new Date());
   const [refreshing, setRefreshing] = useState(false);
   const { refetch } = stock;
   useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
@@ -41,6 +46,10 @@ function AnalyticsScreen() {
   const rolled = monthRolled(stock.rollingRuns ?? [], now);
   const range = monthRangeText(now, language);
   const dash = '–';
+  const wasteKnown = !yieldData.loading && !yieldData.failed;
+  const waste = wasteByProcess(yieldData.input, monthToDate(now));
+  const wasteKg = wasteTotal(waste);
+  const wasteLine = WASTE_PROCESSES.map((process) => `${t(`analytics.yield.process.${process}`)} ${kgText(waste[process])}`).join(' · ');
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}
@@ -64,21 +73,37 @@ function AnalyticsScreen() {
           sub={known ? t('analytics.tile.pipeMonthSub', { kg: kgText(made.kgMilli) }) : ''} />
         <Tile title={t('analytics.tile.crMonth')} range={range} value={known ? t('analytics.kg', { kg: kgText(rolled.kgMilli) }) : dash}
           sub={known ? countText(t, 'analytics.rolledCoils', rolled.count) : ''} />
+        <Tile wide title={t('analytics.tile.waste')} range={range} value={wasteKnown ? t('analytics.kg', { kg: kgText(wasteKg) }) : dash}
+          sub={wasteKnown ? wasteLine : ''} onPress={() => router.push('/yield-report')} />
       </View>
+      <PerDayChart days={pipesPerDay(stock.input.bundles, now)} now={now} known={known} />
       <Text style={s.label}>{t('analytics.reports')}</Text>
       <View style={s.list}>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/stock-report')}
-          accessibilityLabel={`${t('analytics.report.stock')}, ${known ? t('analytics.report.stockSub', { kg: kgText(total.kgMilli) }) : dash}`}
-          style={({ pressed }) => [s.report, pressed && s.pressed]}>
-          <View style={s.icon}><MaterialCommunityIcons name="chart-bar" size={20} color={c.onTonal} /></View>
-          <View style={s.reportText}>
-            <Text style={s.reportTitle}>{t('analytics.report.stock')}</Text>
-            <Text style={s.reportSub}>{known ? t('analytics.report.stockSub', { kg: kgText(total.kgMilli) }) : dash}</Text>
-          </View>
-          <MaterialCommunityIcons name="chevron-right" size={20} color={c.outline} />
-        </Pressable>
+        <ReportRow icon="chart-bar" title={t('analytics.report.stock')} onPress={() => router.push('/stock-report')}
+          sub={known ? t('analytics.report.stockSub', { kg: kgText(total.kgMilli) }) : dash} />
+        <ReportRow line icon="chart-timeline-variant" title={t('analytics.report.yield')} onPress={() => router.push('/yield-report')}
+          sub={wasteKnown ? t('analytics.report.yieldSub', { kg: kgText(wasteKg) }) : dash} />
+        <ReportRow line icon="clock-outline" title={t('analytics.report.machines')} onPress={() => router.push('/machine-use')}
+          sub={machineData.loading || machineData.failed ? dash : t('analytics.report.machinesSub', { n: machineData.machines.length })} />
       </View>
     </ScrollView>
+  );
+}
+
+/** A Reports row: icon, title, its figure line and ›. */
+function ReportRow({ icon, title, sub, line = false, onPress }: {
+  icon: 'chart-bar' | 'chart-timeline-variant' | 'clock-outline'; title: string; sub: string; line?: boolean; onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} accessibilityLabel={`${title}, ${sub}`}
+      style={({ pressed }) => [s.report, line && s.reportLine, pressed && s.pressed]}>
+      <View style={s.icon}><MaterialCommunityIcons name={icon} size={20} color={c.onTonal} /></View>
+      <View style={s.reportText}>
+        <Text style={s.reportTitle}>{title}</Text>
+        <Text style={s.reportSub}>{sub}</Text>
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={20} color={c.outline} />
+    </Pressable>
   );
 }
 
@@ -128,6 +153,7 @@ const s = StyleSheet.create({
   label: { color: c.muted, fontSize: 12, fontWeight: '600', letterSpacing: 0.5, marginTop: 6, paddingHorizontal: 2, textTransform: 'uppercase' },
   list: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
   report: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 56, paddingHorizontal: 12, paddingVertical: 8 },
+  reportLine: { borderTopColor: c.soft, borderTopWidth: 1 },
   icon: { alignItems: 'center', backgroundColor: c.tonal, borderRadius: 10, height: 36, justifyContent: 'center', width: 36 },
   reportText: { flex: 1, gap: 2 },
   reportTitle: { color: c.fg, fontSize: 15, fontWeight: '600' },
