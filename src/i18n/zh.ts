@@ -2018,7 +2018,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'del.confirm.settings': '它从未被使用过。将被永久删除。',
   'del.confirm.customer': '{label}（{code}）没有订单。它将从客户列表中移除。',
   'del.confirm.order': '尚未发货。其 {pipes} 根锁定的管子将被释放，短缺订单将被关闭。订单保留为已取消。',
-  'del.confirm.dispatch': '{pipes} 根管子回到库存并重新锁定给订单。送货单 {challan} 保持作废。',
+  'del.confirm.dispatch': '{pipes} 根管子回到库存并重新锁定给订单。送货单 {challan} 将作废，号码不再使用。',
   'del.action.cancelOrder': '取消订单',
   'del.action.cancelDispatch': '取消发货',
   'del.reason': '原因（必填）',
