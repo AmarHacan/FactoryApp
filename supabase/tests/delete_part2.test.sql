@@ -74,6 +74,11 @@ select ok(has_function_privilege('authenticated', 'public.settings_delete(text,u
     and not exists(select 1 from pg_proc where proname = 'settings_delete' and pronargs = 2),
   'settings_delete takes a reason, for signed-in users only');
 
+-- Dispatch 1's truck photos, as the app uploads them before Post (post_dispatch checks they are in storage).
+insert into storage.objects(bucket_id, name) values
+  ('dispatch-photos', pg_temp.d(1)::text || '/front-11111111-1111-4111-8111-111111111111.jpg'),
+  ('dispatch-photos', pg_temp.d(1)::text || '/back-11111111-1111-4111-8111-111111111111.jpg');
+
 set local role authenticated;
 
 -- Setup (Admin): mold DP-A with gauge DP 16 G (priced, 50 opening pipes at 19 kg); unused molds DP-B, DP-C and machine
