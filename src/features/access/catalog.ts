@@ -172,8 +172,8 @@ export const ACCESS_CATALOG = [
     views: [{ key: 'short_orders.list', label: 'Short orders' }],
     operations: [],
   },
-  // Dispatch (SAL-003, docs/41 FR-SAL-008, FR-DSP-006): its own card for a Dispatcher role. Cancelling a posted dispatch stays
-  // Admin only until DEL-003 moves it to dispatch.delete (docs/44 FR-DEL-010).
+  // Dispatch (SAL-003, docs/41 FR-SAL-008, FR-DSP-006): its own card for a Dispatcher role. Cancelling a posted dispatch needs
+  // dispatch.delete (DEL-003, docs/44 FR-DEL-010; was Admin only).
   {
     id: 'dispatch', name: 'Dispatch', group: 'dispatch',
     views: [{ key: 'dispatch.ready', label: 'Ready' }, { key: 'dispatch.dispatched', label: 'Dispatched' }],

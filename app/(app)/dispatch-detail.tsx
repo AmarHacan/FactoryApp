@@ -8,6 +8,7 @@ import { useAccess } from '@/src/features/access/hooks';
 import { SCREEN_PROCESSES } from '@/src/features/access/screens';
 import { accessColors as c } from '@/src/features/access/ui';
 import { kgExact } from '@/src/features/dispatch/dispatch-logic';
+import { useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useCancelDispatch, useDispatch, usePhotoUrls } from '@/src/features/dispatch/hooks';
 import { formatDateTime, formatLongDate } from '@/src/features/receiving/services/receiving-format';
 import { groupInt, pipesText, sizeTitle } from '@/src/features/sales/order-logic';
@@ -19,7 +20,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * A posted or cancelled dispatch (docs/41 FR-DSP-012, 014; SAL-DETAIL, SAL-CANCEL): customer, order, challan, date,
- * vehicle, driver, pipes and typed kg per size, the total loaded weight (PROP-037), both truck photos; View challan; Cancel for Admin (reason):
+ * vehicle, driver, pipes and typed kg per size, the total loaded weight (PROP-037), both truck photos; View challan; Cancel with
+ * Dispatch › Delete (reason; FR-DEL-010, was Admin only):
  * the pipes go back and lock again to the order, and the challan stays void. No money.
  */
 export default function DispatchDetailRoute() {
@@ -35,6 +37,8 @@ function DispatchDetailScreen() {
   const id = params.id ?? '';
   const dispatch = useDispatch(id);
   const cancel = useCancelDispatch();
+  // dispatch.delete (DEL-003): a posted dispatch has a state once PROP-039 is applied; until then Admin only, as before.
+  const del = useInventoryDelete('dispatch', () => undefined);
   const [toast, setToast] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +139,7 @@ function DispatchDetailScreen() {
           onPress={() => router.push({ pathname: '/dispatch-challan', params: { id: data.id } })}>
           {t('dispatch.action.challan')}
         </Button>
-        {access.isAdmin && data.status === 'posted' ? (
+        {data.status === 'posted' && (access.isAdmin || del.state(data.id) !== undefined) ? (
           <Button mode="outlined" style={s.wide} textColor={c.err} onPress={() => { setError(null); setCancelling(true); }}>
             {t('dispatch.action.cancel')}
           </Button>

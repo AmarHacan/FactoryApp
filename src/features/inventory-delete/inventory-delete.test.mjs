@@ -6,7 +6,7 @@ import { zh } from '../../i18n/zh.ts';
 import { textFor } from '../../i18n/text.ts';
 import { ACCESS_CATALOG } from '../access/catalog.ts';
 import {
-  activityText, confirmText, DELETE_CARDS, DELETE_KEY, EFFECTS, filterActivity, groupByDay, inUseFromError, inUseText, isGone, reasonOk,
+  activityText, confirmText, DELETE_CARDS, DELETE_KEY, deletedNotice, EFFECTS, PART2_CARDS, filterActivity, groupByDay, inUseFromError, inUseText, isGone, reasonOk,
   removedLines, swipeAction, toActivity, toStates, USE_REASONS,
 } from './delete-logic.ts';
 
@@ -26,9 +26,13 @@ describe('Delete keys (docs/44 FR-DEL-001)', () => {
       assert.ok(process.views.some((view) => view.key === op.needs), process.id);
     }
   });
-  it('part 1 deletes from the seven Inventory cards with their own key', () => {
+  it('every card with a Delete operation deletes with its own key (part 1: Inventory; part 2: settings, sales, dispatch)', () => {
     assert.deepEqual(DELETE_CARDS.map((card) => DELETE_KEY[card]), ['receiving.delete', 'big_slitting.delete', 'washing.delete',
-      'cold_rolling.delete', 'small_slitting.delete', 'pipe_making.delete', 'opening_stock.delete']);
+      'cold_rolling.delete', 'small_slitting.delete', 'pipe_making.delete', 'opening_stock.delete', 'molds.delete', 'gauges.delete',
+      'machines.delete', 'sales_orders.delete', 'customers.delete', 'dispatch.delete']);
+    const withDelete = ACCESS_CATALOG.filter((process) => process.operations.some((op) => op.key === `${process.id}.delete`)).map((p) => p.id);
+    assert.deepEqual([...DELETE_CARDS].sort(), withDelete.sort());
+    assert.deepEqual(PART2_CARDS, ['molds', 'gauges', 'machines', 'sales_orders', 'customers', 'dispatch']);
   });
 });
 
@@ -106,10 +110,58 @@ describe('Language (FR-DEL-012)', () => {
     assert.match(confirmText('washing', state({ label: 'B-1', kg: '1' }), textFor('zh')).title, /[一-鿿]/);
   });
   it('the database sentences match the app\'s English lines', () => {
-    const sql = readFileSync(new URL('../../../supabase/migrations/20261209100000_delete_from_inventory.sql', import.meta.url), 'utf8');
+    // Part 2 (PROP-039) recreates del_use_text with its reasons added.
+    const sql = readFileSync(new URL('../../../supabase/migrations/20261209200000_delete_part2.sql', import.meta.url), 'utf8');
     for (const reason of USE_REASONS) {
       const line = en[`del.use.${reason}`].replace('{ref}', '%s').replace('{place}', '%s').replace(/'/g, "''");
       assert.ok(sql.includes(line), reason);
     }
+  });
+});
+
+describe('Part 2: settings, sales and dispatch (DEL-003, FR-DEL-007–010)', () => {
+  it('Molds, Gauges, Machines: removed for good; a used one says why', () => {
+    assert.deepEqual(confirmText('molds', state({ label: 'RT-4060' })), { title: 'Delete RT-4060?', body: 'It was never used. It is removed for good.' });
+    assert.equal(inUseText(state({ can_delete: false, reason: 'gauges', ref: 'RT-4060' }).use), 'RT-4060 has gauges. Delete its gauges first.');
+    assert.equal(inUseText(state({ can_delete: false, reason: 'settings_used', ref: 'M3' }).use),
+      'M3 is used, so it can\'t be deleted. Turn Active off to hide it.');
+  });
+  it('Customer: grey with "Has orders" (DEL-CUST); the confirm names its code', () => {
+    assert.equal(inUseText(state({ can_delete: false, reason: 'has_orders', ref: 'Al-Madina' }).use),
+      'Has orders, so it can\'t be deleted. Turn Active off to hide it.');
+    assert.equal(confirmText('customers', state({ label: 'Al-Madina', back: 'CUST-0001' })).body,
+      'Al-Madina (CUST-0001) has no orders. It leaves the Customers list.');
+  });
+  it('Order: Cancel order, not Delete; it counts the locked pipes freed (DEL-ORDER)', () => {
+    const order = confirmText('sales_orders', state({ label: 'SO-0012', pipes: 40 }));
+    assert.equal(order.title, 'Cancel order SO-0012?');
+    assert.equal(order.action, 'Cancel order');
+    assert.equal(order.body, 'Nothing has been dispatched. Its 40 locked pipes are freed and its short orders are closed. The order is kept as Cancelled.');
+    assert.equal(deletedNotice('SO-0012', undefined, 'sales_orders'), 'SO-0012 cancelled.');
+    assert.equal(deletedNotice('RT-4060', undefined, 'molds'), 'RT-4060 deleted.');
+    assert.equal(inUseText(state({ can_delete: false, reason: 'order_dispatched', ref: 'SO-0012' }).use),
+      'Pipes of SO-0012 have been dispatched, so it can\'t be cancelled. Close it short instead.');
+  });
+  it('Activity: cancels read as Cancelled, with what happened; older dispatch cancels as Changed', () => {
+    const rows = toActivity([
+      { id: '1', happened_at: '2026-12-07T10:00:00Z', kind: 'deleted', action: 'deleted', code: 'SO-0012', by_name: 'Admin', reason: 'x',
+        effect: 'order_cancelled', summary: { label: 'SO-0012', pipes: 40 }, removed: null },
+      { id: '2', happened_at: '2026-12-07T09:00:00Z', kind: 'deleted', action: 'deleted', code: 'DSP-0004', by_name: 'Asif', reason: 'y',
+        effect: 'dispatch_cancelled', summary: { label: 'DSP-0004', back: 'CHL-0004' }, removed: null },
+      { id: '3', happened_at: '2026-12-06T09:00:00Z', kind: 'changed', action: 'dispatch_cancelled', code: 'DSP-0002', by_name: 'Admin',
+        reason: 'z', effect: null, summary: { back: 'CHL-0002' }, removed: null },
+      { id: '4', happened_at: '2026-12-05T09:00:00Z', kind: 'deleted', action: 'deleted', code: 'RT-4060', by_name: 'Admin', reason: 'z',
+        effect: 'removed', summary: { label: 'RT-4060' }, removed: null },
+    ]);
+    assert.deepEqual(rows.map((row) => activityText(row)), [
+      { title: 'Cancelled: SO-0012', line: 'by Admin · locked pipes freed, short orders closed' },
+      { title: 'Cancelled: DSP-0004', line: 'by Asif · pipes back to inventory, challan CHL-0004 void' },
+      { title: 'Cancelled: DSP-0002', line: 'by Admin · pipes back to inventory, challan CHL-0002 void' },
+      { title: 'Deleted: RT-4060', line: 'by Admin · removed' },
+    ]);
+    assert.equal(filterActivity(rows, 'changed').length, 1);
+  });
+  it('every new line has its Chinese line', () => {
+    for (const key of Object.keys(en).filter((k) => k.startsWith('del.'))) assert.ok(zh[key], key);
   });
 });

@@ -8,28 +8,36 @@ import { english, type Translate } from '../../i18n/text.ts';
  * and Supabase so they are unit-tested in inventory-delete.test.mjs.
  */
 
-/** The cards part 1 deletes from (D1–D7). Each is also the process id of its access card. */
-export type DeleteCard = 'receiving' | 'big_slitting' | 'washing' | 'cold_rolling' | 'small_slitting' | 'pipe_making' | 'opening_stock';
-export const DELETE_CARDS: readonly DeleteCard[] = ['receiving', 'big_slitting', 'washing', 'cold_rolling', 'small_slitting', 'pipe_making', 'opening_stock'];
+/** The cards that delete: D1–D7 (part 1) and D8–D13 (part 2, DEL-003). Each is also the process id of its access card. */
+export type DeleteCard = 'receiving' | 'big_slitting' | 'washing' | 'cold_rolling' | 'small_slitting' | 'pipe_making' | 'opening_stock'
+  | 'molds' | 'gauges' | 'machines' | 'sales_orders' | 'customers' | 'dispatch';
+export const DELETE_CARDS: readonly DeleteCard[] = ['receiving', 'big_slitting', 'washing', 'cold_rolling', 'small_slitting', 'pipe_making', 'opening_stock',
+  'molds', 'gauges', 'machines', 'sales_orders', 'customers', 'dispatch'];
+/** Part 2 (PROP-039): before that migration is applied the database refuses these cards, and the app shows no delete. */
+export const PART2_CARDS: readonly DeleteCard[] = ['molds', 'gauges', 'machines', 'sales_orders', 'customers', 'dispatch'];
 export const DELETE_KEY: Record<DeleteCard, AccessKey> = {
   receiving: 'receiving.delete', big_slitting: 'big_slitting.delete', washing: 'washing.delete', cold_rolling: 'cold_rolling.delete',
   small_slitting: 'small_slitting.delete', pipe_making: 'pipe_making.delete', opening_stock: 'opening_stock.delete',
+  molds: 'molds.delete', gauges: 'gauges.delete', machines: 'machines.delete', sales_orders: 'sales_orders.delete',
+  customers: 'customers.delete', dispatch: 'dispatch.delete',
 };
-/** The process screen a card's Activity goes back to. */
+/** The screen a card's Activity goes back to (Sales: the card's tab). */
 export const CARD_SCREEN: Record<DeleteCard, string> = {
   receiving: '/receiving', big_slitting: '/big-slitting', washing: '/washing', cold_rolling: '/rolling', small_slitting: '/small-slitting',
-  pipe_making: '/pipe-making', opening_stock: '/opening-stock',
+  pipe_making: '/pipe-making', opening_stock: '/opening-stock', molds: '/molds', gauges: '/gauges', machines: '/manage-machines',
+  sales_orders: '/sales?tab=orders', customers: '/sales?tab=customers', dispatch: '/dispatch',
 };
 export const isDeleteCard = (value: unknown): value is DeleteCard => DELETE_CARDS.includes(value as DeleteCard);
 
 /** What uses a record (docs/44 "In use"); `ref` is the record that uses it, `place` a machine, dispatch or orders. */
 export const USE_REASONS = ['opening', 'slit', 'in_washing', 'washed', 'in_rolling', 'rolled', 'small_slit', 'on_machine', 'bundles',
-  'dispatched', 'locked', 'next_process', 'corrected', 'worked', 'used'] as const;
+  'dispatched', 'locked', 'next_process', 'corrected', 'worked', 'gauges', 'settings_used', 'has_orders', 'order_dispatched', 'used'] as const;
 export type UseReason = typeof USE_REASONS[number];
 export interface InUse { reason: UseReason; ref: string; place: string | null }
 
 /** Where the stock goes back (delete_log.effect, and `back` of a bundle row). */
-export const EFFECTS = ['stock_less', 'coil_back', 'ready_to_wash', 'ready_to_roll', 'strips', 'waste', 'ready_strips', 'opening'] as const;
+export const EFFECTS = ['stock_less', 'coil_back', 'ready_to_wash', 'ready_to_roll', 'strips', 'waste', 'ready_strips', 'opening', 'removed',
+  'order_cancelled', 'dispatch_cancelled'] as const;
 export type Effect = typeof EFFECTS[number];
 
 /** One Inventory row's state and the confirm dialog's facts. */
@@ -44,7 +52,7 @@ export interface RowState {
   /** Receiving: the coil's kg; slittings: the waste kg; washing and rolling: the kg it goes back at; bundle: its kg. */
   kg: string | null;
   pipes: number | null;
-  /** Slittings: the coil that goes back; Pipe making: strips, waste or ready_strips. */
+  /** Slittings: the coil that goes back; Pipe making: strips, waste or ready_strips; customer: its code; dispatch: its challan. */
   back: string | null;
 }
 
@@ -85,8 +93,8 @@ const list = (items: string[], t: Translate) => (items.length <= 1 ? items.join(
   : t('del.list', { list: items.slice(0, -1).join(', '), last: items[items.length - 1] ?? '' }));
 const hasKg = (kg: string | null) => kg !== null && Number(kg) > 0;
 
-/** DEL-CONFIRM: the title and what is removed and where the stock goes back. */
-export function confirmText(card: DeleteCard, state: RowState, t: Translate = english): { title: string; body: string } {
+/** DEL-CONFIRM: the title and what is removed and where the stock goes back; `action` when the button isn't Delete. */
+export function confirmText(card: DeleteCard, state: RowState, t: Translate = english): { title: string; body: string; action?: string } {
   const label = state.label;
   switch (card) {
     case 'receiving':
@@ -114,10 +122,25 @@ export function confirmText(card: DeleteCard, state: RowState, t: Translate = en
     }
     case 'opening_stock':
       return { title: t('del.confirm.title', { label }), body: t('del.confirm.opening', { label, kg: kgText(state.kg) }) };
+    case 'molds':
+    case 'gauges':
+    case 'machines':
+      return { title: t('del.confirm.title', { label }), body: t('del.confirm.settings') };
+    case 'customers':
+      return { title: t('del.confirm.title', { label }), body: t('del.confirm.customer', { label, code: state.back ?? '' }) };
+    case 'sales_orders':
+      return { title: t('del.confirm.title.order', { label }), body: t('del.confirm.order', { pipes: state.pipes ?? 0 }), action: t('del.action.cancelOrder') };
+    case 'dispatch':
+      return {
+        title: t('del.confirm.title.dispatch', { label }), body: t('del.confirm.dispatch', { pipes: state.pipes ?? 0, challan: state.back ?? '' }),
+        action: t('del.action.cancelDispatch'),
+      };
   }
 }
 
-export const deletedNotice = (label: string, t: Translate = english) => t('del.done', { label });
+/** The toast after a delete; an order or dispatch is cancelled, not deleted. */
+export const deletedNotice = (label: string, t: Translate = english, card?: DeleteCard) =>
+  t(card === 'sales_orders' || card === 'dispatch' ? 'del.done.cancelled' : 'del.done', { label });
 
 /** A reason is required (1–200 characters, FR-DEL-003). */
 export const reasonOk = (reason: string) => reason.trim().length > 0 && reason.trim().length <= 200;
@@ -138,7 +161,7 @@ export interface ActivityRow {
   id: string;
   at: string;
   kind: 'deleted' | 'changed';
-  action: 'deleted' | 'corrected' | 'cancelled';
+  action: 'deleted' | 'corrected' | 'cancelled' | 'dispatch_cancelled';
   code: string;
   by: string | null;
   reason: string | null;
@@ -150,7 +173,7 @@ export interface ActivityRow {
 export function toActivity(rows: Record<string, unknown>[]): ActivityRow[] {
   return rows.map((row): ActivityRow => ({
     id: String(row.id), at: String(row.happened_at), kind: row.kind === 'changed' ? 'changed' : 'deleted',
-    action: row.action === 'corrected' ? 'corrected' : row.action === 'cancelled' ? 'cancelled' : 'deleted',
+    action: row.action === 'corrected' || row.action === 'cancelled' || row.action === 'dispatch_cancelled' ? row.action : 'deleted',
     code: String(row.code ?? ''), by: text(row.by_name), reason: text(row.reason), effect: text(row.effect),
     summary: (row.summary && typeof row.summary === 'object' ? row.summary : {}) as Record<string, unknown>,
     removed: (row.removed && typeof row.removed === 'object' ? row.removed : null) as Record<string, unknown> | null,
@@ -173,8 +196,13 @@ export function activityText(row: ActivityRow, t: Translate = english): { title:
   } else if (row.action === 'cancelled') {
     title = t('del.activity.cancelled', { machine: row.code });
     what = row.summary.size ? String(row.summary.size) : '';
+  } else if (row.action === 'dispatch_cancelled') {
+    // Cancelled before PROP-039 (no delete_log row): shown as Changed.
+    title = t('del.activity.cancelledRecord', { code: row.code });
+    what = t('del.effect.dispatch_cancelled', { back: String(row.summary.back ?? '') });
   } else {
-    title = t('del.activity.deleted', { code: row.code });
+    const cancelled = row.effect === 'order_cancelled' || row.effect === 'dispatch_cancelled';
+    title = t(cancelled ? 'del.activity.cancelledRecord' : 'del.activity.deleted', { code: row.code });
     const effect = EFFECTS.includes(row.effect as Effect) ? row.effect as Effect : null;
     if (effect) what = t(`del.effect.${effect}`, { back: String(row.summary.back ?? row.code) });
     const items = Array.isArray(row.summary.items) ? (row.summary.items as unknown[]).length : 0;

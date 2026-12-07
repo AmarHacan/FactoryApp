@@ -14,7 +14,7 @@ import {
 import { useGauges, useSaveGauge } from '@/src/features/gauges/hooks';
 import { useMolds } from '@/src/features/molds/hooks';
 import { mm, moldLabel, sortMolds } from '@/src/features/molds/molds-logic';
-import { DeleteSection } from '@/src/features/settings-delete/ui';
+import { DeleteSection } from '@/src/features/inventory-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { useText } from '@/src/i18n/language';
@@ -222,8 +222,8 @@ function GaugeEditScreen() {
           ) : null}
           {gauge ? <Text style={s.info}>{gaugeUseLine(gauge, t)}</Text> : null}
           {editing ? <Text style={s.info}>{t('gauges.keepNote')}</Text> : null}
-          {gauge && canEdit ? (
-            <DeleteSection kind="gauge" id={gauge.id} label={gaugeTitle(gauge)}
+          {gauge ? (
+            <DeleteSection card="gauges" id={gauge.id} label={gaugeTitle(gauge)}
               onDeleted={(notice) => router.navigate({ pathname: '/gauges', params: { notice } })} />
           ) : null}
         </ScrollView>

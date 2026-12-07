@@ -7,6 +7,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { SCREEN_PROCESSES } from '@/src/features/access/screens';
 import { accessColors as c } from '@/src/features/access/ui';
+import { useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useOrderDispatches } from '@/src/features/dispatch/hooks';
 import { formatDateTime, formatLongDate } from '@/src/features/receiving/services/receiving-format';
 import { useApproveOrder, useDecideOrder, useOrder } from '@/src/features/sales/hooks';
@@ -25,7 +26,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
  * One order (docs/41 FR-SAL-014 to 020; SAL-ORDER-DETAIL, SAL-APPROVE, SAL-REJECTED): customer, the % once, each size with
  * pipes, kg, rate and amount, totals and the average Rs/kg. By status and key: the CEO edits, sends back, rejects or
  * approves a pending order ("If approved" counts the pipes free now); sales edits and resubmits or cancels a draft or
- * sent-back order; the CEO or Admin closes an approved order short; Admin cancels a pending one. The history lists every
+ * sent-back order; the CEO or Admin closes an approved order short; Admin cancels a pending one; with Orders › Delete an
+ * approved order with nothing dispatched is cancelled (DEL-ORDER, FR-DEL-008). The history lists every
  * step and every CEO change.
  */
 export default function SalesOrderRoute() {
@@ -47,6 +49,8 @@ function SalesOrderScreen() {
   const approve = useApproveOrder();
   const decide = useDecideOrder();
   const [toast, setToast] = useState<string | null>(null);
+  // Cancel an approved order with nothing dispatched (DEL-ORDER, FR-DEL-008): sales_orders.delete, a reason.
+  const del = useInventoryDelete('sales_orders', setToast, order.data);
   const [action, setAction] = useState<Action | null>(null);
   const [approving, setApproving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -226,6 +230,9 @@ function SalesOrderScreen() {
         {canCancel ? (
           <Button mode="outlined" style={s.wide} textColor={c.err} onPress={() => { setError(null); setAction('cancel'); }}>{t('orders.action.cancel')}</Button>
         ) : null}
+        {data.status === 'approved' && del.state(data.id)?.canDelete ? (
+          <Button mode="outlined" style={s.wide} textColor={c.err} onPress={() => del.ask(data.id)}>{t('orders.action.cancel')}</Button>
+        ) : null}
 
         {shipped.data && shipped.data.length > 0 ? (
           <>
@@ -264,6 +271,7 @@ function SalesOrderScreen() {
         ) : null}
       </ScrollView>
 
+      {del.dialog}
       <ReasonDialog visible={action !== null} danger={action !== 'send_back'} optional={action === 'cancel'}
         title={action ? t(`orders.dialog.${action}` as TextKey, { code: data.code }) : ''}
         body={action ? t(`orders.dialog.${action}.body` as TextKey) : undefined}

@@ -4,12 +4,11 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
-import { useCan } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow, SwipeRow } from '@/src/features/access/ui';
 import { gaugesHeader, gaugeSubtitle, gaugeTitle, matchesGauge, sortGauges } from '@/src/features/gauges/gauges-logic';
 import { useGauges } from '@/src/features/gauges/hooks';
 import { moldBadge } from '@/src/features/molds/molds-logic';
-import { useListDelete } from '@/src/features/settings-delete/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -33,7 +32,7 @@ function GaugesScreen() {
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const del = useListDelete('gauge', useCan('gauges.edit'), setToast);
+  const del = useInventoryDelete('gauges', setToast, gauges.data);
 
   useEffect(() => {
     if (!params.notice && !params.highlight) return;
@@ -50,6 +49,7 @@ function GaugesScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('settings.gauges.title')} titleStyle={f.title} />
+        <ActivityAction card="gauges" />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {all.length > 0
@@ -71,7 +71,7 @@ function GaugesScreen() {
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((gauge, index) => (
-                  <SwipeRow key={gauge.id} {...del.swipe(gauge.id, gaugeTitle(gauge))}>
+                  <SwipeRow key={gauge.id} {...del.swipe(gauge.id)}>
                     <AdminRow initials={moldBadge(gauge.moldCode)} title={gaugeTitle(gauge)} subtitle={gaugeSubtitle(gauge, t)}
                       tag={{ label: t(gauge.isActive ? 'settingsList.active' : 'settingsList.inactive'), on: gauge.isActive }} highlight={gauge.id === highlight}
                       last={index === shown.length - 1}

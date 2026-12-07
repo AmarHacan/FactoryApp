@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useCan } from '@/src/features/access/hooks';
 import { accessColors as c, SaveFooter } from '@/src/features/access/ui';
+import { DeleteSection } from '@/src/features/inventory-delete/ui';
 import { useCustomers, useSaveCustomer } from '@/src/features/sales/hooks';
 import { customerErrorPlace, customerErrors, type CustomerField } from '@/src/features/sales/sales-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
@@ -136,6 +137,10 @@ function CustomerEditScreen() {
             <Switch value={active} disabled={disabled} onValueChange={setActive} accessibilityLabel={t('settingsList.active')} />
           </View>
           <Text style={s.info}>{t('customers.keepNote')}</Text>
+          {customer ? (
+            <DeleteSection card="customers" id={customer.id} label={customer.name}
+              onDeleted={(notice) => router.navigate({ pathname: '/sales', params: { tab: 'customers', notice } })} />
+          ) : null}
         </ScrollView>
         {readOnly ? null : (
           <SaveFooter label={firstProblem ? t(`customers.fix.${firstProblem}` as TextKey) : t('customers.save')} busy={save.isPending}

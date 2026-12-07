@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Appbar, Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
 import { useAccess } from '@/src/features/access/hooks';
 import { accessColors as c } from '@/src/features/access/ui';
@@ -44,7 +44,7 @@ export function useInventoryDelete(card: DeleteCard, onNotice: Notice, watch?: u
   const submit = () => {
     if (!target || remove.isPending || !reasonOk(reason)) return;
     remove.mutate({ card, id: target.id, reason }, {
-      onSuccess: () => { setTarget(null); onNotice(deletedNotice(target.label, t), 'ok'); },
+      onSuccess: () => { setTarget(null); onNotice(deletedNotice(target.label, t, card), 'ok'); },
       onError: (failure) => {
         const use = inUseFromError(failure);
         if (use) { setTarget(null); setInUse({ label: target.label, use }); void refetch(); return; }
@@ -68,7 +68,7 @@ export function useInventoryDelete(card: DeleteCard, onNotice: Notice, watch?: u
         <Dialog.Actions>
           <Button onPress={() => setTarget(null)} disabled={remove.isPending}>{t('del.keep')}</Button>
           <Button onPress={submit} loading={remove.isPending} disabled={remove.isPending || !reasonOk(reason)} textColor={c.err}>
-            {t('del.action')}
+            {confirm?.action ?? t('del.action')}
           </Button>
         </Dialog.Actions>
       </Dialog>
@@ -91,6 +91,8 @@ export function useInventoryDelete(card: DeleteCard, onNotice: Notice, watch?: u
     allowed,
     /** Whether the row's state has loaded (a Delete button waits for it). */
     ready: (id: string) => states.data?.has(id) === true,
+    /** The row's state; undefined without the key, before it loaded or before the migration. */
+    state: (id: string): RowState | undefined => (allowed ? states.data?.get(id) : undefined),
     /** A Delete button on a record's own screen: the same confirm, or what uses it. */
     ask: open,
     /** Props for SwipeRow (src/features/access/ui). */
@@ -109,6 +111,29 @@ export function useInventoryDelete(card: DeleteCard, onNotice: Notice, watch?: u
   };
 }
 
+/**
+ * A record's own Delete on its Edit screen (Molds, Gauges, Machines, Customers; DEL-CUST, FR-DEL-007, 009): red outlined
+ * "Delete {label}" opens the confirm with a reason; when in use it is greyed with why under it. Nothing without the key.
+ */
+export function DeleteSection({ card, id, label, onDeleted }: {
+  card: DeleteCard; id: string; label: string; onDeleted: (notice: string) => void;
+}) {
+  const { t } = useText();
+  const del = useInventoryDelete(card, onDeleted);
+  const state = del.state(id);
+  if (!state) return null;
+  return (
+    <View style={s.section}>
+      <Button mode="outlined" icon="trash-can-outline" disabled={!state.canDelete} textColor={state.canDelete ? c.err : undefined}
+        style={[s.button, state.canDelete ? s.danger : null]} contentStyle={s.buttonContent} onPress={() => del.ask(id)}>
+        {state.canDelete ? t('delete.button', { label }) : t('del.action')}
+      </Button>
+      {state.use ? <HelperText type="info" visible>{inUseText(state.use, t)}</HelperText> : null}
+      {del.dialog}
+    </View>
+  );
+}
+
 /** The clock icon at the top right of a process screen (DEL-ACTIVITY): opens that process's Activity. */
 export function ActivityAction({ card }: { card: DeleteCard }) {
   const router = useRouter();
@@ -120,4 +145,8 @@ const s = StyleSheet.create({
   body: { gap: 12 },
   text: { color: c.body, fontSize: 15, lineHeight: 22 },
   warn: { color: c.err, fontSize: 13.5 },
+  section: { marginTop: 8 },
+  button: { borderRadius: 13 },
+  danger: { borderColor: c.err },
+  buttonContent: { minHeight: 48 },
 });
