@@ -100,14 +100,14 @@ select is(pg_temp.state($$ select public.open_stock_save('coils', '[]'::jsonb, g
 -- Fix and delete (lead, 6 Dec: the screen offers them, so they share the Enter key): past the key check, an unknown item.
 select is(pg_temp.state($$ select public.open_stock_update(gen_random_uuid(), '{}'::jsonb) $$), 'P0001',
   'Enter opening stock without Admin may fix an item (passes the key check: "already deleted")');
-select is(pg_temp.state($$ select public.open_stock_delete(gen_random_uuid()) $$), 'P0001',
-  'Enter opening stock without Admin may delete an item (passes the key check: "already deleted")');
+select is(pg_temp.state($$ select public.open_stock_delete(gen_random_uuid(), 'Entered twice') $$), '42501',
+  'Enter opening stock no longer deletes: that needs opening_stock.delete (PROP-038, FR-DEL-006)');
 
 -- 23-24: the functions' checks and the helper's grants.
 reset role;
 select ok(pg_temp.def('public.open_stock_save(text,jsonb,uuid)') like '%require_access(''opening_stock.enter'')%'
     and pg_temp.def('public.open_stock_update(uuid,jsonb)') like '%require_access(''opening_stock.enter'')%'
-    and pg_temp.def('public.open_stock_delete(uuid)') like '%require_access(''opening_stock.enter'')%'
+    and pg_temp.def('public.open_stock_delete(uuid,text)') like '%require_access(''opening_stock.delete'')%'
     and pg_temp.def('public.open_stock_items(text)') like '%require_access(''opening_stock.list'')%'
     and pg_temp.def('public.open_stock_save(text,jsonb,uuid)') not like '%require_admin%'
     and pg_temp.def('public.save_app_role(uuid,text,text[])') like '%require_admin()%',
