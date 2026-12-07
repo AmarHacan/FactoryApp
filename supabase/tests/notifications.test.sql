@@ -41,7 +41,7 @@ as $$ select ('d8500000-0000-4000-8000-0000000000d' || p_n)::uuid $$;
 create function pg_temp.photo(p_n integer, p_side text) returns text language sql
 as $$ select pg_temp.d(p_n)::text || '/' || p_side || '-1111111' || p_n || '-1111-4111-8111-111111111111.jpg' $$;
 create function pg_temp.dl(p_order text, p_pipes integer) returns jsonb language sql security definer
-as $$ select jsonb_build_array(jsonb_build_object('line_id', l.id, 'pipes', p_pipes)) from public.sales_order_lines l
+as $$ select jsonb_build_array(jsonb_build_object('line_id', l.id, 'pipes', p_pipes, 'weight_kg', '1050.5')) from public.sales_order_lines l
   where l.order_id = pg_temp.so(p_order) $$;
 create function pg_temp.post(p_n integer, p_order text, p_pipes integer, p_take text[]) returns jsonb language sql
 as $$ select public.post_dispatch(pg_temp.d(p_n), pg_temp.so(p_order), public.pipe_factory_date(), 'LES-4471', 'Imran', '1050.5',
