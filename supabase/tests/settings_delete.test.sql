@@ -1,6 +1,7 @@
 begin;
 
--- Delete unused molds, gauges and machines (PROP-023; FR-SET-014/015/016).
+-- Delete unused molds, gauges and machines (PROP-023; FR-SET-014/015/016). Since PROP-039 (DEL-003) on the Delete key with a
+-- reason, refusals as DEL01; the Delete key and delete_log are tested in delete_part2.test.sql.
 select plan(23);
 
 -- Users: 1 has the Admin role; 2 has the list views only; 3 is an operator.
@@ -65,45 +66,45 @@ select is(array[pg_temp.state('gauge', pg_temp.gauge('DL-B','16 G')), pg_temp.st
 select is(array[pg_temp.state('machine', pg_temp.machine('DL-M1')), pg_temp.state('machine', pg_temp.machine('DL-M2')),
   pg_temp.state('machine', pg_temp.machine('DL-M3'))], array['free','used','used'], 'machines: unused, operator, mold');
 
--- 5-7: the Add / edit key is needed.
+-- 5-7: the Delete key is needed (PROP-039; was the Add / edit key).
 select pg_temp.as_user(2);
 select throws_ok($$ select * from public.settings_delete_state('mold') $$, '42501', 'You don''t have access to do this.',
   'the list view alone can''t read can_delete');
-select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-A')) $$, '42501', 'You don''t have access to do this.',
+select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-A'), 'Not needed') $$, '42501', 'You don''t have access to do this.',
   'the list view alone can''t delete');
 select is((select count(*)::integer from public.pipe_molds where code = 'DL-A'), 1, '… and the mold stays');
 select pg_temp.as_user(1);
 
 -- 8-13: each kind of use is refused, in words.
-select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-B')) $$, 'P0001',
-  'DL-B has gauges. Delete its gauges first.', 'a mold with gauges is refused');
-select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-E')) $$, 'P0001',
-  'DL-E is used, so it can''t be deleted. Turn Active off to hide it.', 'a mold on a machine is refused');
-select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-D')) $$, 'P0001',
-  'DL-D is used, so it can''t be deleted. Turn Active off to hide it.', 'a mold in the change history is refused');
-select throws_ok($$ select public.settings_delete('gauge', pg_temp.gauge('DL-C','14 G')) $$, 'P0001',
-  'DL-C · 14 G is used, so it can''t be deleted. Turn Active off to hide it.', 'a gauge on a machine is refused');
-select throws_ok($$ select public.settings_delete('machine', pg_temp.machine('DL-M2')) $$, 'P0001',
-  'DL-M2 is used, so it can''t be deleted. Turn Active off to hide it.', 'a machine with an operator is refused');
-select throws_ok($$ select public.settings_delete('machine', pg_temp.machine('DL-M3')) $$, 'P0001',
-  'DL-M3 is used, so it can''t be deleted. Turn Active off to hide it.', 'a machine with a mold is refused');
+select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-B'), 'Not needed') $$, 'DEL01',
+  'In use: DL-B has gauges. Delete its gauges first.', 'a mold with gauges is refused');
+select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-E'), 'Not needed') $$, 'DEL01',
+  'In use: DL-E is used, so it can''t be deleted. Turn Active off to hide it.', 'a mold on a machine is refused');
+select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-D'), 'Not needed') $$, 'DEL01',
+  'In use: DL-D is used, so it can''t be deleted. Turn Active off to hide it.', 'a mold in the change history is refused');
+select throws_ok($$ select public.settings_delete('gauge', pg_temp.gauge('DL-C','14 G'), 'Not needed') $$, 'DEL01',
+  'In use: DL-C · 14 G is used, so it can''t be deleted. Turn Active off to hide it.', 'a gauge on a machine is refused');
+select throws_ok($$ select public.settings_delete('machine', pg_temp.machine('DL-M2'), 'Not needed') $$, 'DEL01',
+  'In use: DL-M2 is used, so it can''t be deleted. Turn Active off to hide it.', 'a machine with an operator is refused');
+select throws_ok($$ select public.settings_delete('machine', pg_temp.machine('DL-M3'), 'Not needed') $$, 'DEL01',
+  'In use: DL-M3 is used, so it can''t be deleted. Turn Active off to hide it.', 'a machine with a mold is refused');
 
 -- 14-20: unused items are deleted and audited.
-select lives_ok($$ select public.settings_delete('gauge', pg_temp.gauge('DL-B','16 G')) $$, 'an unused gauge is deleted');
+select lives_ok($$ select public.settings_delete('gauge', pg_temp.gauge('DL-B','16 G'), 'Not needed') $$, 'an unused gauge is deleted');
 select is((select (old->>'label', old->>'name', by::text) from public.app_access_log where entity = 'gauge' and action = 'delete'
   and old->>'label' = 'DL-B · 16 G')::text, '("DL-B · 16 G","16 G",d6000000-0000-4000-8000-000000000001)',
   '… with an audit row: who, and the gauge as it was');
 select is(pg_temp.state('mold', pg_temp.mold('DL-B')), 'free', 'its mold can now be deleted');
-select lives_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-B')) $$, '… and is');
-select lives_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-A')) $$, 'an unused mold is deleted');
-select lives_ok($$ select public.settings_delete('machine', pg_temp.machine('DL-M1')) $$, 'an unused machine is deleted');
+select lives_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-B'), 'Not needed') $$, '… and is');
+select lives_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-A'), 'Not needed') $$, 'an unused mold is deleted');
+select lives_ok($$ select public.settings_delete('machine', pg_temp.machine('DL-M1'), 'Not needed') $$, 'an unused machine is deleted');
 select is((select count(*)::integer from public.pipe_molds where code in ('DL-A','DL-B'))
   + (select count(*)::integer from public.pipe_machines where name = 'DL-M1')
   + (select count(*)::integer from public.app_access_log where action = 'delete' and old->>'label' in ('DL-A','DL-B','DL-M1')),
   3, '… they leave the lists, each with an audit row');
 
 -- 21-23: nothing else deletes them.
-select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-A')) $$, 'P0001', 'This mold no longer exists.',
+select throws_ok($$ select public.settings_delete('mold', pg_temp.mold('DL-A'), 'Not needed') $$, 'DEL02', 'This record is no longer there. Pull down to refresh.',
   'a deleted mold can''t be deleted again');
 select throws_ok($$ delete from public.pipe_molds where code = 'DL-C' $$, '42501', null, 'the app can''t delete a mold directly');
 reset role;
