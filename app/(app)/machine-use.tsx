@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
-import { hoursSinceFirst, machineUse, runPct } from '@/src/features/analytics/chart-logic';
+import { machineUse, runPct } from '@/src/features/analytics/chart-logic';
 import { useMachineUse } from '@/src/features/analytics/hooks';
-import { monthRangeText } from '@/src/features/analytics/stock-logic';
+import { rangeHours, rangeText, rangeWindow } from '@/src/features/analytics/range-logic';
+import { useAnalyticsRange } from '@/src/features/analytics/range-store';
 import { analyticsStyles as a, ShareBar, StockHeader, StockState } from '@/src/features/analytics/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
@@ -14,8 +15,9 @@ import { useText } from '@/src/i18n/language';
 const hoursText = (hours: number) => String(Math.round(hours));
 
 /**
- * Machine use (docs/42 FR-ANL-013; AN-MACHINES; ANL-002): hours each pipe making machine ran this month against the
- * hours since the 1st (24 a day, decision 6), busiest first, with the mold and gauge on it now. Read only.
+ * Machine use (docs/42 FR-ANL-013, 018; AN-MACHINES; ANL-002, ANL-004): hours each pipe making machine ran in the
+ * dashboard's range (this month by default) against all the hours of the range up to now (24 a day, decision 6), busiest
+ * first, with the mold and gauge on it now. Read only.
  */
 export default function MachineUseRoute() {
   return <RequireAccess process="analytics"><MachineUseScreen /></RequireAccess>;
@@ -23,22 +25,23 @@ export default function MachineUseRoute() {
 
 function MachineUseScreen() {
   const router = useRouter();
-  const { t, language, dayMonth } = useText();
+  const { t, language } = useText();
   const now = new Date();
-  const data = useMachineUse(now);
+  const picked = useAnalyticsRange(now);
+  const data = useMachineUse(now, picked);
   const [refreshing, setRefreshing] = useState(false);
   const refetch = () => Promise.all(data.queries.map((query) => query.refetch()));
   const onRefresh = async () => { setRefreshing(true); try { await refetch(); } finally { setRefreshing(false); } };
 
-  const rows = machineUse(data.machines, data.runs, now);
-  const since = hoursSinceFirst(now);
+  const range = rangeText(picked, language);
+  const rows = machineUse(data.machines, data.runs, now, rangeWindow(picked));
+  const since = rangeHours(picked, now);
   const total = rows.reduce((n, row) => n + row.hours, 0);
   const average = rows.length ? runPct(total / rows.length, since) : 0;
-  const first = dayMonth(new Date(now.getFullYear(), now.getMonth(), 1));
 
   return (
     <View style={f.screen}>
-      <StockHeader title={t('analytics.machines.title', { range: monthRangeText(now, language) })} back={() => router.navigate('/analytics')} />
+      <StockHeader title={t('analytics.machines.title', { range })} back={() => router.navigate('/analytics')} />
       <ScrollView contentContainerStyle={a.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
         <StockState loading={data.loading} failed={data.failed} retry={() => void refetch()}>
@@ -49,7 +52,7 @@ function MachineUseScreen() {
           </View>
           <View style={f.card}>
             <View style={a.head}>
-              <Text style={[f.thText, f.colMain]}>{t('analytics.machines.head', { h: hoursText(since), day: first })}</Text>
+              <Text style={[f.thText, f.colMain]}>{t('analytics.machines.head', { h: hoursText(since), range })}</Text>
             </View>
             {rows.length === 0 ? <View style={f.message}><Text style={f.messageText}>{t('analytics.empty')}</Text></View> : null}
             {rows.map((row, index) => {

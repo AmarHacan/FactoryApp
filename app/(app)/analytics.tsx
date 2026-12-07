@@ -4,12 +4,15 @@ import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Banner, IconButton, Text } from 'react-native-paper';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
-import { pipesPerDay } from '@/src/features/analytics/chart-logic';
 import { PerDayChart } from '@/src/features/analytics/charts';
 import { useMachineUse, useStock, useYield } from '@/src/features/analytics/hooks';
+import { rangeColumns, rangeText, rangeWindow } from '@/src/features/analytics/range-logic';
+import { RangeButton, RangeSheet } from '@/src/features/analytics/range-sheet';
+import { useAnalyticsRange } from '@/src/features/analytics/range-store';
 import {
-  countGroup, kgText, monthPipes, yardStock, monthRangeText, monthRolled, monthToDate, stockStages, stockTotal, totalCounts, unitText,
+  countGroup, kgText, stockStages, stockTotal, totalCounts, unitText, yardStock,
 } from '@/src/features/analytics/stock-logic';
+import { pipeMakingToday, rollingToday } from '@/src/features/home/process-counts';
 import { WASTE_PROCESSES, wasteByProcess, wasteTotal } from '@/src/features/analytics/yield-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { countText } from '@/src/i18n/text';
@@ -18,8 +21,9 @@ import { useText } from '@/src/i18n/language';
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /**
- * Analytics tab (docs/42 FR-ANL-001, 002, 008, 016; AN-DASH; ANL-001, ANL-002): six tiles (stock now and this month's production),
- * then the Reports list. Stock tiles use the Stock report's own figures, so they always match it. Pull down to refresh.
+ * Analytics tab (docs/42 FR-ANL-001, 002, 008, 016, 018; AN-DASH; ANL-001, ANL-002, ANL-004): six tiles (stock now and the
+ * picked range's production), then the Reports list. Stock tiles use the Stock report's own figures, so they always match it
+ * and don't follow the range ("now"). The range button opens AN-RANGE (This month by default). Pull down to refresh.
  */
 export default function AnalyticsRoute() {
   return <RequireAccess process="analytics"><AnalyticsScreen /></RequireAccess>;
@@ -28,26 +32,30 @@ export default function AnalyticsRoute() {
 function AnalyticsScreen() {
   const router = useRouter();
   const { t, dayMonth, language } = useText();
+  const now = new Date();
+  const picked = useAnalyticsRange(now);
+  const [rangeOpen, setRangeOpen] = useState(false);
   const stock = useStock();
-  const yieldData = useYield(new Date());
-  const machineData = useMachineUse(new Date());
+  const yieldData = useYield(now, picked);
+  const machineData = useMachineUse(now, picked);
   const [refreshing, setRefreshing] = useState(false);
   const { refetch } = stock;
   useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
   const onRefresh = async () => { setRefreshing(true); try { await refetch(); } finally { setRefreshing(false); } };
 
-  const now = new Date();
   const known = !stock.loading && !stock.failed;
   const stages = stockStages(stock.input);
   const total = stockTotal(stages);
   const hr = stages.find((stage) => stage.id === 'hr');
   const yard = yardStock(stock.input.bundles);
-  const made = monthPipes(stock.input.bundles, now);
-  const rolled = monthRolled(stock.rollingRuns ?? [], now);
-  const range = monthRangeText(now, language);
+  const window = rangeWindow(picked);
+  const made = pipeMakingToday(stock.input.bundles, window);
+  const rolled = rollingToday(stock.rollingRuns ?? [], window);
+  const range = rangeText(picked, language);
+  const nowLabel = t('analytics.now');
   const dash = '–';
   const wasteKnown = !yieldData.loading && !yieldData.failed;
-  const waste = wasteByProcess(yieldData.input, monthToDate(now));
+  const waste = wasteByProcess(yieldData.input, window);
   const wasteKg = wasteTotal(waste);
   const wasteLine = WASTE_PROCESSES.map((process) => `${t(`analytics.yield.process.${process}`)} ${kgText(waste[process])}`).join(' · ');
 
@@ -67,12 +75,13 @@ function AnalyticsScreen() {
           </Operation>
         </View>
       </View>
+      <RangeButton range={picked} onPress={() => setRangeOpen(true)} />
       <View style={s.grid}>
-        <Tile wide title={t('analytics.tile.material')} value={known ? t('analytics.kg', { kg: kgText(total.kgMilli) }) : dash}
+        <Tile wide title={t('analytics.tile.material')} range={nowLabel} value={known ? t('analytics.kg', { kg: kgText(total.kgMilli) }) : dash}
           sub={known ? totalCounts(total, t) : ''} tonal onPress={() => router.push('/stock-report')} />
-        <Tile title={t('analytics.tile.hr')} value={known && hr ? t('analytics.kg', { kg: kgText(hr.kgMilli) }) : dash}
+        <Tile title={t('analytics.tile.hr')} range={nowLabel} value={known && hr ? t('analytics.kg', { kg: kgText(hr.kgMilli) }) : dash}
           sub={known && hr ? unitText('coil', hr.count, t) : ''} onPress={() => router.push({ pathname: '/stock-sizes', params: { stage: 'hr', from: 'dashboard' } } as Href)} />
-        <Tile title={t('analytics.tile.pipes')} value={known ? countGroup(yard.pipes) : dash}
+        <Tile title={t('analytics.tile.pipes')} range={nowLabel} value={known ? countGroup(yard.pipes) : dash}
           sub={known ? t('analytics.tile.pipesSub', { bundles: unitText('bundle', yard.bundles, t), kg: kgText(yard.kgMilli) }) : ''}
           onPress={() => router.push({ pathname: '/stock-pipes', params: { from: 'dashboard' } } as Href)} />
         <Tile title={t('analytics.tile.pipeMonth')} range={range} value={known ? countGroup(made.count) : dash}
@@ -82,7 +91,7 @@ function AnalyticsScreen() {
         <Tile wide title={t('analytics.tile.waste')} range={range} value={wasteKnown ? t('analytics.kg', { kg: kgText(wasteKg) }) : dash}
           sub={wasteKnown ? wasteLine : ''} onPress={() => router.push('/yield-report')} />
       </View>
-      <PerDayChart days={pipesPerDay(stock.input.bundles, now)} now={now} known={known} />
+      <PerDayChart columns={rangeColumns(stock.input.bundles, picked, now)} range={picked} known={known} />
       <Text style={s.label}>{t('analytics.reports')}</Text>
       <View style={s.list}>
         <ReportRow icon="chart-bar" title={t('analytics.report.stock')} onPress={() => router.push('/stock-report')}
@@ -92,6 +101,7 @@ function AnalyticsScreen() {
         <ReportRow line icon="clock-outline" title={t('analytics.report.machines')} onPress={() => router.push('/machine-use')}
           sub={machineData.loading || machineData.failed ? dash : t('analytics.report.machinesSub', { n: machineData.machines.length })} />
       </View>
+      <RangeSheet visible={rangeOpen} range={picked} now={now} onClose={() => setRangeOpen(false)} />
     </ScrollView>
   );
 }
@@ -113,7 +123,7 @@ function ReportRow({ icon, title, sub, line = false, onPress }: {
   );
 }
 
-/** A dashboard tile: title (and the month range), the figure, its line; a tile that opens a list shows ›. */
+/** A dashboard tile: title (and the range, or "now"), the figure, its line; a tile that opens a list shows ›. */
 function Tile({ title, range, value, sub, wide = false, tonal = false, onPress }: {
   title: string; range?: string; value: string; sub: string; wide?: boolean; tonal?: boolean; onPress?: () => void;
 }) {
