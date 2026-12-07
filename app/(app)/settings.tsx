@@ -9,6 +9,7 @@ import { useOpeningSummary } from '@/src/features/opening/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { signOut as signOutUser } from '@/src/features/auth/auth-service';
+import { forgetThisPhone } from '@/src/features/notifications/push';
 import { useSlittingTolerance } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-math';
@@ -75,6 +76,8 @@ export default function SettingsScreen() {
   async function signOut() {
     setIsSigningOut(true);
     try {
+      // NTF-003 (docs/43 FR-NTF-008): this phone stops getting this person's notifications.
+      await forgetThisPhone().catch(() => undefined);
       const { error } = await signOutUser();
       if (error) Alert.alert(t('settings.signOutFailed'), error.message);
     } catch {
@@ -104,6 +107,8 @@ export default function SettingsScreen() {
           </AdminGroup>
         ) : null}
         <AdminGroup title={t('settings.group.app')}>
+          {/* NTF-003 (docs/43 FR-NTF-010): for everyone. */}
+          <AdminRow icon="bell-outline" title={t('ntf.title')} subtitle={t('ntfSet.row')} onPress={() => router.push('/notification-settings')} />
           <AdminRow icon="scale-balance" title={t('settings.tolerance.title')} subtitle={toleranceText} />
           <AdminRow icon="tag-outline" title={t('settings.version.title')} subtitle={version} last />
         </AdminGroup>

@@ -28,6 +28,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   settings: { kind: 'open' },
   // Notifications (docs/43 FR-NTF-005): everyone; each person sees only their own messages.
   notifications: { kind: 'open' },
+  // Settings › Notifications (FR-NTF-010): everyone; the switches shown follow the person's ticks.
+  'notification-settings': { kind: 'open' },
   // Analytics (docs/42 FR-ANL-001): the tab, the Stock report and its lists, with the Analytics view.
   analytics: { kind: 'process', process: 'analytics' },
   'stock-report': { kind: 'process', process: 'analytics' },

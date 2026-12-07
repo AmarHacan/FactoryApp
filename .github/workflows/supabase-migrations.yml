@@ -135,6 +135,15 @@ jobs:
         # --yes: like db push, the CLI now asks to confirm and CI cannot answer (run 46273796289 stopped here).
         run: supabase functions deploy admin-users --project-ref "$SUPABASE_PROJECT_REF" --yes
 
+      - name: Deploy the push function
+        if: ${{ inputs.apply }}
+        # NTF-003 (PROP-034): the database calls send-push without a user, so it is deployed without JWT checks; a call
+        # can only send a message that exists and was not sent yet. Its one-time setup call then saves the function's
+        # own address (from its Supabase settings) in the database, so nothing is typed by hand.
+        run: |
+          supabase functions deploy send-push --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF" --yes
+          curl -fsS -X POST "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/send-push" -H 'Content-Type: application/json' -d '{"setup":true}'
+
       - name: Summarize deployment mode
         shell: bash
         run: |

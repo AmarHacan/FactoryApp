@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { NoticeKind } from './notification-logic';
+import { mutedKinds, setKindPush } from './push';
 import { NotificationsRepository } from './repository';
 
 const repository = new NotificationsRepository();
@@ -25,5 +27,18 @@ export function useMarkRead() {
   return useMutation({
     mutationFn: (ids: string[] | null) => repository.markRead(ids),
     onSettled: () => client.invalidateQueries({ queryKey: notificationKeys.all }),
+  });
+}
+
+/** Settings › Notifications: the kinds switched off (FR-NTF-010). */
+export function useMutedKinds() {
+  return useQuery({ queryKey: [...notificationKeys.all, 'muted'] as const, queryFn: () => mutedKinds() });
+}
+
+export function useSetKindPush() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ kind, push }: { kind: NoticeKind; push: boolean }) => setKindPush(kind, push),
+    onSettled: () => client.invalidateQueries({ queryKey: [...notificationKeys.all, 'muted'] }),
   });
 }

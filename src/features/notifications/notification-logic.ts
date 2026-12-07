@@ -3,14 +3,11 @@
  * database writes one row per person per event with its kind and figures (PROP-033); the text is built here, on the
  * phone, in the app language. No money is ever in a message (FR-NTF-003).
  */
-import { dayMonth, type Translate } from '../../i18n/text.ts';
-import { formatDecimal } from '../receiving/services/receiving-format.ts';
+import { dayMonth, type TextKey, type Translate } from '../../i18n/text.ts';
+import { NOTICE_KINDS, noticeText as buildText, type NoticeKind } from './notice-text.ts';
 
-export const NOTICE_KINDS = [
-  'order_submitted', 'order_resubmitted', 'order_approved', 'order_sent_back', 'order_rejected', 'dispatch_ready',
-  'short_order_new', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short',
-] as const;
-export type NoticeKind = (typeof NOTICE_KINDS)[number];
+export { NOTICE_KINDS, type NoticeKind };
+
 /** Which audience a message was written for (params.to): the order's creator, Dispatch Ready or Short orders. */
 export type NoticeTo = 'owner' | 'dispatch' | 'short_orders' | null;
 
@@ -40,47 +37,13 @@ export function toNotice(row: Record<string, unknown>): Notice | null {
   };
 }
 
-const str = (value: unknown) => (value === null || value === undefined ? '' : String(value));
-const count = (value: unknown) => formatDecimal(str(value) || '0');
 export const noticeTo = (notice: Notice): NoticeTo => {
   const to = notice.params.to;
   return to === 'owner' || to === 'dispatch' || to === 'short_orders' ? to : null;
 };
 
-/** Title and line (design table "Who gets what"), filled from the saved figures. */
-export function noticeText(notice: Notice, t: Translate): { title: string; line: string } {
-  const p = notice.params;
-  const code = str(p.code);
-  const size = `${str(p.mold)} ${str(p.gauge)}`.trim();
-  const reason = p.reason ? t('ntf.reason', { reason: str(p.reason) }) : '';
-  switch (notice.kind) {
-    case 'order_submitted':
-      return { title: t('ntf.submitted.title'), line: t('ntf.submitted.line', { code, customer: str(p.customer), pipes: count(p.pipes), from: str(p.from) }) };
-    case 'order_resubmitted':
-      return { title: t('ntf.resubmitted.title', { code }), line: t('ntf.resubmitted.line', { customer: str(p.customer), pipes: count(p.pipes), from: str(p.from) }) };
-    case 'order_approved':
-      return { title: t('ntf.approved.title', { code }), line: Number(p.short) > 0
-        ? t('ntf.approved.lineShort', { customer: str(p.customer), locked: count(p.locked), short: count(p.short) })
-        : t('ntf.approved.line', { customer: str(p.customer), locked: count(p.locked) }) };
-    case 'order_sent_back':
-      return { title: t('ntf.sentBack.title', { code }), line: reason };
-    case 'order_rejected':
-      return { title: t('ntf.rejected.title', { code }), line: reason };
-    case 'dispatch_ready':
-      return { title: t('ntf.ready.title', { code }), line: t('ntf.ready.line', { customer: str(p.customer), locked: count(p.locked) }) };
-    case 'short_order_new':
-      return { title: t('ntf.shortNew.title', { size }), line: t('ntf.shortNew.line', { pipes: count(p.pipes), code }) };
-    case 'short_order_filled':
-      return { title: t('ntf.shortFilled.title', { size }), line: t('ntf.shortFilled.line', { code, pipes: count(p.pipes) }) };
-    case 'order_dispatched':
-      return { title: t('ntf.dispatched.title', { code }), line: t('ntf.dispatched.line', {
-        dispatch: str(p.dispatch), pipes: count(p.pipes), kg: formatDecimal(str(p.kg) || '0'), left: count(p.left) }) };
-    case 'pipes_taken':
-      return { title: t('ntf.taken.title', { code, pipes: count(p.pipes) }), line: t('ntf.taken.line', { size, order: str(p.for_order) }) };
-    case 'order_closed_short':
-      return { title: t('ntf.closedShort.title', { code }), line: reason };
-  }
-}
+/** Title and line in the app language (design table "Who gets what"). */
+export const noticeText = (notice: Notice, t: Translate) => buildText(notice, (key, params) => t(key as TextKey, params));
 
 /** Red for sent back, rejected and pipes taken; amber for short orders (FR-NTF-005). */
 export function noticeTone(kind: NoticeKind): 'red' | 'amber' | 'plain' {
@@ -160,3 +123,26 @@ export function noticeTime(createdAt: string, now: Date, t: Translate): string {
 
 /** The bell's red number (FR-NTF-004): none at 0, "9+" above 9. */
 export const badgeText = (unread: number) => (unread <= 0 ? '' : unread > 9 ? '9+' : String(unread));
+
+/**
+ * The kinds a person can receive from their ticks now (FR-NTF-001, 010; Settings › Notifications): Order Approve /
+ * Reject gets N1, N2; whoever makes orders gets the messages about their orders; Dispatch Ready gets N6, N8, N11; Short
+ * orders gets N7, N10. Admin has every key, so every kind. In the order of the design table.
+ */
+export function receivableKinds(can: (key: 'approvals.decide' | 'sales_orders.edit' | 'dispatch.ready' | 'short_orders.list') => boolean): NoticeKind[] {
+  const kinds = new Set<NoticeKind>();
+  if (can('approvals.decide')) ['order_submitted', 'order_resubmitted'].forEach((kind) => kinds.add(kind as NoticeKind));
+  if (can('sales_orders.edit')) {
+    ['order_approved', 'order_sent_back', 'order_rejected', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short']
+      .forEach((kind) => kinds.add(kind as NoticeKind));
+  }
+  if (can('dispatch.ready')) ['dispatch_ready', 'short_order_filled', 'order_closed_short'].forEach((kind) => kinds.add(kind as NoticeKind));
+  if (can('short_orders.list')) ['short_order_new', 'pipes_taken'].forEach((kind) => kinds.add(kind as NoticeKind));
+  return NOTICE_KINDS.filter((kind) => kinds.has(kind));
+}
+
+/** A tapped phone notification's data (send-push) as a Notice, for noticeTarget; null when it isn't one of ours. */
+export function pushNotice(data: Record<string, unknown> | null | undefined): Notice | null {
+  if (!data || typeof data.id !== 'string') return null;
+  return toNotice({ id: data.id, kind: data.kind, order_id: data.order_id, dispatch_id: data.dispatch_id, params: { to: data.to }, created_at: '', read_at: null });
+}

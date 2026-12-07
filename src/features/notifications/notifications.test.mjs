@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { pushFiles } from '../../../scripts/push-text.mjs';
+import { en } from '../../i18n/en.ts';
+import { zh } from '../../i18n/zh.ts';
 import { english, textFor } from '../../i18n/text.ts';
 import { canOpenScreen } from '../access/screens.ts';
 import {
-  badgeText, groupNotices, keepSince, NOTICE_KINDS, noticeIcon, noticeTarget, noticeText, noticeTime, noticeTone, toNotice,
+  badgeText, groupNotices, keepSince, NOTICE_KINDS, noticeIcon, noticeTarget, noticeText, noticeTime, noticeTone, pushNotice, receivableKinds, toNotice,
 } from './notification-logic.ts';
 
 const row = (kind, params, extra = {}) => ({
@@ -99,5 +103,38 @@ describe('Tap opens (FR-NTF-006)', () => {
     assert.equal(canOpenScreen(target.screen, { can: (key) => key === 'dispatch.create', canProcess: () => false }), true);
     assert.equal(canOpenScreen('sales-order', { can: () => false, canProcess: (p) => p === 'approvals' }), true);
     assert.equal(canOpenScreen('notifications', none), true);
+  });
+});
+
+describe('Phone notifications (FR-NTF-008 to 010; NTF-003)', () => {
+  it('the kinds a person can receive follow their ticks; Admin (every key) gets all', () => {
+    const keys = (...list) => (key) => list.includes(key);
+    assert.deepEqual(receivableKinds(keys('approvals.decide')), ['order_submitted', 'order_resubmitted']);
+    assert.deepEqual(receivableKinds(keys('dispatch.ready')), ['dispatch_ready', 'short_order_filled', 'order_closed_short']);
+    assert.deepEqual(receivableKinds(keys('short_orders.list')), ['short_order_new', 'pipes_taken']);
+    assert.deepEqual(receivableKinds(keys('sales_orders.edit')),
+      ['order_approved', 'order_sent_back', 'order_rejected', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short']);
+    assert.deepEqual(receivableKinds(() => true), [...NOTICE_KINDS]);
+    assert.deepEqual(receivableKinds(() => false), []);
+  });
+  it('a tapped phone notification opens like a row of the list', () => {
+    const tapped = pushNotice({ id: 'n1', kind: 'short_order_filled', order_id: 'o1', dispatch_id: null, to: 'dispatch' });
+    assert.equal(noticeTarget(tapped).pathname, '/dispatch-new');
+    assert.equal(tapped.readAt, null);
+    assert.equal(pushNotice({ kind: 'order_approved' }), null);
+    assert.equal(pushNotice(null), null);
+  });
+  it('the push function uses the app\'s text code and lines (run `npm run push:text` after changing them)', () => {
+    for (const [path, content] of Object.entries(pushFiles())) {
+      assert.equal(readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), content, path);
+    }
+  });
+  it('every Settings switch has its title and line in both languages', () => {
+    for (const kind of NOTICE_KINDS) {
+      for (const key of [`ntfSet.kind.${kind}`, `ntfSet.kindSub.${kind}`]) {
+        assert.ok(en[key], key);
+        assert.ok(zh[key], key);
+      }
+    }
   });
 });

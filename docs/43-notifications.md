@@ -54,3 +54,12 @@ Technical design, within FR-NTF-001–003:
 - **30 days.** There is no nightly job in the project (no pg_cron). Rows older than 30 days are deleted whenever new messages are written, and the list shows only the last 30 days.
 - **No money (FR-NTF-003)** is a CHECK on `params`: no price, rate, amount, tax or total keys.
 - **Mark read** goes through `mark_notifications_read(ids)` (null for all); a user can only read their own rows (RLS) and can't insert or change them directly.
+
+## Build notes (NTF-003, PROP-034)
+
+- **Tokens.** `push_tokens` keeps one row per phone (Expo push token, person, platform, app language). The phone registers after Allow, on each app start and when the language changes; a token moves to whoever signs in on that phone; sign out removes it. Switching Phone notifications off in Settings removes this phone's token and is remembered on the phone.
+- **Switches.** `notification_settings` (person, kind, push) is saved per person, so it follows them to every phone; no row means on. Settings › Notifications shows one switch per kind the person can receive from their ticks now.
+- **Sending.** A trigger on `notifications` inserts queues a POST of the message id to the `send-push` Edge Function through pg_net (sent after the action commits), only when the person has a phone and the kind is on. The function claims the message once (`notifications.pushed_at`), builds the title and line in each phone's language and sends through Expo's push service; tokens Expo reports as not registered are removed. A queued push never stops the action.
+- **Same words as the app.** The function uses a copy of `src/features/notifications/notice-text.ts` and the `ntf.*` lines of en.ts / zh.ts, written by `npm run push:text`; a unit test fails when the copy is out of date.
+- **No hand setup.** The function is deployed without JWT checks (the database calls it without a user; a call can only send a message that exists and wasn't sent yet). The apply workflow deploys it and calls it once with `{ setup: true }`, and it saves its own address in the database. Until then nothing is queued.
+- **Tap.** The push carries the message id, kind, order and dispatch IDs and the audience, so a tap opens the same screen as the list (FR-NTF-006) and marks it read.
