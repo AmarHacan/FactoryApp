@@ -12,8 +12,9 @@ import { useSmallCandidates, useSmallOperations } from '@/src/features/small-sli
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import { useWashCandidates, useWashingRuns } from '@/src/features/washing/hooks';
 import { WashingRepository } from '@/src/features/washing/repository';
+import type { MachineDay } from '@/src/features/pipe-making/pipe-logic';
 import type { StockInput } from './stock-logic';
-import { lastMonth, type YieldInput } from './yield-logic';
+import { lastMonth, type MonthRun, type YieldInput } from './yield-logic';
 
 /** Query state the screens need: loading, failed, when it loaded, and a refetch. */
 export type StockQuery = { isLoading: boolean; isError: boolean; dataUpdatedAt: number; refetch: () => unknown };
@@ -86,5 +87,18 @@ export function useYield(now: Date): { input: YieldInput; queries: StockQuery[];
     queries,
     loading: queries.some((query) => query.isLoading),
     failed: queries.some((query) => query.isError),
+  };
+}
+
+/** Machine use (FR-ANL-013): the machines (with what is on them now) and the pipe making processes since last month. */
+export function useMachineUse(now: Date): {
+  machines: MachineDay[]; runs: MonthRun[]; queries: StockQuery[]; loading: boolean; failed: boolean;
+} {
+  const machines = useMachineDays(null);
+  const runs = useMonthRuns(new Date(lastMonth(now).startMs).toISOString());
+  const queries: StockQuery[] = [machines, runs];
+  return {
+    machines: machines.data ?? [], runs: runs.data ?? [], queries,
+    loading: queries.some((query) => query.isLoading), failed: queries.some((query) => query.isError),
   };
 }
