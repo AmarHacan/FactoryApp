@@ -478,7 +478,7 @@ Full text: `docs/43-notifications.md`. DEC-062; tables PROP-033 (NTF-002), PROP-
 
 ## Delete from Inventory (docs/44)
 
-Full text: `docs/44-delete-from-inventory.md`. DEC-064; migration PROP-038 (DEL-002).
+Full text: `docs/44-delete-from-inventory.md`. DEC-064; migration PROP-038 (DEL-002). DEC-065; migration PROP-039 (DEL-003).
 
 | ID | Summary | Pri | Full text |
 |---|---|---|---|
