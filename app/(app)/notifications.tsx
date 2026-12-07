@@ -1,15 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAccess } from '@/src/features/access/hooks';
-import { canOpenScreen } from '@/src/features/access/screens';
 import { useMarkRead, useNotifications } from '@/src/features/notifications/hooks';
-import {
-  groupNotices, noticeIcon, noticeTarget, noticeText, noticeTime, noticeTone, type Notice,
-} from '@/src/features/notifications/notification-logic';
+import { groupNotices, noticeIcon, noticeText, noticeTime, noticeTone } from '@/src/features/notifications/notification-logic';
+import { useOpenNotice } from '@/src/features/notifications/use-push';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
@@ -25,7 +22,6 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useText();
-  const access = useAccess();
   const list = useNotifications();
   const markRead = useMarkRead();
   const [refreshing, setRefreshing] = useState(false);
@@ -36,15 +32,7 @@ export default function NotificationsScreen() {
   const unread = notices.some((notice) => notice.readAt === null);
   const now = new Date();
 
-  const open = (notice: Notice) => {
-    if (notice.readAt === null) markRead.mutate([notice.id]);
-    const target = noticeTarget(notice);
-    if (!target || !access.ready || !canOpenScreen(target.screen, access)) {
-      router.navigate({ pathname: '/dashboard', params: { notice: t('ntf.noAccess') } });
-      return;
-    }
-    router.push({ pathname: target.pathname, params: target.params } as Href);
-  };
+  const open = useOpenNotice();
 
   return (
     <View style={f.screen}>
