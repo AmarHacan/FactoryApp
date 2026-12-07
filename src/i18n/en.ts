@@ -1848,6 +1848,25 @@ export const en = {
   'ntf.taken.title': '{code}: {pipes} pipes taken',
   'ntf.taken.line': '{size} used for {order} · back at the front of Short orders',
   'ntf.closedShort.title': '{code} closed short',
+  // ANL-002 Yield and waste, waste tile (docs/42 FR-ANL-012, 016, 017)
+  'analytics.tile.waste': 'Waste',
+  'analytics.report.yield': 'Yield and waste',
+  'analytics.report.yieldSub': '{kg} kg waste',
+  'analytics.yield.title': 'Yield and waste · {range}',
+  'analytics.yield.overall': 'Overall yield, HR coil to pipe',
+  'analytics.yield.last': '{month}: {pct}%',
+  'analytics.yield.soFar': '{month} so far',
+  'analytics.yield.head': 'kg lost per process finished {range}',
+  'analytics.yield.pct': '{pct}% yield',
+  'analytics.yield.none': 'Nothing finished',
+  'analytics.yield.waste': '{kg} waste',
+  'analytics.yield.noWaste': 'no waste record',
+  'analytics.yield.note': 'Yield = kg out ÷ kg in for each process finished this month. Overall = all five yields multiplied. kg lost = waste, scrap and weight difference.',
+  'analytics.yield.process.big_slitting': 'Big slitting',
+  'analytics.yield.process.washing': 'Washing',
+  'analytics.yield.process.cold_rolling': 'Cold rolling',
+  'analytics.yield.process.small_slitting': 'Small slitting',
+  'analytics.yield.process.pipe_making': 'Pipe making',
 } as const;
 
 export type TextKey = keyof typeof en;
