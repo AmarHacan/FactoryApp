@@ -45,3 +45,39 @@ export function swipeDirection(release: { dx: number; dy: number; vx: number }):
   if (distance < SWIPE_PX && !(distance >= FLICK_PX && Math.abs(release.vx) >= FLICK_SPEED)) return null;
   return release.dx < 0 ? 'next' : 'previous';
 }
+
+/**
+ * Swipe rows inside a tab screen (DEL-002 hotfix, P-17). React Native asks capture handlers from the screen down to the
+ * row and bubble handlers from the row up; once the screen holds a touch, nothing below it is asked again. So a touch
+ * that starts on a swipe row is marked at its start (the screen's start capture clears the mark first, then the row's
+ * sets it) and the screen leaves that touch's left swipes to the row, and its right swipes too while the row is open.
+ * A right swipe on a closed row, or any swipe off the rows, still changes the tab.
+ */
+const rowTouch = { on: false, open: false };
+
+/** The screen's start capture: a new touch, not on a row yet. Runs before the row's (capture goes from the screen down). */
+export function touchStarted(): void {
+  rowTouch.on = false;
+  rowTouch.open = false;
+}
+
+/** A swipe row's start capture: this touch began on a row that can swipe (`open`: its bin is showing). */
+export function touchStartedOnRow(open: boolean): void {
+  rowTouch.on = true;
+  rowTouch.open = open;
+}
+
+/** Distance (px) a finger must move sideways on a swipe row before the row takes the gesture from its own press. */
+export const ROW_CLAIM_PX = 12;
+
+/** Whether a swipe row takes a move: clearly sideways, and leftwards unless its bin is open (then right closes it). */
+export function rowClaims(move: { dx: number; dy: number }, open: boolean): boolean {
+  if (Math.abs(move.dx) <= ROW_CLAIM_PX || Math.abs(move.dx) <= 1.5 * Math.abs(move.dy)) return false;
+  return move.dx < 0 || open;
+}
+
+/** Whether the screen takes a move to change the tab: claimsSwipe, unless the touch belongs to a swipe row. */
+export function screenClaims(move: { x0: number; dx: number; dy: number }, screenWidth: number): boolean {
+  if (rowTouch.on && (move.dx < 0 || rowTouch.open)) return false;
+  return claimsSwipe(move, screenWidth);
+}
