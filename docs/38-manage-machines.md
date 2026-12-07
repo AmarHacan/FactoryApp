@@ -37,6 +37,7 @@ Rules moved here from Pipe making (IDs kept: FR-PIP-021, 022, 023, 025, 026, 040
 
 - `machines.list` (view **Machines list**): see machines and their setup.
 - `machines.edit` (**Add / edit machines**): Add machine, Edit machine.
+- `machines.delete` (**Delete**): Delete an unused machine (swipe, Edit › Delete) with a reason (docs/44 FR-DEL-007, DEL-003); the Edit key no longer deletes.
 - `machines.set_mold_gauge` (**Set mold & gauge**): change mold and gauge.
 - `operators.assign` (**Assign operators**): assign and remove operators.
 

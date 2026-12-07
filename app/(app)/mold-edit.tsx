@@ -11,7 +11,7 @@ import {
   addedNotice, codeError, deactivateBlocked, lengthError, mm, mmError, moldErrorPlace, moldPreview, moldUseLine, saveLabel,
   type MoldField,
 } from '@/src/features/molds/molds-logic';
-import { DeleteSection } from '@/src/features/settings-delete/ui';
+import { DeleteSection } from '@/src/features/inventory-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { useText } from '@/src/i18n/language';
@@ -169,8 +169,8 @@ function MoldEditScreen() {
           ) : null}
           {mold ? <Text style={s.info}>{moldUseLine(mold, t)}</Text> : null}
           {editing ? <Text style={s.info}>{t('molds.keepNote')}</Text> : null}
-          {mold && canEdit ? (
-            <DeleteSection kind="mold" id={mold.id} label={mold.code}
+          {mold ? (
+            <DeleteSection card="molds" id={mold.id} label={mold.code}
               onDeleted={(notice) => router.navigate({ pathname: '/molds', params: { notice } })} />
           ) : null}
         </ScrollView>

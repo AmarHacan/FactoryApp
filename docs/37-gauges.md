@@ -20,6 +20,7 @@ Rules moved here from Pipe making (owner 30 Nov: "remvoe duplication"; IDs kept)
 
 - `gauges.list`: see the list.
 - `gauges.edit`: Add gauge, edit, Active.
+- `gauges.delete`: Delete an unused gauge (swipe, Edit › Delete) with a reason (docs/44 FR-DEL-007, DEL-003); the Edit key no longer deletes.
 
 Buttons follow the person's keys: with the list view only, the screens are read-only (screen SET-GAUGE-VIEW). The database checks the same keys.
 

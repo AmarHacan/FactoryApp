@@ -21,6 +21,7 @@ Rules moved here from Pipe making (owner 30 Nov: "remvoe duplication"; IDs kept)
 
 - `molds.list`: see the list.
 - `molds.edit`: Add mold, edit, Active.
+- `molds.delete`: Delete an unused mold (swipe, Edit › Delete) with a reason (docs/44 FR-DEL-007, DEL-003); the Edit key no longer deletes.
 
 Buttons follow the person's keys: with the list view only, the screens are read-only (screen SET-MOLD-VIEW). The database checks the same keys.
 
