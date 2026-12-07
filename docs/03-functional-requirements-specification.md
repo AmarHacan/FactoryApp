@@ -475,6 +475,26 @@ Full text: `docs/43-notifications.md`. DEC-062; tables PROP-033 (NTF-002), PROP-
 | FR-NTF-011 | Every message line in English and Chinese. | P1 | [docs/43](43-notifications.md) |
 | FR-NTF-012 | Tick rename "Order Approve / Reject" (shipped in ANL-001). | P2 | [docs/43](43-notifications.md) |
 
+## Delete from Inventory (docs/44)
+
+Full text: `docs/44-delete-from-inventory.md`. DEC-064; migration PROP-038 (DEL-002).
+
+| ID | Summary | Pri | Full text |
+|---|---|---|---|
+| FR-DEL-001 | Delete operation key on all 13 cards, off until Admin ticks it. | P1 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-002 | Swipe on Inventory rows: red Delete or grey In use; none without the key. | P1 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-003 | Confirm with what goes, where it goes back and a required reason. | P1 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-004 | In use names what to delete first. | P1 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-005 | Factory deletes D1–D7, one guarded function per kind. | P1 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-006 | Opening stock delete on its own key. | P1 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-007 | Molds, Gauges, Machines delete on the Delete key (DEL-003). | P2 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-008 | Cancel an approved order (DEL-003). | P1 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-009 | Delete a customer with no orders (DEL-003). | P2 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-010 | Cancel dispatch on the Delete key (DEL-003). | P2 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-011 | delete_log written in the same transaction, never changed. | P1 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-012 | English and Chinese lines; pgTAP per kind. | P1 | [docs/44](44-delete-from-inventory.md) |
+| FR-DEL-013 | Activity history per process. | P1 | [docs/44](44-delete-from-inventory.md) |
+
 ## 7. Batch genealogy
 
 | ID | Requirement | Priority | Verification |

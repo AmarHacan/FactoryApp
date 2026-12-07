@@ -38,3 +38,5 @@ Approved by the product owner for FactoryApp; replaces the generic list above fo
 No ready-made job roles (owner, 28 Nov). The owner's staff list (Coil Receiver, Big Slitter, Acid Washing Start, Acid Washing Finish, Cold Rolling, Small Slitting, Pipe manufacturing, CEO, DGM, Manager, Statistics) is a guide for the roles the admin builds. Existing accounts keep full work access as extra access until the admin changes it.
 
 Enforcement: the database is the boundary. Roles and their access are written only by admin functions; every save function calls `private.require_access()` from the first build; per-process read RLS follows in USR-004 (required before go-live). App guards are for the user experience only (FR-USR-016).
+
+Each process card has a Delete operation (FR-DEL-001), off until Admin ticks it per role; deletes run only from the card's Inventory (docs/44).
