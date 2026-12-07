@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  actualKgError, base64ToBytes, borrowPlan, challanHtml, defaultPipes, diffText, dispatchLinesPayload, expectedGrams, isLocksMoved, kgExact,
-  maxPipes, photoPath, pipesError, postMissing, takeFrom, weightDiff,
+  base64ToBytes, borrowPlan, challanHtml, defaultPipes, dispatchLinesPayload, isLocksMoved, kgExact, lineKgError, loadedGrams,
+  maxPipes, photoPath, pipesError, postMissing, takeFrom,
 } from './dispatch-logic.ts';
 import { inYard, yardPart } from '../pipe-making/pipe-logic.ts';
 
@@ -38,29 +38,22 @@ describe('pipes on this vehicle (FR-DSP-008, 009), as post_dispatch takes them',
     assert.equal(pipesError('9', l), 'Only 8 pipes are in stock');
     assert.equal(pipesError('9', line({ lockedPipes: 8 })), 'Only 8 pipes are locked to orders');
   });
-  it('sends only the sizes with pipes', () => {
-    assert.deepEqual(dispatchLinesPayload([{ lineId: 'a', pipes: 3 }, { lineId: 'b', pipes: 0 }]), [{ line_id: 'a', pipes: 3 }]);
+  it('sends only the sizes with pipes, with the typed weight (empty → null)', () => {
+    assert.deepEqual(dispatchLinesPayload([{ lineId: 'a', pipes: 3, weightKg: ' 57.5 ' }, { lineId: 'b', pipes: 0, weightKg: '9' },
+      { lineId: 'c', pipes: 2, weightKg: '' }]), [{ line_id: 'a', pipes: 3, weight_kg: '57.5' }, { line_id: 'c', pipes: 2, weight_kg: null }]);
   });
 });
 
-describe('weight (FR-DSP-008): actual against expected only warns', () => {
-  it('expected = pipes × kg per pipe; a size never made adds nothing', () => {
-    assert.equal(expectedGrams([{ line: line(), pipes: 55 }, { line: line({ avgKgPerPipe: null }), pipes: 4 }]), 1045000);
+describe('weight (FR-DSP-008, PROP-037): typed per size, the total is their sum', () => {
+  it('a size\'s weight is required, above 0, up to 3 decimals', () => {
+    assert.equal(lineKgError(''), 'Enter the weight');
+    assert.equal(lineKgError('0'), 'Enter kg above 0, up to 3 decimals');
+    assert.equal(lineKgError('10.1234'), 'Enter kg above 0, up to 3 decimals');
+    assert.equal(lineKgError(' 1050.5 '), null);
   });
-  it('the actual weight is required, above 0, up to 3 decimals', () => {
-    assert.equal(actualKgError(''), 'Enter the weighbridge weight');
-    assert.equal(actualKgError('0'), 'Enter kg above 0, up to 3 decimals');
-    assert.equal(actualKgError('10.1234'), 'Enter kg above 0, up to 3 decimals');
-    assert.equal(actualKgError(' 1050.5 '), null);
-  });
-  it('"+5 kg (+0.5%)" within 1%; amber over it; no % without an expected weight', () => {
-    const within = weightDiff(1045000, 1050500, '1.000');
-    assert.deepEqual(within, { grams: 5500, pct: 0.5, over: false });
-    assert.equal(diffText(within), '+6 kg (+0.5%)');
-    const over = weightDiff(95000, 200000, '1.000');
-    assert.equal(over.over, true);
-    assert.equal(diffText(weightDiff(1000000, 980000, '1')), '−20 kg (−2.0%)');
-    assert.deepEqual(weightDiff(0, 5000, '1'), { grams: 5000, pct: null, over: false });
+  it('total loaded weight = the typed weights of the sizes on this vehicle', () => {
+    assert.equal(loadedGrams([{ pipes: 55, weightKg: '1050.5' }, { pipes: 4, weightKg: '80.25' }]), 1130750);
+    assert.equal(loadedGrams([{ pipes: 55, weightKg: '1050.5' }, { pipes: 0, weightKg: '80' }, { pipes: 3, weightKg: '' }]), 1050500);
   });
   it('kg on the challan keeps its decimals', () => {
     assert.equal(kgExact('1050.500'), '1,050.5 kg');
@@ -70,10 +63,14 @@ describe('weight (FR-DSP-008): actual against expected only warns', () => {
 });
 
 describe('post needs every field and both photos (FR-DSP-007, 010)', () => {
-  const form = { date: '2026-12-06', vehicle: 'LES-4471', driver: 'Imran', actualKg: '1050', front: true, back: true, pipes: 55 };
+  const form = { date: '2026-12-06', vehicle: 'LES-4471', driver: 'Imran', front: true, back: true,
+    lines: [{ pipes: 55, weightKg: '1050' }, { pipes: 0, weightKg: '' }] };
   it('lists what is missing in screen order', () => {
     assert.deepEqual(postMissing(form), []);
-    assert.deepEqual(postMissing({ ...form, vehicle: ' ', back: false, pipes: 0 }), ['vehicle', 'pipes', 'back']);
+    assert.deepEqual(postMissing({ ...form, vehicle: ' ', back: false, lines: [{ pipes: 0, weightKg: '' }] }), ['vehicle', 'pipes', 'back']);
+  });
+  it('every size on the vehicle needs its weight', () => {
+    assert.deepEqual(postMissing({ ...form, lines: [{ pipes: 55, weightKg: '1050' }, { pipes: 4, weightKg: '' }] }), ['weight']);
   });
   it('stores a photo under the dispatch as the bucket policy expects', () => {
     assert.equal(photoPath('d1', 'front', 'f1'), 'd1/front-f1.jpg');
@@ -94,7 +91,8 @@ describe('challan (FR-DSP-013): no prices', () => {
     customerCity: 'Lahore', customerAddress: null, customerPhone: '0300', dispatchDate: '2026-12-06', vehicleNo: 'LES-4471', driver: 'Imran',
     expectedKg: '1045.000', actualKg: '1050.500', tolerancePct: '1.000', frontPhoto: null, backPhoto: null, challanCode: 'CHL-0001',
     postedAt: null, postedByName: null, cancelledAt: null, cancelledByName: null, cancelReason: null,
-    lines: [{ lineId: 'l', moldCode: 'SQ-25', moldWidthMm: '25', moldLengthMm: '25', gaugeName: '16 G', pipes: 55, expectedKg: '1045.000' }],
+    lines: [{ lineId: 'l', moldCode: 'SQ-25', moldWidthMm: '25', moldLengthMm: '25', gaugeName: '16 G', pipes: 55, expectedKg: '1045.000',
+      weightKg: '1050.500' }],
   };
   it('has the challan number, pipes and kg, escapes text, and never a price', () => {
     const html = challanHtml(detail, { front: null, back: null }, '6 Dec 2026');
@@ -103,6 +101,12 @@ describe('challan (FR-DSP-013): no prices', () => {
     assert.doesNotMatch(html, /\b(Rs|rate|price|amount|tax)\b/i);
     assert.ok(!html.includes('VOID'));
     assert.ok(challanHtml({ ...detail, status: 'cancelled' }, { front: null, back: null }, '').includes('VOID'));
+  });
+  it('shows the typed kg and the total loaded, never the worked-out kg (PROP-037)', () => {
+    const html = challanHtml(detail, { front: null, back: null }, '');
+    assert.ok(html.includes('Total loaded') && !html.includes('1,045'));
+    const old = challanHtml({ ...detail, lines: [{ ...detail.lines[0], weightKg: null }] }, { front: null, back: null }, '');
+    assert.ok(old.includes('<td class="n"></td>') && old.includes('1,050.5 kg'));
   });
 });
 

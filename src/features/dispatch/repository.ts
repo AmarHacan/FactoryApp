@@ -11,10 +11,11 @@ const sizeNames = (row: Json) => ({
   moldCode: String(row.mold_code), moldWidthMm: text(row.mold_width_mm), moldLengthMm: text(row.mold_length_mm), gaugeName: String(row.gauge_name),
 });
 
-/** The dispatch as save_dispatch / post_dispatch take it (FR-DSP-007 to 010). */
+/** The dispatch as save_dispatch / post_dispatch take it (FR-DSP-007 to 010). The total is the sum of the typed line
+ * weights, worked out by the database (PROP-037); p_actual_kg is no longer read. */
 export interface DispatchInput {
-  id: string; orderId: string; date: string | null; vehicle: string; driver: string; actualKg: string; frontPhoto: string | null;
-  backPhoto: string | null; lines: { lineId: string; pipes: number }[];
+  id: string; orderId: string; date: string | null; vehicle: string; driver: string; frontPhoto: string | null;
+  backPhoto: string | null; lines: { lineId: string; pipes: number; weightKg: string }[];
 }
 export interface DispatchResult { id: string; code: string; status: DispatchStatus; challanCode: string | null; orderStatus: string; taken: Taken[]; already: boolean }
 
@@ -29,7 +30,7 @@ const toResult = (data: unknown): DispatchResult => {
 
 const args = (input: DispatchInput) => ({
   p_dispatch_id: input.id, p_order_id: input.orderId, p_date: input.date, p_vehicle: input.vehicle.trim() || null,
-  p_driver: input.driver.trim() || null, p_actual_kg: input.actualKg.trim() || null, p_front: input.frontPhoto, p_back: input.backPhoto,
+  p_driver: input.driver.trim() || null, p_actual_kg: null, p_front: input.frontPhoto, p_back: input.backPhoto,
   p_lines: dispatchLinesPayload(input.lines),
 });
 
@@ -81,7 +82,7 @@ export class DispatchRepository {
       draft: draft ? {
         id: String(draft.id), code: String(draft.code), dispatchDate: text(draft.dispatch_date), vehicleNo: text(draft.vehicle_no),
         driver: text(draft.driver), actualKg: text(draft.actual_kg), frontPhoto: text(draft.front_photo), backPhoto: text(draft.back_photo),
-        lines: ((draft.lines ?? []) as Json[]).map((l) => ({ lineId: String(l.line_id), pipes: num(l.pipes) })),
+        lines: ((draft.lines ?? []) as Json[]).map((l) => ({ lineId: String(l.line_id), pipes: num(l.pipes), weightKg: text(l.weight_kg) })),
       } : null,
     };
   }
@@ -100,7 +101,8 @@ export class DispatchRepository {
       actualKg: text(row.actual_kg), tolerancePct: text(row.tolerance_pct), frontPhoto: text(row.front_photo), backPhoto: text(row.back_photo),
       challanCode: text(row.challan_code), postedAt: text(row.posted_at), postedByName: text(row.posted_by_name), cancelledAt: text(row.cancelled_at),
       cancelledByName: text(row.cancelled_by_name), cancelReason: text(row.cancel_reason),
-      lines: ((row.lines ?? []) as Json[]).map((line) => ({ ...sizeNames(line), lineId: String(line.line_id), pipes: num(line.pipes), expectedKg: text(line.expected_kg) })),
+      lines: ((row.lines ?? []) as Json[]).map((line) => ({ ...sizeNames(line), lineId: String(line.line_id), pipes: num(line.pipes), expectedKg: text(line.expected_kg),
+        weightKg: text(line.weight_kg) })),
     };
   }
 

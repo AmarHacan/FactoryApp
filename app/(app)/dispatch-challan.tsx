@@ -101,22 +101,21 @@ function DispatchChallanScreen() {
             <View style={[s.tr, s.th]}>
               <Text style={[s.cell, s.flex, s.bold]}>{t('dispatch.challan.size')}</Text>
               <Text style={[s.cell, s.num, s.bold]}>{t('dispatch.challan.pipes')}</Text>
-              <Text style={[s.cell, s.kg, s.bold]}>{t('dispatch.challan.expectedKg')}</Text>
+              <Text style={[s.cell, s.kg, s.bold]}>{t('dispatch.challan.kg')}</Text>
             </View>
             {data.lines.map((line) => (
               <View key={line.lineId} style={s.tr}>
                 <Text style={[s.cell, s.flex]}>{sizeTitle(line)}</Text>
                 <Text style={[s.cell, s.num]}>{groupInt(line.pipes)}</Text>
-                <Text style={[s.cell, s.kg]}>{kgExact(line.expectedKg)}</Text>
+                <Text style={[s.cell, s.kg]}>{line.weightKg === null ? '' : kgExact(line.weightKg)}</Text>
               </View>
             ))}
             <View style={[s.tr, s.th]}>
               <Text style={[s.cell, s.flex, s.bold]}>{t('dispatch.challan.total')}</Text>
               <Text style={[s.cell, s.num, s.bold]}>{groupInt(totalPipes)}</Text>
-              <Text style={[s.cell, s.kg, s.bold]}>{kgExact(data.expectedKg)}</Text>
+              <Text style={[s.cell, s.kg, s.bold]}>{kgExact(data.actualKg)}</Text>
             </View>
           </View>
-          <Text style={s.actual}>{t('dispatch.challan.actual')}: <Text style={s.bold}>{kgExact(data.actualKg)}</Text></Text>
           <View style={s.photos}>
             {(['front', 'back'] as const).map((side) => {
               const path = side === 'front' ? data.frontPhoto : data.backPhoto;
@@ -175,7 +174,6 @@ const s = StyleSheet.create({
   num: { textAlign: 'right', width: 56 },
   kg: { textAlign: 'right', width: 92 },
   bold: { fontWeight: '700' },
-  actual: { color: '#1b1b1f', fontSize: 13, marginTop: 4 },
   photos: { flexDirection: 'row', gap: 8, marginTop: 4 },
   photo: { backgroundColor: '#f1f1f4', borderRadius: 4, height: 90, width: '100%' },
   caption: { color: '#555', fontSize: 11 },

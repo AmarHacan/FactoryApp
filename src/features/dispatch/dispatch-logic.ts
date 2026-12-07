@@ -1,5 +1,5 @@
 import { english, type Translate } from '../../i18n/text.ts';
-import { groupInt, kgText, lineGrams, sizeTitle, toGrams } from '../sales/order-logic.ts';
+import { groupInt, sizeTitle, toGrams } from '../sales/order-logic.ts';
 
 /**
  * Pure rules for Dispatch (docs/41 FR-DSP-006 to FR-DSP-014; unit-tested in dispatch.test.mjs). post_dispatch checks
@@ -35,7 +35,7 @@ export interface OptionLine extends SizeNames {
 }
 export interface DraftDispatch {
   id: string; code: string; dispatchDate: string | null; vehicleNo: string | null; driver: string | null; actualKg: string | null;
-  frontPhoto: string | null; backPhoto: string | null; lines: { lineId: string; pipes: number }[];
+  frontPhoto: string | null; backPhoto: string | null; lines: { lineId: string; pipes: number; weightKg: string | null }[];
 }
 /** New dispatch (FR-DSP-007 to 009). */
 export interface DispatchOptions {
@@ -43,7 +43,8 @@ export interface DispatchOptions {
   customerPhone: string; today: string; nextChallan: string; tolerancePct: string | null; lines: OptionLine[]; draft: DraftDispatch | null;
 }
 
-export interface DetailLine extends SizeNames { lineId: string; pipes: number; expectedKg: string | null }
+/** weightKg: typed at dispatch (PROP-037); null on dispatches posted before it, which show their total only. */
+export interface DetailLine extends SizeNames { lineId: string; pipes: number; expectedKg: string | null; weightKg: string | null }
 /** A posted or cancelled dispatch (FR-DSP-012, 013). */
 export interface DispatchDetail {
   id: string; code: string; status: DispatchStatus; orderId: string; orderCode: string; orderStatus: string; customerName: string;
@@ -92,9 +93,9 @@ export function pipesError(text: string, line: OptionLine, t: Translate = englis
   return null;
 }
 
-/** The lines as save_dispatch / post_dispatch take them: [{line_id, pipes}], sizes with 0 left off. */
-export const dispatchLinesPayload = (lines: readonly { lineId: string; pipes: number }[]) =>
-  lines.filter((line) => line.pipes > 0).map((line) => ({ line_id: line.lineId, pipes: line.pipes }));
+/** The lines as save_dispatch / post_dispatch take them: [{line_id, pipes, weight_kg}], sizes with 0 left off. */
+export const dispatchLinesPayload = (lines: readonly { lineId: string; pipes: number; weightKg: string }[]) =>
+  lines.filter((line) => line.pipes > 0).map((line) => ({ line_id: line.lineId, pipes: line.pipes, weight_kg: line.weightKg.trim() || null }));
 
 /** Every other order whose lock the picked pipes take, summed per order (the confirm names each: FR-DSP-009). */
 export function takeFrom(lines: readonly { line: OptionLine; pipes: number }[]): Donor[] {
@@ -108,40 +109,20 @@ export function takeFrom(lines: readonly { line: OptionLine; pipes: number }[]):
   return [...byOrder.values()];
 }
 
-// ---- Weight (FR-DSP-008) -------------------------------------------------------------------------------------------
-
-/** Expected grams for the picked pipes: pipes × average kg per pipe per size; sizes never made add nothing. */
-export const expectedGrams = (lines: readonly { line: OptionLine; pipes: number }[]) =>
-  lines.reduce((sum, { line, pipes }) => sum + (lineGrams(pipes, line.avgKgPerPipe) ?? 0), 0);
+// ---- Weight (FR-DSP-008, PROP-037) --------------------------------------------------------------------------------
 
 const KG = /^\d{1,13}(\.\d{1,3})?$/;
-/** The actual loaded weight (weighbridge): required, above 0, up to 3 decimals. */
-export function actualKgError(text: string, t: Translate = english): string | null {
+/** A size's loaded weight, typed by the dispatcher: required, above 0, up to 3 decimals. */
+export function lineKgError(text: string, t: Translate = english): string | null {
   const value = text.trim();
   if (!value) return t('dispatch.weight.enter');
   if (!KG.test(value) || (toGrams(value) ?? 0) <= 0) return t('dispatch.weight.invalid');
   return null;
 }
 
-export interface WeightDiff { grams: number; pct: number | null; over: boolean }
-/**
- * Actual − expected, in grams and % of expected (1 decimal). Over the tolerance it is amber; it only warns, post goes on.
- * No expected weight (no size ever made) → no %.
- */
-export function weightDiff(expected: number, actual: number, tolerancePct: string | null): WeightDiff {
-  const grams = actual - expected;
-  if (expected <= 0) return { grams, pct: null, over: false };
-  const pct = Math.round((grams * 1000) / expected) / 10;
-  const tolerance = tolerancePct === null ? null : Number(tolerancePct);
-  return { grams, pct, over: tolerance !== null && Math.abs((grams * 100) / expected) > tolerance };
-}
-
-const signed = (n: number, text: string) => (n > 0 ? `+${text}` : n < 0 ? `−${text}` : text);
-/** "+12 kg (+1.1%)" */
-export function diffText(diff: WeightDiff): string {
-  const kg = signed(diff.grams, kgText(Math.abs(diff.grams)));
-  return diff.pct === null ? kg : `${kg} (${signed(diff.pct, `${Math.abs(diff.pct).toFixed(1)}%`)})`;
-}
+/** Total loaded weight in grams: the sum of the typed weights of the sizes on this vehicle (saved as actual_kg). */
+export const loadedGrams = (lines: readonly { pipes: number; weightKg: string }[]) =>
+  lines.reduce((sum, line) => sum + (line.pipes > 0 && lineKgError(line.weightKg) === null ? toGrams(line.weightKg.trim()) ?? 0 : 0), 0);
 
 /** "1,050.5 kg": a typed or saved weight as the challan shows it, up to 3 decimals. */
 export function kgExact(kg: string | null): string {
@@ -160,14 +141,15 @@ export const photoPath = (dispatchId: string, side: PhotoSide, id: string) => `$
 
 /** What still stops Post (FR-DSP-007, 008, 010), in screen order; empty when it can post. */
 export function postMissing(form: {
-  date: string; vehicle: string; driver: string; actualKg: string; front: boolean; back: boolean; pipes: number;
+  date: string; vehicle: string; driver: string; front: boolean; back: boolean; lines: readonly { pipes: number; weightKg: string }[];
 }): ('date' | 'vehicle' | 'driver' | 'pipes' | 'weight' | 'front' | 'back')[] {
+  const sending = form.lines.filter((line) => line.pipes > 0);
   const out: ('date' | 'vehicle' | 'driver' | 'pipes' | 'weight' | 'front' | 'back')[] = [];
   if (!form.date) out.push('date');
   if (!form.vehicle.trim()) out.push('vehicle');
   if (!form.driver.trim()) out.push('driver');
-  if (form.pipes <= 0) out.push('pipes');
-  if (actualKgError(form.actualKg) !== null) out.push('weight');
+  if (sending.length === 0) out.push('pipes');
+  if (sending.some((line) => lineKgError(line.weightKg) !== null)) out.push('weight');
   if (!form.front) out.push('front');
   if (!form.back) out.push('back');
   return out;
@@ -194,7 +176,7 @@ export function challanHtml(detail: DispatchDetail, photos: { front: string | nu
   const e = (value: string | null | undefined) => escapeHtml(value ?? '–');
   const totalPipes = detail.lines.reduce((n, line) => n + line.pipes, 0);
   const rows = detail.lines.map((line) => `<tr><td>${e(sizeTitle(line))}</td><td class="n">${groupInt(line.pipes)}</td>`
-    + `<td class="n">${e(kgExact(line.expectedKg))}</td></tr>`).join('');
+    + `<td class="n">${line.weightKg === null ? '' : e(kgExact(line.weightKg))}</td></tr>`).join('');
   const photo = (uri: string | null, label: string) => (uri ? `<figure><img src="${escapeHtml(uri)}"/><figcaption>${e(label)}</figcaption></figure>` : '');
   const void_ = detail.status === 'cancelled' ? `<p class="void">${e(t('dispatch.challan.void'))}</p>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"/><style>
@@ -216,9 +198,8 @@ ${detail.customerAddress ? `<tr><td></td><td>${e(detail.customerAddress)}</td></
 <tr><td>${e(t('dispatch.challan.phone'))}</td><td>${e(detail.customerPhone)}</td></tr>
 <tr><td>${e(t('dispatch.challan.order'))}</td><td>${e(detail.orderCode)} · ${e(detail.code)}</td></tr>
 <tr><td>${e(t('dispatch.challan.vehicle'))}</td><td>${e(detail.vehicleNo)} · ${e(t('dispatch.challan.driver'))}: ${e(detail.driver)}</td></tr></table>
-<table><tr><th>${e(t('dispatch.challan.size'))}</th><th class="n">${e(t('dispatch.challan.pipes'))}</th><th class="n">${e(t('dispatch.challan.expectedKg'))}</th></tr>
-${rows}<tr><th>${e(t('dispatch.challan.total'))}</th><th class="n">${groupInt(totalPipes)}</th><th class="n">${e(kgExact(detail.expectedKg))}</th></tr></table>
-<p>${e(t('dispatch.challan.actual'))}: <b>${e(kgExact(detail.actualKg))}</b></p>
+<table><tr><th>${e(t('dispatch.challan.size'))}</th><th class="n">${e(t('dispatch.challan.pipes'))}</th><th class="n">${e(t('dispatch.challan.kg'))}</th></tr>
+${rows}<tr><th>${e(t('dispatch.challan.total'))}</th><th class="n">${groupInt(totalPipes)}</th><th class="n">${e(kgExact(detail.actualKg))}</th></tr></table>
 <div class="photos">${photo(photos.front, t('dispatch.photo.front'))}${photo(photos.back, t('dispatch.photo.back'))}</div>
 <div class="sign"><div>${e(t('dispatch.challan.dispatcher'))}</div><div>${e(t('dispatch.challan.receivedBy'))}</div></div>
 </body></html>`;
