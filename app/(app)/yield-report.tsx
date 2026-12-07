@@ -4,7 +4,9 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useYield } from '@/src/features/analytics/hooks';
-import { kgText, monthRangeText, monthToDate, share } from '@/src/features/analytics/stock-logic';
+import { previousRange, rangeText, rangeWindow } from '@/src/features/analytics/range-logic';
+import { useAnalyticsRange } from '@/src/features/analytics/range-store';
+import { kgText, share } from '@/src/features/analytics/stock-logic';
 import { analyticsStyles as a, ShareBar, StockHeader, StockState } from '@/src/features/analytics/ui';
 import { lastMonth, lostMilli, overallYield, pctText, processYields, yieldOf } from '@/src/features/analytics/yield-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -12,8 +14,9 @@ import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 
 /**
- * Yield and waste (docs/42 FR-ANL-012, 017; AN-YIELD; ANL-002): for each process finished this month, kg lost (bar),
- * yield, % lost and the waste it recorded; the overall yield HR coil → pipe with last month's beside it. Read only.
+ * Yield and waste (docs/42 FR-ANL-012, 017, 018; AN-YIELD; ANL-002, ANL-004): for each process finished in the dashboard's
+ * range (this month by default), kg lost (bar), yield, % lost and the waste it recorded; the overall yield HR coil → pipe
+ * with the period before beside it (for This month: all of last month, as before). Read only.
  */
 export default function YieldReportRoute() {
   return <RequireAccess process="analytics"><YieldReportScreen /></RequireAccess>;
@@ -23,18 +26,20 @@ function YieldReportScreen() {
   const router = useRouter();
   const { t, language } = useText();
   const now = new Date();
-  const data = useYield(now);
+  const picked = useAnalyticsRange(now);
+  const month = picked.preset === 'thisMonth';
+  const data = useYield(now, picked);
   const [refreshing, setRefreshing] = useState(false);
   const refetch = () => Promise.all(data.queries.map((query) => query.refetch()));
   const onRefresh = async () => { setRefreshing(true); try { await refetch(); } finally { setRefreshing(false); } };
 
-  const range = monthRangeText(now, language);
-  const rows = processYields(data.input, monthToDate(now));
+  const range = rangeText(picked, language);
+  const rows = processYields(data.input, rangeWindow(picked));
   const overall = overallYield(rows);
-  const before = overallYield(processYields(data.input, lastMonth(now)));
+  const before = overallYield(processYields(data.input, month ? lastMonth(now) : rangeWindow(previousRange(picked))));
   const maxLost = Math.max(0, ...rows.map(lostMilli));
   const monthName = (date: Date) => date.toLocaleDateString(language === 'zh' ? 'zh-CN' : 'en-GB', { month: 'short' });
-  const lastMonthName = monthName(new Date(lastMonth(now).startMs));
+  const beforeName = month ? monthName(new Date(lastMonth(now).startMs)) : rangeText(previousRange(picked), language);
 
   return (
     <View style={f.screen}>
@@ -48,8 +53,8 @@ function YieldReportScreen() {
               <Text style={s.kpiValue}>{overall === null ? '–' : `${pctText(overall)}%`}</Text>
             </View>
             <View style={s.kpiSide}>
-              <Text style={s.kpiLabel}>{t('analytics.yield.last', { month: lastMonthName, pct: before === null ? '–' : pctText(before) })}</Text>
-              <Text style={s.kpiLabel}>{t('analytics.yield.soFar', { month: monthName(now) })}</Text>
+              <Text style={s.kpiLabel}>{t('analytics.yield.last', { month: beforeName, pct: before === null ? '–' : pctText(before) })}</Text>
+              <Text style={s.kpiLabel}>{month ? t('analytics.yield.soFar', { month: monthName(now) }) : range}</Text>
             </View>
           </View>
           <View style={f.card}>

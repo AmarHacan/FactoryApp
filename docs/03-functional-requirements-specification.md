@@ -455,6 +455,7 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-ANL-015 | Export access (Export Excel operation). | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-016 | Waste tile. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-017 | Waste rule, view only. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-018 | Date range filter. | P1 | [docs/42](42-analytics.md) |
 
 ## Notifications (docs/43)
 
