@@ -4,12 +4,11 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
-import { useCan } from '@/src/features/access/hooks';
 import { AdminGroup, AdminRow, SwipeRow } from '@/src/features/access/ui';
 import { useMachines } from '@/src/features/machines/hooks';
 import { machinesHeader, machineSubtitle, matchesMachine, sortMachines } from '@/src/features/machines/machines-logic';
 import { machineStyles as m, statusTag } from '@/src/features/machines/ui';
-import { useListDelete } from '@/src/features/settings-delete/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -33,7 +32,7 @@ function ManageMachinesScreen() {
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const del = useListDelete('machine', useCan('machines.edit'), setToast);
+  const del = useInventoryDelete('machines', setToast, machines.data);
 
   useEffect(() => {
     if (!params.notice && !params.highlight) return;
@@ -50,6 +49,7 @@ function ManageMachinesScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('settings.machines.title')} titleStyle={f.title} />
+        <ActivityAction card="machines" />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {all.length > 0
@@ -71,7 +71,7 @@ function ManageMachinesScreen() {
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((machine, index) => (
-                  <SwipeRow key={machine.id} {...del.swipe(machine.id, machine.name)}>
+                  <SwipeRow key={machine.id} {...del.swipe(machine.id)}>
                     <AdminRow initials={machine.name.slice(0, 3).toUpperCase()} title={machine.name}
                       subtitle={machineSubtitle(machine, t)} tag={statusTag(machine, t)} highlight={machine.id === highlight}
                       last={index === shown.length - 1}

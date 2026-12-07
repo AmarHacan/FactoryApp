@@ -7,6 +7,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { readyGrams, readyPipes } from '@/src/features/dispatch/dispatch-logic';
+import { ActivityAction } from '@/src/features/inventory-delete/ui';
 import { useDispatches, useDispatchReady } from '@/src/features/dispatch/hooks';
 import { formatLongDate } from '@/src/features/receiving/services/receiving-format';
 import { kgText, pipesText, sizeTitle, toGrams } from '@/src/features/sales/order-logic';
@@ -61,6 +62,7 @@ function DispatchScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('dispatch.title')} titleStyle={f.title} />
+        <ActivityAction card="dispatch" />
       </Appbar.Header>
       <CountBar<Tab> loading={query.isLoading} selected={tab} onSelect={setPicked}
         items={tabs.map((key) => ({ key, label: t(`dispatch.tab.${key}`), count: counts[key] }))} />

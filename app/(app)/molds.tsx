@@ -4,10 +4,9 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
-import { useCan } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow, SwipeRow } from '@/src/features/access/ui';
 import { useMolds, useReadyStripWidths } from '@/src/features/molds/hooks';
-import { useListDelete } from '@/src/features/settings-delete/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import {
   matchesMold, missingWidthLine, missingWidths, moldBadge, moldsHeader, moldSubtitle, sortMolds,
 } from '@/src/features/molds/molds-logic';
@@ -35,7 +34,7 @@ function MoldsScreen() {
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const del = useListDelete('mold', useCan('molds.edit'), setToast);
+  const del = useInventoryDelete('molds', setToast, molds.data);
 
   useEffect(() => {
     if (!params.notice && !params.highlight) return;
@@ -54,6 +53,7 @@ function MoldsScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('settings.molds.title')} titleStyle={f.title} />
+        <ActivityAction card="molds" />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {all.length > 0
@@ -75,7 +75,7 @@ function MoldsScreen() {
             {shown.length > 0 ? (
               <AdminGroup>
                 {shown.map((mold, index) => (
-                  <SwipeRow key={mold.id} {...del.swipe(mold.id, mold.code)}>
+                  <SwipeRow key={mold.id} {...del.swipe(mold.id)}>
                     <AdminRow initials={moldBadge(mold.code)} title={mold.code} subtitle={moldSubtitle(mold, t)}
                       tag={{ label: t(mold.isActive ? 'settingsList.active' : 'settingsList.inactive'), on: mold.isActive }} highlight={mold.id === highlight}
                       last={index === shown.length - 1}

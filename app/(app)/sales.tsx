@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { SCREEN_PROCESSES } from '@/src/features/access/screens';
-import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
+import { accessColors as c, AdminGroup, AdminRow, SwipeRow } from '@/src/features/access/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useCustomers, useOrders } from '@/src/features/sales/hooks';
 import { approvalOrders, isOpenOrder, shownOrders, type OrderFilter } from '@/src/features/sales/order-logic';
 import { ApprovalRow, OrderListRow } from '@/src/features/sales/order-ui';
@@ -18,7 +19,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
 /**
  * Sales (docs/41 FR-SAL-003, 010, 015; SAL-ORDERS, SAL-APPROVALS, SAL-CUSTOMERS): tabs Orders · Approvals · Customers,
  * each shown with its key. Orders: chips Open / Closed / All, search by customer or SO number, New order. Approvals (the
- * CEO): Pending / Approved. Customers: the list and Add customer.
+ * CEO): Pending / Approved. Customers: the list and Add customer; with Customers › Delete a customer with no orders swipes
+ * to Delete (DEL-CUST, FR-DEL-009). The clock opens the Activity of the tab's card (orders or customers).
  */
 export default function SalesRoute() {
   return <RequireAccess anyOf={SCREEN_PROCESSES.SALES_SCREEN}><SalesScreen /></RequireAccess>;
@@ -56,6 +58,7 @@ function SalesScreen() {
     router.setParams({ notice: undefined, highlight: undefined, tab: undefined });
   }, [params.notice, params.highlight, params.tab, router]);
 
+  const del = useInventoryDelete('customers', setToast, customers.data);
   const allOrders = orders.data ?? [];
   const allCustomers = customers.data ?? [];
   const openOrder = (id: string) => router.push({ pathname: '/sales-order', params: { id } });
@@ -75,10 +78,11 @@ function SalesScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('sales.title')} titleStyle={f.title} />
+        {tab === 'customers' ? <ActivityAction card="customers" /> : canProcess('sales_orders') ? <ActivityAction card="sales_orders" /> : null}
       </Appbar.Header>
       <CountBar<Tab> loading={orders.isLoading || customers.isLoading} selected={tab} onSelect={(key) => { setPicked(key); setSearch(''); }}
         items={tabs.map((key) => ({ key, label: labels[key], count: counts[key] }))} />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
         {tab !== 'approvals' ? (
           <Searchbar placeholder={t(tab === 'orders' ? 'orders.search' : 'customers.search')} value={search} onChangeText={setSearch}
             style={f.search} inputStyle={f.searchInput} />
@@ -151,10 +155,12 @@ function SalesScreen() {
               {shown.length > 0 ? (
                 <AdminGroup>
                   {shown.map((customer, index) => (
-                    <AdminRow key={customer.id} title={customer.name} subtitle={`${customer.code} · ${customerSubtitle(customer)}`}
-                      tag={{ label: t(customer.isActive ? 'settingsList.active' : 'settingsList.inactive'), on: customer.isActive }}
-                      highlight={customer.id === highlight} last={index === shown.length - 1}
-                      onPress={() => router.push({ pathname: '/customer-edit', params: { id: customer.id } })} />
+                    <SwipeRow key={customer.id} {...del.swipe(customer.id)}>
+                      <AdminRow title={customer.name} subtitle={`${customer.code} · ${customerSubtitle(customer)}`}
+                        tag={{ label: t(customer.isActive ? 'settingsList.active' : 'settingsList.inactive'), on: customer.isActive }}
+                        highlight={customer.id === highlight} last={index === shown.length - 1}
+                        onPress={() => { if (!del.closeOpen()) router.push({ pathname: '/customer-edit', params: { id: customer.id } }); }} />
+                    </SwipeRow>
                   ))}
                 </AdminGroup>
               ) : null}
@@ -169,6 +175,7 @@ function SalesScreen() {
           );
         })() : null}
       </ScrollView>
+      {del.dialog}
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={5000} style={f.toastOk}>{toast ?? ''}</Snackbar>
       </Portal>
