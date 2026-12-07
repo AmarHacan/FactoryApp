@@ -7,10 +7,10 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { SCREEN_PROCESSES } from '@/src/features/access/screens';
 import { accessColors as c } from '@/src/features/access/ui';
-import { diffText, kgExact, weightDiff } from '@/src/features/dispatch/dispatch-logic';
+import { kgExact } from '@/src/features/dispatch/dispatch-logic';
 import { useCancelDispatch, useDispatch, usePhotoUrls } from '@/src/features/dispatch/hooks';
 import { formatDateTime, formatLongDate } from '@/src/features/receiving/services/receiving-format';
-import { groupInt, pipesText, sizeTitle, toGrams } from '@/src/features/sales/order-logic';
+import { groupInt, pipesText, sizeTitle } from '@/src/features/sales/order-logic';
 import { ReasonDialog } from '@/src/features/sales/order-ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
@@ -19,7 +19,7 @@ import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * A posted or cancelled dispatch (docs/41 FR-DSP-012, 014; SAL-DETAIL, SAL-CANCEL): customer, order, challan, date,
- * vehicle, driver, pipes per size, expected and actual kg, both truck photos; View challan; Cancel for Admin (reason):
+ * vehicle, driver, pipes and typed kg per size, the total loaded weight (PROP-037), both truck photos; View challan; Cancel for Admin (reason):
  * the pipes go back and lock again to the order, and the challan stays void. No money.
  */
 export default function DispatchDetailRoute() {
@@ -75,9 +75,6 @@ function DispatchDetailScreen() {
     );
   }
 
-  const expected = toGrams(data.expectedKg) ?? 0;
-  const actual = toGrams(data.actualKg);
-  const diff = actual === null ? null : weightDiff(expected, actual, data.tolerancePct);
   const totalPipes = data.lines.reduce((n, line) => n + line.pipes, 0);
   const onRefresh = async () => { setRefreshing(true); try { await dispatch.refetch(); } finally { setRefreshing(false); } };
   const onCancel = (reason: string) => {
@@ -114,16 +111,10 @@ function DispatchDetailScreen() {
           {data.lines.map((line, index) => (
             <View key={line.lineId} style={[s.line, index < data.lines.length - 1 ? s.lineBorder : null]}>
               <Text style={s.lineTitle}>{sizeTitle(line)}</Text>
-              <Text style={s.sub}>{pipesText(line.pipes, t)} · {kgExact(line.expectedKg)}</Text>
+              <Text style={s.sub}>{line.weightKg === null ? pipesText(line.pipes, t) : `${pipesText(line.pipes, t)} · ${kgExact(line.weightKg)}`}</Text>
             </View>
           ))}
-          <Row label={t('dispatch.label.expected', { pipes: pipesText(totalPipes, t) })} value={kgExact(data.expectedKg)} />
-          <Row label={t('dispatch.label.actual')} value={kgExact(data.actualKg)} bold />
-          {diff ? (
-            <Text style={[s.sub, diff.over ? s.amber : null]}>
-              {t('dispatch.weight.diff', { diff: diffText(diff) })}{diff.over ? ` · ${t('dispatch.weight.over', { pct: Number(data.tolerancePct ?? 0) })}` : ''}
-            </Text>
-          ) : null}
+          <Row label={`${t('dispatch.label.actual')} · ${pipesText(totalPipes, t)}`} value={kgExact(data.actualKg)} bold />
         </View>
 
         <View style={s.photos}>
@@ -181,7 +172,6 @@ const s = StyleSheet.create({
   card: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, gap: 2, padding: 12 },
   title: { color: c.fg, fontSize: 15, fontWeight: '600' },
   sub: { color: c.muted, fontSize: 13 },
-  amber: { color: c.warnFg, fontWeight: '600' },
   cancelBox: { backgroundColor: c.errBg, borderRadius: 10, gap: 2, padding: 12 },
   cancelTitle: { color: c.err, fontSize: 14, fontWeight: '700' },
   cancelText: { color: c.err, fontSize: 14 },

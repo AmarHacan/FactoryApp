@@ -9,13 +9,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { accessColors as c } from '@/src/features/access/ui';
 import {
-  actualKgError, borrowPlan, defaultPipes, diffText, expectedGrams, isLocksMoved, leftToSend, pipesError, postMissing, takeFrom, weightDiff,
+  borrowPlan, defaultPipes, isLocksMoved, leftToSend, lineKgError, loadedGrams, pipesError, postMissing, takeFrom,
   type OptionLine, type PhotoSide,
 } from '@/src/features/dispatch/dispatch-logic';
 import { dispatchRepository, useDispatchOptions, usePhotoUrls, usePostDispatch, useSaveDispatch } from '@/src/features/dispatch/hooks';
 import type { DispatchInput } from '@/src/features/dispatch/repository';
 import { formatLongDate, fromIsoDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
-import { groupInt, kgText, lineGrams, pipesText, sizeTitle, toGrams } from '@/src/features/sales/order-logic';
+import { groupInt, kgText, pipesText, sizeTitle } from '@/src/features/sales/order-logic';
 import { SelectBox } from '@/src/features/sales/order-ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
@@ -30,8 +30,8 @@ registerTranslation('zh', zh);
 /**
  * New dispatch (docs/41 FR-DSP-007 to 011; SAL-NEW, SAL-PICK, SAL-REVIEW): the order's customer, date, the next challan
  * number (issued at post), vehicle and driver; per size the pipes on this vehicle (filled with what is left, up to the
- * lock) and the expected kg; the actual loaded weight (the difference only warns); two camera photos of the loaded
- * truck. Save draft keeps it on Ready; Post asks first when pipes come from another order's lock and names that order.
+ * lock) and their weight, typed (PROP-037: no worked-out kg is shown); the total loaded weight is their sum; two camera
+ * photos of the loaded truck. Save draft keeps it on Ready; Post asks first when pipes come from another order's lock and names that order.
  * No money. post_dispatch checks it all again and is safe to send twice.
  */
 export default function DispatchNewRoute() {
@@ -58,8 +58,8 @@ function DispatchNewScreen() {
   const [date, setDate] = useState('');
   const [vehicle, setVehicle] = useState('');
   const [driver, setDriver] = useState('');
-  const [actualKg, setActualKg] = useState('');
   const [picks, setPicks] = useState<Record<string, string>>({});
+  const [kgs, setKgs] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<Record<PhotoSide, Photo | null>>({ front: null, back: null });
   const [shooting, setShooting] = useState<PhotoSide | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
@@ -76,9 +76,9 @@ function DispatchNewScreen() {
       setDate(draft.dispatchDate ?? data.today);
       setVehicle(draft.vehicleNo ?? '');
       setDriver(draft.driver ?? '');
-      setActualKg(draft.actualKg === null ? '' : String(Number(draft.actualKg)));
-      const saved = new Map(draft.lines.map((line) => [line.lineId, line.pipes]));
-      setPicks(Object.fromEntries(data.lines.map((line) => [line.lineId, String(saved.get(line.lineId) ?? 0)])));
+      const saved = new Map(draft.lines.map((line) => [line.lineId, line]));
+      setPicks(Object.fromEntries(data.lines.map((line) => [line.lineId, String(saved.get(line.lineId)?.pipes ?? 0)])));
+      setKgs(Object.fromEntries(draft.lines.map((line) => [line.lineId, line.weightKg === null ? '' : String(Number(line.weightKg))])));
       setPhotos({ front: draft.frontPhoto ? { path: draft.frontPhoto, uri: null } : null, back: draft.backPhoto ? { path: draft.backPhoto, uri: null } : null });
     } else {
       setDate(data.today);
@@ -93,19 +93,17 @@ function DispatchNewScreen() {
   const open = lines.filter((line) => leftToSend(line) > 0);
   const picked = useMemo(() => lines.map((line) => {
     const value = (picks[line.lineId] ?? '0').trim();
-    return { line, pipes: /^\d{1,5}$/.test(value) ? Number(value) : 0 };
-  }), [lines, picks]);
+    return { line, pipes: /^\d{1,5}$/.test(value) ? Number(value) : 0, weightKg: kgs[line.lineId] ?? '' };
+  }), [lines, picks, kgs]);
   const totalPipes = picked.reduce((n, item) => n + item.pipes, 0);
-  const expected = expectedGrams(picked);
-  const actualGrams = actualKgError(actualKg) === null ? toGrams(actualKg.trim()) : null;
-  const diff = actualGrams === null ? null : weightDiff(expected, actualGrams, data?.tolerancePct ?? null);
+  const loadedKg = loadedGrams(picked);
   const lineProblems = Object.fromEntries(lines.map((line) => [line.lineId, pipesError(picks[line.lineId] ?? '0', line, t)]));
-  const missing = postMissing({ date, vehicle, driver, actualKg, front: photos.front !== null, back: photos.back !== null, pipes: totalPipes });
+  const missing = postMissing({ date, vehicle, driver, front: photos.front !== null, back: photos.back !== null, lines: picked });
   const borrow = takeFrom(picked);
 
   const input = (): DispatchInput => ({
-    id, orderId, date: date || null, vehicle, driver, actualKg, frontPhoto: photos.front?.path ?? null, backPhoto: photos.back?.path ?? null,
-    lines: picked.map(({ line, pipes }) => ({ lineId: line.lineId, pipes })),
+    id, orderId, date: date || null, vehicle, driver, frontPhoto: photos.front?.path ?? null, backPhoto: photos.back?.path ?? null,
+    lines: picked.map(({ line, pipes, weightKg }) => ({ lineId: line.lineId, pipes, weightKg })),
   });
   const fail = (failure: unknown) => setError(errorText(failure) || SAVE_CONNECTION_ERROR);
 
@@ -204,26 +202,17 @@ function DispatchNewScreen() {
         {open.length === 0 ? <Text style={s.info}>{t('dispatch.new.nothingLeft')}</Text> : null}
         {open.map((line) => (
           <PickCard key={line.lineId} line={line} value={picks[line.lineId] ?? '0'} problem={lineProblems[line.lineId] ?? null} tried={tried}
-            onChange={(next) => setPicks((now) => ({ ...now, [line.lineId]: next.replace(/[^0-9]/g, '') }))} />
+            onChange={(next) => setPicks((now) => ({ ...now, [line.lineId]: next.replace(/[^0-9]/g, '') }))}
+            kg={kgs[line.lineId] ?? ''} onKg={(next) => setKgs((now) => ({ ...now, [line.lineId]: next.replace(/[^0-9.]/g, '') }))} />
         ))}
         {need('pipes') ? <Text style={s.redSmall}>{t('dispatch.need.pipes')}</Text> : null}
-
-        <Text style={s.section}>{t('dispatch.new.weight')}</Text>
-        <View style={s.card}>
-          <View style={s.sumRow}>
-            <Text style={s.sub}>{t('dispatch.label.expected', { pipes: pipesText(totalPipes, t) })}</Text>
-            <Text style={s.sumValue}>{kgText(expected)}</Text>
+        {open.length > 0 ? (
+          <View style={[s.card, s.sumRow]}>
+            <Text style={s.sub}>{t('dispatch.label.actual')} · {pipesText(totalPipes, t)}</Text>
+            <Text style={s.sumValue}>{kgText(loadedKg)}</Text>
           </View>
-          <TextInput mode="outlined" label={t('dispatch.label.actual')} value={actualKg} onChangeText={setActualKg} keyboardType="decimal-pad"
-            right={<TextInput.Affix text="kg" />} error={need('weight')} />
-          <HelperText type="error" visible={need('weight')}>{actualKgError(actualKg, t) ?? ''}</HelperText>
-          {diff ? (
-            <View style={[s.diff, diff.over ? s.diffOver : null]}>
-              <Text style={[s.diffText, diff.over ? s.amberText : null]}>{t('dispatch.weight.diff', { diff: diffText(diff) })}</Text>
-              {diff.over ? <Text style={s.amberText}>{t('dispatch.weight.over', { pct: Number(data.tolerancePct ?? 0) })}</Text> : null}
-            </View>
-          ) : null}
-        </View>
+        ) : null}
+        {need('weight') ? <Text style={s.redSmall}>{t('dispatch.need.weight')}</Text> : null}
 
         <Text style={s.section}>{t('dispatch.new.photos')}</Text>
         <View style={s.pair}>
@@ -281,15 +270,17 @@ function DispatchNewScreen() {
   );
 }
 
-/** One size: ordered, sent, locked, in stock; pipes on this vehicle and their expected kg; pipes from another order. */
-function PickCard({ line, value, problem, tried, onChange }: {
-  line: OptionLine; value: string; problem: string | null; tried: boolean; onChange: (value: string) => void;
+/** One size: ordered, sent, locked, in stock; pipes on this vehicle and their weight, typed; pipes from another order. */
+function PickCard({ line, value, problem, tried, onChange, kg, onKg }: {
+  line: OptionLine; value: string; problem: string | null; tried: boolean; onChange: (value: string) => void; kg: string;
+  onKg: (value: string) => void;
 }) {
   const { t } = useText();
   const pipes = /^\d{1,5}$/.test(value.trim()) ? Number(value) : 0;
-  const grams = lineGrams(pipes, line.avgKgPerPipe);
   const plan = problem ? [] : borrowPlan(line, pipes);
   const show = Boolean(problem) && (tried || value.trim() !== '');
+  const kgProblem = pipes > 0 ? lineKgError(kg, t) : null;
+  const showKg = Boolean(kgProblem) && (tried || kg.trim() !== '');
   return (
     <View style={s.card}>
       <Text style={s.title}>{sizeTitle(line)}</Text>
@@ -298,9 +289,10 @@ function PickCard({ line, value, problem, tried, onChange }: {
       <View style={s.pickRow}>
         <TextInput mode="outlined" dense label={t('dispatch.pick.label')} value={value} onChangeText={onChange} keyboardType="number-pad" maxLength={5}
           style={s.pickInput} error={show} />
-        <Text style={s.pickKg}>{grams === null ? t('orders.kgUnknown') : kgText(grams)}</Text>
+        <TextInput mode="outlined" dense label={t('dispatch.pick.kg')} value={kg} onChangeText={onKg} keyboardType="decimal-pad" maxLength={17}
+          style={s.pickInput} error={showKg} right={<TextInput.Affix text="kg" />} />
       </View>
-      <HelperText type="error" visible={show}>{problem ?? ''}</HelperText>
+      <HelperText type="error" visible={show || showKg}>{(show ? problem : kgProblem) ?? ''}</HelperText>
       {plan.map((donor) => (
         <Text key={donor.orderId} style={s.amberText}>{t('dispatch.pick.fromOther', { pipes: groupInt(donor.pipes), code: donor.orderCode })}</Text>
       ))}
@@ -321,12 +313,8 @@ const s = StyleSheet.create({
   redSmall: { color: c.err, fontSize: 13, fontWeight: '600', paddingHorizontal: 4 },
   pickRow: { alignItems: 'center', flexDirection: 'row', gap: 12, marginTop: 4 },
   pickInput: { flex: 1 },
-  pickKg: { color: c.fg, fontSize: 15, fontVariant: ['tabular-nums'], fontWeight: '600', minWidth: 90, textAlign: 'right' },
-  sumRow: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 6 },
+  sumRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   sumValue: { color: c.fg, fontSize: 15, fontVariant: ['tabular-nums'], fontWeight: '700' },
-  diff: { backgroundColor: c.soft, borderRadius: 8, gap: 2, padding: 10 },
-  diffOver: { backgroundColor: c.warnBg },
-  diffText: { color: c.fg, fontSize: 14, fontWeight: '600' },
   amberText: { color: c.warnFg, fontSize: 13, fontWeight: '600' },
   photo: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, flex: 1, gap: 4,
     justifyContent: 'center', minHeight: 150, overflow: 'hidden', padding: 10 },
