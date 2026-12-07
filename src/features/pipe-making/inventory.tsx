@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { WithOpeningTag } from '@/src/features/opening/ui';
@@ -78,11 +78,13 @@ export function InventoryTab({ bundles, locks, search, empty, onSize, onBundle }
 }
 
 /** One size (step 13a): mold, size and gauge with its totals and standard, then its bundles, newest first. */
-export function SizeBundles({ size, locked, onBundle }: {
+export function SizeBundles({ size, locked, onBundle, wrap }: {
   size: InventorySize;
   /** Pipes of this size locked to Sales orders (FR-SAL-023); undefined while not known. */
   locked?: number;
   onBundle: (id: string) => void;
+  /** Wraps a bundle's row, e.g. in a SwipeRow for Delete (docs/44 D6, DEL-PIPE). */
+  wrap?: (id: string, row: ReactNode) => ReactNode;
 }) {
   const { t } = useText();
   const card = sizeCard(size, t);
@@ -100,11 +102,12 @@ export function SizeBundles({ size, locked, onBundle }: {
         {size.bundles.map((bundle, index) => {
           const row = sizeBundleRow(bundle, t);
           const tone = row.tone === 'above' ? s.above : row.tone === 'below' ? s.below : null;
-          return (
-            <Row key={bundle.id} label={bundle.code} last={index === size.bundles.length - 1} pipes={row.pipes} kg={row.kg}
+          const line = (
+            <Row label={bundle.code} last={index === size.bundles.length - 1} pipes={row.pipes} kg={row.kg}
               onPress={() => onBundle(bundle.id)} tone={row.tone} opening={bundle.isOpening} title={<>{row.id}{row.corrected ? <Corrected /> : null}</>}
               sub={<Text style={tone}>{row.sub}</Text>} />
           );
+          return <Fragment key={bundle.id}>{wrap ? wrap(bundle.id, line) : line}</Fragment>;
         })}
       </View>
       {card.footer ? <Text style={f.info}>{card.footer}</Text> : null}

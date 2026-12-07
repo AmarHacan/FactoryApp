@@ -30,6 +30,9 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   notifications: { kind: 'open' },
   // Settings › Notifications (FR-NTF-010): everyone; the switches shown follow the person's ticks.
   'notification-settings': { kind: 'open' },
+  // Activity (docs/44 FR-DEL-013): opened for one card; the screen wraps itself in that card's view (RequireAccess
+  // process={card}), and the database checks it too.
+  activity: { kind: 'open' },
   // Analytics (docs/42 FR-ANL-001): the tab, the Stock report and its lists, with the Analytics view.
   analytics: { kind: 'process', process: 'analytics' },
   'stock-report': { kind: 'process', process: 'analytics' },

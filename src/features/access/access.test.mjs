@@ -126,7 +126,7 @@ describe('access picker (FR-ACC-002, FR-USR-005)', () => {
 
   it('counts ticks per process card', () => {
     const washing = ACCESS_CATALOG.find((p) => p.id === 'washing');
-    assert.deepEqual(processCount(washing, new Set(['washing.ready', 'washing.start'])), { on: 2, total: 5 });
+    assert.deepEqual(processCount(washing, new Set(['washing.ready', 'washing.start'])), { on: 2, total: 6 });
   });
 });
 
@@ -162,10 +162,11 @@ describe('Sales access entries (docs/41 FR-SAL-008, SAL-001, SAL-002)', () => {
     ]);
     assert.deepEqual(catalogRows().filter((r) => ['sales_orders', 'approvals', 'short_orders'].includes(r.process)).map((r) => [r.key, r.needsKey]), [
       ['sales_orders.list', null], ['sales_orders.edit', 'sales_orders.list'], ['sales_orders.submit', 'sales_orders.list'],
-      ['approvals.pending', null], ['approvals.approved', null], ['approvals.decide', 'approvals.pending'], ['short_orders.list', null],
+      ['sales_orders.delete', 'sales_orders.list'], ['approvals.pending', null], ['approvals.approved', null], ['approvals.decide', 'approvals.pending'], ['short_orders.list', null],
     ]);
     assert.deepEqual(catalogRows().filter((r) => r.process === 'customers' || r.process === 'prices').map((r) => [r.key, r.needsKey]), [
-      ['customers.list', null], ['customers.edit', 'customers.list'], ['prices.list', null], ['prices.edit', 'prices.list'],
+      ['customers.list', null], ['customers.edit', 'customers.list'], ['customers.delete', 'customers.list'], ['prices.list', null],
+      ['prices.edit', 'prices.list'],
     ]);
   });
 });
@@ -179,6 +180,7 @@ describe('Manage machines process (USR-008)', () => {
     assert.ok(!ACCESS_CATALOG.some((p) => p.id === 'operators'));
     assert.deepEqual(machines.operations.map((op) => [op.key, op.needs]), [
       ['machines.edit', 'machines.list'], ['machines.set_mold_gauge', 'machines.list'], ['operators.assign', 'machines.list'],
+      ['machines.delete', 'machines.list'],
     ]);
   });
   it('drops the view operators.list (the generated migration makes it inactive in the database)', () => {
@@ -190,8 +192,8 @@ describe('Manage machines process (USR-008)', () => {
     assert.equal(processOf('molds.edit').id, 'molds');
     assert.throws(() => processOf('old.key'), /Unknown access key old\.key/);
   });
-  it('counts its four keys and opens only with Machines list', () => {
-    assert.deepEqual(processCount(machines, new Set(['machines.list', 'operators.list'])), { on: 1, total: 4 });
+  it('counts its five keys (Delete, FR-DEL-001) and opens only with Machines list', () => {
+    assert.deepEqual(processCount(machines, new Set(['machines.list', 'operators.list'])), { on: 1, total: 5 });
     const stale = toAccess(row({ access_keys: ['operators.list'] }));
     assert.equal(stale.keys.has('operators.list'), false);
     assert.equal(canAnyView(stale, 'machines'), false);

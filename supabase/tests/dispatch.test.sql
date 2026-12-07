@@ -183,7 +183,8 @@ select lives_ok($$ select public.correct_pipe_bundle((select id from public.pipe
 select is(pg_temp.bundles(), '(50,0) (28,23)', '… moves pipes left by the same 2');
 select pg_temp.as_user(1);
 select throws_like($$ select public.open_stock_delete((select (i->>'id')::uuid from jsonb_array_elements(public.open_stock_items('bundles')) i
-  where (i->>'pipes_qty')::int = 50)) $$, 'Pipes of bundle % are dispatched, so it can''t be deleted.', 'a bundle with dispatched pipes is not deleted');
+  where (i->>'pipes_qty')::int = 50), 'Entered twice') $$, 'In use: Pipes of bundle % are on dispatch DSP-%. Cancel that dispatch first.',
+  'a bundle with dispatched pipes is not deleted');
 
 -- 36–42: more than the order's lock takes another order's lock only when confirmed (FR-DSP-009).
 select pg_temp.as_user(4);

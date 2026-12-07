@@ -14,7 +14,7 @@ import { ACCESS_CATALOG, type AccessKey, type CatalogProcess } from './catalog';
  * - Role screen: `value` and `onChange` only.
  * - User screen (USR-006): `locked` = the picked roles' keys, shown ticked, grey and labelled with the role; every other
  *   box is extra access.
- * An operation stays greyed until its view is on (from `value` or `locked`).
+ * An operation stays greyed until its view is on (from `value` or `locked`). Delete is red (DEL-ACCESS, FR-DEL-001).
  */
 export function AccessPicker({ value, locked = [], onChange, disabled }: {
   value: ReadonlySet<AccessKey>; locked?: readonly LockedKey[]; onChange: (next: Set<AccessKey>) => void; disabled?: boolean;
@@ -47,7 +47,7 @@ export function AccessPicker({ value, locked = [], onChange, disabled }: {
 }
 
 function Section({ title, items, value, locked, onChange, disabled }: {
-  title: string; items: readonly { key: string; label: string; inactive?: boolean }[]; value: ReadonlySet<AccessKey>;
+  title: string; items: readonly { key: string; label: string; inactive?: boolean; danger?: boolean }[]; value: ReadonlySet<AccessKey>;
   locked: readonly LockedKey[]; onChange: (next: Set<AccessKey>) => void; disabled?: boolean;
 }) {
   const { t } = useText();
@@ -70,7 +70,7 @@ function Section({ title, items, value, locked, onChange, disabled }: {
               <MaterialCommunityIcons size={22}
                 name={state.checked ? 'checkbox-marked' : 'checkbox-blank-outline'}
                 color={state.lockedBy ? c.outline : state.checked ? c.ok : off ? c.soft : c.outline} />
-              <Text style={[s.label, state.disabled && !state.lockedBy ? s.labelOff : null, state.lockedBy ? s.labelLocked : null]}>{label}</Text>
+              <Text style={[s.label, item.danger ? s.labelDanger : null, state.disabled && !state.lockedBy ? s.labelOff : null, state.lockedBy ? s.labelLocked : null]}>{label}</Text>
               {state.lockedBy ? <Text style={s.lockedBy} numberOfLines={1}>{state.lockedBy}</Text> : null}
             </Pressable>
           );
@@ -93,6 +93,7 @@ const s = StyleSheet.create({
   tick: { alignItems: 'center', borderRadius: 8, flexDirection: 'row', gap: 10, minHeight: 44, paddingHorizontal: 2 },
   pressed: { backgroundColor: c.newBg },
   label: { color: c.body, flexShrink: 1, fontSize: 14.5 },
+  labelDanger: { color: c.err },
   labelOff: { color: c.outline },
   labelLocked: { color: c.muted },
   lockedBy: { color: c.muted, flexShrink: 1, fontSize: 12, marginLeft: 'auto' },

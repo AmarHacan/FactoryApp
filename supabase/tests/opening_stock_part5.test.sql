@@ -69,7 +69,7 @@ select is((select (code, weight_kg)::text from public.opening_stock_items where 
   '… and the item is unchanged');
 
 -- 8-9: Delete frees the ID.
-select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-C2')) $$, 'a coil is deleted');
+select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-C2'), 'Entered twice') $$, 'a coil is deleted');
 select is(public.open_stock_save('coils', jsonb_build_array(pg_temp.coil('OP5-C2')), gen_random_uuid())->>'count', '1',
   '… and its ID can be entered again');
 
@@ -81,24 +81,24 @@ select is((select (e->>'in_use')::boolean from jsonb_array_elements(public.open_
   'See marks an item normal work has used');
 select throws_ok($$ select public.open_stock_update(pg_temp.item('OP5-C3'), pg_temp.coil('OP5-C3', '1')) $$,
   'P0001', 'OP5-C3 is already in use and can''t be changed here.', 'an item in use can''t be changed');
-select throws_ok($$ select public.open_stock_delete(pg_temp.item('OP5-C3')) $$,
-  'P0001', 'OP5-C3 is already in use and can''t be changed here.', '… nor deleted');
+select throws_ok($$ select public.open_stock_delete(pg_temp.item('OP5-C3'), 'Entered twice') $$,
+  'DEL01', 'In use: OP5-C3 has been slit. Delete its slitting first in Big slitting › Inventory.', '… nor deleted (PROP-038: with what uses it)');
 
 -- 13-14: an item in the tank: deleting it removes its opening wash.
 select public.open_stock_save('in_tank', '[{"code":"OP5-T1","thickness_mm":"2","width_mm":"400","weight_kg":"5000"}]', gen_random_uuid());
-select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-T1')) $$, 'a coil in the tank is deleted');
+select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-T1'), 'Entered twice') $$, 'a coil in the tank is deleted');
 select is((select count(*)::integer from public.washing_run_coils w join public.big_slitting_children c on c.id = w.child_id
   where c.child_code = 'OP5-T1'), 0, '… and its opening wash is gone');
 
 -- 15-18: a strip: loading it locks it; a deleted strip leaves the lists.
 select public.open_stock_save('strips', jsonb_build_array(pg_temp.strip('OP5-S1'), pg_temp.strip('OP5-S2')), gen_random_uuid());
-select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-S1')) $$, 'a strip is deleted');
+select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-S1'), 'Entered twice') $$, 'a strip is deleted');
 select is((select count(*)::integer from public.small_slitting_outputs where code = 'OP5-S1'), 0,
   '… and no list reads it any more');
 select lives_ok($$ select public.load_pipe_strip((select strip_id from public.opening_stock_items where id = pg_temp.item('OP5-S2')),
   pg_temp.machine('OP5-C'), gen_random_uuid()) $$, 'the other strip is loaded as usual');
-select throws_ok($$ select public.open_stock_delete(pg_temp.item('OP5-S2')) $$,
-  'P0001', 'OP5-S2 is already in use and can''t be changed here.', '… and is then locked');
+select throws_ok($$ select public.open_stock_delete(pg_temp.item('OP5-S2'), 'Entered twice') $$,
+  'DEL01', 'In use: OP5-S2 was loaded on OP5-C. Take it off in Pipe making first.', '… and is then locked');
 
 -- 19-20: a strip on a machine with no process started: edit keeps it on its machine, delete unloads it.
 select public.open_stock_save('on_machine', jsonb_build_array(pg_temp.strip('OP5-M1', 'OP5-A')), gen_random_uuid());
@@ -106,14 +106,14 @@ select public.open_stock_update(pg_temp.item('OP5-M1'), pg_temp.strip('OP5-M1', 
 select is((select (r.status, rs.start_kg, r.machine_id = pg_temp.machine('OP5-A'))::text from public.pipe_run_strips rs
   join public.pipe_runs r on r.id = rs.run_id where rs.strip_code = 'OP5-M1' and rs.removed_at is null),
   '(waiting,400.000,t)', 'an edited strip stays waiting on its machine with the new weight');
-select public.open_stock_delete(pg_temp.item('OP5-M1'));
+select public.open_stock_delete(pg_temp.item('OP5-M1'), 'Entered twice');
 select is((select count(*)::integer from public.pipe_runs where machine_id = pg_temp.machine('OP5-A')), 0,
   '… deleting it unloads it and the empty waiting run goes');
 
 -- 21-22: on a running process: delete cancels a process left empty with no bundles.
 select public.open_stock_save('on_machine', jsonb_build_array(pg_temp.strip('OP5-M2', 'OP5-B')), gen_random_uuid());
 select public.start_pipe_run(pg_temp.machine('OP5-B'), gen_random_uuid());
-select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-M2')) $$, 'a strip on a running process is deleted');
+select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-M2'), 'Entered twice') $$, 'a strip on a running process is deleted');
 select is((select status from public.pipe_runs where machine_id = pg_temp.machine('OP5-B')), 'cancelled',
   '… and the process, left empty, is cancelled');
 
@@ -138,12 +138,12 @@ select ok(public.open_stock_update(pg_temp.item('OP5-B1'), pg_temp.bundle('OP5-B
   'a typed bundle ID is changed');
 select is((select (b.bundle_code, b.weight_kg, i.weight_kg)::text from public.opening_stock_items i join public.pipe_bundles b on b.id = i.bundle_id
   where i.code = 'OP5-B9' and i.deleted_at is null), '(OP5-B9,1500.000,1500.000)', '… in the bundle and the register');
-select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-B9')) $$, 'a bundle is deleted');
+select lives_ok($$ select public.open_stock_delete(pg_temp.item('OP5-B9'), 'Entered twice') $$, 'a bundle is deleted');
 select is((select count(*)::integer from public.pipe_bundles where bundle_code = 'OP5-B9'), 0, '… and leaves every list');
 select is(public.open_stock_save('bundles', jsonb_build_array(pg_temp.bundle('OP5-B9')), gen_random_uuid())->>'count', '1',
   '… and its ID can be entered again');
 select public.correct_pipe_bundle((select id from op5_app_bundle), 12, 115, 'Reweighed', gen_random_uuid());
-select throws_ok($$ select public.open_stock_delete((select i.id from public.opening_stock_items i join op5_app_bundle b on b.id = i.bundle_id)) $$,
-  'P0001', (select bundle_code from op5_app_bundle) || ' is already in use and can''t be changed here.', 'a corrected bundle is locked');
+select throws_ok($$ select public.open_stock_delete((select i.id from public.opening_stock_items i join op5_app_bundle b on b.id = i.bundle_id), 'Entered twice') $$,
+  'DEL01', 'In use: Bundle ' || (select bundle_code from op5_app_bundle) || ' was corrected, so it can''t be deleted.', 'a corrected bundle is locked');
 
 select * from finish();

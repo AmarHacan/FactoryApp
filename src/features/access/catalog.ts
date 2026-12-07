@@ -15,7 +15,8 @@
  * process screen and isn't part of "Views all" in the roles list.
  */
 export interface CatalogView { key: string; label: string; inactive?: boolean; wider?: boolean }
-export interface CatalogOperation { key: string; label: string; needs: string; inactive?: boolean }
+/** `danger`: shown in red in the access picker (Delete, FR-DEL-001). */
+export interface CatalogOperation { key: string; label: string; needs: string; inactive?: boolean; danger?: boolean }
 export type CatalogGroup = 'sales' | 'short_orders' | 'dispatch' | 'analytics' | 'admin';
 export interface CatalogProcess {
   id: string;
@@ -36,7 +37,10 @@ export const ACCESS_CATALOG = [
   {
     id: 'receiving', name: 'Receiving',
     views: [{ key: 'receiving.available', label: 'Available' }, { key: 'receiving.history', label: 'History' }],
-    operations: [{ key: 'receiving.receive_coil', label: 'Receive coil', needs: 'receiving.available' }],
+    operations: [
+      { key: 'receiving.receive_coil', label: 'Receive coil', needs: 'receiving.available' },
+      { key: 'receiving.delete', label: 'Delete', needs: 'receiving.available', danger: true },
+    ],
   },
   {
     id: 'big_slitting', name: 'Big slitting',
@@ -45,7 +49,10 @@ export const ACCESS_CATALOG = [
       { key: 'big_slitting.inventory', label: 'Inventory' },
       { key: 'big_slitting.history', label: 'History' },
     ],
-    operations: [{ key: 'big_slitting.slit_coil', label: 'Slit coil', needs: 'big_slitting.available' }],
+    operations: [
+      { key: 'big_slitting.slit_coil', label: 'Slit coil', needs: 'big_slitting.available' },
+      { key: 'big_slitting.delete', label: 'Delete', needs: 'big_slitting.inventory', danger: true },
+    ],
   },
   {
     id: 'washing', name: 'Washing',
@@ -57,6 +64,7 @@ export const ACCESS_CATALOG = [
     operations: [
       { key: 'washing.start', label: 'Start washing', needs: 'washing.ready' },
       { key: 'washing.weigh_out', label: 'Weigh out', needs: 'washing.in_washing' },
+      { key: 'washing.delete', label: 'Delete', needs: 'washing.inventory', danger: true },
     ],
   },
   {
@@ -69,6 +77,7 @@ export const ACCESS_CATALOG = [
     operations: [
       { key: 'cold_rolling.start', label: 'Start rolling', needs: 'cold_rolling.ready' },
       { key: 'cold_rolling.finish', label: 'Finish rolling', needs: 'cold_rolling.in_rolling' },
+      { key: 'cold_rolling.delete', label: 'Delete', needs: 'cold_rolling.inventory', danger: true },
     ],
   },
   {
@@ -78,7 +87,10 @@ export const ACCESS_CATALOG = [
       { key: 'small_slitting.inventory', label: 'Inventory' },
       { key: 'small_slitting.history', label: 'History' },
     ],
-    operations: [{ key: 'small_slitting.slit_coil', label: 'Slit coil', needs: 'small_slitting.available' }],
+    operations: [
+      { key: 'small_slitting.slit_coil', label: 'Slit coil', needs: 'small_slitting.available' },
+      { key: 'small_slitting.delete', label: 'Delete', needs: 'small_slitting.inventory', danger: true },
+    ],
   },
   {
     id: 'pipe_making', name: 'Pipe making',
@@ -96,17 +108,24 @@ export const ACCESS_CATALOG = [
       { key: 'pipe_making.add_production', label: 'Add pipe production', needs: 'pipe_making.on_machine' },
       { key: 'pipe_making.end_complete', label: 'End & complete', needs: 'pipe_making.my_machines' },
       { key: 'pipe_making.correct_bundle', label: 'Correct bundle', needs: 'pipe_making.inventory' },
+      { key: 'pipe_making.delete', label: 'Delete', needs: 'pipe_making.inventory', danger: true },
     ],
   },
   {
     id: 'molds', name: 'Molds', setup: true,
     views: [{ key: 'molds.list', label: 'Molds list' }],
-    operations: [{ key: 'molds.edit', label: 'Add / edit molds', needs: 'molds.list' }],
+    operations: [
+      { key: 'molds.edit', label: 'Add / edit molds', needs: 'molds.list' },
+      { key: 'molds.delete', label: 'Delete', needs: 'molds.list', danger: true },
+    ],
   },
   {
     id: 'gauges', name: 'Gauges', setup: true,
     views: [{ key: 'gauges.list', label: 'Gauges list' }],
-    operations: [{ key: 'gauges.edit', label: 'Add / edit gauges', needs: 'gauges.list' }],
+    operations: [
+      { key: 'gauges.edit', label: 'Add / edit gauges', needs: 'gauges.list' },
+      { key: 'gauges.delete', label: 'Delete', needs: 'gauges.list', danger: true },
+    ],
   },
   {
     // USR-008 (docs/38): Machines and Manage operators are one process; operators.assign keeps its key. The old view
@@ -117,6 +136,7 @@ export const ACCESS_CATALOG = [
       { key: 'machines.edit', label: 'Add / edit machines', needs: 'machines.list' },
       { key: 'machines.set_mold_gauge', label: 'Set mold & gauge', needs: 'machines.list' },
       { key: 'operators.assign', label: 'Assign operators', needs: 'machines.list' },
+      { key: 'machines.delete', label: 'Delete', needs: 'machines.list', danger: true },
     ],
   },
   // Sales (docs/41 FR-SAL-008): Sales orders and Approvals (SAL-002), Customers and Prices (SAL-001); then Short orders (SAL-002).
@@ -126,6 +146,7 @@ export const ACCESS_CATALOG = [
     operations: [
       { key: 'sales_orders.edit', label: 'Create / edit order', needs: 'sales_orders.list' },
       { key: 'sales_orders.submit', label: 'Submit to CEO', needs: 'sales_orders.list' },
+      { key: 'sales_orders.delete', label: 'Delete', needs: 'sales_orders.list', danger: true },
     ],
   },
   {
@@ -136,7 +157,10 @@ export const ACCESS_CATALOG = [
   {
     id: 'customers', name: 'Customers', group: 'sales',
     views: [{ key: 'customers.list', label: 'Customers list' }],
-    operations: [{ key: 'customers.edit', label: 'Add / edit customers', needs: 'customers.list' }],
+    operations: [
+      { key: 'customers.edit', label: 'Add / edit customers', needs: 'customers.list' },
+      { key: 'customers.delete', label: 'Delete', needs: 'customers.list', danger: true },
+    ],
   },
   {
     id: 'prices', name: 'Prices', group: 'sales',
@@ -148,14 +172,15 @@ export const ACCESS_CATALOG = [
     views: [{ key: 'short_orders.list', label: 'Short orders' }],
     operations: [],
   },
-  // Dispatch (SAL-003, docs/41 FR-SAL-008, FR-DSP-006): its own card for a Dispatcher role. Cancelling a posted dispatch is
-  // Admin only, not a tick box (FR-DSP-014).
+  // Dispatch (SAL-003, docs/41 FR-SAL-008, FR-DSP-006): its own card for a Dispatcher role. Cancelling a posted dispatch stays
+  // Admin only until DEL-003 moves it to dispatch.delete (docs/44 FR-DEL-010).
   {
     id: 'dispatch', name: 'Dispatch', group: 'dispatch',
     views: [{ key: 'dispatch.ready', label: 'Ready' }, { key: 'dispatch.dispatched', label: 'Dispatched' }],
     operations: [
       { key: 'dispatch.create', label: 'Create dispatch', needs: 'dispatch.ready' },
       { key: 'dispatch.post', label: 'Post dispatch', needs: 'dispatch.ready' },
+      { key: 'dispatch.delete', label: 'Delete', needs: 'dispatch.dispatched', danger: true },
     ],
   },
   // Analytics (docs/42 FR-ANL-001, 015; PROP-032): the Analytics tab; Export Excel comes with ANL-003.
@@ -179,7 +204,10 @@ export const ACCESS_CATALOG = [
   {
     id: 'opening_stock', name: 'Opening stock', group: 'admin',
     views: [{ key: 'opening_stock.list', label: 'Opening stock' }],
-    operations: [{ key: 'opening_stock.enter', label: 'Enter opening stock', needs: 'opening_stock.list' }],
+    operations: [
+      { key: 'opening_stock.enter', label: 'Enter opening stock', needs: 'opening_stock.list' },
+      { key: 'opening_stock.delete', label: 'Delete', needs: 'opening_stock.list', danger: true },
+    ],
   },
   {
     id: 'slitting_planner', name: 'Slitting planner', group: 'admin', short: 'Planner',

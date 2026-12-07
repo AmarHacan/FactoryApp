@@ -59,7 +59,7 @@ describe('feature access: what the CEO gets (FR-ACC-008–010)', () => {
     assert.equal(tickState('opening_stock.enter', new Set()).disabled, true);
     assert.equal(tickState('opening_stock.enter', new Set(['opening_stock.list'])).disabled, false);
     const card = ACCESS_CATALOG.find((p) => p.id === 'opening_stock');
-    assert.deepEqual(processCount(card, new Set(['opening_stock.list'])), { on: 1, total: 2 });
+    assert.deepEqual(processCount(card, new Set(['opening_stock.list'])), { on: 1, total: 3 });
   });
 });
 
