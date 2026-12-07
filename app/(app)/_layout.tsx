@@ -76,6 +76,7 @@ function AppTabs() {
         }}
       />
       <Tabs.Screen name="notifications" options={{ href: null, title: 'Notifications', headerShown: false }} />
+      <Tabs.Screen name="activity" options={{ href: null, title: 'Activity', headerShown: false }} />
       <Tabs.Screen name="notification-settings" options={{ href: null, title: 'Notifications', headerShown: false }} />
       <Tabs.Screen name="stock-report" options={{ href: null, title: 'Stock report', headerShown: false }} />
       <Tabs.Screen name="yield-report" options={{ href: null, title: 'Yield and waste', headerShown: false }} />

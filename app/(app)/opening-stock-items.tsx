@@ -5,10 +5,11 @@ import { ActivityIndicator, Appbar, Button, HelperText, Portal, Snackbar, Text, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
-import { accessColors as c, AdminGroup, AdminRow, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
-import { useOpeningDelete, useOpeningItems, useOpeningUpdate } from '@/src/features/opening/hooks';
+import { accessColors as c, AdminGroup, AdminRow, SaveFooter, SwipeRow } from '@/src/features/access/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
+import { useOpeningItems, useOpeningUpdate } from '@/src/features/opening/hooks';
 import {
-  deleteBody, deleteTitle, editProblems, itemLine, lineChanged, lineFromItem, stageById, stageText,
+  editProblems, itemLine, lineChanged, lineFromItem, stageById, stageText,
   type Line, type LineField, type LineProblem, type Stage,
 } from '@/src/features/opening/opening-logic';
 import type { OpeningItem } from '@/src/features/opening/repository';
@@ -21,8 +22,9 @@ import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /**
  * Opening stock → a stage → See {n} (docs/39 FR-OPN-009; OS-…-SEE, EDIT, DELETE): the stage's opening items. Tapping one
- * opens it in the single form, with Delete (asks first). An item normal work has used is locked. Without Enter opening
- * stock the list is read-only and Back goes to Opening stock (FR-ACC-007).
+ * opens it in the single form. An item normal work has used is locked. Without Enter opening stock the list is read-only
+ * and Back goes to Opening stock (FR-ACC-007). Delete needs Opening stock's Delete tick (docs/44 D7, DEL-OPEN): a row
+ * swipes left (red Delete with a reason, or grey In use naming what used it), and the form has Delete too.
  */
 export default function OpeningStockItemsRoute() {
   // Fresh each time the screen opens (it stays mounted between visits).
@@ -42,6 +44,7 @@ function OpeningStockItemsScreen() {
   const canEnter = useAccess().can('opening_stock.enter');
   const [editing, setEditing] = useState<OpeningItem | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const del = useInventoryDelete('opening_stock', (message) => setToast(message), items.data);
 
   const back = useCallback(() => {
     if (editing) setEditing(null);
@@ -75,8 +78,9 @@ function OpeningStockItemsScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={`${stageText(stage, t).title} · ${list.length}`} titleStyle={f.title} />
+        <ActivityAction card="opening_stock" />
       </Appbar.Header>
-      <ScrollView contentContainerStyle={s.content}>
+      <ScrollView contentContainerStyle={s.content} onScrollBeginDrag={del.closeOpen}>
         <Text style={s.info}>{t('opening.seeHint')}</Text>
         {items.isPending ? <ActivityIndicator style={s.loading} /> : null}
         {items.isError ? (
@@ -90,14 +94,17 @@ function OpeningStockItemsScreen() {
         {list.length > 0 ? (
           <AdminGroup>
             {list.map((item, index) => (
-              <AdminRow key={item.id} title={item.code} last={index === list.length - 1}
-                tag={{ label: item.inUse ? t('delete.inUseBin') : t('opening.tag'), on: false, busy: item.inUse }}
-                subtitle={item.inUse ? t('opening.usedLine') : itemLine(item, stage, t)}
-                locked={item.inUse} onPress={item.inUse || !canEnter ? undefined : () => setEditing(item)} />
+              <SwipeRow key={item.id} {...del.swipe(item.id)}>
+                <AdminRow title={item.code} last={index === list.length - 1}
+                  tag={{ label: item.inUse ? t('delete.inUseBin') : t('opening.tag'), on: false, busy: item.inUse }}
+                  subtitle={item.inUse ? t('opening.usedLine') : itemLine(item, stage, t)}
+                  locked={item.inUse} onPress={item.inUse || !canEnter ? undefined : () => { if (!del.closeOpen()) setEditing(item); }} />
+              </SwipeRow>
             ))}
           </AdminGroup>
         ) : null}
       </ScrollView>
+      {del.dialog}
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000} style={f.toastOk}>{toast ?? ''}</Snackbar>
       </Portal>
@@ -105,22 +112,20 @@ function OpeningStockItemsScreen() {
   );
 }
 
-/** OS-…-EDIT / DELETE: one saved item in the single form; Save keeps the change, Delete asks first. */
+/** OS-…-EDIT / DELETE: one saved item in the single form; Save keeps the change; Delete (its own tick) asks for a reason. */
 function EditItem({ stage, item, onBack, onDone }: {
   stage: Stage; item: OpeningItem; onBack: () => void; onDone: (notice: string) => void;
 }) {
   const insets = useSafeAreaInsets();
   const { t } = useText();
   const update = useOpeningUpdate();
-  const remove = useOpeningDelete();
+  const del = useInventoryDelete('opening_stock', (message, tone) => { if (tone === 'ok') onDone(message); else setFormError(message); });
   const saved = lineFromItem(item);
   const [line, setLine] = useState<Line>(saved);
   const [tried, setTried] = useState(false);
   const [serverErrors, setServerErrors] = useState<LineProblem[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const busy = update.isPending || remove.isPending;
+  const busy = update.isPending;
 
   // The machine, or a bundle's mold and gauge, is fixed on an edit (the database keeps it and checks the rest again).
   const bundle = stage.id === 'bundles';
@@ -145,14 +150,6 @@ function EditItem({ stage, item, onBack, onDone }: {
         onDone(t('opening.itemSaved', { code: line.code.trim() || item.code }));
       },
       onError: (error) => setFormError(messageOf(error, t)),
-    });
-  };
-
-  const onDelete = () => {
-    setDeleteError(null);
-    remove.mutate(item.id, {
-      onSuccess: () => { setConfirmOpen(false); onDone(t('delete.done', { label: item.code })); },
-      onError: (error) => setDeleteError(messageOf(error, t)),
     });
   };
 
@@ -197,15 +194,16 @@ function EditItem({ stage, item, onBack, onDone }: {
           {bundle ? null : field('thicknessMm', 'thickness_mm', t('opening.label.thickness'))}
           {bundle ? null : field('widthMm', 'width_mm', t('molds.label.width'))}
           {field('weightKg', 'weight_kg', `${stageText(stage, t).weightLabel} (kg)`, t('opening.hint.weigh'))}
-          <Button mode="outlined" icon="delete-outline" textColor={c.err} disabled={busy} style={s.delete}
-            onPress={() => { setDeleteError(null); setConfirmOpen(true); }}>
-            Delete
-          </Button>
+          {del.allowed ? (
+            <Button mode="outlined" icon="delete-outline" textColor={c.err} disabled={busy || !del.ready(item.id)} style={s.delete}
+              onPress={() => del.ask(item.id)}>
+              {t('del.action')}
+            </Button>
+          ) : null}
         </ScrollView>
-        <SaveFooter label={t('machines.action.save')} busy={update.isPending} disabled={!changed || remove.isPending} onPress={onSave} error={formError} />
+        <SaveFooter label={t('machines.action.save')} busy={update.isPending} disabled={!changed} onPress={onSave} error={formError} />
       </KeyboardAvoidingView>
-      <ConfirmDialog visible={confirmOpen} title={deleteTitle(item.code, t)} body={deleteBody(stage, t)} action={t('delete.action')}
-        busy={remove.isPending} error={deleteError} onCancel={() => setConfirmOpen(false)} onConfirm={onDelete} />
+      {del.dialog}
     </View>
   );
 }

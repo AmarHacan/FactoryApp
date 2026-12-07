@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { Appbar, Button, Searchbar, Text } from 'react-native-paper';
+import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate } from '@/src/features/receiving/services/receiving-format';
 import { useBigSlittingOperations, useReadyParentCoils, useSlittingInventory, useSlittingTolerance } from '@/src/features/slitting/hooks';
@@ -13,6 +13,8 @@ import { completionOutcome, formatMilli, operationBalance, pctToMilli, storedToM
 import { childLabel, CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { SwipeRow } from '@/src/features/access/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { useText } from '@/src/i18n/language';
 import { countText } from '@/src/i18n/text';
@@ -34,7 +36,8 @@ const byChildCode = (a: BigSlittingChild, b: BigSlittingChild) => a.childCode.lo
  * Big Slitting V2 (docs/26): three tabs.
  * - Available coils (FR-SLT-009/010): work list. Unfinished parents saved before DEC-036 first (kg left), then received parents
  *   with no operation. Tapping a coil opens Record outputs. No New slitting button, no Choose parent screen.
- * - Inventory (FR-SLT-031): slit coils not yet acid washed, newest slit first. Read-only.
+ * - Inventory (FR-SLT-031): slit coils not yet acid washed, newest slit first. With Big slitting's Delete tick a coil
+ *   swipes left to delete its whole slitting (docs/44 D2, DEL-BS); the clock icon opens Activity.
  * - History (FR-SLT-024): every operation grouped with its slit coils, always open. Child rows show the status only.
  */
 /** FR-USR-017: opens with any big_slitting view; each tab needs its own view. */
@@ -66,6 +69,8 @@ function BigSlittingScreen() {
   const [picked, setTab] = useState<Tab>('available');
   const { tab, allowed } = useProcessTabs('big_slitting', picked, TABS);
   const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
+  const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
+  const del = useInventoryDelete('big_slitting', (message, tone) => setToast({ message, tone }), inventory.data);
 
   const allOps = useMemo(() => operations.data ?? [], [operations.data]);
   // Available coils = not-finished operations + coils ready to slit, the same function as Home's figure (FR-APP-011).
@@ -179,6 +184,7 @@ function BigSlittingScreen() {
     if (item.kind === 'stock') {
       const { coil } = item;
       return (
+        <SwipeRow {...del.swipe(coil.id)}>
         <View accessible style={[f.grid, f.row, isLastRow ? f.rowLast : null]}
           accessibilityLabel={t('bigSlitting.label.stock', {
             code: coil.childCode, date: formatShortDate(coil.slitDate, language), thickness: formatDecimal(coil.thicknessMm),
@@ -191,6 +197,7 @@ function BigSlittingScreen() {
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(coil.weightKg)}</Text>
         </View>
+        </SwipeRow>
       );
     }
 
@@ -240,6 +247,7 @@ function BigSlittingScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('bigSlitting.title')} titleStyle={f.title} />
+        <ActivityAction card="big_slitting" />
       </Appbar.Header>
       <FlatList
         data={items}
@@ -251,8 +259,16 @@ function BigSlittingScreen() {
         keyboardShouldPersistTaps="handled"
         refreshing={operations.isRefetching || ready.isRefetching || inventory.isRefetching}
         onRefresh={refetch}
+        onScrollBeginDrag={del.closeOpen}
         renderItem={renderItem}
       />
+      {del.dialog}
+      <Portal>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500}
+          style={toast?.tone === 'error' ? f.toastError : f.toastOk}>
+          {toast?.message ?? ''}
+        </Snackbar>
+      </Portal>
     </View>
   );
 }

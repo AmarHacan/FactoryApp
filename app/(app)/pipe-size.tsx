@@ -1,9 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Appbar, Button, Text } from 'react-native-paper';
+import { ActivityIndicator, Appbar, Button, Portal, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
+import { SwipeRow } from '@/src/features/access/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useInventory, useSizeLocks } from '@/src/features/pipe-making/hooks';
 import { SizeBundles } from '@/src/features/pipe-making/inventory';
 import { inventorySizes, inYard } from '@/src/features/pipe-making/pipe-logic';
@@ -14,7 +16,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * One pipe size and gauge from Inventory (docs/35 FR-PIP-016 revised 4 Dec; V3 step 13a; PIP-038): its bundles, newest
- * first, with the gauge's standard and tolerance on top. A bundle opens its detail (step 15), which comes back here.
+ * first, with the gauge's standard and tolerance on top. A bundle opens its detail (step 15), which comes back here. With
+ * Pipe making's Delete tick a bundle swipes left to delete it (docs/44 D6, DEL-PIPE).
  */
 export default function PipeSizeRoute() {
   const { size } = useLocalSearchParams<{ size?: string }>();
@@ -31,6 +34,8 @@ function PipeSizeScreen() {
   const inventory = useInventory();
   const locks = useSizeLocks();
   const [refreshing, setRefreshing] = useState(false);
+  const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
+  const del = useInventoryDelete('pipe_making', (message, tone) => setToast({ message, tone }), inventory.data);
   const size = inventorySizes(inYard(inventory.data ?? []), t).find((item) => item.key === key);
   const onRefresh = async () => { setRefreshing(true); try { await Promise.all([inventory.refetch(), locks.refetch()]); } finally { setRefreshing(false); } };
 
@@ -39,6 +44,7 @@ function PipeSizeScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={size?.title ?? t('common.inventory')} titleStyle={f.title} />
+        <ActivityAction card="pipe_making" />
       </Appbar.Header>
       {!size ? (
         <View style={f.message}>
@@ -48,11 +54,19 @@ function PipeSizeScreen() {
           </> : inventory.isLoading ? <ActivityIndicator color={c.primary} /> : <Text style={f.messageText}>{t('pipe.size.none')}</Text>}
         </View>
       ) : (
-        <ScrollView contentContainerStyle={s.content}
+        <ScrollView contentContainerStyle={s.content} onScrollBeginDrag={del.closeOpen}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
-          <SizeBundles size={size} locked={locks.data ? locks.data.get(size.key) ?? 0 : undefined} onBundle={(id) => router.push({ pathname: '/pipe-bundle', params: { id, size: size.key } })} />
+          <SizeBundles size={size} locked={locks.data ? locks.data.get(size.key) ?? 0 : undefined} onBundle={(id) => { if (!del.closeOpen()) router.push({ pathname: '/pipe-bundle', params: { id, size: size.key } }); }}
+            wrap={(id, row) => <SwipeRow {...del.swipe(id)}>{row}</SwipeRow>} />
         </ScrollView>
       )}
+      {del.dialog}
+      <Portal>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500}
+          style={toast?.tone === 'error' ? f.toastError : f.toastOk}>
+          {toast?.message ?? ''}
+        </Snackbar>
+      </Portal>
     </View>
   );
 }

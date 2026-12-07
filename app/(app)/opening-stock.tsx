@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
+import { ActivityAction } from '@/src/features/inventory-delete/ui';
 import { useOpeningSummary } from '@/src/features/opening/hooks';
 import { formatKg, shippedStages, STAGES, stageText } from '@/src/features/opening/opening-logic';
 import { countText, type TextKey } from '@/src/i18n/text';
@@ -40,6 +41,7 @@ function OpeningStockScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('settings.opening.title')} titleStyle={f.title} />
+        <ActivityAction card="opening_stock" />
       </Appbar.Header>
       <ScrollView contentContainerStyle={s.content}>
         <Text style={s.intro}>

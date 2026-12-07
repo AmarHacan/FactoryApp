@@ -13,6 +13,8 @@ import { WashingRepository } from '@/src/features/washing/repository';
 import { formatDiff, formatMilli, hhmm, storedToMilli } from '@/src/features/washing/washing-math';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { SwipeRow } from '@/src/features/access/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { fromParent } from '@/src/features/opening/opening-logic';
 import { WithOpeningTag } from '@/src/features/opening/ui';
@@ -36,7 +38,8 @@ const diffMilliOf = (coil: WashingRunCoil) => storedToMilli(coil.weightAfterKg ?
  * Acid pickling / washing V2 (docs/27): one coil per wash, three tabs counted in coils (FR-WSH-001).
  * - Ready to wash (default, FR-WSH-003, 016): never-washed child coils, newest first; tap to start washing that coil.
  * - In washing (FR-WSH-019): coils in the tank, oldest first; tap to weigh it out.
- * - Inventory (FR-WSH-020): washed coils waiting for Cold rolling, newest wash first. Read-only.
+ * - Inventory (FR-WSH-020): washed coils waiting for Cold rolling, newest wash first. With Washing's Delete tick a row
+ *   swipes left to delete its washing (docs/44 D3, DEL-WASH); the clock icon opens Activity.
  */
 /** FR-USR-017: opens with any washing view; each tab needs its own view. */
 export default function WashingRoute() {
@@ -59,6 +62,7 @@ function WashingScreen() {
   const { tab, allowed } = useProcessTabs('washing', picked, TABS);
   const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
+  const del = useInventoryDelete('washing', (message, tone) => setToast({ message, tone }), runs.data);
 
   // A start or save arrives as params: switch to the tab it names and show the toast.
   useEffect(() => {
@@ -135,6 +139,7 @@ function WashingScreen() {
       const washedOn = formatShortDate(toIsoDate(new Date(item.coil.outAt ?? item.run.startedAt)), language);
       const diff = formatDiff(diffMilliOf(item.coil));
       return (
+        <SwipeRow {...del.swipe(item.coil.id)}>
         <View accessible style={[f.grid, f.row, last ? f.rowLast : null]}
           accessibilityLabel={t('washing.label.inventory', {
             code: coil.childCode, opening: openingSpoken, date: washedOn, diff, size: sizeSpoken, kg: formatDecimal(item.coil.weightAfterKg ?? '0'),
@@ -146,6 +151,7 @@ function WashingScreen() {
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{size}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(item.coil.weightAfterKg ?? '0')}</Text>
         </View>
+        </SwipeRow>
       );
     }
 
@@ -175,6 +181,7 @@ function WashingScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('washing.title')} titleStyle={f.title} />
+        <ActivityAction card="washing" />
       </Appbar.Header>
       <FlatList
         data={items}
@@ -186,8 +193,10 @@ function WashingScreen() {
         keyboardShouldPersistTaps="handled"
         refreshing={runs.isRefetching || candidates.isRefetching}
         onRefresh={refetch}
+        onScrollBeginDrag={del.closeOpen}
         renderItem={renderItem}
       />
+      {del.dialog}
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500}
           style={toast?.tone === 'error' ? f.toastError : f.toastOk}>

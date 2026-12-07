@@ -15,6 +15,8 @@ import { CountBar } from '@/src/features/slitting/ui';
 import { OpeningTag } from '@/src/features/opening/ui';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { useProcessTabs } from '@/src/features/access/hooks';
+import { SwipeRow } from '@/src/features/access/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { useText } from '@/src/i18n/language';
 import { around } from '@/src/i18n/text';
@@ -22,7 +24,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * Receiving V2 (docs/25 section 12): two tabs.
- * - Available (default, FR-REC-016): only coils whose parent coil is `available` (not in slitting, not used up).
+ * - Available (default, FR-REC-016): only coils whose parent coil is `available` (not in slitting, not used up). With
+ *   Receiving's Delete tick a coil swipes left to delete it (docs/44 D1, DEL-REC); the clock icon opens Activity.
  * - History (FR-REC-016/017): every coil with its status. An entry whose posting failed (Not finished) is here.
  * Operators without History access (FR-REC-024) see only Available, with a count line instead of the tabs.
  */
@@ -55,6 +58,7 @@ function ReceivingScreen() {
   const [selected, setSelected] = useState<ReceivingRegisterEntry | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
+  const del = useInventoryDelete('receiving', (message, tone) => setToast({ message, tone: tone === 'ok' ? 'success' : 'error' }), register.data);
 
   // A save from the receive-coil screen arrives as params: show the toast and highlight the row for ~3 s (section 4.4).
   useEffect(() => {
@@ -134,6 +138,7 @@ function ReceivingScreen() {
       <Appbar.Header style={s.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('receiving.title')} titleStyle={s.title} />
+        <ActivityAction card="receiving" />
       </Appbar.Header>
       <FlatList
         data={shown}
@@ -146,10 +151,15 @@ function ReceivingScreen() {
         keyboardShouldPersistTaps="handled"
         refreshing={register.isRefetching}
         onRefresh={() => void register.refetch()}
-        renderItem={({ item, index }) => (
-          <RegisterRow entry={item} compact={tab === 'available'} highlighted={item.id === highlightId} last={index === shown.length - 1} onPress={() => setSelected(item)} />
-        )}
+        onScrollBeginDrag={del.closeOpen}
+        renderItem={({ item, index }) => {
+          const row = <RegisterRow entry={item} compact={tab === 'available'} highlighted={item.id === highlightId} last={index === shown.length - 1}
+            onPress={() => { if (!del.closeOpen()) setSelected(item); }} />;
+          // Delete only from Available (its inventory, DEL-REC).
+          return tab === 'available' && item.parentCoilId ? <SwipeRow {...del.swipe(item.parentCoilId)}>{row}</SwipeRow> : row;
+        }}
       />
+      {del.dialog}
       <Portal>
         <HistorySheet service={service} entry={selected} onClose={() => setSelected(null)}
           finishing={finish.isPending}

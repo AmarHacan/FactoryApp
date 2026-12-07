@@ -13,6 +13,8 @@ import { formatMilli, rolledWeightKg, storedToMilli } from '@/src/features/rolli
 import { CountBar, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { SwipeRow } from '@/src/features/access/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { fromParent } from '@/src/features/opening/opening-logic';
 import { WithOpeningTag } from '@/src/features/opening/ui';
@@ -37,7 +39,8 @@ const dateOf = (iso: string, language: Language) => formatShortDate(toIsoDate(ne
  * Cold rolling V2 (docs/28): one coil per rolling, three tabs counted in coils (FR-ROL-001).
  * - Ready to roll (default, FR-ROL-003, 016): washed coils never rolled, newest wash first; tap to start.
  * - In rolling (FR-ROL-014): coils on the mill, oldest first; tap to finish.
- * - Inventory (FR-ROL-017): rolled coils waiting for Small slitting, newest first. Read-only.
+ * - Inventory (FR-ROL-017): rolled coils waiting for Small slitting, newest first. With Cold rolling's Delete tick a row
+ *   swipes left to delete its rolling (docs/44 D4, DEL-ROLL); the clock icon opens Activity.
  * kg is the weight after washing on Ready to roll and In rolling, and the weight after rolling on Inventory (FR-ROL-013, 017).
  */
 /** FR-USR-017: opens with any cold_rolling view; each tab needs its own view. */
@@ -62,6 +65,7 @@ function RollingScreen() {
   const { tab, allowed } = useProcessTabs('cold_rolling', picked, TABS);
   const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
+  const del = useInventoryDelete('cold_rolling', (message, tone) => setToast({ message, tone }), runs.data);
 
   useEffect(() => {
     if (!params.notice && !params.tab) return;
@@ -133,6 +137,7 @@ function RollingScreen() {
       const sub = run.wasteKg === null ? t('rolling.rolledLine', line) : t('rolling.rolledLineWaste', { ...line, kg: formatDecimal(run.wasteKg) });
       const kg = formatDecimal(rolledWeightKg(run));
       return (
+        <SwipeRow {...del.swipe(run.id)}>
         <View accessible style={[f.grid, f.row, last ? f.rowLast : null]}
           accessibilityLabel={t('common.label.coilRow', {
             code: run.childCode, opening: run.isOpening ? t('common.label.opening') : '', sub, kg,
@@ -145,6 +150,7 @@ function RollingScreen() {
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(after)} × {formatDecimal(run.widthOutMm ?? run.widthInMm, false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{kg}</Text>
         </View>
+        </SwipeRow>
       );
     }
 
@@ -183,6 +189,7 @@ function RollingScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('rolling.title')} titleStyle={f.title} />
+        <ActivityAction card="cold_rolling" />
       </Appbar.Header>
       <FlatList
         data={items}
@@ -194,8 +201,10 @@ function RollingScreen() {
         keyboardShouldPersistTaps="handled"
         refreshing={runs.isRefetching || candidates.isRefetching}
         onRefresh={refetch}
+        onScrollBeginDrag={del.closeOpen}
         renderItem={renderItem}
       />
+      {del.dialog}
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500}
           style={toast?.tone === 'error' ? f.toastError : f.toastOk}>

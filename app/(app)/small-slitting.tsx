@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { Appbar, Button, Menu, Searchbar, Text } from 'react-native-paper';
+import { Appbar, Button, Menu, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { CountBar, flowStyles as f, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
@@ -14,6 +14,8 @@ import { SmallSlittingRepository } from '@/src/features/small-slitting/repositor
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
+import { SwipeRow } from '@/src/features/access/ui';
+import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { WithOpeningTag } from '@/src/features/opening/ui';
 import { useRollingWeighs } from '@/src/features/rolling/hooks';
@@ -38,7 +40,8 @@ const dateOf = (iso: string, language: Language) => formatShortDate(toIsoDate(ne
 /**
  * Small slitting V2 (docs/29): exactly like Big Slitting, with a rolled coil as the parent (FR-SSL-001).
  * - Available coils (FR-SSL-002): rolled coils not yet slit; tap to record outputs.
- * - Inventory (FR-SSL-018, 021–023): strips waiting for Pipe making; Width and Sort dropdowns; grouped by width.
+ * - Inventory (FR-SSL-018, 021–023): strips waiting for Pipe making; Width and Sort dropdowns; grouped by width. With
+ *   Small slitting's Delete tick a strip swipes left to delete its whole small slitting (docs/44 D5, DEL-SS).
  * - History (FR-SSL-003): every operation with its strips, always open.
  */
 /** FR-USR-017: opens with any small_slitting view; each tab needs its own view. */
@@ -68,6 +71,8 @@ function SmallSlittingScreen() {
   const [sort, setSort] = useState<Sort>('width');
   const [widthOpen, setWidthOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
+  const del = useInventoryDelete('small_slitting', (message, tone) => setToast({ message, tone }), operations.data);
 
   const coils = useMemo(() => smallSlittingAvailable(candidates.data ?? []), [candidates.data]);
   const ops = useMemo(() => operations.data ?? [], [operations.data]);
@@ -240,6 +245,7 @@ function SmallSlittingScreen() {
     if (item.kind === 'stock') {
       const { strip, operation } = item.stock;
       return (
+        <SwipeRow {...del.swipe(strip.id)}>
         <View accessible style={[f.grid, f.row, sort === 'width' ? s.child : null, last ? f.rowLast : null]}
           accessibilityLabel={t('smallSlitting.label.strip', {
             code: strip.code, date: formatShortDate(operation.operationDate, language), kg: formatDecimal(strip.weightKg),
@@ -252,6 +258,7 @@ function SmallSlittingScreen() {
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(strip.thicknessMm)} × {formatDecimal(strip.widthMm ?? '0', false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(strip.weightKg)}</Text>
         </View>
+        </SwipeRow>
       );
     }
     if (item.kind === 'group') {
@@ -293,6 +300,7 @@ function SmallSlittingScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('smallSlitting.title')} titleStyle={f.title} />
+        <ActivityAction card="small_slitting" />
       </Appbar.Header>
       <FlatList
         data={items}
@@ -304,8 +312,16 @@ function SmallSlittingScreen() {
         keyboardShouldPersistTaps="handled"
         refreshing={candidates.isRefetching || operations.isRefetching}
         onRefresh={refetch}
+        onScrollBeginDrag={del.closeOpen}
         renderItem={renderItem}
       />
+      {del.dialog}
+      <Portal>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500}
+          style={toast?.tone === 'error' ? f.toastError : f.toastOk}>
+          {toast?.message ?? ''}
+        </Snackbar>
+      </Portal>
     </View>
   );
 }

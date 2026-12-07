@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AccessKey } from '@/src/features/access/catalog';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
+import { ActivityAction } from '@/src/features/inventory-delete/ui';
 import { useInventory, useMachineDays, useMyMachines, usePipePeople, useReadyStrips, useSizeLocks } from '@/src/features/pipe-making/hooks';
 import {
   inYard, matchesStrip, onMachineRow, pipeTab, pipeTabs, readyRow, runningDays, supervisionReady,
@@ -68,6 +69,7 @@ function PipeMakingScreen() {
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />
       <Appbar.Content title={t('pipe.title')} titleStyle={f.title} />
+      <ActivityAction card="pipe_making" />
     </Appbar.Header>
   );
   const bar = tabs.length > 1 ? (
