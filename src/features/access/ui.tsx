@@ -5,6 +5,7 @@ import { Button, Dialog, HelperText, Portal, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { useText } from '@/src/i18n/language';
+import { rowClaims, touchStartedOnRow } from '@/src/lib/tab-swipe';
 
 /** Shared admin parts (roles-flow "Shared parts"): list row, confirm dialog, save footer. */
 
@@ -53,7 +54,8 @@ const SWIPE_WIDTH = 88;
 /**
  * Swipe left on a list row (DEL-001, FR-SET-014/015/016): a bin behind the row, red "Delete" or grey "In use". The
  * screen keeps which row is open (one at a time) and closes it on a tap or scroll elsewhere. With no action the row
- * doesn't swipe. Core PanResponder and Animated only: no gesture library is installed.
+ * doesn't swipe. Core PanResponder and Animated only: no gesture library is installed. Inside a tab screen the row marks
+ * its touch at the start, so the tab swipe leaves it to the row (P-17, src/lib/tab-swipe.ts).
  */
 export function SwipeRow({ open, onOpenChange, action, onAction, children }: {
   open: boolean; onOpenChange: (open: boolean) => void;
@@ -74,8 +76,14 @@ export function SwipeRow({ open, onOpenChange, action, onAction, children }: {
       if (next !== state.current.open) state.current.onOpenChange(next);
     };
     return PanResponder.create({
-      // Horizontal moves only, so the list still scrolls; taken from the row's own press.
-      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      // Marks the touch as the row's; never takes it here, so a tap still reaches the row's press.
+      onStartShouldSetPanResponderCapture: (event) => {
+        if (event.nativeEvent.touches.length <= 1) touchStartedOnRow(state.current.open);
+        return false;
+      },
+      // Sideways moves only, so the list still scrolls; taken from the row's own press. A right swipe on a closed row is
+      // left to the tab swipe.
+      onMoveShouldSetPanResponderCapture: (_, g) => rowClaims(g, state.current.open),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => {
         x.setValue(Math.min(0, Math.max(-SWIPE_WIDTH * 1.25, (state.current.open ? -SWIPE_WIDTH : 0) + g.dx)));
