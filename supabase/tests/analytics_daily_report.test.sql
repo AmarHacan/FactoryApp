@@ -34,7 +34,7 @@ values ('d8810000-0000-4000-8000-000000000001','DR-HR-1',1.6,1219,1000,(select d
 do $$ begin perform public.post_receiving_draft('d8810000-0000-4000-8000-000000000001'); end $$;
 do $$ begin perform public.add_big_slitting_children((select d from today_k),'DR-SLIT-1',
   (select id from public.parent_coils where source_receiving_draft_id = 'd8810000-0000-4000-8000-000000000001'),
-  '[{"child_type":"coil","child_code":"DR-C1","width_mm":600,"weight_kg":490},
+  '[{"child_type":"coil","child_code":"DR-C1","width_mm":600,"weight_kg":990},
     {"child_type":"waste","child_code":"DR-W1","width_mm":19,"weight_kg":10}]'::jsonb,
   null,'d8820000-0000-4000-8000-000000000001'); end $$;
 
@@ -46,7 +46,7 @@ select is((select r->'receiving'->0->>'code' || ' · ' || (r->'receiving'->0->>'
   'with its coil ID and who saved it');
 select results_eq($$ select e->>'child', e->>'type', (e->>'kg')::numeric, e->>'parent' from report, jsonb_array_elements(r->'big_slitting') e
   order by e->>'child' $$,
-  $$ values ('DR-C1', 'coil', 490::numeric, 'DR-HR-1'), ('DR-W1', 'waste', 10::numeric, 'DR-HR-1') $$,
+  $$ values ('DR-C1', 'coil', 990::numeric, 'DR-HR-1'), ('DR-W1', 'waste', 10::numeric, 'DR-HR-1') $$,
   'big slitting lists each child of the day, waste included');
 select is((select jsonb_array_length(r->'washing') + jsonb_array_length(r->'rolling') + jsonb_array_length(r->'small_slitting')
   + jsonb_array_length(r->'pipe_bundles') + jsonb_array_length(r->'pipe_machines') from report), 0, 'nothing else was made today');
