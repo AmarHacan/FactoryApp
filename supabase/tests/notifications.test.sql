@@ -1,7 +1,8 @@
 begin;
 
 -- Notifications part 1: saved messages N1–N11 (PROP-033, NTF-002; docs/43 FR-NTF-001 to FR-NTF-003).
-select plan(25);
+-- NTF-004 (PROP-035): Admin gets every kind, so also N3, N4, N5 and N9.
+select plan(26);
 
 -- Users: 1 Admin; 2 salesperson Bilal; 3 CEO (Order Approve / Reject); 4 dispatcher; 5 production (Short orders);
 -- 6 no Sales or Dispatch key.
@@ -87,25 +88,25 @@ select is(pg_temp.params(3, 'order_submitted'), '{"code": "SO-0001", "from": "Bi
   'N1 carries the order, customer, pipes and who sent it; no money');
 select is(pg_temp.drain(), '1:order_submitted 3:order_submitted', 'N1 goes to the CEO and Admin, not the sender');
 
--- 3–4: N4 sent back → the creator with the reason; N2 resubmitted.
+-- 3–4: N4 sent back → the creator and Admin, with the reason; N2 resubmitted.
 select pg_temp.as_user(3);
 select public.send_back_order(pg_temp.so('SO-0001'), 'Rate too low for 16G');
 select is(pg_temp.params(2, 'order_sent_back')->>'reason', 'Rate too low for 16G', 'N4 carries the reason');
-select is(pg_temp.drain(), '2:order_sent_back', 'N4 goes to the creator only');
+select is(pg_temp.drain(), '1:order_sent_back 2:order_sent_back', 'N4 goes to the creator and Admin');
 select pg_temp.as_user(2);
 select public.submit_order(pg_temp.so('SO-0001'), 5);
 -- 5
 select is(pg_temp.drain(), '1:order_resubmitted 3:order_resubmitted', 'N2: a sent-back order submitted again');
 
--- 6–8: approve 60 with 50 free → N3 creator, N6 Dispatch Ready (locked), N7 Short orders (10 short); not the CEO.
+-- 6–8: approve 60 with 50 free → N3 creator and Admin, N6 Dispatch Ready (locked), N7 Short orders (10 short); not the CEO.
 select pg_temp.as_user(3);
 select public.approve_order(pg_temp.so('SO-0001'));
 select is(pg_temp.params(2, 'order_approved') - 'customer', '{"to": "owner", "code": "SO-0001", "short": 10, "locked": 50}'::jsonb,
   'N3: pipes locked and to short orders');
 select is(pg_temp.params(5, 'short_order_new'), '{"to": "short_orders", "code": "SO-0001", "gauge": "NT 16 G", "mold": "NT-A", "pipes": 10}'::jsonb,
   'N7: the size and pipes short');
-select is(pg_temp.drain(), '1:dispatch_ready 1:short_order_new 2:order_approved 4:dispatch_ready 5:short_order_new',
-  'N3 creator, N6 Dispatch Ready view, N7 Short orders view');
+select is(pg_temp.drain(), '1:dispatch_ready 1:order_approved 1:short_order_new 2:order_approved 4:dispatch_ready 5:short_order_new',
+  'N3 creator and Admin, N6 Dispatch Ready view, N7 Short orders view');
 
 -- 9: N5 rejected.
 select pg_temp.as_user(2);
@@ -114,7 +115,7 @@ select public.submit_order(pg_temp.so('SO-0002'), 0);
 select pg_temp.drain();
 select pg_temp.as_user(3);
 select public.reject_order(pg_temp.so('SO-0002'), 'Customer has unpaid balance');
-select is(pg_temp.drain(), '2:order_rejected', 'N5 goes to the creator');
+select is(pg_temp.drain(), '1:order_rejected 2:order_rejected', 'N5 goes to the creator and Admin');
 
 -- 10–11: N8 production fills the short order → creator and Dispatch Ready (Admin added the pipes, so not Admin).
 select pg_temp.as_user(1);
@@ -124,7 +125,7 @@ select is(pg_temp.params(4, 'short_order_filled'), '{"to": "dispatch", "code": "
   'N8: the size and the pipes made for the order');
 select is(pg_temp.drain(), '2:short_order_filled 4:short_order_filled', 'N8 goes to the creator and Dispatch Ready, not the actor');
 
--- 12–13: N9 dispatched → the creator, with the dispatch, pipes, kg and pipes left.
+-- 12–13: N9 dispatched → the creator and Admin, with the dispatch, pipes, kg and pipes left.
 reset role;
 insert into storage.objects(bucket_id, name) values ('dispatch-photos', pg_temp.photo(1, 'front')), ('dispatch-photos', pg_temp.photo(1, 'back')),
   ('dispatch-photos', pg_temp.photo(2, 'front')), ('dispatch-photos', pg_temp.photo(2, 'back'));
@@ -134,8 +135,8 @@ select pg_temp.post(1, 'SO-0001', 20, '{}');
 select is(pg_temp.params(2, 'order_dispatched'), '{"to": "owner", "kg": 1050.5, "code": "SO-0001", "left": 40, "pipes": 20, "dispatch": "DSP-0001"}'::jsonb,
   'N9: dispatch, pipes, actual kg and pipes left');
 reset role;
-select is((select string_agg(right(user_id::text, 1) || ':' || kind || ':' || (dispatch_id = pg_temp.d(1))::text, ' ') from public.notifications),
-  '2:order_dispatched:true', 'N9 goes to the creator and opens that dispatch');
+select is((select string_agg(right(user_id::text, 1) || ':' || kind || ':' || (dispatch_id = pg_temp.d(1))::text, ' ' order by right(user_id::text, 1))
+  from public.notifications), '1:order_dispatched:true 2:order_dispatched:true', 'N9 goes to the creator and Admin and opens that dispatch');
 select pg_temp.drain();
 set local role authenticated;
 
@@ -151,7 +152,7 @@ select pg_temp.post(2, 'SO-0003', 5, '{SO-0001}');
 select is(pg_temp.params(5, 'pipes_taken'),
   '{"to": "short_orders", "code": "SO-0001", "gauge": "NT 16 G", "mold": "NT-A", "pipes": 5, "for_order": "SO-0003"}'::jsonb,
   'N10: the pipes taken and the order they went to');
-select is(pg_temp.drain(), '1:pipes_taken 2:order_dispatched 2:pipes_taken 5:pipes_taken',
+select is(pg_temp.drain(), '1:order_dispatched 1:pipes_taken 2:order_dispatched 2:pipes_taken 5:pipes_taken',
   'N10 goes to the giving order''s creator (once) and Short orders; N9 for SO-0003');
 
 -- 16–17: N11 closed short → the creator and Dispatch Ready.
@@ -174,7 +175,15 @@ select is(public.mark_notifications_read(null), 1, 'Mark all read marks the call
 select pg_temp.as_user(2);
 select is((select count(*)::int from public.notifications where read_at is null), 1, '… and not anyone else''s');
 
--- 22–25: no money (FR-NTF-003); a failed message never stops the action.
+-- 22: Admin gets every kind, but never a message for their own action (NTF-004).
+select pg_temp.as_user(2);
+select public.submit_order(pg_temp.new_order(4), 0);
+select pg_temp.drain();
+select pg_temp.as_user(1);
+select public.reject_order(pg_temp.so('SO-0004'), 'Duplicate order');
+select is(pg_temp.drain(), '2:order_rejected', 'the Admin who rejected gets no message for it');
+
+-- 23–26: no money (FR-NTF-003); a failed message never stops the action.
 reset role;
 select throws_ok($$ insert into public.notifications(user_id, kind, params) values ('d8500000-0000-4000-8000-000000000002', 'order_approved',
   '{"code": "SO-0001", "total": 1}') $$, '23514', null, 'a message with an amount is refused');
