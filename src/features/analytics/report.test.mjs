@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
-import { buildReportXlsx, factoryTime, processDays, rangeState, reportFileName, reportSheets, REPORT_PROCESSES } from './report-logic.ts';
+import { buildReportXlsx, factoryTime, processDays, rangeState, reportFileName, reportSheets, REPORT_PROCESSES, stripsText } from './report-logic.ts';
 
 const T = (hhmm) => `2026-12-05T${hhmm}:00+05:00`;
 const report = {
@@ -62,13 +62,28 @@ describe('daily production report (FR-ANL-014, 017)', () => {
     assert.deepEqual(pipe.merges, ['A1:H1']);
   });
 
-  it('small slitting has a row per strip width, with the waste once', () => {
-    const small = reportSheets(report, ['small_slitting'])[1];
+  it('small slitting has one row per parent coil, widths ascending, in time order (ANL-005)', () => {
+    const two = { ...report, small_slitting: [
+      ...report.small_slitting.map((row) => ({ ...row, parent_kg: 450 })),
+      { at: T('15:40'), operation: 'o2', coil: 'BS-1206-A', parent_kg: 1000, type: 'strip', width_mm: 117, kg: 480, by: 'Faisal' },
+      { at: T('15:40'), operation: 'o2', coil: 'BS-1206-A', parent_kg: 1000, type: 'strip', width_mm: 117, kg: 480, by: 'Faisal' },
+    ] };
+    const small = reportSheets(two, ['small_slitting'])[1];
+    assert.deepEqual(small.rows[0].map((cell) => cell?.v), ['Time', 'Parent coil', 'Parent kg', 'Strips', 'Strip count', 'Strip kg', 'Waste kg', 'By']);
     assert.deepEqual(small.rows.slice(1).map((row) => row.map((cell) => cell?.v ?? null)), [
-      ['13:10', 'BS-1205-B', 97, 2, 248, 38, 'Faisal'],
-      ['13:10', 'BS-1205-B', 117, 1, 150, null, 'Faisal'],
-      ['Total', '1 coils', null, 3, 398, 38, null],
+      ['13:10', 'BS-1205-B', 450, '97 × 2, 117 × 1', 3, 398, 38, 'Faisal'],
+      ['15:40', 'BS-1206-A', 1000, '117 × 2', 2, 960, 0, 'Faisal'],
+      ['Total', '2 coils', 1450, null, 5, 1358, 38, null],
     ]);
+    assert.equal(typeof small.rows[1][2]?.v, 'number', 'Parent kg is a number; only Strips is text');
+    assert.equal(processDays(two).find((day) => day.process === 'small_slitting')?.kgIn, 1450, 'Summary kg in is the parent kg');
+  });
+
+  it('before PROP-041 is applied: Parent kg is blank and kg in stays strips + waste', () => {
+    const small = reportSheets(report, ['small_slitting'])[1];
+    assert.deepEqual(small.rows[1].map((cell) => cell?.v ?? null), ['13:10', 'BS-1205-B', null, '97 × 2, 117 × 1', 3, 398, 38, 'Faisal']);
+    assert.equal(processDays(report).find((day) => day.process === 'small_slitting')?.kgIn, 436);
+    assert.equal(stripsText([{ width_mm: 117 }, { width_mm: '97' }, { width_mm: 97 }]), '97 × 2, 117 × 1');
   });
 
   it('builds a Summary plus the picked sheets, numbers as numbers, header frozen', () => {
