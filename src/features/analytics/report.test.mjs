@@ -78,6 +78,8 @@ describe('daily production report (FR-ANL-014, 017)', () => {
     assert.match(files['xl/worksheets/sheet1.xml'], /<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"\/>/);
     assert.match(files['xl/worksheets/sheet2.xml'], /<c r="E2" s="2"><v>10100<\/v><\/c>/, 'kg is a number with the #,##0 style');
     assert.doesNotMatch(files['xl/worksheets/sheet7.xml'], /<pane /, 'the machine blocks are not frozen');
+    const xfs = files['xl/styles.xml'].split('<cellXfs')[1].split('</cellXfs>')[0];
+    assert.equal(xfs.split('<alignment horizontal="center"/>').length - 1, xfs.split('<xf ').length - 1, 'every cell style is centred');
     assert.match(files['xl/sharedStrings.xml'], /Ali Khan/);
     const only = open(buildReportXlsx(report, ['washing']));
     assert.equal(Object.keys(only).filter((name) => name.startsWith('xl/worksheets/')).length, 2);
