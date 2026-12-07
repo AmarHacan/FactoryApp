@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useInventory, useMachineDays, useMonthRuns, useReadyStrips } from '@/src/features/pipe-making/hooks';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
@@ -13,6 +13,7 @@ import { SmallSlittingRepository } from '@/src/features/small-slitting/repositor
 import { useWashCandidates, useWashingRuns } from '@/src/features/washing/hooks';
 import { WashingRepository } from '@/src/features/washing/repository';
 import type { MachineDay } from '@/src/features/pipe-making/pipe-logic';
+import { reportRepository } from './report-repository';
 import type { StockInput } from './stock-logic';
 import { lastMonth, type MonthRun, type YieldInput } from './yield-logic';
 
@@ -101,4 +102,9 @@ export function useMachineUse(now: Date): {
     machines: machines.data ?? [], runs: runs.data ?? [], queries,
     loading: queries.some((query) => query.isLoading), failed: queries.some((query) => query.isError),
   };
+}
+
+/** The daily production report of one factory day (FR-ANL-014); only on the export screen. */
+export function useDailyReport(day: string) {
+  return useQuery({ queryKey: ['analytics', 'daily-report', day], queryFn: () => reportRepository.dailyReport(day) });
 }

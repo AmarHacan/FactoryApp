@@ -64,4 +64,4 @@ The access-key migration adds `analytics.view` and `analytics.export` to the cat
 
 - **Reads only:** existing tables. Month tiles read bundles (`pipe_bundles`) and cold rolling outputs by their completion time, from the 1st of the month in factory time.
 - **New:** two access keys, `analytics.view` and `analytics.export`.
-- **Export needs a new APK:** saving and sharing a file uses native modules (file system and share). The .xlsx is built by a pure-JS library. The catalog migration is in ANL-001, with its own PROP number at handoff, and it needs the owner's "apply".
+- **Export (ANL-003):** ships OTA on 0.1.5: the file and share modules came with SAL-003's APK, and the .xlsx is written with fflate (DEC-061). The day's entries come from the read function `public.analytics_daily_report` (PROP-036), which needs Export Excel and names who saved each entry and the machine operators.
