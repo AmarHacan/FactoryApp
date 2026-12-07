@@ -1867,6 +1867,27 @@ export const en = {
   'analytics.yield.process.cold_rolling': 'Cold rolling',
   'analytics.yield.process.small_slitting': 'Small slitting',
   'analytics.yield.process.pipe_making': 'Pipe making',
+  // ANL-002 part 2: pipes per day, HR coil wait, Machine use (docs/42 FR-ANL-009, 010, 013)
+  'analytics.perDay.title': 'Pipes made per day',
+  'analytics.perDay.totals': '{pipes} pipes · last month {last}',
+  'analytics.perDay.this': 'This month',
+  'analytics.perDay.last': 'Last month',
+  'analytics.perDay.day': '{day}: {pipes} pipes; last month {last}',
+  'analytics.perDay.picked': '{day}: {pipes} pipes · {lastDay}: {last}',
+  'analytics.wait.title': 'How long HR coils wait',
+  'analytics.wait.week': '0–7 days',
+  'analytics.wait.month': '8–30 days',
+  'analytics.wait.older': 'Over 30 days',
+  'analytics.report.machines': 'Machine use',
+  'analytics.report.machinesSub': 'Hours running · {n} machines',
+  'analytics.machines.title': 'Machine use · {range}',
+  'analytics.machines.hours': '{h} h',
+  'analytics.machines.running': 'running',
+  'analytics.machines.count': 'machines',
+  'analytics.machines.average': 'average use',
+  'analytics.machines.head': 'Hours running per machine of {h} h since {day}',
+  'analytics.machines.noMold': 'No mold',
+  'analytics.machines.note': 'Process start to end, or to now if it is still running. Mold and gauge shown are what is on the machine now.',
 } as const;
 
 export type TextKey = keyof typeof en;

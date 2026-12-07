@@ -4,7 +4,9 @@ import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Banner, Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useStock, useYield } from '@/src/features/analytics/hooks';
+import { pipesPerDay } from '@/src/features/analytics/chart-logic';
+import { PerDayChart } from '@/src/features/analytics/charts';
+import { useMachineUse, useStock, useYield } from '@/src/features/analytics/hooks';
 import {
   countGroup, kgText, monthPipes, yardStock, monthRangeText, monthRolled, monthToDate, stockStages, stockTotal, totalCounts, unitText,
 } from '@/src/features/analytics/stock-logic';
@@ -28,6 +30,7 @@ function AnalyticsScreen() {
   const { t, dayMonth, language } = useText();
   const stock = useStock();
   const yieldData = useYield(new Date());
+  const machineData = useMachineUse(new Date());
   const [refreshing, setRefreshing] = useState(false);
   const { refetch } = stock;
   useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
@@ -73,12 +76,15 @@ function AnalyticsScreen() {
         <Tile wide title={t('analytics.tile.waste')} range={range} value={wasteKnown ? t('analytics.kg', { kg: kgText(wasteKg) }) : dash}
           sub={wasteKnown ? wasteLine : ''} onPress={() => router.push('/yield-report')} />
       </View>
+      <PerDayChart days={pipesPerDay(stock.input.bundles, now)} now={now} known={known} />
       <Text style={s.label}>{t('analytics.reports')}</Text>
       <View style={s.list}>
         <ReportRow icon="chart-bar" title={t('analytics.report.stock')} onPress={() => router.push('/stock-report')}
           sub={known ? t('analytics.report.stockSub', { kg: kgText(total.kgMilli) }) : dash} />
         <ReportRow line icon="chart-timeline-variant" title={t('analytics.report.yield')} onPress={() => router.push('/yield-report')}
           sub={wasteKnown ? t('analytics.report.yieldSub', { kg: kgText(wasteKg) }) : dash} />
+        <ReportRow line icon="clock-outline" title={t('analytics.report.machines')} onPress={() => router.push('/machine-use')}
+          sub={machineData.loading || machineData.failed ? dash : t('analytics.report.machinesSub', { n: machineData.machines.length })} />
       </View>
     </ScrollView>
   );

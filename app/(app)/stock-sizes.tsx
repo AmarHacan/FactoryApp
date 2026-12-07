@@ -9,6 +9,8 @@ import {
   isStage, kgText, machineStock, sinceDate, sizeGroups, sizeTitle, stageItems, STAGE_UNIT, stockStages, stripMachines, unitText,
   type CoilStage, type StageId, type StockItem,
 } from '@/src/features/analytics/stock-logic';
+import { hrWait } from '@/src/features/analytics/chart-logic';
+import { WaitBars } from '@/src/features/analytics/charts';
 import { analyticsStyles as a, StockHeader, StockState } from '@/src/features/analytics/ui';
 import { WithOpeningTag } from '@/src/features/opening/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -49,6 +51,7 @@ function StockSizesScreen() {
       <ScrollView contentContainerStyle={a.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
         <StockState loading={stock.loading} failed={stock.failed} retry={() => void stock.refetch()}>
+          {stageId === 'hr' && stage && stage.count > 0 ? <WaitBars bars={hrWait(stageItems('hr', stock.input), new Date())} /> : null}
           {stage && stage.count === 0 ? <View style={f.message}><Text style={f.messageText}>{t('analytics.empty')}</Text></View>
             : stageId === 'on_machines' ? machineList() : sizeList(stageId as CoilStage | 'strips')}
           {stage && stage.count > 0 ? (
