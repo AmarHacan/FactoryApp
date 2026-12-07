@@ -2,8 +2,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Banner, Text } from 'react-native-paper';
-import { RequireAccess } from '@/src/features/access/guards';
+import { Banner, IconButton, Text } from 'react-native-paper';
+import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { pipesPerDay } from '@/src/features/analytics/chart-logic';
 import { PerDayChart } from '@/src/features/analytics/charts';
 import { useMachineUse, useStock, useYield } from '@/src/features/analytics/hooks';
@@ -59,7 +59,13 @@ function AnalyticsScreen() {
       </Banner>
       <View style={s.dayLine}>
         <Text style={s.dayText}>{dayMonth(now)}</Text>
-        <Text style={s.updated}>{stock.updatedMs > 0 ? t('home.updated', { time: hhmm(stock.updatedMs) }) : t('home.updatedNone')}</Text>
+        <View style={s.dayRight}>
+          <Text style={s.updated}>{stock.updatedMs > 0 ? t('home.updated', { time: hhmm(stock.updatedMs) }) : t('home.updatedNone')}</Text>
+          <Operation op="analytics.export">
+            <IconButton icon="download" size={20} style={s.download} accessibilityLabel={t('analytics.export.title')}
+              onPress={() => router.push('/analytics-export')} />
+          </Operation>
+        </View>
       </View>
       <View style={s.grid}>
         <Tile wide title={t('analytics.tile.material')} value={known ? t('analytics.kg', { kg: kgText(total.kgMilli) }) : dash}
@@ -139,6 +145,8 @@ const s = StyleSheet.create({
   content: { gap: 10, padding: 16, paddingBottom: 32 },
   dayLine: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2 },
   dayText: { color: c.fg, fontSize: 15, fontWeight: '700' },
+  dayRight: { alignItems: 'center', flexDirection: 'row' },
+  download: { margin: 0 },
   updated: { color: c.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, gap: 2, minHeight: 96, padding: 12 },

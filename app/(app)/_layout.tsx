@@ -76,6 +76,7 @@ function AppTabs() {
       <Tabs.Screen name="stock-report" options={{ href: null, title: 'Stock report', headerShown: false }} />
       <Tabs.Screen name="yield-report" options={{ href: null, title: 'Yield and waste', headerShown: false }} />
       <Tabs.Screen name="machine-use" options={{ href: null, title: 'Machine use', headerShown: false }} />
+      <Tabs.Screen name="analytics-export" options={{ href: null, title: 'Daily production report', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="stock-sizes" options={{ href: null, title: 'Stock report', headerShown: false }} />
       <Tabs.Screen name="stock-pipes" options={{ href: null, title: 'Pipe inventory', headerShown: false }} />
       <Tabs.Screen

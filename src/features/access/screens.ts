@@ -33,6 +33,7 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'stock-report': { kind: 'process', process: 'analytics' },
   'yield-report': { kind: 'process', process: 'analytics' },
   'machine-use': { kind: 'process', process: 'analytics' },
+  'analytics-export': { kind: 'op', op: 'analytics.export' },
   'stock-sizes': { kind: 'process', process: 'analytics' },
   'stock-pipes': { kind: 'process', process: 'analytics' },
   // Admin features (ACC-001, FR-ACC-010): by key; Users and Roles open read-only without the Admin role (FR-ACC-009).
