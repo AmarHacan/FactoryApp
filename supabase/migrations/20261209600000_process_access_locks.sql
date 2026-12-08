@@ -211,7 +211,7 @@ create policy "Parent coils by process access" on public.parent_coils for select
 drop policy "Authenticated users can view coil movements" on public.coil_movements;
 create policy "Coil movements with Receiving" on public.coil_movements for select to authenticated
   using ((select private.read_flags()) && array['admin','receiving+']
-    or ('receiving' = any((select private.read_flags())) and exists(select 1 from public.parent_coils p
+    or ((select private.read_flags()) @> array['receiving'] and exists(select 1 from public.parent_coils p
       where p.id = parent_coil_id and p.status = 'available')));
 
 -- Big slitting
@@ -246,10 +246,10 @@ drop policy "Authenticated users can view small slitting outputs" on public.smal
 create policy "Small slitting outputs by process access" on public.small_slitting_outputs for select to authenticated
   using (not is_deleted and (
     (select private.read_flags()) && array['admin','small_slitting+']
-    or ('small_slitting' = any((select private.read_flags())) and status = 'available')
-    or ('pipe_making' = any((select private.read_flags())) and output_type = 'strip')
+    or ((select private.read_flags()) @> array['small_slitting'] and status = 'available')
+    or ((select private.read_flags()) @> array['pipe_making'] and output_type = 'strip')
     or ((select private.read_flags()) && array['analytics.view','molds.list'] and output_type = 'strip' and status = 'available')
-    or ('analytics.view' = any((select private.read_flags())) and output_type = 'strip' and status = 'in_process')));
+    or ((select private.read_flags()) @> array['analytics.view'] and output_type = 'strip' and status = 'in_process')));
 
 -- Pipe making and the Settings lists
 drop policy "Authenticated users can view pipe_runs" on public.pipe_runs;
@@ -258,15 +258,15 @@ create policy "Pipe runs by process access" on public.pipe_runs for select to au
 drop policy "Authenticated users can view pipe_bundles" on public.pipe_bundles;
 create policy "Pipe bundles by process access" on public.pipe_bundles for select to authenticated
   using (not is_deleted and ((select private.read_flags()) && array['admin','pipe_making']
-    or ('analytics.view' = any((select private.read_flags())) and coalesce(pipes_left, 1) > 0)));
+    or ((select private.read_flags()) @> array['analytics.view'] and coalesce(pipes_left, 1) > 0)));
 drop policy "Authenticated users can view pipe_run_strips" on public.pipe_run_strips;
 create policy "Pipe run strips by process access" on public.pipe_run_strips for select to authenticated
   using ((select private.read_flags()) && array['admin','pipe_making']
-    or ('analytics.view' = any((select private.read_flags())) and removed_at is null and closed_at is null));
+    or ((select private.read_flags()) @> array['analytics.view'] and removed_at is null and closed_at is null));
 drop policy "Authenticated users can view pipe_machine_carryover" on public.pipe_machine_carryover;
 create policy "Pipe carryover by process access" on public.pipe_machine_carryover for select to authenticated
   using ((select private.read_flags()) && array['admin','pipe_making']
-    or ('analytics.view' = any((select private.read_flags())) and picked_up_run_id is null));
+    or ((select private.read_flags()) @> array['analytics.view'] and picked_up_run_id is null));
 drop policy "Authenticated users can view pipe_bundle_day_counters" on public.pipe_bundle_day_counters;
 create policy "Pipe bundle counters with Pipe making" on public.pipe_bundle_day_counters for select to authenticated
   using ((select private.read_flags()) && array['admin','pipe_making']);
@@ -300,3 +300,7 @@ create policy "Pipe operator log with Pipe making or Manage machines" on public.
 drop policy "Authenticated users can view pipe_settings_log" on public.pipe_settings_log;
 create policy "Pipe settings log with Pipe making or a Settings list" on public.pipe_settings_log for select to authenticated
   using ((select private.read_flags()) && array['admin','pipe_making','molds.list','gauges.list','machines.list']);
+
+-- 5. The app's "ID already used" check (FR-SLT-005, 028, FR-SSL-014) reads every table, so it moves to this function: it
+-- answers yes or no only. The save functions and the unique indexes stay the authority.
+grant execute on function public.coil_code_in_use(text) to authenticated;
