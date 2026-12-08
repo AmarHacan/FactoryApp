@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { hrWait, machineUse, runPct } from './chart-logic.ts';
 
-const at = (month, day, hour = 9) => new Date(2026, month, day, hour).toISOString();
 const now = new Date(2026, 11, 5, 12, 0); // 5 Dec 2026, local time
 
 describe('Analytics charts (FR-ANL-010, 013; per day: range.test.mjs)', () => {
@@ -16,14 +15,9 @@ describe('Analytics charts (FR-ANL-010, 013; per day: range.test.mjs)', () => {
     ]);
   });
 
-  it('machine use: start to end or now, clipped to the 1st; busiest first', () => {
+  it('machine use: the server\'s hours per machine (ANL-006); busiest first, a machine that didn\'t run has 0', () => {
     const machine = (id, name, mold, gauge) => ({ machine: { id, name, isActive: true, mold: mold ? { code: mold } : null, gauge: gauge ? { name: gauge } : null } });
-    const run = (machineId, startedAt, finishedAt) => ({ machineId, startedAt, finishedAt, status: finishedAt ? 'finished' : 'in_process' });
-    const use = machineUse([machine('a', 'M1', 'SQ-50', '16 G'), machine('b', 'M2', null, null), machine('c', 'M3', 'X', '18 G')], [
-      run('a', at(10, 30, 0), at(11, 1, 6)),
-      run('a', at(11, 2, 0), at(11, 2, 10)),
-      run('c', at(11, 5, 0), null),
-    ], now);
+    const use = machineUse([machine('a', 'M1', 'SQ-50', '16 G'), machine('b', 'M2', null, null), machine('c', 'M3', 'X', '18 G')], { a: 16, c: 12 });
     assert.deepEqual(use.map((m) => [m.name, m.hours]), [['M1', 16], ['M3', 12], ['M2', 0]]);
     assert.deepEqual([use[0].mold, use[0].gauge, use[2].mold], ['SQ-50', '16 G', null]);
     assert.equal(runPct(16, 108), 15);

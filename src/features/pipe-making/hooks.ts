@@ -17,7 +17,6 @@ export const pipeQueryKeys = {
   bundle: (id: string) => ['pipe-making', 'bundle', id] as const,
   /** Under all, so every pipe save (complete, correction) reloads it. */
   completedRuns: (fromIso: string, toIso: string) => ['pipe-making', 'completed-runs', fromIso, toIso] as const,
-  monthRuns: (fromIso: string) => ['pipe-making', 'month-runs', fromIso] as const,
 };
 
 const repository = new PipeMakingRepository();
@@ -128,11 +127,6 @@ export function useInventory(enabled = true) {
 /** Processes completed in [from, to) with their waste: Home's waste line (HOM-002). */
 export function useCompletedRuns(fromIso: string, toIso: string, enabled = true) {
   return useQuery({ queryKey: pipeQueryKeys.completedRuns(fromIso, toIso), queryFn: () => repository.listCompletedRuns(fromIso, toIso), enabled });
-}
-
-/** Pipe making processes since `fromIso`, for Analytics (FR-ANL-012, 013). */
-export function useMonthRuns(fromIso: string, enabled = true) {
-  return useQuery({ queryKey: pipeQueryKeys.monthRuns(fromIso), queryFn: () => repository.listMonthRuns(fromIso), enabled });
 }
 
 export function useBundle(id: string) {

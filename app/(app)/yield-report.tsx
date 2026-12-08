@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useYield } from '@/src/features/analytics/hooks';
+import { useRangeTotals } from '@/src/features/analytics/hooks';
 import { previousRange, rangeText, rangeWindow } from '@/src/features/analytics/range-logic';
 import { useAnalyticsRange } from '@/src/features/analytics/range-store';
 import { kgText, share } from '@/src/features/analytics/stock-logic';
 import { analyticsStyles as a, ShareBar, StockHeader, StockState } from '@/src/features/analytics/ui';
-import { lastMonth, lostMilli, overallYield, pctText, processYields, yieldOf } from '@/src/features/analytics/yield-logic';
+import { lastMonth, lostMilli, overallYield, pctText, yieldOf } from '@/src/features/analytics/yield-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
@@ -28,15 +28,18 @@ function YieldReportScreen() {
   const now = new Date();
   const picked = useAnalyticsRange(now);
   const month = picked.preset === 'thisMonth';
-  const data = useYield(now, picked);
+  // Summed on the server (ANL-006): the range and the period before (for This month: all of last month).
+  const current = useRangeTotals(rangeWindow(picked));
+  const previous = useRangeTotals(month ? lastMonth(now) : rangeWindow(previousRange(picked)));
+  const queries = [current.query, previous.query];
   const [refreshing, setRefreshing] = useState(false);
-  const refetch = () => Promise.all(data.queries.map((query) => query.refetch()));
+  const refetch = () => Promise.all(queries.map((query) => query.refetch()));
   const onRefresh = async () => { setRefreshing(true); try { await refetch(); } finally { setRefreshing(false); } };
 
   const range = rangeText(picked, language);
-  const rows = processYields(data.input, rangeWindow(picked));
+  const rows = current.totals.yields;
   const overall = overallYield(rows);
-  const before = overallYield(processYields(data.input, month ? lastMonth(now) : rangeWindow(previousRange(picked))));
+  const before = overallYield(previous.totals.yields);
   const maxLost = Math.max(0, ...rows.map(lostMilli));
   const monthName = (date: Date) => date.toLocaleDateString(language === 'zh' ? 'zh-CN' : 'en-GB', { month: 'short' });
   const beforeName = month ? monthName(new Date(lastMonth(now).startMs)) : rangeText(previousRange(picked), language);
@@ -46,7 +49,7 @@ function YieldReportScreen() {
       <StockHeader title={t('analytics.yield.title', { range })} back={() => router.navigate('/analytics')} />
       <ScrollView contentContainerStyle={a.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
-        <StockState loading={data.loading} failed={data.failed} retry={() => void refetch()}>
+        <StockState loading={queries.some((query) => query.isLoading)} failed={queries.some((query) => query.isError)} retry={() => void refetch()}>
           <View style={s.kpi} accessible>
             <View style={s.kpiMain}>
               <Text style={s.kpiLabel}>{t('analytics.yield.overall')}</Text>

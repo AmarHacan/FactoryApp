@@ -4,7 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
 import { machineUse, runPct } from '@/src/features/analytics/chart-logic';
-import { useMachineUse } from '@/src/features/analytics/hooks';
+import { useMachines, useRangeTotals } from '@/src/features/analytics/hooks';
 import { rangeHours, rangeText, rangeWindow } from '@/src/features/analytics/range-logic';
 import { useAnalyticsRange } from '@/src/features/analytics/range-store';
 import { analyticsStyles as a, ShareBar, StockHeader, StockState } from '@/src/features/analytics/ui';
@@ -28,13 +28,16 @@ function MachineUseScreen() {
   const { t, language } = useText();
   const now = new Date();
   const picked = useAnalyticsRange(now);
-  const data = useMachineUse(now, picked);
+  const machines = useMachines();
+  // Hours summed on the server (ANL-006).
+  const current = useRangeTotals(rangeWindow(picked));
+  const queries = [machines, current.query];
   const [refreshing, setRefreshing] = useState(false);
-  const refetch = () => Promise.all(data.queries.map((query) => query.refetch()));
+  const refetch = () => Promise.all(queries.map((query) => query.refetch()));
   const onRefresh = async () => { setRefreshing(true); try { await refetch(); } finally { setRefreshing(false); } };
 
   const range = rangeText(picked, language);
-  const rows = machineUse(data.machines, data.runs, now, rangeWindow(picked));
+  const rows = machineUse(machines.data ?? [], current.totals.machineHours);
   const since = rangeHours(picked, now);
   const total = rows.reduce((n, row) => n + row.hours, 0);
   const average = rows.length ? runPct(total / rows.length, since) : 0;
@@ -44,7 +47,7 @@ function MachineUseScreen() {
       <StockHeader title={t('analytics.machines.title', { range })} back={() => router.navigate('/analytics')} />
       <ScrollView contentContainerStyle={a.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
-        <StockState loading={data.loading} failed={data.failed} retry={() => void refetch()}>
+        <StockState loading={queries.some((query) => query.isLoading)} failed={queries.some((query) => query.isError)} retry={() => void refetch()}>
           <View style={s.kpi} accessible>
             <Summary value={t('analytics.machines.hours', { h: hoursText(total) })} label={t('analytics.machines.running')} />
             <Summary value={String(rows.length)} label={t('analytics.machines.count')} />
