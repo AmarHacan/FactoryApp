@@ -43,11 +43,31 @@ describe('Message text (docs/43 FR-NTF-001, 011; design table N1–N11)', () => 
     assert.deepEqual(text('pipes_taken', { code: 'SO-0007', mold: '2x2', gauge: '16G', pipes: 12, for_order: 'SO-0008' }),
       { title: 'SO-0007: 12 pipes taken', line: '2x2 16G used for SO-0008 · back at the front of Short orders' });
   });
+  it('N3–N6 name who decided (FR-NTF-013); older messages with no name keep their text', () => {
+    const p = { code: 'SO-0012', customer: 'Ahmed Traders', locked: 1040, short: 0, reason: 'Unpaid', by: 'Tariq' };
+    assert.equal(text('order_approved', p).title, 'SO-0012 approved by Tariq');
+    assert.deepEqual(text('order_sent_back', p), { title: 'SO-0012 sent back by Tariq', line: '“Unpaid”' });
+    assert.equal(text('order_rejected', p).title, 'SO-0012 rejected by Tariq');
+    assert.deepEqual(text('dispatch_ready', p),
+      { title: 'SO-0012 ready to dispatch', line: 'Ahmed Traders · 1,040 pipes locked · approved by Tariq' });
+    const zh = textFor('zh');
+    assert.equal(text('order_approved', p, zh).title, 'SO-0012 已由 Tariq 批准');
+    assert.equal(text('order_sent_back', p, zh).title, 'SO-0012 已由 Tariq 退回');
+    assert.equal(text('order_rejected', p, zh).title, 'SO-0012 已由 Tariq 拒绝');
+    assert.equal(text('dispatch_ready', p, zh).line, 'Ahmed Traders · 已锁定 1,040 根 · Tariq 批准');
+    for (const by of [undefined, null, '', '  ']) {
+      const old = { ...p, by };
+      assert.equal(text('order_approved', old).title, 'SO-0012 approved');
+      assert.equal(text('order_sent_back', old).title, 'SO-0012 sent back');
+      assert.equal(text('order_rejected', old).title, 'SO-0012 rejected');
+      assert.equal(text('dispatch_ready', old).line, 'Ahmed Traders · 1,040 pipes locked');
+    }
+  });
   it('Chinese text for every kind; figures and IDs stay', () => {
     const zh = textFor('zh');
     assert.equal(text('order_submitted', { code: 'SO-0012', customer: 'A', pipes: 1240, from: 'Bilal' }, zh).line, 'SO-0012 · A · 1,240 根 · 来自 Bilal');
     for (const kind of NOTICE_KINDS) {
-      const out = text(kind, { code: 'SO-1', customer: 'A', pipes: 1, locked: 1, short: 1, reason: 'r', mold: 'M', gauge: 'G', dispatch: 'D', kg: 1, left: 1, for_order: 'SO-2', from: 'B' }, zh);
+      const out = text(kind, { code: 'SO-1', customer: 'A', pipes: 1, locked: 1, short: 1, reason: 'r', mold: 'M', gauge: 'G', dispatch: 'D', kg: 1, left: 1, for_order: 'SO-2', from: 'B', by: 'T' }, zh);
       assert.doesNotMatch(out.title + out.line, /ntf\.|\{/, kind);
       assert.match(out.title, /[一-鿿]/, kind);
     }
