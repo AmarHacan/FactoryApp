@@ -12,7 +12,8 @@ import { useOrderDispatches } from '@/src/features/dispatch/hooks';
 import { formatDateTime, formatLongDate } from '@/src/features/receiving/services/receiving-format';
 import { useApproveOrder, useDecideOrder, useOrder } from '@/src/features/sales/hooks';
 import {
-  groupInt, kgText, lineStock, lockIsOld, pctLabel, perKgText, pipesText, savedRupees, sizeTitle, toGrams, unknownText, type HistoryEntry,
+  groupInt, kgText, lineStock, lockIsOld, overallLabel, pctLabel, perKgText, pipesText, savedRupees, sizeTitle, tenthsOf, toGrams, unknownText,
+  type HistoryEntry,
 } from '@/src/features/sales/order-logic';
 import { ReasonDialog, StatusTag } from '@/src/features/sales/order-ui';
 import { toPaise } from '@/src/features/sales/sales-logic';
@@ -85,6 +86,9 @@ function SalesOrderScreen() {
   }
 
   const decider = can('approvals.decide');
+  // A % per size (FR-SAL-032): "per size · overall" on top and each line's % after its rate.
+  const perSize = data.priceMode === 'line';
+  const overall = tenthsOf(data.overallPct);
   const pending = data.status === 'pending';
   const approved = data.status === 'approved' || data.status === 'partly';
   const salesCanEdit = can('sales_orders.edit') && (data.status === 'draft' || data.status === 'sent_back');
@@ -148,7 +152,12 @@ function SalesOrderScreen() {
         {approved && lockIsOld({ lockedPipes: data.lines.reduce((n, line) => n + line.lockedPipes, 0), lockSince: data.lockSince }, new Date())
           ? <View style={s.amberBox}><Text style={s.amberText}>{t('orders.lockOld', { days: 10 })}</Text></View> : null}
 
-        {data.pricePct !== null ? (
+        {perSize && overall !== null ? (
+          <View style={[s.card, s.pctCard]}>
+            <Text style={s.sub}>{t('orders.pctPerSize')}</Text>
+            <Text style={s.pctBig}>{overallLabel(overall)}</Text>
+          </View>
+        ) : data.pricePct !== null ? (
           <View style={[s.card, s.pctCard]}>
             <Text style={s.sub}>{t('orders.pctOnBase')}</Text>
             <Text style={s.pctBig}>{pctLabel(data.pricePct)}</Text>
@@ -169,6 +178,7 @@ function SalesOrderScreen() {
                 <Text style={s.sub}>
                   {pipesText(line.pipes, t)} · {lineKg === null ? t('orders.kgUnknown') : kgText(lineKg)}
                   {line.ratePerLength ? ` · ${t('orders.ratePerLength', { rate: savedRupees(line.ratePerLength) })}` : ''}
+                  {perSize && line.ratePerLength && line.pricePct !== null ? ` · ${pctLabel(line.pricePct)}` : ''}
                 </Text>
                 {live && stock.short > 0 ? (
                   <Text style={s.redSmall}>{line.freePipes <= 0 ? t('orders.line.notInStock') : t('orders.line.short', { n: groupInt(stock.short) })}</Text>
@@ -302,7 +312,20 @@ function historyDetail(entry: HistoryEntry, t: Translate): string[] {
   const out: string[] = [];
   const pct = (value: number | null | undefined) => (value === null || value === undefined ? '–' : pctLabel(value));
   if (entry.action === 'ceo_edit' && entry.before && entry.after) {
-    if (entry.before.price_pct !== entry.after.price_pct) out.push(t('orders.history.pct', { before: pct(entry.before.price_pct), after: pct(entry.after.price_pct) }));
+    const perSize = entry.before.price_mode === 'line' || entry.after.price_mode === 'line';
+    if (!perSize && entry.before.price_pct !== entry.after.price_pct) out.push(t('orders.history.pct', { before: pct(entry.before.price_pct), after: pct(entry.after.price_pct) }));
+    // A % per size (FR-SAL-032): each line whose % changed, and a switch between one % and Per size.
+    if (entry.before.price_mode !== entry.after.price_mode && entry.before.price_mode && entry.after.price_mode) {
+      out.push(t(entry.after.price_mode === 'line' ? 'orders.history.toPerSize' : 'orders.history.toSame', { pct: pct(entry.after.price_pct) }));
+    }
+    if (perSize) {
+      const was = new Map((entry.before.lines ?? []).map((line) => [`${line.mold_code} · ${line.gauge_name}`, line.price_pct]));
+      for (const line of entry.after.lines ?? []) {
+        const name = `${line.mold_code} · ${line.gauge_name}`;
+        const before = was.get(name);
+        if (before !== undefined && before !== line.price_pct) out.push(t('orders.history.linePct', { name, before: pct(before), after: pct(line.price_pct) }));
+      }
+    }
     const before = new Map((entry.before.lines ?? []).map((line) => [`${line.mold_code} · ${line.gauge_name}`, line.pipes]));
     for (const line of entry.after.lines ?? []) {
       const name = `${line.mold_code} · ${line.gauge_name}`;
@@ -312,7 +335,11 @@ function historyDetail(entry: HistoryEntry, t: Translate): string[] {
     }
     for (const [name, was] of before) out.push(t('orders.history.line', { name, before: groupInt(was), after: '–' }));
   }
-  if (entry.action === 'submitted' && entry.after?.price_pct !== undefined) out.push(t('orders.history.submittedPct', { pct: pct(entry.after.price_pct) }));
+  if (entry.action === 'submitted' && entry.after?.price_mode === 'line') {
+    out.push(t('orders.history.submittedPerSize', {
+      list: (entry.after.lines ?? []).map((line) => `${line.mold_code} · ${line.gauge_name} ${pct(line.price_pct)}`).join(', '),
+    }));
+  } else if (entry.action === 'submitted' && entry.after?.price_pct !== undefined) out.push(t('orders.history.submittedPct', { pct: pct(entry.after.price_pct) }));
   if (entry.action === 'short_fill' && entry.after?.pipes) out.push(t('orders.history.filled', { n: groupInt(entry.after.pipes) }));
   // Dispatch (SAL-003): the dispatch and challan, pipes; pipes moved between orders' locks (FR-DSP-009).
   const after = (entry.after ?? {}) as Record<string, unknown>;

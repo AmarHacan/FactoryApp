@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase';
-import type { DraftLine, HistoryEntry, OrderDetail, OrderLine, OrderOptions, OrderRow, OrderStatus } from './order-logic';
-import { linesPayload } from './order-logic';
+import type { DraftLine, HistoryEntry, LinePct, OrderDetail, OrderLine, OrderOptions, OrderRow, OrderStatus, PriceMode } from './order-logic';
+import { linePctsPayload, linesPayload } from './order-logic';
 import type { PriceGridRow, PriceSetResult } from './price-grid-logic';
 import type { Customer, CustomerInput, Price } from './sales-logic';
 
@@ -13,6 +13,8 @@ const orderBase = (row: Json) => ({
   id: String(row.id), code: String(row.code), status: String(row.status) as OrderStatus, customerName: String(row.customer_name),
   customerCity: String(row.customer_city), salespersonName: text(row.salesperson_name), mine: Boolean(row.mine),
   requiredOn: String(row.required_on), reference: text(row.reference), pricePct: row.price_pct === null ? null : num(row.price_pct),
+  // Before PROP-042 there is no mode or overall %: every order has one %.
+  priceMode: (row.price_mode === 'line' ? 'line' : 'order') as PriceMode, overallPct: text(row.overall_pct),
   withTax: Boolean(row.with_tax), total: text(row.total), totalKg: text(row.total_kg), kgUnknownLines: num(row.kg_unknown_lines),
   avgRatePerKg: text(row.avg_rate_per_kg), lockSince: text(row.lock_since), decisionReason: text(row.decision_reason),
   createdAt: String(row.created_at),
@@ -22,7 +24,8 @@ const toLine = (row: Json): OrderLine => ({
   id: String(row.id), moldId: String(row.mold_id), moldCode: String(row.mold_code), moldWidthMm: text(row.mold_width_mm),
   moldLengthMm: text(row.mold_length_mm), gaugeId: String(row.gauge_id), gaugeName: String(row.gauge_name), pipes: num(row.qty_pipes),
   weightKg: text(row.weight_kg), avgKgPerPipe: text(row.avg_kg_per_pipe), baseRatePerLength: text(row.base_rate_per_length),
-  ratePerLength: text(row.rate_per_length), amount: text(row.amount), sentPipes: num(row.sent_pipes), lockedPipes: num(row.locked_pipes),
+  ratePerLength: text(row.rate_per_length), pricePct: row.price_pct === null || row.price_pct === undefined ? null : num(row.price_pct),
+  amount: text(row.amount), sentPipes: num(row.sent_pipes), lockedPipes: num(row.locked_pipes),
   shortLeft: num(row.short_left), freePipes: num(row.free_pipes),
 });
 
@@ -132,9 +135,9 @@ export class SalesRepository {
   async orderOptions(): Promise<OrderOptions> {
     const { data, error } = await supabase.rpc('sales_order_options');
     if (error) throw error;
-    const row = data as { tax_rate_pct: unknown; customers: Json[]; sizes: Json[] };
+    const row = data as { tax_rate_pct: unknown; customers: Json[]; sizes: Json[]; per_size?: unknown };
     return {
-      taxRatePct: String(row.tax_rate_pct),
+      taxRatePct: String(row.tax_rate_pct), perSize: row.per_size === true,
       customers: (row.customers ?? []).map((c) => ({ id: String(c.id), code: String(c.code), name: String(c.name), city: String(c.city), phone: String(c.phone) })),
       sizes: (row.sizes ?? []).map((size) => ({
         moldId: String(size.mold_id), moldCode: String(size.mold_code), moldWidthMm: text(size.mold_width_mm), moldLengthMm: text(size.mold_length_mm),
@@ -181,14 +184,18 @@ export class SalesRepository {
     return data as { id: string; code: string };
   }
 
-  async submitOrder(id: string, pct: number) {
-    const { error } = await supabase.rpc('submit_order', { p_order_id: id, p_pct: pct });
+  /** One % for the order, or a % per size (linePcts, FR-SAL-032; sent only then, so the call works before PROP-042 too). */
+  async submitOrder(id: string, pct: number, linePcts?: readonly LinePct[] | null) {
+    const { error } = await supabase.rpc('submit_order', {
+      p_order_id: id, p_pct: pct, ...(linePcts ? { p_line_pcts: linePctsPayload(linePcts) } : {}),
+    });
     if (error) throw error;
   }
 
-  async ceoEditOrder(input: { id: string; lines: DraftLine[]; pct: number; withTax: boolean }) {
+  async ceoEditOrder(input: { id: string; lines: DraftLine[]; pct: number; withTax: boolean; linePcts?: readonly LinePct[] | null }) {
     const { error } = await supabase.rpc('ceo_edit_order', {
       p_order_id: input.id, p_lines: linesPayload(input.lines), p_pct: input.pct, p_with_tax: input.withTax,
+      ...(input.linePcts ? { p_line_pcts: linePctsPayload(input.linePcts) } : {}),
     });
     if (error) throw error;
   }
