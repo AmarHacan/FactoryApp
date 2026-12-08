@@ -12,8 +12,8 @@ import { accessColors as c } from '@/src/features/access/ui';
 import { formatLongDate, fromIsoDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { useCeoEditOrder, useOrder, useOrderOptions, useSaveOrder, useSubmitOrder } from '@/src/features/sales/hooks';
 import {
-  groupInt, kgText, lineErrors, lineGrams, lineStock, orderErrorPlace, orderTotals, parsePct, pctError, pipesValue, rupees, sizeKey,
-  sizeTitle, type DraftLine,
+  groupInt, kgText, lineErrors, lineGrams, lineStock, orderErrorPlace, orderTotals, parsePct, pctError, pipesValue, ratePaise, rupees,
+  sizeKey, sizeTitle, type DraftLine, type LinePct, type PriceMode,
 } from '@/src/features/sales/order-logic';
 import { PctDialog, SelectBox, SizePicker } from '@/src/features/sales/order-ui';
 import { groupRupees, perFtPaise, toPaise } from '@/src/features/sales/sales-logic';
@@ -63,6 +63,9 @@ function OrderEditScreen() {
   // A new order saved by Submit keeps its number if the submit is then refused, so trying again never adds a second order.
   const [savedId, setSavedId] = useState<string | null>(null);
   const [pctText, setPctText] = useState('0');
+  // Per size (FR-SAL-032): a % per size, by mold:gauge, while the mode is 'line'.
+  const [priceMode, setPriceMode] = useState<PriceMode>('order');
+  const [linePcts, setLinePcts] = useState<Record<string, string>>({});
   const [pctOpen, setPctOpen] = useState(false);
   const [picking, setPicking] = useState<'customer' | string | null>(null);
   const [customerSearch, setCustomerSearch] = useState('');
@@ -79,6 +82,9 @@ function OrderEditScreen() {
     setWithTax(existing.withTax);
     setLines(existing.lines.map((line) => ({ ...newLine(), moldId: line.moldId, gaugeId: line.gaugeId, pipes: String(line.pipes) })));
     setPctText(String(existing.pricePct ?? 0));
+    setPriceMode(existing.priceMode);
+    setLinePcts(existing.priceMode === 'line'
+      ? Object.fromEntries(existing.lines.map((line) => [sizeKey(line), String(line.pricePct ?? 0)])) : {});
     setLoadedFor(existing.id);
   }, [existing, loadedFor]);
 
@@ -127,9 +133,13 @@ function OrderEditScreen() {
   };
   const server = (place: ReturnType<typeof orderErrorPlace>) => (serverError?.place === place ? serverError.message : null);
   const firstProblem = local.customer ? 'customer' : local.lines ? 'lines' : null;
-  const priced = lines.map((line) => ({ pipes: pipesValue(line.pipes) ?? 0, baseRatePerLength: sizeOf(line)?.baseRatePerLength ?? null,
-    avgKgPerPipe: sizeOf(line)?.avgKgPerPipe ?? null }));
   const pctProblem = pctError(pctText, t);
+  // Per size only once the database prices it (PROP-042); a line keeps its own % or starts at the box value.
+  const lineMode = options.data.perSize && priceMode === 'line';
+  const linePctText = (line: DraftLine) => (line.moldId && line.gaugeId ? linePcts[`${line.moldId}:${line.gaugeId}`] : undefined) ?? pctText;
+  const linePct = (line: DraftLine) => (lineMode && !pctError(linePctText(line), t) ? parsePct(linePctText(line)) : undefined);
+  const priced = lines.map((line) => ({ pipes: pipesValue(line.pipes) ?? 0, baseRatePerLength: sizeOf(line)?.baseRatePerLength ?? null,
+    avgKgPerPipe: sizeOf(line)?.avgKgPerPipe ?? null, pct: linePct(line) }));
   const totals = orderTotals(priced, pctProblem ? 0 : parsePct(pctText), withTax, options.data.taxRatePct);
   const busy = save.isPending || submit.isPending || ceoEdit.isPending;
   const input = () => ({ id: id ?? savedId, customerId: customerId ?? '', requiredOn, reference, withTax, lines });
@@ -160,17 +170,21 @@ function OrderEditScreen() {
     setPctOpen(true);
   };
   const onConfirmPct = async () => {
-    if (pctProblem || busy) return;
-    const pct = parsePct(pctText);
+    if (busy || (lineMode ? lines.some((line) => pctError(linePctText(line), t)) : pctProblem)) return;
+    // Per size: the database ignores the order % and prices each line at its own.
+    const pct = pctProblem ? 0 : parsePct(pctText);
+    const perLine: LinePct[] | null = lineMode
+      ? lines.flatMap((line) => (line.moldId && line.gaugeId ? [{ moldId: line.moldId, gaugeId: line.gaugeId, pct: parsePct(linePctText(line)) }] : []))
+      : null;
     try {
       if (ceo && id) {
-        await ceoEdit.mutateAsync({ id, lines, pct, withTax });
+        await ceoEdit.mutateAsync({ id, lines, pct, withTax, linePcts: perLine });
         router.navigate({ pathname: '/sales-order', params: { id, notice: t('orders.ceoSaved', { code: existing?.code ?? '' }) } });
         return;
       }
       const saved = await save.mutateAsync(input());
       setSavedId(saved.id);
-      await submit.mutateAsync({ id: saved.id, pct });
+      await submit.mutateAsync({ id: saved.id, pct, linePcts: perLine });
       router.navigate({ pathname: '/sales', params: { tab: 'orders', highlight: saved.id, notice: t('orders.submitted', { code: saved.code }) } });
     } catch (error) {
       if (fail(error) !== 'pct') setPctOpen(false);
@@ -280,7 +294,29 @@ function OrderEditScreen() {
 
       <PctDialog visible={pctOpen} heading={heading} pctText={pctText} onPctText={(next) => { setPctText(next); if (serverError?.place === 'pct') setServerError(null); }}
         totals={totals} withTax={withTax} taxRatePct={options.data.taxRatePct} action={t(ceo ? 'orders.ceoSave' : 'orders.submit')} busy={busy}
-        error={server('pct')} onCancel={() => setPctOpen(false)} onConfirm={() => { void onConfirmPct(); }} />
+        error={server('pct')} onCancel={() => setPctOpen(false)} onConfirm={() => { void onConfirmPct(); }}
+        perSize={options.data.perSize ? {
+          mode: priceMode,
+          onMode: (next) => {
+            // Per size starts every line at the value in the box; Same for all keeps the box value (asked first).
+            if (next === 'line') {
+              const start = pctProblem ? '0' : String(parsePct(pctText));
+              setLinePcts(Object.fromEntries(lines.flatMap((line) => (line.moldId && line.gaugeId ? [[`${line.moldId}:${line.gaugeId}`, start]] : []))));
+            }
+            setPriceMode(next);
+            if (serverError?.place === 'pct') setServerError(null);
+          },
+          lines: lines.flatMap((line) => {
+            const size = sizeOf(line);
+            if (!size) return [];
+            const base = size.baseRatePerLength ? toPaise(size.baseRatePerLength) : null;
+            const pct = linePct(line);
+            const rate = base === null || pct === undefined ? null : ratePaise(base, pct);
+            return [{ key: sizeKey(size), title: sizeTitle(size), pctText: linePctText(line), ratePaise: rate,
+              amountPaise: rate === null ? null : rate * (pipesValue(line.pipes) ?? 0) }];
+          }),
+          onLinePct: (key, text) => { setLinePcts((all) => ({ ...all, [key]: text })); if (serverError?.place === 'pct') setServerError(null); },
+        } : null} />
       <SizePicker visible={pickedSize !== null} sizes={options.data.sizes} selected={pickedSize?.moldId && pickedSize.gaugeId ? `${pickedSize.moldId}:${pickedSize.gaugeId}` : null}
         onClose={() => setPicking(null)}
         onPick={(size) => { if (pickedSize) setLine(pickedSize.key, { moldId: size.moldId, gaugeId: size.gaugeId }); setPicking(null); }} />

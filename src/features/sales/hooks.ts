@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { gaugesQueryKeys, moldsQueryKeys } from '@/src/features/molds/query-keys';
-import type { DraftLine } from './order-logic';
+import type { DraftLine, LinePct } from './order-logic';
 import type { CustomerInput } from './sales-logic';
 import { SalesRepository, type OrderInput } from './repository';
 
@@ -112,13 +112,16 @@ export function useSaveOrder() {
 
 export function useSubmitOrder() {
   const invalidate = useInvalidateSales();
-  return useMutation({ mutationFn: (input: { id: string; pct: number }) => repository.submitOrder(input.id, input.pct), onSettled: invalidate });
+  return useMutation({
+    mutationFn: (input: { id: string; pct: number; linePcts?: LinePct[] | null }) => repository.submitOrder(input.id, input.pct, input.linePcts),
+    onSettled: invalidate,
+  });
 }
 
 export function useCeoEditOrder() {
   const invalidate = useInvalidateSales();
   return useMutation({
-    mutationFn: (input: { id: string; lines: DraftLine[]; pct: number; withTax: boolean }) => repository.ceoEditOrder(input),
+    mutationFn: (input: { id: string; lines: DraftLine[]; pct: number; withTax: boolean; linePcts?: LinePct[] | null }) => repository.ceoEditOrder(input),
     onSettled: invalidate,
   });
 }
