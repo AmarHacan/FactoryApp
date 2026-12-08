@@ -1,4 +1,5 @@
 import { childThickness, withOpeningColumns } from '@/src/features/opening/repository';
+import { withOptionalColumns } from '@/src/lib/not-applied';
 import { supabase } from '@/src/lib/supabase';
 import type { SaveWashingWeightsInput, StartWashingInput, WashCandidate, WashingRun } from './models';
 
@@ -6,7 +7,9 @@ type Row = Record<string, unknown>;
 const one = <T>(value: T | T[] | null | undefined): T | undefined => (Array.isArray(value) ? value[0] : value ?? undefined);
 
 /** child → operation → parent coil (code and thickness), as embedded by PostgREST; `opening`: the opening columns. */
-const childEmbed = (opening: string) => `child_code,width_mm,status,created_at${opening},rolling_runs(id),big_slitting_operations(parent_coils!big_slitting_operations_parent_coil_id_fkey(coil_code,thickness_mm))`;
+/** The coil's stage name (USR-004, PROP-044): Washing may not read Cold rolling; until applied, the rolling record. */
+const STAGE = ',coil_stage';
+const childEmbed = (opening: string, stage: string) => `child_code,width_mm,status,created_at${opening}${stage || ',rolling_runs(id)'},big_slitting_operations(parent_coils!big_slitting_operations_parent_coil_id_fkey(coil_code,thickness_mm))`;
 function parentOf(child: Row | undefined): Row | undefined {
   const operation = one(child?.big_slitting_operations as Row | Row[] | null);
   return one(operation?.parent_coils as Row | Row[] | null);
@@ -25,7 +28,7 @@ function mapRun(row: Row): WashingRun {
       parentCode: parentCodeOf(child), isOpening: Boolean(child?.is_opening), thicknessMm: thicknessOf(child), widthMm: String(child?.width_mm ?? '0'),
       childStatus: String(child?.status ?? ''),
       // One-to-one embed (unique child_id): an object, a one-item list, or null.
-      rolled: Array.isArray(child?.rolling_runs) ? (child.rolling_runs as unknown[]).length > 0 : Boolean(child?.rolling_runs),
+      rolled: typeof child?.coil_stage === 'string' ? ['rolling', 'rolled', 'small'].includes(child.coil_stage) : Array.isArray(child?.rolling_runs) ? (child.rolling_runs as unknown[]).length > 0 : Boolean(child?.rolling_runs),
       weightBeforeKg: String(coil.weight_before_kg),
       weightAfterKg: coil.weight_after_kg === null || coil.weight_after_kg === undefined ? null : String(coil.weight_after_kg),
       outAt: (coil.out_at as string | null) ?? null,
@@ -42,9 +45,9 @@ function mapRun(row: Row): WashingRun {
 /** Reads use RLS select grants; every write goes through start_washing / save_washing_weights. */
 export class WashingRepository {
   async listRuns(): Promise<WashingRun[]> {
-    const { data, error } = await withOpeningColumns((opening) => supabase.from('washing_runs')
-      .select(`id,reference,remarks,status,started_at,finished_at,washing_run_coils(id,child_id,weight_before_kg,weight_after_kg,out_at,weighed_at,big_slitting_children(${childEmbed(opening)}))`)
-      .order('started_at', { ascending: false }));
+    const { data, error } = await withOpeningColumns((opening) => withOptionalColumns((stage) => supabase.from('washing_runs')
+      .select(`id,reference,remarks,status,started_at,finished_at,washing_run_coils(id,child_id,weight_before_kg,weight_after_kg,out_at,weighed_at,big_slitting_children(${childEmbed(opening, stage)}))`)
+      .order('started_at', { ascending: false }), STAGE));
     if (error) throw error;
     return (data ?? []).map((row) => mapRun(row as unknown as Row));
   }
@@ -52,7 +55,7 @@ export class WashingRepository {
   /** Ready to wash (FR-WSH-003, 016): available child coils with no washing record at all, newest first. */
   async listCandidates(): Promise<WashCandidate[]> {
     const { data, error } = await withOpeningColumns((opening) => supabase.from('big_slitting_children')
-      .select(`id,weight_kg,${childEmbed(opening)},washing_run_coils(id)`)
+      .select(`id,weight_kg,${childEmbed(opening, '')},washing_run_coils(id)`)
       .eq('child_type', 'coil').eq('status', 'available').eq('is_deleted', false)
       .order('created_at', { ascending: false }));
     if (error) throw error;

@@ -13,6 +13,9 @@ export const en = {
   'access.loadFailed': 'Couldn\'t load your access. Check your connection.',
   'access.disabled': 'This account is disabled. Ask your admin.',
   'access.noScreen': 'You don\'t have access to this screen.',
+  'access.changed.title': 'Your access changed.',
+  'access.changed.body': 'You no longer have access to {process}. Ask your admin if this is wrong.',
+  'access.changed.home': 'Back to Home',
   'language.en': 'English',
   'language.zh': '中文',
 

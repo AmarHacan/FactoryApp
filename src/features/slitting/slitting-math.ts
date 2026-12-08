@@ -200,6 +200,17 @@ export function coilStageOf(
   return washStateOf(washes);
 }
 
+/** The server's stage name (`coil_stage`, USR-004) as the History label's stage; small slit counts as rolled. */
+export function stageFromName(name: string): ReturnType<typeof coilStageOf> {
+  switch (name) {
+    case 'washing': return 'in_washing';
+    case 'washed': return 'washed';
+    case 'rolling': return 'in_rolling';
+    case 'rolled': case 'small': return 'rolled';
+    default: return 'none';
+  }
+}
+
 export function pctToMilli(pct: string): number {
   return storedToMilli(pct);
 }
