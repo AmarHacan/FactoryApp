@@ -139,10 +139,3 @@ export function rangeHours(range: Pick<DateRange, 'from' | 'to'>, now: Date): nu
   const window = rangeWindow(range);
   return Math.max(0, Math.min(window.endMs, now.getTime()) - window.startMs) / 3_600_000;
 }
-
-/** The earliest moment the dashboard needs pipe making processes from: the period before, or the 1st of last month. */
-export function readFrom(range: DateRange, now: Date): Date {
-  const before = previousRange(range).from;
-  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  return before.getTime() < lastMonth.getTime() ? before : lastMonth;
-}

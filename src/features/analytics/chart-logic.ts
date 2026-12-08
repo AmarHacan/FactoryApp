@@ -3,10 +3,8 @@
  * range-logic.ts (FR-ANL-018).
  * Pure functions over the process screens' own lists; read only.
  */
-import type { Day } from '../home/process-counts.ts';
 import type { MachineDay } from '../pipe-making/pipe-logic.ts';
 import { sinceDate, type StockItem } from './stock-logic.ts';
-import type { MonthRun } from './yield-logic.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -33,22 +31,14 @@ export function hrWait(items: readonly StockItem[], now: Date): WaitBar[] {
 export interface MachineUse { id: string; name: string; mold: string | null; gauge: string | null; hours: number }
 
 /**
- * Hours each pipe making machine ran in the range (this month by default): each process from its start to its end (or
- * now if running), clipped to the range and to now (FR-ANL-013, 018). Busiest first; mold and gauge are what is on the
- * machine now.
+ * Hours each pipe making machine ran in the range (this month by default), as the server summed them: each process
+ * from its start to its end (or now if running), clipped to the range and to now (FR-ANL-013, 018; ANL-006). Busiest
+ * first; mold and gauge are what is on the machine now.
  */
-export function machineUse(machines: readonly MachineDay[], runs: readonly MonthRun[], now: Date,
-  range: Pick<Day, 'startMs' | 'endMs'> = { startMs: new Date(now.getFullYear(), now.getMonth(), 1).getTime(), endMs: Infinity }): MachineUse[] {
-  const from = range.startMs;
-  const to = Math.min(range.endMs, now.getTime());
-  return machines.map(({ machine }) => {
-    const ms = runs.filter((run) => run.machineId === machine.id).reduce((total, run) => {
-      const start = Math.max(from, Date.parse(run.startedAt));
-      const end = Math.min(to, run.finishedAt ? Date.parse(run.finishedAt) : to);
-      return total + Math.max(0, end - start);
-    }, 0);
-    return { id: machine.id, name: machine.name, mold: machine.mold?.code ?? null, gauge: machine.gauge?.name ?? null, hours: ms / HOUR };
-  }).sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name));
+export function machineUse(machines: readonly MachineDay[], hoursById: Readonly<Record<string, number>>): MachineUse[] {
+  return machines.map(({ machine }) => ({
+    id: machine.id, name: machine.name, mold: machine.mold?.code ?? null, gauge: machine.gauge?.name ?? null, hours: hoursById[machine.id] ?? 0,
+  })).sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name));
 }
 
 /** % of `whole`, 0–100, rounded. */

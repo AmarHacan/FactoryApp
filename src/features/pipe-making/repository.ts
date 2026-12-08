@@ -9,7 +9,6 @@ import {
 import type {
   Bundle, BundleDetail, InventoryBundle, Leftover, MachineDay, OpenRun, PipeMachine, PipePerson, ReadyStrip, RunStrip,
 } from './pipe-logic';
-import type { MonthRun } from '@/src/features/analytics/yield-logic';
 
 type MoldRow = { id: string; code: string; width_mm: unknown; length_mm: unknown; strip_width_mm: unknown };
 type GaugeRow = { id: string; name: string; thickness_from_mm: unknown; thickness_to_mm: unknown };
@@ -179,26 +178,6 @@ export class PipeMakingRepository {
     if (error) throw error;
     return ((data ?? []) as { finished_at: string | null; waste_weight_kg: unknown }[])
       .map((row) => ({ finishedAt: row.finished_at, wasteKg: text(row.waste_weight_kg) }));
-  }
-
-  /**
-   * Pipe making processes that ran on or after `fromIso` (Analytics, docs/42 FR-ANL-012, 013): running ones, and finished
-   * ones that ended since then, with each strip's kg taken (used + waste) and each bundle's kg (corrected). Cancelled
-   * processes made nothing and are left out.
-   */
-  async listMonthRuns(fromIso: string): Promise<MonthRun[]> {
-    const { data, error } = await supabase.from('pipe_runs')
-      .select('id, machine_id, status, started_at, finished_at, waste_weight_kg, strips:pipe_run_strips(used_kg, waste_kg), bundles:pipe_bundles(weight_kg)')
-      .or(`status.eq.in_process,finished_at.gte.${fromIso}`).neq('status', 'cancelled');
-    if (error) throw error;
-    type Row = { id: string; machine_id: string; status: 'in_process' | 'finished'; started_at: string; finished_at: string | null;
-      waste_weight_kg: unknown; strips: { used_kg: unknown; waste_kg: unknown }[] | null; bundles: { weight_kg: unknown }[] | null };
-    return ((data ?? []) as unknown as Row[]).map((row) => ({
-      id: row.id, machineId: row.machine_id, status: row.status, startedAt: row.started_at, finishedAt: row.finished_at,
-      wasteKg: text(row.waste_weight_kg),
-      stripKg: (row.strips ?? []).flatMap((strip) => [String(strip.used_kg), String(strip.waste_kg)]),
-      bundleKg: (row.bundles ?? []).map((bundle) => String(bundle.weight_kg)),
-    }));
   }
 
   /** Inventory (FR-PIP-016): every saved bundle, newest first, with its process. */

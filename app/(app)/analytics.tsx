@@ -5,15 +5,15 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { Banner, IconButton, Text } from 'react-native-paper';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { PerDayChart } from '@/src/features/analytics/charts';
-import { useMachineUse, useStock, useYield } from '@/src/features/analytics/hooks';
-import { rangeColumns, rangeText, rangeWindow } from '@/src/features/analytics/range-logic';
+import { useMachines, useRangeTotals, useStock } from '@/src/features/analytics/hooks';
+import { previousRange, rangeColumns, rangeText, rangeWindow } from '@/src/features/analytics/range-logic';
 import { RangeButton, RangeSheet } from '@/src/features/analytics/range-sheet';
 import { useAnalyticsRange } from '@/src/features/analytics/range-store';
 import {
   countGroup, kgText, stockStages, stockTotal, totalCounts, unitText, yardStock,
 } from '@/src/features/analytics/stock-logic';
-import { pipeMakingToday, rollingToday } from '@/src/features/home/process-counts';
-import { WASTE_PROCESSES, wasteByProcess, wasteTotal } from '@/src/features/analytics/yield-logic';
+import { dayEntries, rolledOf, wasteOf } from '@/src/features/analytics/range-totals';
+import { WASTE_PROCESSES, wasteTotal } from '@/src/features/analytics/yield-logic';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { countText } from '@/src/i18n/text';
 import { useText } from '@/src/i18n/language';
@@ -36,8 +36,10 @@ function AnalyticsScreen() {
   const picked = useAnalyticsRange(now);
   const [rangeOpen, setRangeOpen] = useState(false);
   const stock = useStock();
-  const yieldData = useYield(now, picked);
-  const machineData = useMachineUse(now, picked);
+  const window = rangeWindow(picked);
+  const current = useRangeTotals(window);
+  const before = useRangeTotals(rangeWindow(previousRange(picked)));
+  const machines = useMachines();
   const [refreshing, setRefreshing] = useState(false);
   const { refetch } = stock;
   useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
@@ -48,14 +50,17 @@ function AnalyticsScreen() {
   const total = stockTotal(stages);
   const hr = stages.find((stage) => stage.id === 'hr');
   const yard = yardStock(stock.input.bundles);
-  const window = rangeWindow(picked);
-  const made = pipeMakingToday(stock.input.bundles, window);
-  const rolled = rollingToday(stock.rollingRuns ?? [], window);
+  // The range figures are summed on the server (ANL-006): the API cut long lists at 1000 rows (L-41).
+  const made = current.totals.pipes;
+  const rolled = rolledOf(current.totals);
+  const rangeKnown = !current.query.isLoading && !current.query.isError;
+  const chartKnown = rangeKnown && !before.query.isLoading && !before.query.isError;
+  const days = dayEntries([...before.totals.pipesByDay, ...current.totals.pipesByDay]);
   const range = rangeText(picked, language);
   const nowLabel = t('analytics.now');
   const dash = '–';
-  const wasteKnown = !yieldData.loading && !yieldData.failed;
-  const waste = wasteByProcess(yieldData.input, window);
+  const wasteKnown = rangeKnown;
+  const waste = wasteOf(current.totals);
   const wasteKg = wasteTotal(waste);
   const wasteLine = WASTE_PROCESSES.map((process) => `${t(`analytics.yield.process.${process}`)} ${kgText(waste[process])}`).join(' · ');
 
@@ -84,14 +89,14 @@ function AnalyticsScreen() {
         <Tile title={t('analytics.tile.pipes')} range={nowLabel} value={known ? countGroup(yard.pipes) : dash}
           sub={known ? t('analytics.tile.pipesSub', { bundles: unitText('bundle', yard.bundles, t), kg: kgText(yard.kgMilli) }) : ''}
           onPress={() => router.push({ pathname: '/stock-pipes', params: { from: 'dashboard' } } as Href)} />
-        <Tile title={t('analytics.tile.pipeMonth')} range={range} value={known ? countGroup(made.count) : dash}
-          sub={known ? t('analytics.tile.pipeMonthSub', { kg: kgText(made.kgMilli) }) : ''} />
-        <Tile title={t('analytics.tile.crMonth')} range={range} value={known ? t('analytics.kg', { kg: kgText(rolled.kgMilli) }) : dash}
-          sub={known ? countText(t, 'analytics.rolledCoils', rolled.count) : ''} />
+        <Tile title={t('analytics.tile.pipeMonth')} range={range} value={rangeKnown ? countGroup(made.count) : dash}
+          sub={rangeKnown ? t('analytics.tile.pipeMonthSub', { kg: kgText(made.kgMilli) }) : ''} />
+        <Tile title={t('analytics.tile.crMonth')} range={range} value={rangeKnown ? t('analytics.kg', { kg: kgText(rolled.kgMilli) }) : dash}
+          sub={rangeKnown ? countText(t, 'analytics.rolledCoils', rolled.count) : ''} />
         <Tile wide title={t('analytics.tile.waste')} range={range} value={wasteKnown ? t('analytics.kg', { kg: kgText(wasteKg) }) : dash}
           sub={wasteKnown ? wasteLine : ''} onPress={() => router.push('/yield-report')} />
       </View>
-      <PerDayChart columns={rangeColumns(stock.input.bundles, picked, now)} range={picked} known={known} />
+      <PerDayChart columns={rangeColumns(days, picked, now)} range={picked} known={chartKnown} />
       <Text style={s.label}>{t('analytics.reports')}</Text>
       <View style={s.list}>
         <ReportRow icon="chart-bar" title={t('analytics.report.stock')} onPress={() => router.push('/stock-report')}
@@ -99,7 +104,7 @@ function AnalyticsScreen() {
         <ReportRow line icon="chart-timeline-variant" title={t('analytics.report.yield')} onPress={() => router.push('/yield-report')}
           sub={wasteKnown ? t('analytics.report.yieldSub', { kg: kgText(wasteKg) }) : dash} />
         <ReportRow line icon="clock-outline" title={t('analytics.report.machines')} onPress={() => router.push('/machine-use')}
-          sub={machineData.loading || machineData.failed ? dash : t('analytics.report.machinesSub', { n: machineData.machines.length })} />
+          sub={machines.isLoading || machines.isError ? dash : t('analytics.report.machinesSub', { n: (machines.data ?? []).length })} />
       </View>
       <RangeSheet visible={rangeOpen} range={picked} now={now} onClose={() => setRangeOpen(false)} />
     </ScrollView>

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { machineUse, runPct } from './chart-logic.ts';
+import { runPct } from './chart-logic.ts';
 import {
-  columnTotals, customProblem, dayCount, presetRange, previousRange, rangeColumns, rangeHours, rangeText, rangeWindow, readFrom,
+  columnTotals, customProblem, dayCount, presetRange, previousRange, rangeColumns, rangeHours, rangeText, rangeWindow,
 } from './range-logic.ts';
 
 const now = new Date(2026, 11, 5, 12, 0); // 5 Dec 2026, local time
@@ -94,15 +94,9 @@ describe('Analytics date range (FR-ANL-018)', () => {
     assert.equal(rangeColumns([], custom(d(9, 5), d(11, 5)), now).length, 62);
   });
 
-  it('machine use: hours in the range up to now; reads start at the period before', () => {
+  it('machine use: hours in the range up to now', () => {
     assert.equal(rangeHours(presetRange('thisMonth', now), now), 108);
     assert.equal(rangeHours(presetRange('lastMonth', now), now), 720);
-    const machine = { machine: { id: 'a', name: 'M1', isActive: true, mold: null, gauge: null } };
-    const run = { machineId: 'a', startedAt: at(9, 31, 20), finishedAt: at(10, 1, 6), status: 'finished' };
-    const use = machineUse([machine], [run], now, rangeWindow(presetRange('lastMonth', now)));
-    assert.equal(use[0].hours, 6);
     assert.equal(runPct(6, 720), 1);
-    assert.equal(readFrom(custom(d(10, 15), d(11, 5)), now).getTime(), d(9, 25).getTime());
-    assert.equal(readFrom(presetRange('today', now), now).getTime(), d(10, 1).getTime());
   });
 });
