@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   approvalOrders, kgText, lineErrors, lineGrams, lineStock, lockIsOld, matchesOrder, orderErrorPlace, orderSummary, orderTotals, pctError,
-  pctLabel, ratePaise, shownOrders, stepPct, toGrams,
+  linePctsPayload, overallLabel, overallTenths, pctLabel, ratePaise, shownOrders, stepPct, tenthsOf, toGrams,
 } from './order-logic.ts';
 import { sizeLockText } from '../pipe-making/pipe-logic.ts';
 
@@ -33,6 +33,30 @@ describe('order money and weight (FR-SAL-012, 013), as price_order works it out'
     const taxed = orderTotals([{ pipes: 100, baseRatePerLength: '4600', avgKgPerPipe: null }, { pipes: 24, baseRatePerLength: '4750', avgKgPerPipe: null }],
       0, true, '18.00');
     assert.deepEqual([taxed.subtotalPaise, taxed.taxPaise, taxed.totalPaise, taxed.avgPerKgPaise], [57400000, 10332000, 67732000, null]);
+  });
+  it('Per size (FR-SAL-032): each line at its own %, the overall % = total ÷ base total − 1, one decimal', () => {
+    const lines = [
+      { pipes: 24, baseRatePerLength: '5000.00', avgKgPerPipe: '20.000', pct: -3 },
+      { pipes: 48, baseRatePerLength: '3480.00', avgKgPerPipe: '17.333', pct: -8 },
+    ];
+    const totals = orderTotals(lines, 0, false, '18.00');
+    assert.equal(totals.subtotalPaise, 27009600); // 116,400 + 153,696
+    assert.equal(totals.basePaise, 28704000);
+    assert.equal(overallTenths(totals.basePaise, totals.subtotalPaise), -59);
+    assert.equal(overallLabel(-59), '−5.9%');
+    assert.equal(overallTenths(100, 110), 100);
+    assert.equal(overallLabel(100), '+10.0%');
+    assert.equal(overallLabel(0), '0.0%');
+    assert.equal(overallTenths(0, 0), null);
+    // a line with no % of its own uses the order's
+    assert.equal(orderTotals([{ ...lines[0], pct: undefined }], 10, false, '18').subtotalPaise, 13200000);
+  });
+  it('the overall % from the database, and the % per size sent by size', () => {
+    assert.equal(tenthsOf('-5.9'), -59);
+    assert.equal(tenthsOf('10.0'), 100);
+    assert.equal(tenthsOf(null), null);
+    assert.equal(tenthsOf(''), null);
+    assert.deepEqual(linePctsPayload([{ moldId: 'm', gaugeId: 'g', pct: -3 }]), [{ mold_id: 'm', gauge_id: 'g', pct: -3 }]);
   });
   it('a size with no price is counted, never priced', () => {
     assert.equal(orderTotals([{ pipes: 5, baseRatePerLength: null, avgKgPerPipe: null }], 0, false, '18').unpriced, 1);
