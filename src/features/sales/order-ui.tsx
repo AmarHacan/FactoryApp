@@ -1,14 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Appbar, Button, Dialog, HelperText, Portal, Searchbar, Text, TextInput } from 'react-native-paper';
+import { Appbar, Button, Chip, Dialog, HelperText, Portal, Searchbar, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { accessColors as c } from '@/src/features/access/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import {
-  groupInt, kgText, lineGrams, lockIsOld, orderSummary, parsePct, pctError, pctLabel, perKgText, pipesText, rupees, savedRupees, sizeKey,
-  sizeTitle, statusKey, stepPct, toGrams, unknownText, type OrderRow, type OrderStatus, type OrderTotals, type SizeOption,
+  groupInt, kgText, lineGrams, lockIsOld, orderSummary, overallLabel, overallTenths, parsePct, pctError, pctLabel, perKgText, pipesText,
+  rupees, savedRupees, sizeKey, sizeTitle, statusKey, stepPct, tenthsOf, toGrams, unknownText, type OrderRow, type OrderStatus,
+  type OrderTotals, type PriceMode, type SizeOption,
 } from './order-logic';
 
 /**
@@ -51,7 +52,8 @@ export function OrderListRow({ order, last, highlight, onPress }: { order: Order
 }
 
 /**
- * CEO Approvals row (SAL-APPROVALS): customer, salesperson and SO; pipes big, kg; the % big and the average Rs/kg bold;
+ * CEO Approvals row (SAL-APPROVALS): customer, salesperson and SO; pipes big, kg; the % big (a per-size order: its overall % with
+ * "per size" under it, FR-SAL-032) and the average Rs/kg bold;
  * "1 size not in stock" in red. On Approved, locks older than 10 days show amber (FR-SAL-015).
  */
 export function ApprovalRow({ order, last, now, onPress }: { order: OrderRow; last: boolean; now: Date; onPress: () => void }) {
@@ -76,7 +78,12 @@ export function ApprovalRow({ order, last, now, onPress }: { order: OrderRow; la
         {old ? <Text style={s.amber}>{t('orders.lockOld', { days: 10 })}</Text> : null}
       </View>
       <View style={s.side}>
-        {order.pricePct !== null ? <Text style={s.pct}>{pctLabel(order.pricePct)}</Text> : null}
+        {order.priceMode === 'line' && tenthsOf(order.overallPct) !== null ? (
+          <>
+            <Text style={s.pct}>{overallLabel(tenthsOf(order.overallPct) ?? 0)}</Text>
+            <Text style={s.sub}>{t('orders.perSize')}</Text>
+          </>
+        ) : order.pricePct !== null ? <Text style={s.pct}>{pctLabel(order.pricePct)}</Text> : null}
         <Text style={s.perKg}>{order.avgRatePerKg ? perKgText(Math.round(Number(order.avgRatePerKg) * 100), t) : '–'}</Text>
         <StatusTag status={order.status} />
       </View>
@@ -115,34 +122,81 @@ export function ReasonDialog({ visible, title, body, action, optional, busy, err
   );
 }
 
+/** One line of the Per size list (SAL-SUBMIT-PCT-SIZE): the size, its typed %, and its rate and amount at that %. */
+export interface PctLine { key: string; title: string; pctText: string; ratePaise: number | null; amountPaise: number | null }
+
 /**
- * Submit pop-up (SAL-SUBMIT-PCT, FR-SAL-013): one % for the whole order, typed or − / +, −20 … +15; base → total, tax,
- * grand total and the average Rs/kg in bold. `totals` is worked out by the caller for the % shown.
+ * Submit pop-up (SAL-SUBMIT-PCT, FR-SAL-013, 032): chips Same for all (one % for the order, as before) and Per size (a % per
+ * line, each −20 … +15 with − / +, its rate per length and amount). Base → total, tax (or No tax), the overall % (Per size)
+ * and the average Rs/kg in bold. With many lines the list scrolls; the totals and buttons stay. Going back to Same for all
+ * asks first; Cancel keeps the line values. `totals` is worked out by the caller for the %s shown. Without `perSize` (before
+ * PROP-042) there are no chips.
  */
-export function PctDialog({ visible, heading, pctText, onPctText, totals, withTax, taxRatePct, action, busy, error, onCancel, onConfirm }: {
+export function PctDialog({ visible, heading, pctText, onPctText, totals, withTax, taxRatePct, action, busy, error, onCancel, onConfirm, perSize }: {
   visible: boolean; heading: string; pctText: string; onPctText: (text: string) => void; totals: OrderTotals | null; withTax: boolean;
   taxRatePct: string; action: string; busy: boolean; error: string | null; onCancel: () => void; onConfirm: () => void;
+  perSize?: { mode: PriceMode; onMode: (mode: PriceMode) => void; lines: PctLine[]; onLinePct: (key: string, text: string) => void } | null;
 }) {
   const { t } = useText();
+  const [askSame, setAskSame] = useState(false);
+  useEffect(() => { if (!visible) setAskSame(false); }, [visible]);
+  const lineMode = perSize?.mode === 'line';
   const pctProblem = pctError(pctText, t);
   const current = pctProblem ? 0 : parsePct(pctText);
+  const lineProblems = lineMode ? perSize.lines.map((line) => pctError(line.pctText, t)) : [];
+  const blocked = lineMode ? lineProblems.some(Boolean) : Boolean(pctProblem);
+  const overall = totals ? overallTenths(totals.basePaise, totals.subtotalPaise) : null;
+  const stepper = (value: string, onChange: (text: string) => void, problem: string | null, label?: string) => {
+    const now = problem ? 0 : parsePct(value);
+    return (
+      <View style={s.pctRow}>
+        <Button mode="outlined" compact onPress={() => onChange(String(stepPct(now, -1)))} accessibilityLabel={`${label ?? ''} ${t('orders.pct.down')}`.trim()}>−</Button>
+        <TextInput mode="outlined" value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" maxLength={4}
+          style={s.pctInput} error={Boolean(problem)} right={<TextInput.Affix text="%" />} accessibilityLabel={label} />
+        <Button mode="outlined" compact onPress={() => onChange(String(stepPct(now, 1)))} accessibilityLabel={`${label ?? ''} ${t('orders.pct.up')}`.trim()}>+</Button>
+      </View>
+    );
+  };
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onCancel}>
         <Dialog.Title>{t('orders.pct.title')}</Dialog.Title>
         <Dialog.Content style={s.dialogContent}>
           <Text style={s.sub}>{heading}</Text>
-          <Text style={s.label}>{t('orders.pct.label')}</Text>
-          <View style={s.pctRow}>
-            <Button mode="outlined" compact onPress={() => onPctText(String(stepPct(current, -1)))} accessibilityLabel={t('orders.pct.down')}>−</Button>
-            <TextInput mode="outlined" value={pctText} onChangeText={onPctText} keyboardType="numbers-and-punctuation" maxLength={4}
-              style={s.pctInput} error={Boolean(pctProblem)} right={<TextInput.Affix text="%" />} />
-            <Button mode="outlined" compact onPress={() => onPctText(String(stepPct(current, 1)))} accessibilityLabel={t('orders.pct.up')}>+</Button>
-          </View>
-          <HelperText type="error" visible={Boolean(pctProblem)}>{pctProblem ?? ''}</HelperText>
-          {totals && !pctProblem ? (
+          {perSize ? (
+            <View style={s.chips}>
+              <Chip selected={!lineMode} showSelectedOverlay onPress={() => { if (lineMode) setAskSame(true); }}>{t('orders.pct.same')}</Chip>
+              <Chip selected={lineMode} showSelectedOverlay onPress={() => { if (!lineMode) perSize.onMode('line'); }}>{t('orders.pct.perSize')}</Chip>
+            </View>
+          ) : null}
+          {lineMode ? null : (
+            <>
+              <Text style={s.label}>{t('orders.pct.label')}</Text>
+              {stepper(pctText, onPctText, pctProblem)}
+              <HelperText type="error" visible={Boolean(pctProblem)}>{pctProblem ?? ''}</HelperText>
+            </>
+          )}
+        </Dialog.Content>
+        {lineMode ? (
+          <Dialog.ScrollArea style={s.lineArea}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.lineList}>
+              {perSize.lines.map((line, index) => (
+                <View key={line.key} style={s.pctLine}>
+                  <Text style={[s.title, lineProblems[index] ? s.redText : null]}>{line.title}</Text>
+                  {stepper(line.pctText, (text) => perSize.onLinePct(line.key, text), lineProblems[index] ?? null, line.title)}
+                  {lineProblems[index] ? <Text style={s.red}>{lineProblems[index]}</Text>
+                    : <Text style={s.sub}>{line.ratePaise === null || line.amountPaise === null ? '–'
+                      : t('orders.pct.lineRate', { rate: rupees(line.ratePaise), amount: rupees(line.amountPaise) })}</Text>}
+                </View>
+              ))}
+            </ScrollView>
+          </Dialog.ScrollArea>
+        ) : null}
+        <Dialog.Content style={s.dialogContent}>
+          {totals && !blocked ? (
             <View style={s.sums}>
               <Text style={s.sub}>{t('orders.pct.base', { base: rupees(totals.basePaise), total: rupees(totals.subtotalPaise) })}</Text>
+              {lineMode && overall !== null ? <Text style={s.sub}>{t('orders.pct.overall', { pct: overallLabel(overall) })}</Text> : null}
               <Text style={s.sub}>{withTax ? t('orders.pct.tax', { pct: `${Number(taxRatePct)}%`, tax: rupees(totals.taxPaise), total: rupees(totals.totalPaise) })
                 : t('orders.pct.noTax', { total: rupees(totals.totalPaise) })}</Text>
               <View style={s.band}>
@@ -155,7 +209,15 @@ export function PctDialog({ visible, heading, pctText, onPctText, totals, withTa
         </Dialog.Content>
         <Dialog.Actions>
           <Button onPress={onCancel}>{t('orders.pct.back')}</Button>
-          <Button mode="contained" onPress={onConfirm} loading={busy} disabled={busy || Boolean(pctProblem)}>{action}</Button>
+          <Button mode="contained" onPress={onConfirm} loading={busy} disabled={busy || blocked}>{action}</Button>
+        </Dialog.Actions>
+      </Dialog>
+      <Dialog visible={askSame} onDismiss={() => setAskSame(false)}>
+        <Dialog.Title>{t('orders.pct.useForAll', { pct: pctLabel(current) })}</Dialog.Title>
+        <Dialog.Content><Text style={s.sub}>{t('orders.pct.useForAll.body')}</Text></Dialog.Content>
+        <Dialog.Actions>
+          <Button onPress={() => setAskSame(false)}>{t('common.cancel')}</Button>
+          <Button onPress={() => { setAskSame(false); perSize?.onMode('order'); }}>{t('orders.pct.useForAll.action')}</Button>
         </Dialog.Actions>
       </Dialog>
     </Portal>
@@ -271,6 +333,10 @@ const s = StyleSheet.create({
   label: { color: c.muted, fontSize: 12 },
   pctRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
   pctInput: { flex: 1, textAlign: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  lineArea: { maxHeight: 300, paddingHorizontal: 0 },
+  lineList: { gap: 12, paddingHorizontal: 24, paddingVertical: 8 },
+  pctLine: { gap: 4 },
   sums: { gap: 4 },
   band: { backgroundColor: c.newBg, borderRadius: 8, gap: 2, marginTop: 4, padding: 10 },
   bandLabel: { color: c.muted, fontSize: 12 },

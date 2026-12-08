@@ -38,7 +38,8 @@ export interface SizeOption {
 }
 
 export interface OrderCustomer { id: string; code: string; name: string; city: string; phone: string }
-export interface OrderOptions { taxRatePct: string; customers: OrderCustomer[]; sizes: SizeOption[] }
+/** perSize: the database prices a % per size (PROP-042); before that migration only one % for the order is offered. */
+export interface OrderOptions { taxRatePct: string; customers: OrderCustomer[]; sizes: SizeOption[]; perSize: boolean }
 
 export interface OrderRow {
   id: string;
@@ -50,7 +51,12 @@ export interface OrderRow {
   mine: boolean;
   requiredOn: string;
   reference: string | null;
+  /** One % for the order; null on a per-size order (FR-SAL-032) or before it is submitted. */
   pricePct: number | null;
+  /** 'line': a % per size (FR-SAL-032). */
+  priceMode: PriceMode;
+  /** Total ÷ base total − 1 in %, one decimal, as the database works it out ("-5.9"); null until priced. */
+  overallPct: string | null;
   withTax: boolean;
   total: string | null;
   totalKg: string | null;
@@ -80,6 +86,8 @@ export interface OrderLine {
   avgKgPerPipe: string | null;
   baseRatePerLength: string | null;
   ratePerLength: string | null;
+  /** The line's own % (every priced line has one, FR-SAL-032). */
+  pricePct: number | null;
   amount: string | null;
   sentPipes: number;
   lockedPipes: number;
@@ -87,13 +95,21 @@ export interface OrderLine {
   freePipes: number;
 }
 
+export type PriceMode = 'order' | 'line';
+/** What sales_audit keeps of an order (order_snapshot): the %, the mode and each line with its pipes and % (FR-SAL-025, 032). */
+export interface OrderSnapshot {
+  price_pct?: number | null;
+  price_mode?: PriceMode;
+  lines?: { mold_code: string; gauge_name: string; pipes: number; price_pct?: number | null }[];
+}
+
 export interface HistoryEntry {
   action: string;
   at: string;
   byName: string | null;
   note: string | null;
-  before: { price_pct?: number | null; lines?: { mold_code: string; gauge_name: string; pipes: number }[] } | null;
-  after: { price_pct?: number | null; lines?: { mold_code: string; gauge_name: string; pipes: number }[]; pipes?: number } | null;
+  before: OrderSnapshot | null;
+  after: (OrderSnapshot & { pipes?: number }) | null;
 }
 
 export interface OrderDetail extends Omit<OrderRow, 'sizes' | 'pipes' | 'shortSizes' | 'lockedPipes' | 'sentPipes'> {
@@ -150,7 +166,8 @@ export function ratePaise(basePaise: number, pct: number): number {
 export const rupees = (paise: number) => `Rs ${groupRupees(paise)}`;
 export const savedRupees = (amount: string | null) => (amount === null ? '–' : rupees(toPaise(amount) ?? 0));
 
-export interface PricedLine { pipes: number; baseRatePerLength: string | null; avgKgPerPipe: string | null }
+/** pct: the line's own % (Per size); without it the order's % applies. */
+export interface PricedLine { pipes: number; baseRatePerLength: string | null; avgKgPerPipe: string | null; pct?: number }
 export interface OrderTotals {
   basePaise: number;
   subtotalPaise: number;
@@ -175,7 +192,7 @@ export function orderTotals(lines: readonly PricedLine[], pct: number, withTax: 
   for (const line of lines) {
     const base = line.baseRatePerLength === null ? null : toPaise(line.baseRatePerLength);
     if (base === null) { unpriced += 1; continue; }
-    const amount = ratePaise(base, pct) * line.pipes;
+    const amount = ratePaise(base, line.pct ?? pct) * line.pipes;
     basePaise += base * line.pipes;
     subtotalPaise += amount;
     const weight = lineGrams(line.pipes, line.avgKgPerPipe);
@@ -196,6 +213,26 @@ export function pctError(text: string, t: Translate = english): string | null {
   return pct < PCT_MIN || pct > PCT_MAX ? t('orders.pct.error') : null;
 }
 export const parsePct = (text: string) => Number(text.trim().replace(/^\+/, '').replace(/^−/, '-'));
+/**
+ * The overall % of a per-size order (FR-SAL-032, DEC-068): total ÷ base total − 1, before tax, in tenths of a % rounded half
+ * away from zero, as the database's round(…, 1). Null without a base.
+ */
+export function overallTenths(basePaise: number, subtotalPaise: number): number | null {
+  if (basePaise <= 0) return null;
+  const diff = BigInt(subtotalPaise - basePaise) * 1000n;
+  const tenths = halfUp(diff < 0n ? -diff : diff, BigInt(basePaise));
+  return Number(diff < 0n ? -tenths : tenths);
+}
+/** The database's overall % ("-5.9") in tenths; null when missing. */
+export const tenthsOf = (pct: string | null) => (pct === null || pct.trim() === '' || Number.isNaN(Number(pct)) ? null : Math.round(Number(pct) * 10));
+/** "−5.9%", "+2.0%", "0.0%" */
+export const overallLabel = (tenths: number) =>
+  `${tenths > 0 ? '+' : tenths < 0 ? '−' : ''}${Math.floor(Math.abs(tenths) / 10)}.${Math.abs(tenths) % 10}%`;
+
+/** A % per size for submit_order / ceo_edit_order (p_line_pcts): by size, since a CEO edit rewrites the lines. */
+export interface LinePct { moldId: string; gaugeId: string; pct: number }
+export const linePctsPayload = (pcts: readonly LinePct[]) => pcts.map((line) => ({ mold_id: line.moldId, gauge_id: line.gaugeId, pct: line.pct }));
+
 /** "+10%", "−5%", "0%" */
 export const pctLabel = (pct: number) => (pct > 0 ? `+${pct}%` : pct < 0 ? `−${-pct}%` : '0%');
 /** − / + steps, kept inside −20 … +15. */
