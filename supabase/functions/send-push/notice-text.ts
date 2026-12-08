@@ -28,21 +28,25 @@ export function noticeText(notice: { kind: NoticeKind; params: Record<string, un
   const code = str(p.code);
   const size = `${str(p.mold)} ${str(p.gauge)}`.trim();
   const reason = p.reason ? t('ntf.reason', { reason: str(p.reason) }) : '';
+  // Who decided (FR-NTF-013): saved with the message; older messages have none and keep their old text.
+  const name = str(p.by).trim();
   switch (notice.kind) {
     case 'order_submitted':
       return { title: t('ntf.submitted.title'), line: t('ntf.submitted.line', { code, customer: str(p.customer), pipes: count(p.pipes), from: str(p.from) }) };
     case 'order_resubmitted':
       return { title: t('ntf.resubmitted.title', { code }), line: t('ntf.resubmitted.line', { customer: str(p.customer), pipes: count(p.pipes), from: str(p.from) }) };
     case 'order_approved':
-      return { title: t('ntf.approved.title', { code }), line: Number(p.short) > 0
+      return { title: name ? t('ntf.approved.titleBy', { code, name }) : t('ntf.approved.title', { code }), line: Number(p.short) > 0
         ? t('ntf.approved.lineShort', { customer: str(p.customer), locked: count(p.locked), short: count(p.short) })
         : t('ntf.approved.line', { customer: str(p.customer), locked: count(p.locked) }) };
     case 'order_sent_back':
-      return { title: t('ntf.sentBack.title', { code }), line: reason };
+      return { title: name ? t('ntf.sentBack.titleBy', { code, name }) : t('ntf.sentBack.title', { code }), line: reason };
     case 'order_rejected':
-      return { title: t('ntf.rejected.title', { code }), line: reason };
+      return { title: name ? t('ntf.rejected.titleBy', { code, name }) : t('ntf.rejected.title', { code }), line: reason };
     case 'dispatch_ready':
-      return { title: t('ntf.ready.title', { code }), line: t('ntf.ready.line', { customer: str(p.customer), locked: count(p.locked) }) };
+      return { title: t('ntf.ready.title', { code }), line: name
+        ? t('ntf.ready.lineBy', { customer: str(p.customer), locked: count(p.locked), name })
+        : t('ntf.ready.line', { customer: str(p.customer), locked: count(p.locked) }) };
     case 'short_order_new':
       return { title: t('ntf.shortNew.title', { size }), line: t('ntf.shortNew.line', { pipes: count(p.pipes), code }) };
     case 'short_order_filled':
