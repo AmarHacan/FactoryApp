@@ -20,9 +20,10 @@ begin
     select * into v_o from public.sales_orders where id = new.order_id;
     if not found then return null; end if;
     v_owner := array[v_o.salesperson_id];
-    -- {"by": first name} of the person who acted, or {} when there is none.
+    -- {"by": first name} of the person who acted, or {} when there is none. `by` is a PL/pgSQL keyword, so new.by
+    -- can't be read as a field (P-23); the row's JSON gives it.
     v_by := jsonb_strip_nulls(jsonb_build_object('by',
-      (select nullif(btrim(u.first_name), '') from public.app_users u where u.user_id = new.by)));
+      (select nullif(btrim(u.first_name), '') from public.app_users u where u.user_id = (to_jsonb(new)->>'by')::uuid)));
     case new.action
     when 'submitted' then
       -- N1 New order to approve, or N2 resubmitted after a send back.
