@@ -1,7 +1,8 @@
 -- USR-004 (PROP-044, DEC-070; docs/03 FR-ACS-001 to 008, FR-USR-016): process tables are read by process ticks.
 --  * private.read_flags(): the caller's read flags, worked out once per query (policies call it as an initplan,
 --    `(select private.read_flags())`): a process name for any tick in it, '<process>+' for its History (or Inventory)
---    tick, the Settings / Analytics keys that read here, and 'admin'. A disabled or unknown user has none.
+--    tick, the Settings / Analytics keys that read here, 'sales' for any Sales or Dispatch key (the pipe sizes: molds and
+--    gauges), and 'admin'. A disabled or unknown user has none.
 --  * Any tick reads the process's current records and the items waiting for it from the step before (A1); past records
 --    need the '+' flag (A4). Pipe making is read whole with any Pipe making tick. analytics.view reads current stock
 --    rows only (A3, DEC-070 note): coils waiting at each stage, available and loaded strips, machines, bundles with pipes
@@ -30,6 +31,8 @@ as $$
       where k.key in ('receiving.history','big_slitting.history','washing.inventory','cold_rolling.inventory','small_slitting.history')
     union select k.key from keys k
       where k.key in ('molds.list','gauges.list','machines.list','operators.assign','opening_stock.list','analytics.view')
+    union select 'sales' from keys k
+      where k.process in ('sales_orders','approvals','customers','prices','short_orders','dispatch')
     union select 'admin' where exists(select 1 from me) and (select a from adm)) x
 $$;
 
@@ -283,11 +286,11 @@ create policy "Pipe machines with Pipe making or a Settings list" on public.pipe
 drop policy "Authenticated users can view pipe_molds" on public.pipe_molds;
 create policy "Pipe molds with Pipe making or a Settings list" on public.pipe_molds for select to authenticated
   using ((select private.read_flags()) && array['admin','pipe_making','molds.list','gauges.list','machines.list','operators.assign',
-    'opening_stock.list','analytics.view']);
+    'opening_stock.list','analytics.view','sales']);
 drop policy "Authenticated users can view pipe_gauges" on public.pipe_gauges;
 create policy "Pipe gauges with Pipe making or a Settings list" on public.pipe_gauges for select to authenticated
   using ((select private.read_flags()) && array['admin','pipe_making','molds.list','gauges.list','machines.list','operators.assign',
-    'opening_stock.list','analytics.view']);
+    'opening_stock.list','analytics.view','sales']);
 drop policy "Authenticated users can view pipe_machine_operators" on public.pipe_machine_operators;
 create policy "Pipe operators with Pipe making or Manage machines" on public.pipe_machine_operators for select to authenticated
   using ((select private.read_flags()) && array['admin','pipe_making','machines.list','operators.assign']);
