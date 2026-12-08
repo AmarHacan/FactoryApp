@@ -14,6 +14,9 @@ export const zh: Partial<Record<TextKey, string>> = {
   'access.loadFailed': '无法加载你的权限。请检查网络连接。',
   'access.disabled': '此账号已停用。请联系管理员。',
   'access.noScreen': '你没有此页面的权限。',
+  'access.changed.title': '你的权限已更改。',
+  'access.changed.body': '你已无法访问 {process}。如有错误，请联系管理员。',
+  'access.changed.home': '返回首页',
 
   // Tabs
   'tabs.home': '首页',

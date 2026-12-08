@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   completionOutcome, computeBalance, firstSlittingProblem, formatPctMilli, isWithinTolerance, kgToFinishMilli, leftPercent,
-  pctToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel, validateLines, washStateOf, coilStageOf,
+  pctToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel, validateLines, washStateOf, coilStageOf, stageFromName,
 } from './slitting-math.ts';
 
 // CCC, 7,980 kg; default tolerance 1% = 79.8 kg (FR-SLT-015).
@@ -97,4 +97,11 @@ describe('stage after slitting (FR-SLT-024, Cold rolling)', () => {
   it('falls back to the wash state without a rolling', () => assert.equal(coilStageOf(washed, []), 'washed'));
   it('is in rolling while the rolling is open', () => assert.equal(coilStageOf(washed, [{ status: 'rolling' }]), 'in_rolling'));
   it('is rolled once finished', () => assert.equal(coilStageOf(washed, [{ status: 'finished' }]), 'rolled'));
+});
+
+describe('coil_stage from the server (USR-004)', () => {
+  it('maps each stage name to the History label stage', () => {
+    assert.deepEqual(['slit', 'washing', 'washed', 'rolling', 'rolled', 'small', 'other'].map(stageFromName),
+      ['none', 'in_washing', 'washed', 'in_rolling', 'rolled', 'rolled', 'none']);
+  });
 });

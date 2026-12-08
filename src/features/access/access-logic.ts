@@ -199,3 +199,19 @@ export function roleNameError(name: string, otherNames: readonly string[], t: Tr
 }
 
 export const initials = (name: string) => name.trim().slice(0, 2).toUpperCase();
+
+/** The process a guarded screen belongs to (FR-ACS-007): its own, an operation's, or the first of a shared screen's. */
+export function guardedProcess(guard: { op?: AccessKey; process?: ProcessId; anyOf?: readonly ProcessId[] }): ProcessId | null {
+  if (guard.process) return guard.process;
+  const id = guard.op?.split('.')[0];
+  if (id && ACCESS_CATALOG.some((process) => process.id === id)) return id as ProcessId;
+  return guard.anyOf?.[0] ?? null;
+}
+
+/** "Acid washing": a process's name in the app language, for "You no longer have access to {process}." */
+export function processText(t: Translate, id: ProcessId): string {
+  return catalogText(t, `process.${id}`, ACCESS_CATALOG.find((process) => process.id === id)?.name ?? id);
+}
+
+/** A Supabase error refused for access (42501, "You don't have access to do this."): reload access (FR-ACS-007). */
+export const isAccessRefusal = (error: unknown) => (error as { code?: unknown } | null)?.code === '42501';
