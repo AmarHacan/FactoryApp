@@ -67,7 +67,7 @@ end $$;
 
 create temp table totals as select public.analytics_range_totals(now() - interval '1 day', now() + interval '1 day') as r;
 create function pg_temp.yield(p_process text) returns text language sql
-as $$ select concat_ws(' ', y->>'in_kg', y->>'out_kg', y->>'waste_kg')
+as $$ select concat_ws(' ', trim_scale((y->>'in_kg')::numeric), trim_scale((y->>'out_kg')::numeric), trim_scale((y->>'waste_kg')::numeric))
   from totals, jsonb_array_elements(r->'yields') y where y->>'process' = p_process $$;
 
 select is((select (r->'pipes'->>'count')::integer from totals), 3003,
