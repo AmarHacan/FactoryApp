@@ -483,6 +483,7 @@ Full text: `docs/43-notifications.md`. DEC-062; tables PROP-033 (NTF-002), PROP-
 | FR-NTF-010 | Settings › Notifications switches (NTF-003). | P2 | [docs/43](43-notifications.md) |
 | FR-NTF-011 | Every message line in English and Chinese. | P1 | [docs/43](43-notifications.md) |
 | FR-NTF-012 | Tick rename "Order Approve / Reject" (shipped in ANL-001). | P2 | [docs/43](43-notifications.md) |
+| FR-NTF-013 | Approved, sent back, rejected and ready-to-dispatch messages name who decided (NTF-005). | P2 | [docs/43](43-notifications.md) |
 
 ## Delete from Inventory (docs/44)
 

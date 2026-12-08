@@ -34,12 +34,14 @@
 | FR-NTF-010 | **Settings › Notifications** (NTF-SETTINGS): for everyone; a master switch for phone notifications showing the phone's permission state (with a button to the phone's app settings when blocked); one switch per kind the person can receive from their ticks. Table `notification_settings` (user_id, kind, push boolean). (NTF-003) | P2 | UI / DB |
 | FR-NTF-011 | **Language:** every message title and line in en.ts and zh.ts; the PM sends the Chinese lines to the owner for a word check. | P1 | UI |
 | FR-NTF-012 | **Tick rename:** `approvals.decide` label "Approve / reject" → "Order Approve / Reject" in catalog.ts, en.ts, zh.ts (zh "订单批准 / 拒绝"), the stored catalog label and the expected-catalog test. Key unchanged. **Moved to ANL-001** (lead, 6 Dec): its PROP-032 regenerates the catalog, so no extra migration. | P2 | UI / DB |
+| FR-NTF-013 | **Who decided** (design v5, decision 8; owner 8 Dec 2026): N3 title "{code} approved by {name}", N4 "{code} sent back by {name}", N5 "{code} rejected by {name}", N6 line "{customer} · {locked} pipes locked · approved by {name}". `{name}` is the first name of the person who acted, saved with the message (`params.by`), so a later name change doesn't alter old messages. Push and the list show the same text in the reader's language. Messages saved before this have no name and keep their old text. Who gets a message and what a tap opens are unchanged. (NTF-005) | P2 | DB / UI |
 
 ## Build plan
 
 - **NTF-001** (small PR, app config only; new APK 0.1.5): add `expo-notifications`, commit `google-services.json` (Firebase project foreststeel-b397a, package com.factoryapp.mobile; client config, no secret; owner OK 6 Dec), bump the app version so OTAs don't reach a build without the module, build the APK. No feature code. The owner skips 0.1.4 and installs 0.1.5. The FCM V1 key is already uploaded to Expo (account level); link it to com.factoryapp.mobile with `eas credentials` if it isn't yet.
 - **NTF-002** (one PR: docs, migration, app; OTA): FR-NTF-001–006, 011 (FR-NTF-012 ships in ANL-001). Needs SAL-002 and SAL-003 (merged).
 - **NTF-003** (one PR: docs, migration, Edge Function, app; OTA on 0.1.5): FR-NTF-007–010. Needs NTF-001 and NTF-002.
+- **NTF-005** (one PR: docs, migration, app; OTA; send-push redeploys with the apply): FR-NTF-013 (PROP-045, DEC-071).
 
 ## Build notes (NTF-002, PROP-033)
 

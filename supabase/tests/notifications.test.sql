@@ -101,8 +101,8 @@ select is(pg_temp.drain(), '1:order_resubmitted 3:order_resubmitted', 'N2: a sen
 -- 6–8: approve 60 with 50 free → N3 creator and Admin, N6 Dispatch Ready (locked), N7 Short orders (10 short); not the CEO.
 select pg_temp.as_user(3);
 select public.approve_order(pg_temp.so('SO-0001'));
-select is(pg_temp.params(2, 'order_approved') - 'customer', '{"to": "owner", "code": "SO-0001", "short": 10, "locked": 50}'::jsonb,
-  'N3: pipes locked and to short orders');
+select is(pg_temp.params(2, 'order_approved') - 'customer', '{"by": "Ceo", "to": "owner", "code": "SO-0001", "short": 10, "locked": 50}'::jsonb,
+  'N3: pipes locked and to short orders, and who approved (NTF-005)');
 select is(pg_temp.params(5, 'short_order_new'), '{"to": "short_orders", "code": "SO-0001", "gauge": "NT 16 G", "mold": "NT-A", "pipes": 10}'::jsonb,
   'N7: the size and pipes short');
 select is(pg_temp.drain(), '1:dispatch_ready 1:order_approved 1:short_order_new 2:order_approved 4:dispatch_ready 5:short_order_new',
