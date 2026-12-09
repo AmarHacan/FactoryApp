@@ -1,4 +1,5 @@
 import { formatDecimal } from '../receiving/services/receiving-format.ts';
+import { changeLine, fromDbChanges } from '../receiving/services/receiving-edit.ts';
 import type { AccessKey } from '../access/catalog.ts';
 import { english, type Translate } from '../../i18n/text.ts';
 
@@ -161,7 +162,8 @@ export interface ActivityRow {
   id: string;
   at: string;
   kind: 'deleted' | 'changed';
-  action: 'deleted' | 'corrected' | 'cancelled' | 'dispatch_cancelled';
+  /** edited: a received coil's edit (REC-001, FR-REC-030); summary has draft_id and changes. */
+  action: 'deleted' | 'corrected' | 'cancelled' | 'dispatch_cancelled' | 'edited';
   code: string;
   by: string | null;
   reason: string | null;
@@ -173,7 +175,8 @@ export interface ActivityRow {
 export function toActivity(rows: Record<string, unknown>[]): ActivityRow[] {
   return rows.map((row): ActivityRow => ({
     id: String(row.id), at: String(row.happened_at), kind: row.kind === 'changed' ? 'changed' : 'deleted',
-    action: row.action === 'corrected' || row.action === 'cancelled' || row.action === 'dispatch_cancelled' ? row.action : 'deleted',
+    action: row.action === 'corrected' || row.action === 'cancelled' || row.action === 'dispatch_cancelled' || row.action === 'edited'
+      ? row.action : 'deleted',
     code: String(row.code ?? ''), by: text(row.by_name), reason: text(row.reason), effect: text(row.effect),
     summary: (row.summary && typeof row.summary === 'object' ? row.summary : {}) as Record<string, unknown>,
     removed: (row.removed && typeof row.removed === 'object' ? row.removed : null) as Record<string, unknown> | null,
@@ -189,7 +192,11 @@ export function activityText(row: ActivityRow, t: Translate = english): { title:
   const by = row.by ? t('del.activity.by', { name: row.by }) : '';
   let title: string;
   let what = '';
-  if (row.action === 'corrected') {
+  if (row.action === 'edited') {
+    title = t('del.activity.edited', { code: row.code });
+    const changes = fromDbChanges(row.summary.changes);
+    what = changes.map((change) => changeLine(change, t)).join(' · ');
+  } else if (row.action === 'corrected') {
     title = t('del.activity.corrected', { code: row.code });
     what = t('del.activity.correction', { oldPipes: num(row.summary.old_pipes), newPipes: num(row.summary.new_pipes),
       oldKg: num(row.summary.old_kg), newKg: num(row.summary.new_kg) });

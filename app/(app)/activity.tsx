@@ -81,9 +81,12 @@ function ActivityScreen({ card }: { card: DeleteCard }) {
               {group.items.map((row, index) => {
                 const text = activityText(row, t);
                 const deleted = row.kind === 'deleted';
+                // A coil edit opens the coil (REC-ACTIVITY); a delete opens the copy of what was removed.
+                const draft = row.action === 'edited' && typeof row.summary.draft_id === 'string' ? row.summary.draft_id : null;
                 return (
-                  <Pressable key={`${row.action}-${row.id}`} disabled={!deleted} onPress={() => setOpen(row)}
-                    accessibilityRole={deleted ? 'button' : undefined}
+                  <Pressable key={`${row.action}-${row.id}`} disabled={!deleted && !draft}
+                    onPress={() => (draft ? router.push({ pathname: '/receiving-coil', params: { id: draft } }) : setOpen(row))}
+                    accessibilityRole={deleted || draft ? 'button' : undefined}
                     accessibilityLabel={[text.title, text.line, row.reason, hhmm(new Date(row.at))].filter(Boolean).join(', ')}
                     style={({ pressed }) => [s.row, index < group.items.length - 1 && s.line, pressed && f.rowPressed]}>
                     <View style={[s.icon, deleted ? s.iconRed : null]}>
