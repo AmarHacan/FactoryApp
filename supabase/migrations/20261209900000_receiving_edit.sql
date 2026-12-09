@@ -105,8 +105,9 @@ where key not in ('receiving.available', 'receiving.history', 'receiving.receive
 create table public.receiving_edit_log (
   id uuid primary key default gen_random_uuid(),
   edit_id uuid not null,
-  parent_coil_id uuid not null references public.parent_coils(id) on delete restrict,
-  receiving_draft_id uuid not null references public.receiving_drafts(id) on delete restrict,
+  -- Plain ids, no foreign keys (as delete_log): the DAT-001 wipe truncates parent_coils and receiving_drafts (P-24).
+  parent_coil_id uuid not null,
+  receiving_draft_id uuid not null,
   coil_code text not null,
   field text not null check (field in ('coil_id','thickness_mm','width_mm','weight_kg','entry_date','source','bilty_number',
     'certification_reference')),
