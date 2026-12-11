@@ -116,23 +116,16 @@ export class SlittingRepository {
 
   isCoilIdTaken(code: string): Promise<boolean> { return isCoilIdTaken(code); }
 
-  /** Tolerance % of the parent weight (FR-SLT-026). Read-only for every app user; "0" if the row is missing. */
-  async getTolerancePct(): Promise<string> {
-    const { data, error } = await supabase.from('big_slitting_settings').select('tolerance_pct').maybeSingle();
-    if (error) throw error;
-    return data ? String((data as Row).tolerance_pct) : '0';
-  }
-
   /**
-   * Completes an operation already within the tolerance (FR-SLT-027). The database records the rest as
-   * Tolerance waste in the same transaction, refuses more than the tolerance, and does nothing if already completed.
+   * Completes a Not finished operation whatever is left (FR-SLT-036): the difference stays and no waste record is
+   * added. Does nothing if already completed.
    */
-  async completeWithinTolerance(operationId: string): Promise<void> {
+  async completeOperation(operationId: string): Promise<void> {
     const { error } = await supabase.rpc('complete_big_slitting_operation', { p_operation_id: operationId });
     if (error) throw error;
   }
 
-  /** Saves records in one transaction; the database completes the operation at 0 kg or within the tolerance (FR-SLT-015, 016). */
+  /** Saves records in one transaction; the database completes the operation whatever the total (FR-SLT-032). */
   async saveRecords(input: SaveSlittingRecordsInput): Promise<string> {
     const { data, error } = await supabase.rpc('add_big_slitting_children', {
       p_operation_date: input.operationDate,

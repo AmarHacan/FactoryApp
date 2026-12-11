@@ -95,11 +95,26 @@ function Meter({ label, used, total, unit, left, tone }: {
  * Live weight balance (FR-SLT-014), including records already saved. Big slitting shows weight only (the width bar
  * was removed on 2026-11-25, DEC-036); Small slitting passes its width bar as children (FR-SSL-024). Over the
  * parent is red; 0 kg or within the tolerance is green.
+ * `info` (Big slitting, SLT-003, FR-SLT-033): information only. "{n} kg over" or "{n} kg under" in amber, green at
+ * exactly 0; never red. Small slitting keeps the limits (W7).
  */
-export function BalancePanel({ balance, withinTolerance = false, children }: {
-  balance: SlittingBalance; withinTolerance?: boolean; children?: ReactNode;
+export function BalancePanel({ balance, withinTolerance = false, info = false, children }: {
+  balance: SlittingBalance; withinTolerance?: boolean; info?: boolean; children?: ReactNode;
 }) {
   const { t } = useText();
+  if (info) {
+    const left = balance.weightLeft;
+    return (
+      <View style={s.panel}>
+        <Meter label={t('slitting.meter.weight')} used={balance.weightUsed} total={balance.parentWeight} unit="kg"
+          tone={left === 0 ? 'done' : 'warn'}
+          left={left < 0 ? t('slitting.left.over', { kg: formatMilli(-left) })
+            : left > 0 ? t('slitting.left.under', { kg: formatMilli(left) })
+            : t('slitting.left', { kg: formatMilli(0) })} />
+        {children}
+      </View>
+    );
+  }
   const weightOver = balance.weightLeft < 0;
   const finished = balance.weightLeft === 0 || withinTolerance;
   return (
@@ -203,11 +218,11 @@ const s = StyleSheet.create({
 });
 
 /**
- * Confirmation for Complete {parent} (FR-SLT-027). Completing can't be undone (FR-SLT-029), so it always asks.
- * Render inside a Portal.
+ * Confirmation for Complete {parent} on a Not finished coil (FR-SLT-036, W5): it completes whatever is left, keeps the
+ * difference and adds no waste record. Completing can't be undone (FR-SLT-029), so it always asks. Render inside a Portal.
  */
-export function CompleteToleranceDialog({ visible, parentCode, leftKg, leftPct, wasteCode, busy, error, onCancel, onConfirm }: {
-  visible: boolean; parentCode: string; leftKg: string; leftPct: string; wasteCode: string;
+export function CompleteDialog({ visible, parentCode, difference, busy, error, onCancel, onConfirm }: {
+  visible: boolean; parentCode: string; difference: string;
   busy: boolean; error: string | null; onCancel: () => void; onConfirm: () => void;
 }) {
   const { t } = useText();
@@ -215,7 +230,7 @@ export function CompleteToleranceDialog({ visible, parentCode, leftKg, leftPct, 
     <Dialog visible={visible} onDismiss={busy ? undefined : onCancel}>
       <Dialog.Title>{t('slitting.complete.title', { parent: parentCode })}</Dialog.Title>
       <Dialog.Content style={s.dialogBody}>
-        <Text>{t('slitting.complete.body', { kg: leftKg, pct: leftPct, waste: wasteCode })}</Text>
+        <Text>{t('slitting.complete.body', { parent: parentCode, diff: difference })}</Text>
         {error ? <Text style={s.dialogError} accessibilityRole="alert">{error}</Text> : null}
       </Dialog.Content>
       <Dialog.Actions>

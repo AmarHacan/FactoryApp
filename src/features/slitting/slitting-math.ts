@@ -133,11 +133,11 @@ export function validateLines(lines: readonly SlittingLine[], takenCodes: Readon
 
 /**
  * The label for a disabled Review button, naming the first problem; null when the lines can be reviewed.
- * With `toleranceMilli` (bookkeeping only, DEC-036, FR-SLT-030), the save must also finish the coil: the weight
- * left must be 0 kg or within the tolerance, otherwise the label says how much more to record.
+ * No weight check (SLT-003, FR-SLT-032): any total can be reviewed; only an empty ID, a width or weight of 0 or less,
+ * or a repeated ID blocks Review.
  */
 export function firstSlittingProblem(
-  lines: readonly SlittingLine[], errors: readonly LineErrors[], balance: SlittingBalance, toleranceMilli?: number, t: Translate = english,
+  lines: readonly SlittingLine[], errors: readonly LineErrors[], t: Translate = english,
 ): string | null {
   // `errors` come from validateLines with the same `t`, so the messages compare by their text in that language.
   const required = t('slitting.error.required');
@@ -149,12 +149,31 @@ export function firstSlittingProblem(
     if (lineErrors.widthMm) return t(lineErrors.widthMm === required ? 'slitting.problem.enterWidth' : 'slitting.problem.fixWidth', { record });
     if (lineErrors.weightKg) return t(lineErrors.weightKg === required ? 'slitting.problem.enterWeight' : 'slitting.problem.fixWeight', { record });
   }
-  // V2 (FR-SLT-023): only weight is validated. Widths are informational and may total more than the parent.
-  if (balance.weightLeft < 0) return t('slitting.problem.reduce', { kg: formatMilli(-balance.weightLeft) });
-  if (toleranceMilli !== undefined && completionOutcome(balance.weightLeft, balance.parentWeight, toleranceMilli) === 'open') {
-    return t('slitting.problem.recordMore', { kg: formatMilli(kgToFinishMilli(balance.weightLeft, balance.parentWeight, toleranceMilli)) });
-  }
+  // Widths (FR-SLT-023) and, since SLT-003, weights are information only: the totals never block.
   return null;
+}
+
+/**
+ * Difference against the received weight (SLT-003, FR-SLT-034): slit coils and waste minus the parent, in milli-kg.
+ * Positive is over, negative is under.
+ */
+export function weightDifference(balance: SlittingBalance): number {
+  return balance.weightUsed - balance.parentWeight;
+}
+
+/** "+30 kg over (0.38%)", "−90 kg under (1.11%)", or "0 kg" (FR-SLT-034). */
+export function differenceText(difference: number, parentWeight: number, t: Translate = english): string {
+  if (difference === 0) return t('slitting.diff.none');
+  const amounts = { kg: formatMilli(Math.abs(difference)), pct: leftPercent(Math.abs(difference), parentWeight) };
+  return t(difference > 0 ? 'slitting.diff.over' : 'slitting.diff.under', amounts);
+}
+
+/**
+ * A completed Big slitting with no weight check (SLT-003): the database stores no tolerance for it. Operations
+ * completed before keep their stored % (0 or 1) and look as before: Tolerance waste and "Tolerance used" (FR-SLT-036).
+ */
+export function completedWithoutCheck(operation: { status: string; completionTolerancePct: string | null }): boolean {
+  return operation.status === 'completed' && operation.completionTolerancePct === null;
 }
 
 /** The least weight (milli-kg) still to record so the weight left is within the tolerance. */

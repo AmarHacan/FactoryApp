@@ -4,13 +4,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Portal, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDateTime, formatDecimal, formatLongDate, formatShortDate } from '@/src/features/receiving/services/receiving-format';
-import { useBigSlittingOperations, useCompleteWithinTolerance, useSlittingTolerance } from '@/src/features/slitting/hooks';
+import { useBigSlittingOperations, useCompleteOperation } from '@/src/features/slitting/hooks';
 import { SlittingRepository } from '@/src/features/slitting/repository';
 import {
-  completionOutcome, formatMilli, formatPctMilli, leftPercent, operationBalance, pctToMilli, storedToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel,
+  completedWithoutCheck, differenceText, formatMilli, leftPercent, operationBalance, storedToMilli, toleranceUsedLabel, weightDifference,
 } from '@/src/features/slitting/slitting-math';
 import {
-  BalancePanel, childLabel, CompleteToleranceDialog, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine,
+  BalancePanel, childLabel, CompleteDialog, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine,
 } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useCan } from '@/src/features/access/hooks';
@@ -28,8 +28,9 @@ function joinNames(names: string[], t: Translate): string {
 }
 
 /**
- * FR-SLT-019: parent, balance and child ledger. The only Complete button is for an operation already within the
- * tolerance (FR-SLT-027); otherwise completion happens on the save that reaches 0 kg or the tolerance (FR-SLT-016).
+ * FR-SLT-019: parent, balance and child ledger. Every save completes the operation (FR-SLT-032); the only Complete
+ * button is for a Not finished coil saved before 25 Nov, whatever is left (FR-SLT-036). Completed operations show the
+ * difference against the received weight (FR-SLT-034); those completed under the tolerance look as before.
  */
 /** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
 export default function OperationRoute() {
@@ -44,8 +45,7 @@ function OperationScreen() {
   const params = useLocalSearchParams<{ id?: string; saved?: string }>();
   const repository = useMemo(() => new SlittingRepository(), []);
   const operations = useBigSlittingOperations(repository);
-  const tolerance = useSlittingTolerance(repository);
-  const complete = useCompleteWithinTolerance(repository);
+  const complete = useCompleteOperation(repository);
   const [toast, setToast] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState<number | null>(null);
   const [confirmComplete, setConfirmComplete] = useState(false);
@@ -103,15 +103,9 @@ function OperationScreen() {
   const coils = operation.children.filter((child) => child.childType === 'coil');
   const waste = operation.children.filter((child) => child.childType === 'waste' && !child.isToleranceWaste);
   const toleranceWaste = operation.children.filter((child) => child.isToleranceWaste);
-  // Tolerance (FR-SLT-015, 027). Until it has loaded, nothing offers Complete.
-  const toleranceMilli = tolerance.data === undefined ? null : pctToMilli(tolerance.data);
-  const withinTolerance = !completed && toleranceMilli !== null
-    && completionOutcome(balance.weightLeft, balance.parentWeight, toleranceMilli) === 'tolerance';
-  const tolPct = toleranceMilli === null ? '' : formatPctMilli(toleranceMilli);
-  const tolKg = toleranceMilli === null ? '' : formatMilli(toleranceKgMilli(balance.parentWeight, toleranceMilli));
-  const leftKg = formatMilli(balance.weightLeft);
-  const leftPct = leftPercent(balance.weightLeft, balance.parentWeight);
-  const nextWaste = suggestChildCode(operation.parentCoilCode, 'waste', operation.children.map((child) => child.childCode));
+  // SLT-003: completions with no weight check show the difference; older ones keep their tolerance rows (FR-SLT-036).
+  const noCheck = completedWithoutCheck(operation);
+  const diffText = differenceText(weightDifference(balance), balance.parentWeight, t);
 
   async function completeNow() {
     if (!operation) return;
@@ -120,12 +114,8 @@ function OperationScreen() {
       await complete.mutateAsync(operation.id);
       setConfirmComplete(false);
       setSavedCount(0);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
-      if (/more than the/i.test(message)) {
-        setConfirmComplete(false);
-        setToast(t('bigSlitting.op.moreThanTolerance'));
-      } else setCompleteError(t('common.completeFailed'));
+    } catch {
+      setCompleteError(t('common.completeFailed'));
     }
   }
   const sumKg = (list: typeof coils) => formatMilli(list.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0));
@@ -140,7 +130,7 @@ function OperationScreen() {
             <Text style={s.size}>{formatDecimal(operation.parentThicknessMm)} × {formatDecimal(operation.parentWidthMm, false)} mm · {formatDecimal(operation.originalWeightKg)} kg</Text>
           </View>
         </View>
-        <BalancePanel balance={balance} withinTolerance={withinTolerance} />
+        <BalancePanel balance={balance} info={noCheck || !completed} />
 
         <View>
           <View style={[f.grid, f.th]}>
@@ -176,28 +166,25 @@ function OperationScreen() {
             {toleranceWaste.length ? (
               <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.toleranceWaste')}</Text><Text style={f.dd}>{toleranceWaste.length} · {sumKg(toleranceWaste)} kg ({leftPercent(toleranceWaste.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0), balance.parentWeight)}%)</Text></View>
             ) : null}
-            <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.toleranceUsed')}</Text><Text style={f.dd}>{toleranceUsedLabel(operation.completionTolerancePct, operation.completedAt)}</Text></View>
+            {noCheck ? (
+              <View style={f.dl}><Text style={f.dt}>{t('slitting.difference')}</Text><Text style={f.dd}>{diffText}</Text></View>
+            ) : (
+              <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.toleranceUsed')}</Text><Text style={f.dd}>{toleranceUsedLabel(operation.completionTolerancePct, operation.completedAt)}</Text></View>
+            )}
             <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('slitting.sum.completed')}</Text><Text style={f.dd}>{operation.completedAt ? formatDateTime(operation.completedAt, language) : formatLongDate(operation.operationDate, language)}</Text></View>
           </View>
         ) : (
-          <Text style={f.info}>{withinTolerance
-            ? t('bigSlitting.op.within', { kg: leftKg, pct: leftPct, tol: tolPct, parent: operation.parentCoilCode })
-            : toleranceMilli === null
-              ? t('bigSlitting.op.oldNoTol', { kg: leftKg })
-              : t('bigSlitting.op.old', { kg: leftKg, tolKg, tol: tolPct })}</Text>
+          <Text style={f.info}>{t('bigSlitting.notFinished', { diff: diffText, parent: operation.parentCoilCode })}</Text>
         )}
       </ScrollView>
 
       {!completed && canSlit ? (
         <View style={[f.foot, { paddingBottom: 14 + insets.bottom }]}>
-          {withinTolerance ? (
-            <Button mode="contained" icon="check" contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}
-              onPress={() => { setCompleteError(null); setConfirmComplete(true); }}>
-              {t('slitting.complete.action', { parent: operation.parentCoilCode })}
-            </Button>
-          ) : null}
-          <Button mode={withinTolerance ? 'outlined' : 'contained'} icon="plus" contentStyle={withinTolerance ? f.btnSecondary : f.btn}
-            labelStyle={withinTolerance ? undefined : f.btnLabel} style={f.btnShape}
+          <Button mode="contained" icon="check" contentStyle={f.btn} labelStyle={f.btnLabel} style={f.btnShape}
+            onPress={() => { setCompleteError(null); setConfirmComplete(true); }}>
+            {t('slitting.complete.action', { parent: operation.parentCoilCode })}
+          </Button>
+          <Button mode="outlined" icon="plus" contentStyle={f.btnSecondary} style={f.btnShape}
             onPress={() => router.push({ pathname: '/slitting-record', params: { parentId: operation.parentCoilId } })}>
             {t('bigSlitting.op.recordRest')}
           </Button>
@@ -205,11 +192,11 @@ function OperationScreen() {
       ) : null}
 
       <Portal>
-        <CompleteToleranceDialog visible={confirmComplete} parentCode={operation.parentCoilCode} leftKg={leftKg} leftPct={leftPct}
-          wasteCode={nextWaste} busy={complete.isPending} error={completeError}
+        <CompleteDialog visible={confirmComplete} parentCode={operation.parentCoilCode} difference={diffText}
+          busy={complete.isPending} error={completeError}
           onCancel={() => setConfirmComplete(false)} onConfirm={() => void completeNow()} />
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500} style={f.toastOk}
-          wrapperStyle={{ bottom: (completed ? 8 : withinTolerance ? 140 : 84) + insets.bottom }}>
+          wrapperStyle={{ bottom: (completed ? 8 : canSlit ? 140 : 8) + insets.bottom }}>
           {toast ?? ''}
         </Snackbar>
       </Portal>

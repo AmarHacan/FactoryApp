@@ -6,9 +6,10 @@
 - The 1% tolerance (FR-SLT-015 tolerance part, FR-SLT-025 to FR-SLT-029) is implemented in its own PR with migration `20261124170000` (PROP-009). The migration must be applied before the app update is published. See section 10.
 - 2026-11-25: **bookkeeping only** (DEC-036): every save records the whole parent and finishes it (FR-SLT-030); there is no In progress state, and the width bar is removed. Operations left unfinished before this show as Not finished until they are finished.
 - 2026-11-26: **Inventory tab** (FR-SLT-031) and the 25 Nov design fixes (DEC-037): History child rows without the parent, "Tolerance used" "–" for operations completed before PROP-009, review and empty-state wording. App only, no migration.
+- 2026-12-11: **no weight check** (SLT-003, DEC-073, PROP-047): any total of slit coils and waste saves, over or under the received weight; every save still completes the operation; the difference is shown, and no Tolerance waste is added any more. FR-SLT-032 to FR-SLT-036 replace the weight limit and tolerance parts of FR-SLT-014, 015, 017, 018, 019, 025, 026, 027, 029 and 030, and acceptance items 6, 8, 9 and 13. Completed operations keep their tolerance records as history. Small slitting is unchanged.
 - 2026-11-24: tolerance details confirmed by the product owner (DEC-034): exact comparison, a Complete button only for a coil already within the tolerance, unique waste IDs, the tolerance % kept on each completed operation, and completion can never be undone.
 
-**Visual reference:** `User Flow Design/23-11-2026-V2/big-slitting-flow.html` (V2).
+**Visual reference:** `User Flow Design/23-11-2026-V2/big-slitting-flow.html` (V2); `User Flow Design/big-slitting/big-slitting-flow.html` steps 11–13 and decisions W1–W7 (SLT-003).
 
 **Builds on:** [23-parent-child-coil-ledger.md](23-parent-child-coil-ledger.md) and [archive/22-cumulative-big-slitting-operations.md](archive/22-cumulative-big-slitting-operations.md).
 
@@ -27,6 +28,7 @@
 | **Bookkeeping only (25 Nov):** every save finishes the coil (0 kg or within the tolerance left); no In progress state; no width bar | FR-SLT-030, FR-SLT-014 |
 | Review shows parent size and weight, kg left with %, and why it completes or not; no mm totals | FR-SLT-017 |
 | **Inventory tab (25 Nov):** slit coils not yet acid washed, read-only | FR-SLT-009, FR-SLT-031 |
+| **No weight check (11 Dec, SLT-003):** any total saves and completes; the weight bar is information only (amber over or under); Review, the completed screen and History show the difference; no automatic Tolerance waste; a Not finished coil shows **Complete {parent}** whatever is left; no tolerance row in Settings | FR-SLT-032 to FR-SLT-036 |
 
 ## 1. Product-owner decisions
 
@@ -55,6 +57,7 @@
 | 25 Nov | Parent on History rows | "remove from there too": child rows show the status only; the parent is the header row | FR-SLT-024 |
 | 25 Nov | Review of all Big Slitting files: fix stale wording ("yes") | Not finished replaces in progress everywhere; one save time on the ledger; Tolerance used "–" for operations completed before PROP-009 | FR-SLT-019, 024, 027, 029 |
 | 25 Nov | Width bar on Record outputs | "remove this bar too" (replaces 23 Nov "keep the visibility bar") | FR-SLT-014 |
+| 10 Dec | A real coil (FSA_4961_063: 21,862 kg of slit coils from 21,765 kg received) was blocked at 97 kg over | "Problem faced. Remove weight check from big slitting. Over weight or under weight can go through. Weights added on the slitting finshed coils will go for next process." Design W1–W7 approved 11 Dec ("yes"). **Replaces the 23 Nov tolerance, the 24 Nov tolerance details and the 25 Nov rule that blocks a save above the tolerance.** | FR-SLT-032 to FR-SLT-036 (DEC-073) |
 
 ## 2. Requirements
 
@@ -65,47 +68,52 @@
 | FR-SLT-011 | Records are entered one line each: type (Coil / Waste), child ID, width (mm, above 0), measured weight (kg, above 0). Lines can be added and removed before saving. | P1 | UI |
 | FR-SLT-012 | A new child coil line suggests `{parent}-{letter}`, continuing after the highest letter already used (CCC-A … CCC-V, CCC-X, CCC-Y, CCC-Z, then CCC-AA; DEC-043, 28 Nov). W is never suggested, in any position, because it marks waste; a typed or earlier ID containing W saves if it is free, is never renamed, and does not move the suggestion forward (SLT-002). The operator can type over it. | P1 | UI |
 | FR-SLT-013 | A new waste line suggests `{parent}-W{n}` (CCC-W1 …), sent as `child_code`. | P1 | UI / DB |
-| FR-SLT-014 | A balance panel shows, live and including records already saved, **weight** used of the parent weight with kg left. Going over turns it red and shows the amount over; 0 kg or within the tolerance turns it green ("{n} kg left · within tolerance"). **No width bar** (removed 2026-11-25, DEC-036); widths are still entered per record. | P0 | UI |
-| FR-SLT-015 | An operation completes when the weight left (parent original weight − all child coil and waste weights) is **0 kg or at most the tolerance** (default 1% of the parent weight; CCC 7,980 kg → 79.8 kg). The comparison is exact, with no rounding: weight left × 100 ≤ parent weight × tolerance %. Percentages are shown to 2 decimals. Only a shortfall counts: children heavier than the parent are blocked ("Reduce weight by {n} kg to continue"). (PROP-009) | P0 | DB / E2E |
+| FR-SLT-014 | **Changed by SLT-003 (2026-12-11):** the bar is information only, never red (FR-SLT-033). A balance panel shows, live and including records already saved, **weight** used of the parent weight with kg left. Going over turns it red and shows the amount over; 0 kg or within the tolerance turns it green ("{n} kg left · within tolerance"). **No width bar** (removed 2026-11-25, DEC-036); widths are still entered per record. | P0 | UI |
+| FR-SLT-015 | **Changed by SLT-003 (2026-12-11):** no completion limit and no tolerance (FR-SLT-032, 034). An operation completes when the weight left (parent original weight − all child coil and waste weights) is **0 kg or at most the tolerance** (default 1% of the parent weight; CCC 7,980 kg → 79.8 kg). The comparison is exact, with no rounding: weight left × 100 ≤ parent weight × tolerance %. Percentages are shown to 2 decimals. Only a shortfall counts: children heavier than the parent are blocked ("Reduce weight by {n} kg to continue"). (PROP-009) | P0 | DB / E2E |
 | FR-SLT-016 | Every accepted save completes the operation (FR-SLT-030) and sets the parent to `consumed` in the same transaction. The only Complete button is the one in FR-SLT-027 (coils left Not finished before the rule). | P0 | DB / UI |
-| FR-SLT-017 | Check before saving shows: the warning; a parent card (ID, date, reference, size, weight); the records; "This save" (record count and kg); "Left on {parent} after saving" in kg with % of the parent; the resulting status; and one line explaining it (the FR-SLT-025 line, or "All 7,980 kg recorded. Saving completes CCC." at 0 kg). The review can only be reached when the save finishes the coil. No mm totals. **Back to edit** keeps every line. | P0 | UI |
-| FR-SLT-018 | Save is disabled until every line is valid and the save finishes the coil; its label names the first problem ("Enter width on record 2", "Child ID CCC-A already exists", "Reduce weight by 30 kg to continue", "Record 10 kg more to continue"). | P1 | UI |
-| FR-SLT-019 | The operation screen shows the parent (size, weight, start date, reference), the weight bar and the ledger (ID, status as in FR-SLT-024, width, weight, time), and a summary (usable child coils, waste, tolerance waste, completed time, tolerance used). Completed operations are read-only. Only a Not finished operation (FR-SLT-030) shows **Record the rest** (to finish it) and, when within the tolerance, **Complete {parent}**. | P1 | UI |
+| FR-SLT-017 | **Changed by SLT-003 (2026-12-11):** Received weight and Difference rows replace "Left on {parent} after saving" and the tolerance line (FR-SLT-034). Check before saving shows: the warning; a parent card (ID, date, reference, size, weight); the records; "This save" (record count and kg); "Left on {parent} after saving" in kg with % of the parent; the resulting status; and one line explaining it (the FR-SLT-025 line, or "All 7,980 kg recorded. Saving completes CCC." at 0 kg). The review can only be reached when the save finishes the coil. No mm totals. **Back to edit** keeps every line. | P0 | UI |
+| FR-SLT-018 | **Changed by SLT-003 (2026-12-11):** the weight messages are gone; only the lines can block Review (FR-SLT-032). Save is disabled until every line is valid and the save finishes the coil; its label names the first problem ("Enter width on record 2", "Child ID CCC-A already exists", "Reduce weight by 30 kg to continue", "Record 10 kg more to continue"). | P1 | UI |
+| FR-SLT-019 | **Changed by SLT-003 (2026-12-11):** new completions show Difference instead of tolerance waste and Tolerance used; a Not finished operation always shows **Complete {parent}** (FR-SLT-034, 036). The operation screen shows the parent (size, weight, start date, reference), the weight bar and the ledger (ID, status as in FR-SLT-024, width, weight, time), and a summary (usable child coils, waste, tolerance waste, completed time, tolerance used). Completed operations are read-only. Only a Not finished operation (FR-SLT-030) shows **Record the rest** (to finish it) and, when within the tolerance, **Complete {parent}**. | P1 | UI |
 | FR-SLT-020 | Operation date (default today), reference and remarks are collected only with the first records, folded under "Operation details". | P2 | UI |
 | FR-SLT-021 | Save sends one idempotency key per attempt; a double tap or retry doesn't duplicate records. | P0 | DB / E2E |
 | FR-SLT-022 | ~~Block a save that uses the full parent width while weight is left.~~ **Withdrawn in V2** (width isn't validated). | — | — |
 | FR-SLT-023 | Child widths are not checked against the parent width; their total may be more than the parent width. Needs a migration removing the width check from `add_big_slitting_children`: **approved 2026-11-23**. (PROP-008) | P0 | DB / UI |
 | FR-SLT-024 | **History** lists every operation, newest first, grouped with its slit coils, always open. Parent header row: parent ID, status dot and date ("Not finished · {date}" with "{n} kg left" in amber, or "{date}" with "Completed"); tapping it opens the operation. Child rows: child ID, status only: "Available / In washing / Washed / In rolling / Rolled / Used / Waste / Tolerance waste" (In washing, Washed, In rolling and Rolled come from the washing and rolling records, because washing doesn't change the child status; the Available coils are exactly the Inventory coils) (no parent; the header row is the parent), thickness × width (thickness from the parent; width "–" for tolerance waste) and kg. | P1 | UI |
-| FR-SLT-025 | When a save completes within the tolerance with weight still left, the database adds one waste record in the same transaction: the next free `{parent}-W{n}` ID (a number already used anywhere is skipped), weight = weight left, **no width**, marked **Tolerance waste** (automatic). No manual waste record is needed. The review says so before saving ("65 kg is within the 1% tolerance. Saving completes CCC and records it as CCC-W2 · Tolerance waste.") and the button reads **Save and complete {parent}**. Toast: "{parent} completed within tolerance. {kg} kg recorded as {waste ID}." (PROP-009) | P0 | DB / UI |
-| FR-SLT-026 | The tolerance is an admin setting (percent of the parent weight, default 1%). Until roles exist it is stored in the database, no app user can change it, Settings shows it read-only, and it changes only through a reviewed migration (DEC-033). A change applies to saves made after it. (PROP-009) | P1 | DB / UI |
-| FR-SLT-027 | **Complete within tolerance.** When a **Not finished** operation (partly saved before the bookkeeping rule, FR-SLT-030) already has weight left above 0 and within the tolerance, opening it (Available coils, the operation screen or Record outputs) shows **Complete {parent}**. No manual waste record is needed. The button asks first: "Complete CCC? 65 kg (0.81%) will be recorded as CCC-W2 · Tolerance waste. This can't be undone." Confirming completes the operation and adds the Tolerance waste record (FR-SLT-025) in one transaction. Available coils marks the row "Within tolerance · ready to complete". Adding more records stays possible. (DEC-034, PROP-009) | P0 | DB / UI |
+| FR-SLT-025 | **Changed by SLT-003 (2026-12-11):** no new Tolerance waste records; existing ones stay (FR-SLT-034, 036). When a save completes within the tolerance with weight still left, the database adds one waste record in the same transaction: the next free `{parent}-W{n}` ID (a number already used anywhere is skipped), weight = weight left, **no width**, marked **Tolerance waste** (automatic). No manual waste record is needed. The review says so before saving ("65 kg is within the 1% tolerance. Saving completes CCC and records it as CCC-W2 · Tolerance waste.") and the button reads **Save and complete {parent}**. Toast: "{parent} completed within tolerance. {kg} kg recorded as {waste ID}." (PROP-009) | P0 | DB / UI |
+| FR-SLT-026 | **Changed by SLT-003 (2026-12-11):** not shown in Settings and not used by Big slitting; the stored value stays (FR-SLT-036). The tolerance is an admin setting (percent of the parent weight, default 1%). Until roles exist it is stored in the database, no app user can change it, Settings shows it read-only, and it changes only through a reviewed migration (DEC-033). A change applies to saves made after it. (PROP-009) | P1 | DB / UI |
+| FR-SLT-027 | **Changed by SLT-003 (2026-12-11):** replaced by FR-SLT-036 (Complete whatever is left, no waste record). **Complete within tolerance.** When a **Not finished** operation (partly saved before the bookkeeping rule, FR-SLT-030) already has weight left above 0 and within the tolerance, opening it (Available coils, the operation screen or Record outputs) shows **Complete {parent}**. No manual waste record is needed. The button asks first: "Complete CCC? 65 kg (0.81%) will be recorded as CCC-W2 · Tolerance waste. This can't be undone." Confirming completes the operation and adds the Tolerance waste record (FR-SLT-025) in one transaction. Available coils marks the row "Within tolerance · ready to complete". Adding more records stays possible. (DEC-034, PROP-009) | P0 | DB / UI |
 | FR-SLT-028 | Waste IDs are unique like coil IDs: ignoring case, across receiving entries, parent coils, child coils and waste records. A duplicate shows "Child ID CCC-W1 already exists". (DEC-034, PROP-009) | P0 | DB / UI |
-| FR-SLT-029 | A completed operation can never be reopened or undone. Changing the tolerance never changes a completed operation. Each completed operation keeps the tolerance % that applied when it completed. Operations completed before PROP-009 have no stored %: "Tolerance used" shows "–" (closed 25 Nov). (DEC-034, PROP-009) | P0 | DB |
-| FR-SLT-030 | **Bookkeeping only.** Every save records the whole parent and finishes it: the weight left after the save must be 0 kg or within the tolerance. A save that would leave more is refused by the database and blocked in the app ("Record {n} kg more to continue", where {n} is the least weight that brings it within the tolerance). There is no In progress state and no Add records for new work. Operations left unfinished before this rule show as **Not finished** and can be finished by a save that finishes them, or by Complete when within the tolerance (FR-SLT-027). Example: 25 NOV, 1,000 kg, children 980 kg, 20 kg left (2%) is refused; recording 10 kg more is accepted. (DEC-036, PROP-010) | P0 | DB / UI |
+| FR-SLT-029 | **Changed by SLT-003 (2026-12-11):** operations completed with no weight check store no % and show Difference instead of "Tolerance used"; the rest stands. A completed operation can never be reopened or undone. Changing the tolerance never changes a completed operation. Each completed operation keeps the tolerance % that applied when it completed. Operations completed before PROP-009 have no stored %: "Tolerance used" shows "–" (closed 25 Nov). (DEC-034, PROP-009) | P0 | DB |
+| FR-SLT-030 | **Changed by SLT-003 (2026-12-11):** the weight limit is removed (FR-SLT-032); every save still records the whole coil and completes it. **Bookkeeping only.** Every save records the whole parent and finishes it: the weight left after the save must be 0 kg or within the tolerance. A save that would leave more is refused by the database and blocked in the app ("Record {n} kg more to continue", where {n} is the least weight that brings it within the tolerance). There is no In progress state and no Add records for new work. Operations left unfinished before this rule show as **Not finished** and can be finished by a save that finishes them, or by Complete when within the tolerance (FR-SLT-027). Example: 25 NOV, 1,000 kg, children 980 kg, 20 kg left (2%) is refused; recording 10 kg more is accepted. (DEC-036, PROP-010) | P0 | DB / UI |
+| FR-SLT-032 | **Any total saves (W1).** A save is allowed whatever the total of the slit coils and waste is, over or under the parent's received weight. Every save still records the whole coil and completes the operation (FR-SLT-030 without the weight limit). Only an empty ID, a width or weight of 0 or less, or a repeated ID blocks Review. (DEC-073, PROP-047) | P0 | DB / UI |
+| FR-SLT-033 | **Weight bar is information only (W2).** It shows "Weight {sum} of {parent} kg" and "{n} kg over" or "{n} kg under" in amber (green at exactly 0). It never blocks and never turns red. The button reads **Review** once every line is complete. | P0 | UI |
+| FR-SLT-034 | **Difference shown, no automatic waste (W3).** Review, the completed operation screen and History show the difference as "+{n} kg over ({p}%)" or "−{n} kg under ({p}%)", worked out as the sum of the slit coils and waste minus the parent's received weight (no new column). Review shows Received weight and Difference, and adds a warning line when there is a difference ("{n} kg more than received. If that's a typing mistake, go back and fix it. Otherwise save: the slit coils go to the next process at these weights."). No new Tolerance waste rows. (DEC-073, PROP-047) | P0 | DB / UI |
+| FR-SLT-035 | **Next processes use the slit coil weights (W4).** Inventory, Washing and later stages take each slit coil's entered kg; nothing is scaled to the parent weight. | P0 | Data |
+| FR-SLT-036 | **Old Not finished coils and the tolerance (W5, W6, W7).** A Not finished operation shows **Complete {parent}** whatever is left, with a confirmation ("Complete CCC? CCC completes with −2,980 kg under (37.34%) against the received weight. No waste record is added. This can't be undone."); the difference is kept and no waste row is added. The 1% tolerance setting is no longer shown in Settings. Completed operations keep their Tolerance waste rows and "Tolerance used" as history; operations completed with no weight check store no tolerance (`completion_tolerance_pct` empty) and show Difference instead. Small slitting and the Slitting planner are unchanged. (DEC-073, PROP-047) | P1 | DB / UI |
 | FR-SLT-031 | **Inventory** lists slit child coils that aren't acid washed yet: `child_type = 'coil'`, status `available`, and no washing record (not in the tank, not washed). Newest slit first. Row: child ID, "Slit {date}" (no parent), thickness × width (thickness from the parent), kg. Above or under the list: "{n} coils · {kg} kg waiting for washing". Waste never appears. Read-only (no tap). A coil leaves Inventory when it goes into washing (or is used otherwise). The count on the tab is in coils. Empty: "No slit coils waiting for washing." (DEC-037) | P1 | UI / API |
 
-Rules enforced by the database (after the V2 migrations): one operation per parent; parent ID, size and original weight can't change; child coil and waste IDs unique across parents, children and receiving entries (ignoring case); operator-entered width and weight above 0; total weight can't exceed the parent weight; saved records can't be edited.
+Rules enforced by the database (after the V2 migrations): one operation per parent; parent ID, size and original weight can't change; child coil and waste IDs unique across parents, children and receiving entries (ignoring case); operator-entered width and weight above 0; saved records can't be edited; a completed operation can't be reopened. Since SLT-003 (FR-SLT-032) the total weight is not checked against the parent weight.
 
 ## 3. Flow
 
 Available coils (tap a coil) → Record outputs → Check and save → Operation screen.
 
-Save is possible only when the lines record the whole coil (0 kg left, or within the tolerance); otherwise the button reads "Record {n} kg more to continue". The save completes the operation, the parent becomes Used up, its child coils appear in Inventory, and the operation is in History. There is no In progress state.
+Since SLT-003 (FR-SLT-032), any total can be saved; the review shows the difference against the received weight. The save completes the operation, the parent becomes Used up, its child coils appear in Inventory, and the operation is in History. There is no In progress state.
 
-A coil that is already within the tolerance when opened shows **Complete {parent}** → confirm → Completed (FR-SLT-027). Completion is permanent (FR-SLT-029).
+A Not finished coil (from before 25 Nov) shows **Complete {parent}** whatever is left → confirm → Completed, keeping the difference (FR-SLT-036). Completion is permanent (FR-SLT-029).
 
 ## 4. Screens
 
 ### 4.1 Big Slitting screen
 - **Top to bottom:** app bar with back arrow; search; tabs **Available coils** / **Inventory** / **History** with counts; list.
-- **Available coils** (FR-SLT-010). A coil within the tolerance shows "Within tolerance · ready to complete" (FR-SLT-027). Hint: "Tap a coil to slit it. For a coil not finished, kg is the weight still to record; otherwise it's the received weight."
+- **Available coils** (FR-SLT-010). Not finished coils show "Not finished · kg left" (the "Within tolerance · ready to complete" mark was removed by SLT-003). Hint: "Tap a coil to slit it. For a coil not finished, kg is the weight still to record; otherwise it's the received weight."
 - **Inventory** (FR-SLT-031).
 - **History** (FR-SLT-024).
 - **States:** loading placeholders; Available empty ("No coils are ready to slit. Receive a coil first."); Inventory empty ("No slit coils waiting for washing."); History empty ("No slitting yet."); no match ("Nothing matches. Clear the search."); load error with Retry.
 
 ### 4.2 Record outputs
 - **Parent strip:** coil ID, thickness × width, original weight.
-- **Weight bar** (FR-SLT-014); no width bar.
+- **Weight bar** (FR-SLT-033: information only, amber over or under, green at 0); no width bar.
 - **Record lines** (FR-SLT-011 to FR-SLT-013); × removes a line.
 
 | Problem | Message |
@@ -113,8 +121,8 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 | Child coil ID empty | "Enter a child ID" |
 | ID duplicated in the lines or the database | "Child ID CCC-A already exists" |
 | Width or weight not a number above 0, at most 3 decimals | "Use a number above 0" |
-| Total weight over the parent | "Reduce weight by 30 kg to continue" |
-| More than the tolerance left | "Record 10.2 kg more to continue" (button) |
+
+Since SLT-003 there is no weight message: "Reduce weight by…" and "Record {n} kg more…" are removed (FR-SLT-032).
 
 - **Operation details** (first save only, FR-SLT-020).
 - **Bottom button:** "Review N records", or the first problem (FR-SLT-018).
@@ -123,11 +131,12 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 ### 4.3 Check and save
 - Content as FR-SLT-017.
 - **Save and complete {parent}**; "Saving…" while running.
-- **Errors:** a duplicate ID or a limit reached by someone else returns to the lines with the message on the field; a network error stays here with "Couldn't save. Check your connection and try again."
+- **Difference** (FR-SLT-034): Received weight and Difference rows; a warning line when it isn't 0.
+- **Errors:** a duplicate ID or a coil finished by someone else returns to the lines with the message on the field; a network error stays here with "Couldn't save. Check your connection and try again."
 
 ### 4.4 Operation screen
-- **Completed:** weight bar full and green; ledger; summary of usable child coils, waste and tolerance waste (count, kg), completed time and tolerance used; no actions. No width bar.
-- **Not finished** (only operations from before the bookkeeping rule): ledger, **Record the rest** to finish it; within the tolerance also **Complete {parent}** (asks first, FR-SLT-027).
+- **Completed:** weight bar; ledger; summary of usable child coils and waste (count, kg), then Difference (SLT-003) or, for operations completed before it, tolerance waste and Tolerance used; completed time; no actions. No width bar.
+- **Not finished** (only operations from before the bookkeeping rule): ledger, **Complete {parent}** whatever is left (asks first, FR-SLT-036) and **Record the rest**.
 - **Toasts:** "CCC completed. CCC-A and CCC-B are available for the next stage." · "CCC completed within tolerance. 65 kg recorded as CCC-W2."
 
 ## 5. Out of scope
@@ -139,39 +148,41 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 
 | On screen | Supabase | Rule |
 |---|---|---|
-| Available coils | Not finished operations (`status = 'in_progress'`, from before FR-SLT-030); then `parent_coils.status = 'available'` with no operation | `consumed` on the (single) save; `add_big_slitting_children` refuses a save leaving more than the tolerance |
+| Available coils | Not finished operations (`status = 'in_progress'`, from before FR-SLT-030); then `parent_coils.status = 'available'` with no operation | `consumed` on the (single) save, whatever the total (FR-SLT-032) |
 | Parent size and weight | `parent_coils.thickness_mm`, `width_mm`, `original_weight_kg` | Immutable |
 | Operation | `big_slitting_operations.operation_date`, `reference`, `remarks`, `status`, `completed_at` | One per parent |
 | Record line | `big_slitting_children.child_code`, `child_type`, `width_mm`, `weight_kg` | Coil and waste IDs unique (FR-SLT-028); values above 0 |
 | Inventory | `big_slitting_children` with `child_type = 'coil'`, `status = 'available'`, no `washing_run_coils` row | Same rule as Washing's Ready to wash; no new data |
 | Child status | `big_slitting_children.status` | Coil `available` / `consumed`; waste `recorded` |
 | Ledger time | `big_slitting_children.created_at` | Set by the database |
-| Save | `add_big_slitting_children(…)` | One transaction; locks the parent; refuses a save leaving more than the tolerance (FR-SLT-030) |
-| Tolerance % | `big_slitting_settings.tolerance_pct` (one row, default 1) | Read by everyone signed in; no app user can write it |
-| Tolerance waste | `big_slitting_children.is_tolerance_waste`, `width_mm` empty | Only for automatic tolerance waste |
-| Tolerance used | `big_slitting_operations.completion_tolerance_pct` | Set when the operation completes; never changes; shown "–" when empty (completed before PROP-009) |
-| Complete within tolerance | `complete_big_slitting_operation(operation_id)` | Locks the parent; completes only at 0 kg or within the tolerance; doing it twice has no extra effect |
+| Save | `add_big_slitting_children(…)` | One transaction; locks the parent; always completes, whatever the total; no tolerance waste (FR-SLT-032, 034) |
+| Difference | Sum of `big_slitting_children.weight_kg` (coil and waste) − `parent_coils.original_weight_kg` | Derived, no column (FR-SLT-034) |
+| Tolerance % | `big_slitting_settings.tolerance_pct` (one row, default 1) | Kept; no longer used by Big slitting (FR-SLT-036). Still read by Small slitting and Dispatch. No app user can write it |
+| Tolerance waste | `big_slitting_children.is_tolerance_waste`, `width_mm` empty | History only: no new rows since SLT-003 |
+| Tolerance used | `big_slitting_operations.completion_tolerance_pct` | Set when the operation completes; never changes; shown "–" when 0 before PROP-009. Empty for operations completed with no weight check (SLT-003): they show Difference |
+| Complete | `complete_big_slitting_operation(operation_id)` | Locks the parent; completes a Not finished operation whatever is left, no waste row; doing it twice has no extra effect (FR-SLT-036) |
 
 **V2 migrations:**
 
 | Migration | What | Status |
 |---|---|---|
 | Width | Remove `if v_width_total>v_parent.width_mm then raise exception 'Total child width exceeds original parent width'` from `add_big_slitting_children` | **Approved 2026-11-23**; applied 2026-11-24 |
+| No weight check (PROP-047) | `add_big_slitting_children` and `complete_big_slitting_operation` edited in place: no weight limit, no tolerance waste, no stored tolerance (migration `20261212100000`) | Needs the owner's "apply" after merge |
 | Tolerance (PROP-009) | Tolerance setting (default 1%, no client writes); tolerance waste rows without width; unique waste IDs; `add_big_slitting_children` completes at weight left ≤ tolerance and inserts the tolerance waste row in the same transaction; `complete_big_slitting_operation` completes a Not finished coil already within the tolerance; the % is kept on the operation; `add_big_slitting_children` refuses a save leaving more than the tolerance (FR-SLT-030) | **Needs approval to apply** |
 
 ## 7. Nielsen's 10 heuristics
 
 | # | Heuristic | Where it's met |
 |---|---|---|
-| 1 | Visibility of system status | Weight bar with kg left and %, "Record {n} kg more", status pill, toasts |
+| 1 | Visibility of system status | Weight bar with kg over or under (SLT-003), difference with % on the review, the completed screen and History, status pill, toasts |
 | 2 | Match with the real world | Parent and child coils, mm/kg, edge trim as waste, tag-like IDs |
 | 3 | User control and freedom | Remove a line, discard prompt, Back to edit |
 | 4 | Consistency and standards | Work-list, Inventory and History tabs, rows and review step as Receiving and Washing |
-| 5 | Error prevention | Over-weight and under-recording blocked; duplicate IDs caught; review before an irreversible save |
+| 5 | Error prevention | A difference is shown and warned about on the review, never blocked (SLT-003); duplicate IDs caught; review before an irreversible save |
 | 6 | Recognition rather than recall | Parent size and weight on every screen including the review |
 | 7 | Flexibility and efficiency | Tap a coil to start, suggested IDs, auto-completion within 1% |
 | 8 | Minimalist design | No New slitting button or chooser; a Complete button only when the coil is already within the tolerance; one line per record |
-| 9 | Recover from errors | Exact amounts in messages ("Reduce weight by 30 kg") |
+| 9 | Recover from errors | Exact difference on the review with "If that's a typing mistake, go back and fix it" |
 | 10 | Help and documentation | One-line hints on kg meaning and on how completion works |
 
 ## 8. Acceptance criteria
@@ -181,15 +192,20 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 3. Inventory lists only slit coils with no washing record (waste never), with the coil count and total kg; a coil started in Washing disappears from it.
 4. New lines suggest CCC-A, CCC-B …; waste lines CCC-W1 …; numbers continue after earlier saves.
 5. The weight bar updates on every keystroke; there is no width bar.
-6. Weight over the parent blocks saving with the exact amount; widths totalling more than the parent are accepted.
+6. *Replaced by 15 (SLT-003).* Weight over the parent blocks saving with the exact amount; widths totalling more than the parent are accepted.
 7. A duplicate child coil or waste ID (any case, any parent) is rejected.
-8. A save leaving 0 kg completes the operation. A save leaving ≤ 1% (e.g. 65 kg of 7,980) completes it and adds a Tolerance waste record for the rest. Leaving more (e.g. 90 kg, 1.13%) can't be saved ("Record 10.2 kg more to continue"). Exactly 1% (79.8 kg of 7,980) completes; 79.801 kg doesn't.
-9. A save leaving more than the tolerance (e.g. 20 kg of 1,000, 2%) is blocked with "Record 10 kg more to continue" and refused by the database. Record outputs has no width bar.
+8. *Replaced by 15–17 (SLT-003).* A save leaving 0 kg completes the operation. A save leaving ≤ 1% (e.g. 65 kg of 7,980) completes it and adds a Tolerance waste record for the rest. Leaving more (e.g. 90 kg, 1.13%) can't be saved ("Record 10.2 kg more to continue"). Exactly 1% (79.8 kg of 7,980) completes; 79.801 kg doesn't.
+9. *Replaced by 16 (SLT-003).* A save leaving more than the tolerance (e.g. 20 kg of 1,000, 2%) is blocked with "Record 10 kg more to continue" and refused by the database. Record outputs has no width bar.
 10. The review shows the parent's size and weight, kg left with %, and the reason for the resulting status.
 11. No In progress state is created; a double tap on Save creates each record once.
 12. A completed operation offers no actions and can't be reopened.
-13. A Not finished operation already within the tolerance shows **Complete {parent}**; confirming completes it and adds the Tolerance waste record, with no manual waste record. A double tap completes it once.
-14. A completed operation shows the tolerance % that applied, or "–" if it completed before PROP-009.
+13. *Replaced by 18 (SLT-003).* A Not finished operation already within the tolerance shows **Complete {parent}**; confirming completes it and adds the Tolerance waste record, with no manual waste record. A double tap completes it once.
+14. A completed operation shows the tolerance % that applied, or "–" if it completed before PROP-009 (operations completed before SLT-003).
+15. CCC 7,980 kg saved with 8,010 kg completes and shows "+30 kg over (0.38%)"; the weight bar shows "30 kg over" in amber and the button reads Review.
+16. EEE 8,105 kg saved with 8,015 kg completes, adds no waste row and shows "−90 kg under (1.11%)".
+17. The owner's case (21,862 kg of 21,765 kg) saves. The database accepts over and under (pgTAP).
+18. A Not finished coil shows **Complete {parent}** whatever is left; confirming completes it with no waste row and keeps the difference. A double tap completes it once.
+19. Old completed operations look exactly as before (tolerance waste, Tolerance used). Settings has no tolerance row.
 
 ## 9. Open items
 
@@ -197,6 +213,18 @@ A coil that is already within the tolerance when opened shows **Complete {parent
 - Waste IDs saved before the tolerance migration may already repeat. If they do, applying the migration stops with a list of the repeated IDs, and they need a decision before it can be applied.
 
 ## 10. Implementation
+
+### No weight check (2026-12-11, SLT-003, DEC-073, PROP-047)
+
+| Part | Requirements | Where |
+|---|---|---|
+| Database: no weight limit, every save completes, no Tolerance waste, no stored tolerance; Complete whatever is left | FR-SLT-032, 034, 036 | `supabase/migrations/20261212100000_big_slitting_no_weight_check.sql` edits the live `add_big_slitting_children` and `complete_big_slitting_operation` (signatures, grants, the access guard and the delete patches unchanged). Tests `supabase/tests/big_slitting_no_weight_check.test.sql` (27; replaces `big_slitting_tolerance.test.sql`), `big_slitting.test.sql`, `big_slitting_v2.test.sql`. `big_slitting_complete_with_tolerance` stays; both callers pass 0 kg left and no %. |
+| Review allowed for any total; difference and its text | FR-SLT-032, 034 | `firstSlittingProblem(lines, errors, t)`, `weightDifference`, `differenceText`, `completedWithoutCheck` in `slitting-math.ts`; unit tests `tolerance.test.mjs`, `slitting.test.mjs`, `i18n.test.mjs` |
+| Weight bar information only | FR-SLT-033 | `BalancePanel` with `info` in `ui.tsx` (Small slitting keeps the limits) |
+| Review: Received weight, Difference, warning line; **Save and complete {parent}** | FR-SLT-034 | `app/(app)/slitting-record.tsx`. If the app update lands before the database update, a refused save says "The server still has the old weight check. Try again after the database update." |
+| Completed screen and History parent row show the difference for operations completed with no weight check; older ones unchanged | FR-SLT-034, 036 | `big-slitting-operation.tsx`, `big-slitting.tsx` |
+| **Complete {parent}** whatever is left; dialog `CompleteDialog` | FR-SLT-036 | `big-slitting-operation.tsx`, `slitting-record.tsx`, `ui.tsx`; "Within tolerance · ready to complete" removed from `big-slitting.tsx` |
+| Settings tolerance row removed; Big slitting no longer reads the setting | FR-SLT-036 | `app/(app)/settings.tsx`; `useSlittingTolerance` and `getTolerancePct` removed from `src/features/slitting/` |
 
 ### V2 (2026-11-23, PR #38)
 

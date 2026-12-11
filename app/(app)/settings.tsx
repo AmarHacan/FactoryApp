@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,9 +10,6 @@ import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/u
 import { useAuth } from '@/src/features/auth/auth-provider';
 import { signOut as signOutUser } from '@/src/features/auth/auth-service';
 import { forgetThisPhone } from '@/src/features/notifications/push';
-import { useSlittingTolerance } from '@/src/features/slitting/hooks';
-import { SlittingRepository } from '@/src/features/slitting/repository';
-import { formatPctMilli, pctToMilli } from '@/src/features/slitting/slitting-math';
 import { useText } from '@/src/i18n/language';
 import { countText, type TextKey } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -48,12 +45,6 @@ export default function SettingsScreen() {
   // Opening stock (docs/39 FR-OPN-001): only once its database part is applied (null before).
   const opening = useOpeningSummary(can('opening_stock.list'));
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const slitting = useMemo(() => new SlittingRepository(), []);
-  const tolerance = useSlittingTolerance(slitting);
-  // FR-SLT-026 / DEC-033: read-only; it changes only through a reviewed database migration.
-  const toleranceText = tolerance.isLoading ? t('settings.tolerance.loading')
-    : tolerance.isError || tolerance.data === undefined ? t('settings.tolerance.failed')
-    : t('settings.tolerance.value', { pct: formatPctMilli(pctToMilli(tolerance.data)) });
   const version = t('settings.version.value', {
     version: String(Constants.expoConfig?.version ?? t('common.unknown')), build: String(Constants.expoConfig?.android?.versionCode ?? t('common.unknown')),
   });
@@ -109,7 +100,7 @@ export default function SettingsScreen() {
         <AdminGroup title={t('settings.group.app')}>
           {/* NTF-003 (docs/43 FR-NTF-010): for everyone. */}
           <AdminRow icon="bell-outline" title={t('ntf.title')} subtitle={t('ntfSet.row')} onPress={() => router.push('/notification-settings')} />
-          <AdminRow icon="scale-balance" title={t('settings.tolerance.title')} subtitle={toleranceText} />
+          {/* The Big Slitting tolerance row was removed with the weight check (SLT-003, FR-SLT-036, W6). */}
           <AdminRow icon="tag-outline" title={t('settings.version.title')} subtitle={version} last />
         </AdminGroup>
         <AdminGroup title={t('settings.group.account')}>
