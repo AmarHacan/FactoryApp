@@ -11,6 +11,8 @@ type Num = number | string | null;
 type By = string | null;
 export interface DailyReport {
   day: string;
+  /** The last day, for a Period file (FR-ANL-023, PROP-048); absent or equal to `day` for one day. */
+  to?: string;
   receiving: { at: string; code: string; width_mm: Num; thickness_mm: Num; kg: Num; by: By }[];
   big_slitting: { at: string; parent: string; parent_kg: Num; child: string; type: 'coil' | 'waste'; width_mm: Num; kg: Num; by: By }[];
   washing: { start: string; end: string; code: string; kg_in: Num; kg_out: Num; by: By }[];
@@ -43,6 +45,15 @@ export function factoryTime(iso: string): string {
   const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
   return `${part('hour')}:${part('minute')}`;
 }
+
+/** "05-12 08:40": a day and time in factory time, for the rows of a Period file. */
+export function factoryStamp(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: FACTORY_TIME_ZONE, day: '2-digit', month: '2-digit' }).formatToParts(new Date(iso));
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
+  return `${part('day')}-${part('month')} ${factoryTime(iso)}`;
+}
+
+type Time = (iso: string) => string;
 
 /** One process's line on the Summary (and the export screen's "made that day"). */
 export interface ProcessDay {
@@ -106,18 +117,18 @@ function summarySheet(report: DailyReport, picked: readonly ReportProcess[]): XS
   return { name: 'Summary', rows, widths: [20, 9, 11, 12, 11, 11, 10, 10, 9] };
 }
 
-function receivingSheet(report: DailyReport): XSheet {
+function receivingSheet(report: DailyReport, time: Time): XSheet {
   const rows: XCell[][] = [head('Time', 'Coil ID', 'Width mm', 'Thickness mm', 'kg', 'By')];
-  for (const row of report.receiving) rows.push([xText(factoryTime(row.at)), xText(row.code), xNum(n(row.width_mm)), dec2(row.thickness_mm), kg(row.kg), by(row.by)]);
+  for (const row of report.receiving) rows.push([xText(time(row.at)), xText(row.code), xNum(n(row.width_mm)), dec2(row.thickness_mm), kg(row.kg), by(row.by)]);
   rows.push([bold('Total'), bold(`${report.receiving.length} coils`), null, null, boldKg(sum(report.receiving, (row) => row.kg)), null]);
   return { name: PROCESS_SHEET.receiving, rows, widths: [8, 16, 10, 13, 10, 16] };
 }
 
-function bigSlittingSheet(report: DailyReport): XSheet {
+function bigSlittingSheet(report: DailyReport, time: Time): XSheet {
   const rows: XCell[][] = [head('Time', 'Parent coil', 'Parent kg', 'Child coil', 'Width mm', 'kg', 'Waste kg', 'By')];
   for (const row of report.big_slitting) {
     const waste = row.type === 'waste';
-    rows.push([xText(factoryTime(row.at)), xText(row.parent), kg(row.parent_kg), xText(waste ? `${row.child} (waste)` : row.child),
+    rows.push([xText(time(row.at)), xText(row.parent), kg(row.parent_kg), xText(waste ? `${row.child} (waste)` : row.child),
       xNum(n(row.width_mm)), waste ? null : kg(row.kg), waste ? kg(row.kg) : null, by(row.by)]);
   }
   const parents = new Map(report.big_slitting.map((row) => [row.parent, n(row.parent_kg)]));
@@ -127,10 +138,10 @@ function bigSlittingSheet(report: DailyReport): XSheet {
   return { name: PROCESS_SHEET.big_slitting, rows, widths: [8, 16, 10, 20, 10, 10, 10, 16] };
 }
 
-function washingSheet(report: DailyReport): XSheet {
+function washingSheet(report: DailyReport, time: Time): XSheet {
   const rows: XCell[][] = [head('Start', 'End', 'Coil ID', 'kg in', 'kg out', 'kg lost', 'By')];
   for (const row of report.washing) {
-    rows.push([xText(factoryTime(row.start)), xText(factoryTime(row.end)), xText(row.code), kg(row.kg_in), kg(row.kg_out), kg(n(row.kg_in) - n(row.kg_out)), by(row.by)]);
+    rows.push([xText(time(row.start)), xText(time(row.end)), xText(row.code), kg(row.kg_in), kg(row.kg_out), kg(n(row.kg_in) - n(row.kg_out)), by(row.by)]);
   }
   const kgIn = sum(report.washing, (row) => row.kg_in);
   const kgOut = sum(report.washing, (row) => row.kg_out);
@@ -138,10 +149,10 @@ function washingSheet(report: DailyReport): XSheet {
   return { name: PROCESS_SHEET.washing, rows, widths: [8, 8, 18, 10, 10, 10, 16] };
 }
 
-function rollingSheet(report: DailyReport): XSheet {
+function rollingSheet(report: DailyReport, time: Time): XSheet {
   const rows: XCell[][] = [head('Start', 'End', 'Coil ID', 'Thick in mm', 'Thick out mm', 'kg in', 'kg out', 'Waste kg', 'By')];
   for (const row of report.rolling) {
-    rows.push([xText(factoryTime(row.start)), xText(factoryTime(row.end)), xText(row.code), dec2(row.thickness_in_mm), dec2(row.thickness_out_mm),
+    rows.push([xText(time(row.start)), xText(time(row.end)), xText(row.code), dec2(row.thickness_in_mm), dec2(row.thickness_out_mm),
       kg(row.kg_in), kg(row.kg_out), kg(row.waste_kg), by(row.by)]);
   }
   rows.push([bold('Total'), null, bold(`${report.rolling.length} coils`), null, null, boldKg(sum(report.rolling, (row) => row.kg_in)),
@@ -167,7 +178,7 @@ export function stripsText(strips: readonly { width_mm: Num }[]): string {
 }
 
 /** Small slitting: one row per small slitting (parent coil) in time order (ANL-005). */
-function smallSlittingSheet(report: DailyReport): XSheet {
+function smallSlittingSheet(report: DailyReport, time: Time): XSheet {
   const rows: XCell[][] = [head('Time', 'Parent coil', 'Parent kg', 'Strips', 'Strip count', 'Strip kg', 'Waste kg', 'By')];
   const operations = [...new Set(report.small_slitting.map((row) => row.operation))];
   const totals = { parentKg: 0, strips: 0, stripKg: 0, wasteKg: 0 };
@@ -180,7 +191,7 @@ function smallSlittingSheet(report: DailyReport): XSheet {
     const wasteKg = sum(outputs.filter((row) => row.type === 'waste'), (row) => row.kg);
     const parentKg = first.parent_kg === undefined ? null : n(first.parent_kg);
     totals.parentKg += parentKg ?? 0; totals.strips += strips.length; totals.stripKg += stripKg; totals.wasteKg += wasteKg;
-    rows.push([xText(factoryTime(first.at)), xText(first.coil), parentKg === null ? null : kg(parentKg),
+    rows.push([xText(time(first.at)), xText(first.coil), parentKg === null ? null : kg(parentKg),
       strips.length ? xText(stripsText(strips)) : null, xNum(strips.length), kg(stripKg), kg(wasteKg), by(first.by)]);
   }
   rows.push([bold('Total'), bold(`${operations.length} coils`), boldKg(totals.parentKg), null, xNum(totals.strips, XS.bold),
@@ -238,12 +249,16 @@ export const dayText = (day: string) => day.split('-').reverse().join('-');
 /** The workbook's sheets: Summary, then the picked processes in the order the metal moves. */
 export function reportSheets(report: DailyReport, picked: readonly ReportProcess[]): XSheet[] {
   const sheets: XSheet[] = [summarySheet(report, picked)];
+  const period = report.to !== undefined && report.to !== report.day;
+  const time = period ? factoryStamp : factoryTime;
+  const when = period ? `${dayText(report.day)} to ${dayText(report.to ?? report.day)}` : dayText(report.day);
   const builders: Record<ReportProcess, () => XSheet> = {
-    receiving: () => receivingSheet(report), big_slitting: () => bigSlittingSheet(report), washing: () => washingSheet(report),
-    rolling: () => rollingSheet(report), small_slitting: () => smallSlittingSheet(report), pipe_making: () => pipeMakingSheet(report, dayText(report.day)),
+    receiving: () => receivingSheet(report, time), big_slitting: () => bigSlittingSheet(report, time), washing: () => washingSheet(report, time),
+    rolling: () => rollingSheet(report, time), small_slitting: () => smallSlittingSheet(report, time), pipe_making: () => pipeMakingSheet(report, when),
   };
   for (const process of REPORT_PROCESSES) if (picked.includes(process)) sheets.push(builders[process]());
-  return sheets;
+  // A Period row starts with its day and time ("05-12 08:40"), so the 8-wide time columns grow.
+  return period ? sheets.map((sheet) => ({ ...sheet, widths: sheet.widths?.map((width) => (width === 8 ? 12 : width)) })) : sheets;
 }
 
 /** FR-ANL-014: the .xlsx bytes. */

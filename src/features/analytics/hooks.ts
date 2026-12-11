@@ -12,6 +12,7 @@ import { useWashCandidates } from '@/src/features/washing/hooks';
 import { WashingRepository } from '@/src/features/washing/repository';
 import { reportRepository } from './report-repository';
 import type { StockInput } from './stock-logic';
+import { parseProduction } from './production-logic';
 import { parseRangeTotals, type RangeTotals } from './range-totals';
 import type { Day } from '../home/process-counts';
 
@@ -77,6 +78,15 @@ export function useRangeTotals(range: Pick<Day, 'startMs' | 'endMs'>): { totals:
 
 /** The pipe making machines with what is on them now (Machine use, FR-ANL-013). */
 export const useMachines = () => useMachineDays(null);
+
+/** Production report (FR-ANL-019–022, ANL-007): what each process made per day and in the range, summed on the server. */
+export function useProduction(from: string, to: string) {
+  const query = useQuery({
+    queryKey: ['analytics', 'production', from, to],
+    queryFn: () => reportRepository.productionDays(from, to),
+  });
+  return { production: parseProduction(query.data), query };
+}
 
 /** The daily production report of one factory day (FR-ANL-014); only on the export screen. */
 export function useDailyReport(day: string) {

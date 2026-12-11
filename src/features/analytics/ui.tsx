@@ -16,14 +16,15 @@ export function ShareBar({ pct }: { pct: number }) {
   );
 }
 
-/** The Stock report screens' top bar; ← and the phone's back go to `back`. */
-export function StockHeader({ title, back }: { title: string; back: () => void }) {
+/** The Stock report screens' top bar; ← and the phone's back go to `back`; `action` sits on the right. */
+export function StockHeader({ title, back, action }: { title: string; back: () => void; action?: ReactNode }) {
   useBackTo(back);
   const insets = useSafeAreaInsets();
   return (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />
       <Appbar.Content title={title} titleStyle={f.title} />
+      {action}
     </Appbar.Header>
   );
 }
