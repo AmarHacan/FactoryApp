@@ -22,6 +22,7 @@ create function pg_temp.difference(p_parent text) returns numeric language sql s
 as $$ select coalesce(sum(c.weight_kg), 0) - max(p.original_weight_kg) from public.parent_coils p
       left join public.big_slitting_children c on c.operation_id = pg_temp.op(p_parent) and not c.is_deleted
       where p.coil_code = p_parent $$;
+grant execute on function pg_temp.op(text), pg_temp.difference(text) to authenticated;
 set local role authenticated;
 
 -- CCC and EEE are the design's examples (steps 11-13); FSA_4961_063 is the owner's coil from 10 Dec.
