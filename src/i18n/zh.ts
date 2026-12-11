@@ -2072,7 +2072,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'recEdit.change': '{field} {old} → {new}',
   'recEdit.toast.one': '已更新 {coil}：{change}。',
   'recEdit.toast.many': '已更新 {coil}：{n} 处修改。',
-  'recEdit.gone': '此钢卷已不在。请返回并下拉刷新。',
+  'recEdit.gone': '该钢卷已不存在。',
   'recEdit.status': '状态',
   'recEdit.statusSlit': '{status} · {date} 已大纵剪',
   'recEdit.editedBy': '{name} 修改',
