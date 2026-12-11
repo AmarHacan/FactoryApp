@@ -21,3 +21,9 @@ export function useEditWashedCoil() {
   const client = useQueryClient();
   return useMutation({ mutationFn: processEditRepository.editWashedCoil, onSettled: () => client.invalidateQueries() });
 }
+
+/** Big slitting's edit; every list, report and history refreshes after it (FR-EDT-009). */
+export function useEditBigSlitting() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: processEditRepository.editBigSlitting, onSettled: () => client.invalidateQueries() });
+}
