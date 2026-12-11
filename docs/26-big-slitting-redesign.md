@@ -167,7 +167,7 @@ Since SLT-003 there is no weight message: "Reduce weight by…" and "Record {n} 
 | Migration | What | Status |
 |---|---|---|
 | Width | Remove `if v_width_total>v_parent.width_mm then raise exception 'Total child width exceeds original parent width'` from `add_big_slitting_children` | **Approved 2026-11-23**; applied 2026-11-24 |
-| No weight check (PROP-047) | `add_big_slitting_children` and `complete_big_slitting_operation` edited in place: no weight limit, no tolerance waste, no stored tolerance (migration `20261211000000`) | Needs the owner's "apply" after merge |
+| No weight check (PROP-047) | `add_big_slitting_children` and `complete_big_slitting_operation` edited in place: no weight limit, no tolerance waste, no stored tolerance (migration `20261212100000`) | Needs the owner's "apply" after merge |
 | Tolerance (PROP-009) | Tolerance setting (default 1%, no client writes); tolerance waste rows without width; unique waste IDs; `add_big_slitting_children` completes at weight left ≤ tolerance and inserts the tolerance waste row in the same transaction; `complete_big_slitting_operation` completes a Not finished coil already within the tolerance; the % is kept on the operation; `add_big_slitting_children` refuses a save leaving more than the tolerance (FR-SLT-030) | **Needs approval to apply** |
 
 ## 7. Nielsen's 10 heuristics
@@ -218,7 +218,7 @@ Since SLT-003 there is no weight message: "Reduce weight by…" and "Record {n} 
 
 | Part | Requirements | Where |
 |---|---|---|
-| Database: no weight limit, every save completes, no Tolerance waste, no stored tolerance; Complete whatever is left | FR-SLT-032, 034, 036 | `supabase/migrations/20261211000000_big_slitting_no_weight_check.sql` edits the live `add_big_slitting_children` and `complete_big_slitting_operation` (signatures, grants, the access guard and the delete patches unchanged). Tests `supabase/tests/big_slitting_no_weight_check.test.sql` (27; replaces `big_slitting_tolerance.test.sql`), `big_slitting.test.sql`, `big_slitting_v2.test.sql`. `big_slitting_complete_with_tolerance` stays; both callers pass 0 kg left and no %. |
+| Database: no weight limit, every save completes, no Tolerance waste, no stored tolerance; Complete whatever is left | FR-SLT-032, 034, 036 | `supabase/migrations/20261212100000_big_slitting_no_weight_check.sql` edits the live `add_big_slitting_children` and `complete_big_slitting_operation` (signatures, grants, the access guard and the delete patches unchanged). Tests `supabase/tests/big_slitting_no_weight_check.test.sql` (27; replaces `big_slitting_tolerance.test.sql`), `big_slitting.test.sql`, `big_slitting_v2.test.sql`. `big_slitting_complete_with_tolerance` stays; both callers pass 0 kg left and no %. |
 | Review allowed for any total; difference and its text | FR-SLT-032, 034 | `firstSlittingProblem(lines, errors, t)`, `weightDifference`, `differenceText`, `completedWithoutCheck` in `slitting-math.ts`; unit tests `tolerance.test.mjs`, `slitting.test.mjs`, `i18n.test.mjs` |
 | Weight bar information only | FR-SLT-033 | `BalancePanel` with `info` in `ui.tsx` (Small slitting keeps the limits) |
 | Review: Received weight, Difference, warning line; **Save and complete {parent}** | FR-SLT-034 | `app/(app)/slitting-record.tsx`. If the app update lands before the database update, a refused save says "The server still has the old weight check. Try again after the database update." |
