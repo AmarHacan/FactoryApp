@@ -27,3 +27,9 @@ export function useEditBigSlitting() {
   const client = useQueryClient();
   return useMutation({ mutationFn: processEditRepository.editBigSlitting, onSettled: () => client.invalidateQueries() });
 }
+
+/** Cold rolling's edit; every list, report and history refreshes after it (FR-EDT-009). */
+export function useEditRolledCoil() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: processEditRepository.editRolledCoil, onSettled: () => client.invalidateQueries() });
+}

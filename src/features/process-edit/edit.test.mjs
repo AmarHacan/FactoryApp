@@ -60,3 +60,15 @@ test('Big slitting: line changes, payload, stock difference (coils only) and dup
   assert.deepEqual([...bsDuplicateIds({ ...form, lines: form.lines.map((line) => (line.id === 'b' ? { ...line, child_code: ' ccc-a' } : line)) })], ['ccc-a']);
   assert.equal(showValue('operation_date', '2026-12-10'), '10 Dec 2026');
 });
+
+test('Cold rolling: the form from the rolling; numbers by value, times to the minute', async () => {
+  const { crChanges, crFormFrom, diffKg, toPayload } = await import('./edit-logic.ts');
+  const before = crFormFrom({ actualThicknessMm: '1.120', widthOutMm: '97.000', weightOutKg: '2515.000', startedAt: '2026-12-11T05:00:00Z',
+    finishedAt: '2026-12-11T07:20:00Z', reference: null, remarks: 'Pass 2' });
+  assert.equal(before.actual_thickness_mm, '1.12');
+  assert.deepEqual(crChanges(before, { ...before, width_out_mm: '97.0', finished_at: '2026-12-11T07:20:30.000Z' }), []);
+  const changes = crChanges(before, { ...before, weight_out_kg: '2505', remarks: '' }, 'BS-1205-B');
+  assert.deepEqual(changes.map((change) => [change.field, change.old, change.new]), [['weight_out_kg', '2515', '2505'], ['remarks', 'Pass 2', null]]);
+  assert.deepEqual(toPayload(changes), { weight_out_kg: '2505', remarks: '' });
+  assert.equal(diffKg(changes, 'weight_out_kg'), -10);
+});

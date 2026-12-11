@@ -76,6 +76,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   rolling: { kind: 'process', process: 'cold_rolling' },
   'rolling-start': { kind: 'op', op: 'cold_rolling.start' },
   'rolling-finish': { kind: 'op', op: 'cold_rolling.finish' },
+  'rolling-coil': { kind: 'process', process: 'cold_rolling' },
+  'rolling-edit': { kind: 'op', op: 'cold_rolling.edit' },
   'small-slitting': { kind: 'process', process: 'small_slitting' },
   'small-slitting-operation': { kind: 'process', process: 'small_slitting' },
   'small-slitting-record': { kind: 'op', op: 'small_slitting.slit_coil' },

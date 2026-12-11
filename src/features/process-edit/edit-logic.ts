@@ -13,7 +13,9 @@ type Language = Translate['language'];
 export type EditCard = 'big_slitting' | 'washing' | 'cold_rolling' | 'small_slitting' | 'pipe_making';
 
 /** The record screen of each card that has one (Activity opens it). */
-export const RECORD_ROUTE: Partial<Record<EditCard, string>> = { washing: '/washing-coil', big_slitting: '/big-slitting-operation' };
+export const RECORD_ROUTE: Partial<Record<EditCard, string>> = {
+  washing: '/washing-coil', big_slitting: '/big-slitting-operation', cold_rolling: '/rolling-coil',
+};
 
 /** One changed value, with database field names (as the log keeps it). */
 export interface EditChange { lineId: string | null; code: string; field: string; old: string | null; new: string | null }
@@ -177,3 +179,31 @@ export function bsDuplicateIds(form: BsForm): Set<string> {
 
 /** The database refused an ID that is taken (23505). */
 export const isIdTaken = (error: unknown) => (error as { code?: string } | null)?.code === '23505';
+
+// Cold rolling · one rolled coil (FR-EDT-003; G3): actual thickness, width out, kg out, start and finish while the coil is
+// not small slit; reference and remarks always.
+export const CR_FIELDS = ['actual_thickness_mm', 'width_out_mm', 'weight_out_kg', 'started_at', 'finished_at', 'reference', 'remarks'] as const;
+export type CrField = (typeof CR_FIELDS)[number];
+/** Locked once Small slitting took the coil. */
+export const CR_LOCKED: readonly CrField[] = ['actual_thickness_mm', 'width_out_mm', 'weight_out_kg', 'started_at', 'finished_at'];
+export type CrForm = Record<CrField, string>;
+export interface CrSource {
+  actualThicknessMm: string | null; widthOutMm: string | null; weightOutKg: string | null; startedAt: string; finishedAt: string | null;
+  reference: string | null; remarks: string | null;
+}
+const iso = (value: string | null) => (value ? new Date(value).toISOString() : '');
+const num = (value: string | null) => (value === null ? '' : formatDecimal(value, false));
+export const crFormFrom = (run: CrSource): CrForm => ({
+  actual_thickness_mm: num(run.actualThicknessMm), width_out_mm: num(run.widthOutMm), weight_out_kg: num(run.weightOutKg),
+  started_at: iso(run.startedAt), finished_at: iso(run.finishedAt), reference: run.reference ?? '', remarks: run.remarks ?? '',
+});
+
+/** Only the fields that differ: numbers by value, times to the minute, text trimmed. */
+export function crChanges(before: CrForm, form: CrForm, code = ''): EditChange[] {
+  return CR_FIELDS.filter((field) => {
+    const [a, b] = [before[field].trim(), form[field].trim()];
+    if (field.endsWith('_at')) return !sameMinute(a, b);
+    if (field === 'reference' || field === 'remarks') return a !== b;
+    return !sameNumber(a, b);
+  }).map((field) => ({ lineId: null, code, field, old: before[field].trim() || null, new: form[field].trim() || null }));
+}
