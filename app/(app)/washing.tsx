@@ -15,6 +15,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 import { SwipeRow } from '@/src/features/access/ui';
 import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
+import { useEditedIds } from '@/src/features/process-edit/hooks';
 import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { fromParent } from '@/src/features/opening/opening-logic';
 import { WithOpeningTag } from '@/src/features/opening/ui';
@@ -63,6 +64,7 @@ function WashingScreen() {
   const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
   const del = useInventoryDelete('washing', (message, tone) => setToast({ message, tone }), runs.data);
+  const edited = useEditedIds('washing');
 
   // A start or save arrives as params: switch to the tab it names and show the toast.
   useEffect(() => {
@@ -140,17 +142,22 @@ function WashingScreen() {
       const diff = formatDiff(diffMilliOf(item.coil));
       return (
         <SwipeRow {...del.swipe(item.coil.id)}>
-        <View accessible style={[f.grid, f.row, last ? f.rowLast : null]}
-          accessibilityLabel={t('washing.label.inventory', {
+        {/* Tap opens the washed coil with Edit and Delete (EDT-001, FR-EDT-002). */}
+        <Pressable onPress={() => router.push({ pathname: '/washing-coil', params: { id: item.coil.id } })} accessibilityRole="button"
+          style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}
+          accessibilityLabel={[t('washing.label.inventory', {
             code: coil.childCode, opening: openingSpoken, date: washedOn, diff, size: sizeSpoken, kg: formatDecimal(item.coil.weightAfterKg ?? '0'),
-          })}>
+          }), edited.has(item.coil.id) ? t('recEdit.tag') : ''].filter(Boolean).join(', ')}>
           <View style={f.colMain}>
-            <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
+            <View style={s.codeLine}>
+              <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
+              {edited.has(item.coil.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
+            </View>
             <WithOpeningTag opening={coil.isOpening}><StatusLine dot={c.ok} text={t('washing.washedLine', { date: washedOn, diff })} /></WithOpeningTag>
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{size}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(item.coil.weightAfterKg ?? '0')}</Text>
-        </View>
+        </Pressable>
         </SwipeRow>
       );
     }
@@ -208,6 +215,8 @@ function WashingScreen() {
 }
 
 const s = StyleSheet.create({
+  codeLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  editedTag: { backgroundColor: c.warnBg, borderRadius: 4, color: c.warnFg, fontSize: 10.5, fontWeight: '600', overflow: 'hidden', paddingHorizontal: 5 },
   content: { padding: 14, paddingBottom: 32 },
   header: { gap: 10 },
   colSize: { width: 76 },

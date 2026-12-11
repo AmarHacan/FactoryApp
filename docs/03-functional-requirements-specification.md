@@ -523,6 +523,23 @@ Full text: `docs/44-delete-from-inventory.md`. DEC-064; migration PROP-038 (DEL-
 | FR-DEL-012 | English and Chinese lines; pgTAP per kind. | P1 | [docs/44](44-delete-from-inventory.md) |
 | FR-DEL-013 | Activity history per process. | P1 | [docs/44](44-delete-from-inventory.md) |
 
+## Edit process records (docs/45)
+
+Full text: `docs/45-process-edit.md`. DEC-075; migrations PROP-049–053 (EDT-001, one per process).
+
+| ID | Summary | Pri | Full text |
+|---|---|---|---|
+| FR-EDT-001 | Keys. | P1 | [docs/45](45-process-edit.md) |
+| FR-EDT-002 | Record screen. | P1 | [docs/45](45-process-edit.md) |
+| FR-EDT-003 | Edit form. | P1 | [docs/45](45-process-edit.md) |
+| FR-EDT-004 | Check. | P1 | [docs/45](45-process-edit.md) |
+| FR-EDT-005 | One edit function per process. | P1 | [docs/45](45-process-edit.md) |
+| FR-EDT-006 | Edit log. | P1 | [docs/45](45-process-edit.md) |
+| FR-EDT-007 | History and Activity. | P1 | [docs/45](45-process-edit.md) |
+| FR-EDT-008 | Pipe making correction. | P1 | [docs/45](45-process-edit.md) |
+| FR-EDT-009 | Reports. | P1 | [docs/45](45-process-edit.md) |
+| FR-EDT-010 | Language and tests. | P1 | [docs/45](45-process-edit.md) |
+
 ## 7. Batch genealogy
 
 | ID | Requirement | Priority | Verification |

@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { RECORD_ROUTE, type EditCard } from '@/src/features/process-edit/edit-logic';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Chip, Dialog, Portal, Text } from 'react-native-paper';
@@ -83,10 +84,18 @@ function ActivityScreen({ card }: { card: DeleteCard }) {
                 const deleted = row.kind === 'deleted';
                 // A coil edit opens the coil (REC-ACTIVITY); a delete opens the copy of what was removed.
                 const draft = row.action === 'edited' && typeof row.summary.draft_id === 'string' ? row.summary.draft_id : null;
+                // A process record's edit (EDT-001) opens its record screen.
+                const recordRoute = RECORD_ROUTE[card as EditCard];
+                const record = row.action === 'edited' && recordRoute && typeof row.summary.record_id === 'string' ? row.summary.record_id : null;
+                const openRecord = () => {
+                  if (draft) router.push({ pathname: '/receiving-coil', params: { id: draft } });
+                  else if (record && recordRoute) router.push({ pathname: recordRoute, params: { id: record } } as Href);
+                  else setOpen(row);
+                };
                 return (
-                  <Pressable key={`${row.action}-${row.id}`} disabled={!deleted && !draft}
-                    onPress={() => (draft ? router.push({ pathname: '/receiving-coil', params: { id: draft } }) : setOpen(row))}
-                    accessibilityRole={deleted || draft ? 'button' : undefined}
+                  <Pressable key={`${row.action}-${row.id}`} disabled={!deleted && !draft && !record}
+                    onPress={openRecord}
+                    accessibilityRole={deleted || draft || record ? 'button' : undefined}
                     accessibilityLabel={[text.title, text.line, row.reason, hhmm(new Date(row.at))].filter(Boolean).join(', ')}
                     style={({ pressed }) => [s.row, index < group.items.length - 1 && s.line, pressed && f.rowPressed]}>
                     <View style={[s.icon, deleted ? s.iconRed : null]}>

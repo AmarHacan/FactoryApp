@@ -106,6 +106,8 @@ function AppTabs() {
       <Tabs.Screen name="washing" options={{ href: null, title: 'Acid pickling / washing', headerShown: false }} />
       <Tabs.Screen name="washing-start" options={{ href: null, title: 'Start washing', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="washing-weigh" options={{ href: null, title: 'Weigh coil', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="washing-coil" options={{ href: null, title: 'Washed coil', headerShown: false }} />
+      <Tabs.Screen name="washing-edit" options={{ href: null, title: 'Edit washed coil', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="rolling" options={{ href: null, title: 'Cold rolling', headerShown: false }} />
       <Tabs.Screen name="rolling-start" options={{ href: null, title: 'Start rolling', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="rolling-finish" options={{ href: null, title: 'Finish rolling', headerShown: false, tabBarStyle: { display: 'none' } }} />

@@ -1,5 +1,6 @@
 import { formatDecimal } from '../receiving/services/receiving-format.ts';
 import { changeLine, fromDbChanges } from '../receiving/services/receiving-edit.ts';
+import { changeLine as processChangeLine, toChanges } from '../process-edit/edit-logic.ts';
 import type { AccessKey } from '../access/catalog.ts';
 import { english, type Translate } from '../../i18n/text.ts';
 
@@ -162,7 +163,7 @@ export interface ActivityRow {
   id: string;
   at: string;
   kind: 'deleted' | 'changed';
-  /** edited: a received coil's edit (REC-001, FR-REC-030); summary has draft_id and changes. */
+  /** edited: a received coil's edit (REC-001, FR-REC-030; summary has draft_id and changes) or a process record's (EDT-001; record_id). */
   action: 'deleted' | 'corrected' | 'cancelled' | 'dispatch_cancelled' | 'edited';
   code: string;
   by: string | null;
@@ -194,8 +195,10 @@ export function activityText(row: ActivityRow, t: Translate = english): { title:
   let what = '';
   if (row.action === 'edited') {
     title = t('del.activity.edited', { code: row.code });
-    const changes = fromDbChanges(row.summary.changes);
-    what = changes.map((change) => changeLine(change, t)).join(' · ');
+    // A process record's edit (EDT-001) carries record_id; a received coil's (REC-001) draft_id.
+    what = typeof row.summary.record_id === 'string'
+      ? toChanges(row.summary.changes).map((change) => processChangeLine(change, t)).join(' · ')
+      : fromDbChanges(row.summary.changes).map((change) => changeLine(change, t)).join(' · ');
   } else if (row.action === 'corrected') {
     title = t('del.activity.corrected', { code: row.code });
     what = t('del.activity.correction', { oldPipes: num(row.summary.old_pipes), newPipes: num(row.summary.new_pipes),
