@@ -36,7 +36,7 @@ select 'd9720000-0000-4000-8000-000000000001', 'PR-B' || n, (select d from today
 from generate_series(1, 1001) n;
 insert into public.pipe_bundles(run_id, bundle_code, bundle_day, bundle_no, pipes_qty, weight_kg, created_at, created_by, idempotency_key,
   is_deleted, deleted_at, deleted_by, delete_reason)
-values ('d9720000-0000-4000-8000-000000000001', 'PR-GONE', (select d from today_k), 92000, 99, 500, now() - interval '2 hours',
+values ('d9720000-0000-4000-8000-000000000001', 'PR-GONE', (select d from today_k), 95000, 99, 500, now() - interval '2 hours',
   'd9700000-0000-4000-8000-000000000001', gen_random_uuid(), true, now(), 'd9700000-0000-4000-8000-000000000001', 'test');
 select set_config('factoryapp.pipe_write', 'off', true);
 
