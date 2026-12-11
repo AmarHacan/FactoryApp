@@ -66,6 +66,7 @@ export const ACCESS_CATALOG = [
     operations: [
       { key: 'washing.start', label: 'Start washing', needs: 'washing.ready' },
       { key: 'washing.weigh_out', label: 'Weigh out', needs: 'washing.in_washing' },
+      { key: 'washing.edit', label: 'Edit', needs: 'washing.inventory' },
       { key: 'washing.delete', label: 'Delete', needs: 'washing.inventory', danger: true },
     ],
   },

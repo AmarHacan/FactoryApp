@@ -126,7 +126,7 @@ describe('access picker (FR-ACC-002, FR-USR-005)', () => {
 
   it('counts ticks per process card', () => {
     const washing = ACCESS_CATALOG.find((p) => p.id === 'washing');
-    assert.deepEqual(processCount(washing, new Set(['washing.ready', 'washing.start'])), { on: 2, total: 6 });
+    assert.deepEqual(processCount(washing, new Set(['washing.ready', 'washing.start'])), { on: 2, total: 7 });
   });
 });
 

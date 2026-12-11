@@ -70,6 +70,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   washing: { kind: 'process', process: 'washing' },
   'washing-start': { kind: 'op', op: 'washing.start' },
   'washing-weigh': { kind: 'op', op: 'washing.weigh_out' },
+  'washing-coil': { kind: 'process', process: 'washing' },
+  'washing-edit': { kind: 'op', op: 'washing.edit' },
   rolling: { kind: 'process', process: 'cold_rolling' },
   'rolling-start': { kind: 'op', op: 'cold_rolling.start' },
   'rolling-finish': { kind: 'op', op: 'cold_rolling.finish' },
