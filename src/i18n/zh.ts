@@ -2032,6 +2032,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'analytics.prod.notApplied': '需要更新：服务器上尚未设置生产报表。请联系管理员。',
   'analytics.export.mode.day': '按日',
   'analytics.export.mode.period': '按期间',
+  'analytics.export.titlePeriod': '生产报表',
   'analytics.export.processesPeriod': '工序 · 期间产出',
   // Delete from Inventory (DEL-002, docs/44 FR-DEL-002–004, 013).
   'del.action': '删除',

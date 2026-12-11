@@ -79,7 +79,7 @@ function ExportScreen() {
       file.create({ overwrite: true });
       file.write(bytes);
       if (!(await Sharing.isAvailableAsync())) { setFailure(t('dispatch.challan.noShare')); return; }
-      await Sharing.shareAsync(file.uri, { mimeType: XLSX_MIME, UTI: XLSX_UTI, dialogTitle: t('analytics.export.title') });
+      await Sharing.shareAsync(file.uri, { mimeType: XLSX_MIME, UTI: XLSX_UTI, dialogTitle: t(mode === 'period' ? 'analytics.export.titlePeriod' : 'analytics.export.title') });
     } catch (error) {
       setFailure(errorText(error) || t('analytics.export.failed'));
     } finally {
@@ -99,7 +99,7 @@ function ExportScreen() {
 
   return (
     <View style={f.screen}>
-      <StockHeader title={t('analytics.export.title')} back={() => router.navigate('/analytics')} />
+      <StockHeader title={t(mode === 'period' ? 'analytics.export.titlePeriod' : 'analytics.export.title')} back={() => router.navigate('/analytics')} />
       <ScrollView contentContainerStyle={a.content}>
         <SegmentedButtons value={mode} onValueChange={(value) => setMode(value as 'day' | 'period')} buttons={[
           { value: 'day', label: t('analytics.export.mode.day') },
