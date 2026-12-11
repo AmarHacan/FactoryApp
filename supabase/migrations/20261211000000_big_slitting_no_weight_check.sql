@@ -56,17 +56,13 @@ $new$  -- Always completes here. Weight left 0 and tolerance null: no Tolerance 
   perform public.big_slitting_complete_with_tolerance(v_operation_id,v_parent.id,v_parent.coil_code,0,null,p_idempotency_key);
 $new$);
 
+-- Declarations last: every step is compiled by CREATE OR REPLACE, so uses go before declarations (P-26).
 select private.tmp_edit('public.add_big_slitting_children(date,text,uuid,jsonb,text,uuid)',
 $old$  v_remaining numeric(18,3);
   v_tolerance numeric(6,3);
 $old$, '');
 
 -- 2. Complete a Not finished operation whatever is left, with no waste row (FR-SLT-036, W5).
-select private.tmp_edit('public.complete_big_slitting_operation(uuid)',
-$old$  v_total numeric(18,3);
-  v_remaining numeric(18,3);
-  v_tolerance numeric(6,3);
-$old$, '');
 select private.tmp_edit('public.complete_big_slitting_operation(uuid)',
 $old$  select coalesce(sum(weight_kg),0) into v_total from public.big_slitting_children
     where operation_id=p_operation_id and not is_deleted;
@@ -81,6 +77,13 @@ $old$,
 $new$  -- SLT-003 (DEC-073, FR-SLT-036): whatever is left; the difference stays, no waste row, no tolerance.
   perform public.big_slitting_complete_with_tolerance(p_operation_id,v_parent.id,v_parent.coil_code,0,null,null);
 $new$);
+
+-- Declarations last: every step is compiled by CREATE OR REPLACE, so uses go before declarations (P-26).
+select private.tmp_edit('public.complete_big_slitting_operation(uuid)',
+$old$  v_total numeric(18,3);
+  v_remaining numeric(18,3);
+  v_tolerance numeric(6,3);
+$old$, '');
 
 drop function private.tmp_edit(regprocedure, text, text);
 
