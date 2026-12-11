@@ -199,7 +199,7 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/release/app-release.apk.sha256
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 2
 
       - name: Publish release result in GitHub Actions summary
         if: always()
