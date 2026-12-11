@@ -471,6 +471,12 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-ANL-016 | Waste tile. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-017 | Waste rule, view only. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-018 | Date range filter. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-019 | Production report, period wise. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-020 | Production report, date wise, all processes. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-021 | Production report, one process date wise. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-022 | Production report rules (server sums by day and process). | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-023 | Excel for a period. | P2 | [docs/42](42-analytics.md) |
+| FR-ANL-024 | Production report access (Analytics view). | P1 | [docs/42](42-analytics.md) |
 
 ## Notifications (docs/43)
 
