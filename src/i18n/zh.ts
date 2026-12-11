@@ -2018,7 +2018,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'analytics.prod.count.washing': '卷',
   'analytics.prod.count.rolling': '卷',
   'analytics.prod.count.small_slitting': '条',
-  'analytics.prod.count.pipe_making': '根管',
+  'analytics.prod.count.pipe_making': '钢管',
   'analytics.prod.soFar': '截至目前',
   'analytics.prod.entries': '{n} 条记录',
   'analytics.prod.none': '无生产',
@@ -2032,6 +2032,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'analytics.prod.notApplied': '需要更新：服务器上尚未设置生产报表。请联系管理员。',
   'analytics.export.mode.day': '按日',
   'analytics.export.mode.period': '按期间',
+  'analytics.export.titlePeriod': '生产报表',
   'analytics.export.processesPeriod': '工序 · 期间产出',
   // Delete from Inventory (DEL-002, docs/44 FR-DEL-002–004, 013).
   'del.action': '删除',

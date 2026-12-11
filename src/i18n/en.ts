@@ -2033,6 +2033,7 @@ export const en = {
   'analytics.prod.notApplied': 'Update needed: the production report isn\'t set up on the server yet. Ask the admin.',
   'analytics.export.mode.day': 'Day',
   'analytics.export.mode.period': 'Period',
+  'analytics.export.titlePeriod': 'Production report',
   'analytics.export.processesPeriod': 'Processes · made in the period',
   // Delete from Inventory (DEL-002, docs/44 FR-DEL-002–004, 013).
   'del.action': 'Delete',
