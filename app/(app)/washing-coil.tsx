@@ -1,13 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Appbar, Button, HelperText, Portal, Snackbar, Text } from 'react-native-paper';
+import { ActivityIndicator, Appbar, Portal, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Operation, RequireAccess } from '@/src/features/access/guards';
+import { RequireAccess } from '@/src/features/access/guards';
 import { inUseText } from '@/src/features/inventory-delete/delete-logic';
 import { useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { changeLine, showValue } from '@/src/features/process-edit/edit-logic';
 import { useRecordHistory } from '@/src/features/process-edit/hooks';
+import { RecordFooter } from '@/src/features/process-edit/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { formatDateTime, formatDecimal } from '@/src/features/receiving/services/receiving-format';
 import { useWashingRuns } from '@/src/features/washing/hooks';
@@ -104,21 +105,9 @@ function CoilScreen() {
         </View>
       </ScrollView>
 
-      <View style={[s.foot, { paddingBottom: 12 + insets.bottom }]}>
-        <Operation op="washing.edit">
-          <Button mode="contained" icon="pencil-outline" style={[s.btn, s.flex]} contentStyle={s.btnContent}
-            onPress={() => router.push({ pathname: '/washing-edit', params: { id: coil.id } })}>{t('recEdit.edit')}</Button>
-        </Operation>
-        {state || inUse ? (
-          <View style={s.flex}>
-            <Button mode="outlined" icon="trash-can-outline" style={[s.btn, state?.canDelete ? s.danger : null]} contentStyle={s.btnContent}
-              textColor={state?.canDelete ? c.err : undefined} disabled={!state?.canDelete} onPress={() => del.ask(coil.id)}>
-              {state?.canDelete ? t('pedit.delete') : t('recEdit.inUse')}
-            </Button>
-            {state?.use ? <HelperText type="info" visible>{inUseText(state.use, t)}</HelperText> : null}
-          </View>
-        ) : null}
-      </View>
+      <RecordFooter editOp="washing.edit" onEdit={() => router.push({ pathname: '/washing-edit', params: { id: coil.id } })}
+        del={state || inUse ? { allowed: true, canDelete: Boolean(state?.canDelete), label: t('pedit.delete'), onPress: () => del.ask(coil.id),
+          reason: state?.use ? inUseText(state.use, t) : null } : null} />
       {del.dialog}
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000} style={toast?.ok ? s.toastOk : s.toastError}
@@ -130,7 +119,6 @@ function CoilScreen() {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.screen },
-  flex: { flex: 1 },
   appbar: { backgroundColor: c.surface, borderBottomColor: c.soft, borderBottomWidth: 1 },
   title: { color: c.fg, fontSize: 18, fontWeight: '700' },
   mono: { fontFamily: Platform.select({ android: 'monospace', ios: 'Menlo' }) },
@@ -146,10 +134,6 @@ const s = StyleSheet.create({
   eventTitle: { color: c.fg, fontSize: 14, fontWeight: '600' },
   eventLine: { color: c.body, fontSize: 14 },
   muted: { color: c.muted, fontSize: 12.5 },
-  foot: { backgroundColor: c.surface, borderTopColor: c.soft, borderTopWidth: 1, flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 10 },
-  btn: { borderRadius: 13 },
-  btnContent: { minHeight: 48 },
-  danger: { borderColor: c.err },
   toastOk: { backgroundColor: c.ok },
   toastError: { backgroundColor: '#B3261E' },
 });
