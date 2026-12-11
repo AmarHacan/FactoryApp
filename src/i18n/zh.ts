@@ -2018,7 +2018,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'analytics.prod.count.washing': '卷',
   'analytics.prod.count.rolling': '卷',
   'analytics.prod.count.small_slitting': '条',
-  'analytics.prod.count.pipe_making': '根管',
+  'analytics.prod.count.pipe_making': '钢管',
   'analytics.prod.soFar': '截至目前',
   'analytics.prod.entries': '{n} 条记录',
   'analytics.prod.none': '无生产',
