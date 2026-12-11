@@ -81,25 +81,24 @@ describe('HR coil receiving in Chinese (LNG-001 part 2)', async () => {
 });
 
 describe('Big slitting in Chinese (LNG-001 part 2)', async () => {
-  const { computeBalance, firstSlittingProblem, validateLines } = await import('../features/slitting/slitting-math.ts');
+  const { firstSlittingProblem, validateLines } = await import('../features/slitting/slitting-math.ts');
   const zhText = textFor('zh');
-  const parent = { coilCode: 'AAA', widthMm: '1250', originalWeightKg: '8000' };
   const line = (childCode, widthMm, weightKg) => ({ key: childCode || 'x', type: 'coil', childCode, widthMm, weightKg });
   it('record problems name the record in Chinese, with the same rules', () => {
     const lines = [line('AAA-1', '', '100')];
     const errors = validateLines(lines, new Set(), zhText);
     assert.equal(errors[0].widthMm, '必填');
-    assert.equal(firstSlittingProblem(lines, errors, computeBalance(parent, [], lines), undefined, zhText), '请在第 1 条记录输入宽度');
+    assert.equal(firstSlittingProblem(lines, errors, zhText), '请在第 1 条记录输入宽度');
     const taken = [line('AAA-1', '600', '100')];
-    assert.equal(firstSlittingProblem(taken, validateLines(taken, new Set(['aaa-1']), zhText), computeBalance(parent, [], taken), undefined, zhText),
+    assert.equal(firstSlittingProblem(taken, validateLines(taken, new Set(['aaa-1']), zhText), zhText),
       '子卷编号 AAA-1 已存在');
     const empty = [line('', '600', '100')];
-    assert.equal(firstSlittingProblem(empty, validateLines(empty, new Set(), zhText), computeBalance(parent, [], empty), undefined, zhText),
+    assert.equal(firstSlittingProblem(empty, validateLines(empty, new Set(), zhText), zhText),
       '请在第 1 条记录输入子卷编号');
   });
   it('English is unchanged', () => {
     const lines = [line('AAA-1', 'x', '100')];
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), computeBalance(parent, [], lines)), 'Fix width on record 1');
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set())), 'Fix width on record 1');
   });
 });
 

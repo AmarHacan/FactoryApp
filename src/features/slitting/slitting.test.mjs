@@ -63,19 +63,19 @@ describe('suggested IDs (FR-SLT-012, FR-SLT-013)', () => {
   });
 });
 
-describe('balance and problems (FR-SLT-014, FR-SLT-015, FR-SLT-018, FR-SLT-023)', () => {
-  it('reports the exact amount over the parent weight', () => {
+describe('balance and problems (FR-SLT-018, FR-SLT-023; no weight check since SLT-003, FR-SLT-032)', () => {
+  it('reports the exact amount over the parent weight and still allows Review', () => {
     const lines = [line('1', 'coil', 'CCC-1', '620', '3950'), line('2', 'coil', 'CCC-2', '620', '4060')];
     const balance = computeBalance(parent, [], lines);
     assert.equal(balance.weightLeft, -30000);
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), balance), 'Reduce weight by 30 kg to continue');
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set())), null);
   });
   it('allows a partial save that leaves weight and width', () => {
     const lines = [line('1', 'coil', 'CCC-1', '620', '3950'), line('2', 'coil', 'CCC-2', '620', '3940')];
     const balance = computeBalance(parent, [], lines);
     assert.equal(balance.weightLeft, 90000);
     assert.equal(balance.widthLeft, 10000);
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), balance), null);
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set())), null);
   });
   it('includes saved records and reaches exactly zero', () => {
     const existing = [{ childCode: 'CCC-1', widthMm: '620', weightKg: '3950' }, { childCode: 'CCC-2', widthMm: '620', weightKg: '3940' }];
@@ -83,29 +83,28 @@ describe('balance and problems (FR-SLT-014, FR-SLT-015, FR-SLT-018, FR-SLT-023)'
     const balance = computeBalance(parent, existing, lines);
     assert.equal(balance.weightLeft, 0);
     assert.equal(balance.widthLeft, 0);
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set(['ccc-1', 'ccc-2'])), balance), null);
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set(['ccc-1', 'ccc-2']))), null);
   });
   it('V2: allows the full width while weight is left (FR-SLT-022 withdrawn)', () => {
     const lines = [line('1', 'coil', 'CCC-1', '1250', '7900')];
-    const balance = computeBalance(parent, [], lines);
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), balance), null);
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set())), null);
   });
   it('V2: allows widths totalling more than the parent and reports the excess (FR-SLT-023)', () => {
     const lines = [line('1', 'coil', 'CCC-1', '700', '3950'), line('2', 'coil', 'CCC-2', '700', '3940')];
     const balance = computeBalance(parent, [], lines);
     assert.equal(balance.widthLeft, -150000);
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), balance), null);
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set())), null);
   });
-  it('V2: still blocks weight over the parent even when width is over too', () => {
+  it('SLT-003: allows weight over the parent even when width is over too', () => {
     const lines = [line('1', 'coil', 'CCC-1', '1300', '8000')];
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), computeBalance(parent, [], lines)), 'Reduce weight by 20 kg to continue');
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set())), null);
   });
 });
 
 describe('line validation (FR-SLT-011, FR-SLT-018)', () => {
   it('names the first missing field by record number', () => {
     const lines = [line('1', 'coil', 'CCC-1', '620', '3950'), line('2', 'coil', 'CCC-2', '', '')];
-    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set()), computeBalance(parent, [], lines)), 'Enter width on record 2');
+    assert.equal(firstSlittingProblem(lines, validateLines(lines, new Set())), 'Enter width on record 2');
   });
   it('rejects duplicates within the lines and against saved IDs, ignoring case', () => {
     const lines = [line('1', 'coil', 'CCC-1', '620', '100'), line('2', 'coil', 'ccc-1', '600', '100')];
@@ -115,6 +114,6 @@ describe('line validation (FR-SLT-011, FR-SLT-018)', () => {
     assert.equal(saved[0].childCode, 'Child ID AAA-1 already exists');
   });
   it('needs at least one record', () => {
-    assert.equal(firstSlittingProblem([], [], computeBalance(parent, [], [])), 'Add a record to continue');
+    assert.equal(firstSlittingProblem([], []), 'Add a record to continue');
   });
 });

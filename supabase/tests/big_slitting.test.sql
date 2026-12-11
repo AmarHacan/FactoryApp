@@ -1,7 +1,8 @@
 begin;
 
--- Big Slitting base rules (FR-SLT-001-008). Since 2026-11-25 every save must finish the coil
--- (bookkeeping only, DEC-036, FR-SLT-030), so a parent is recorded in one save.
+-- Big Slitting base rules (FR-SLT-001-008). Since 2026-11-25 every save finishes the coil (bookkeeping only,
+-- DEC-036, FR-SLT-030), so a parent is recorded in one save. Since SLT-003 (DEC-073, FR-SLT-032) there is no weight
+-- limit: only the type, ID, width, weight and unique IDs are checked (see big_slitting_no_weight_check.test.sql).
 select plan(17);
 
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at)
@@ -41,10 +42,10 @@ select throws_ok(
  $$ select public.add_big_slitting_children(
   date '2026-11-12','TEST-SLIT-PART',
   (select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
-  '[{"child_type":"coil","child_code":"TEST-CHILD-001","width_mm":500,"weight_kg":250},{"child_type":"coil","child_code":"TEST-CHILD-002","width_mm":600,"weight_kg":250}]'::jsonb,
-  'Part of the coil','f3000000-0000-4000-8000-000000000009'
+  '[{"child_type":"coil","child_code":"TEST-CHILD-001","width_mm":500,"weight_kg":250},{"child_type":"coil","child_code":"TEST-CHILD-002","width_mm":600,"weight_kg":0}]'::jsonb,
+  'Zero weight','f3000000-0000-4000-8000-000000000009'
  ) $$,
- 'P0001',null,'a save that leaves more than the tolerance is refused'
+ 'P0001','Every child width and weight must be positive','a record with 0 kg is refused'
 );
 select is(
  (select count(*)::integer from public.big_slitting_operations where parent_coil_id=(select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001')),
@@ -55,10 +56,10 @@ select throws_ok(
  $$ select public.add_big_slitting_children(
   date '2026-11-13','TEST-SLIT-OVERWEIGHT',
   (select id from public.parent_coils where source_receiving_draft_id='f2000000-0000-4000-8000-000000000001'),
-  '[{"child_type":"coil","child_code":"TEST-CHILD-OVERWEIGHT","width_mm":50,"weight_kg":1001}]'::jsonb,
-  'Must reject weight overflow','f3000000-0000-4000-8000-000000000003'
+  '[{"child_type":"coil","child_code":" ","width_mm":50,"weight_kg":1000}]'::jsonb,
+  'Must have an ID','f3000000-0000-4000-8000-000000000003'
  ) $$,
- 'P0001',null,'child weight cannot exceed original parent weight'
+ 'P0001','Every child coil requires a unique ID','a child coil without an ID is refused'
 );
 
 select lives_ok(
