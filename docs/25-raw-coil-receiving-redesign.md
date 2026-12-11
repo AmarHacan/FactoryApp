@@ -19,14 +19,14 @@
 | ID | Requirement | Priority | Verify by |
 |---|---|---|---|
 | FR-REC-013 | Saving a received coil shall finish receiving and make the coil available for Big Slitting in the same action. There shall be no separate "Post as parent coil" step. The receiving entry, parent coil and receipt movement shall be created in one transaction. (PROP-006) | P0 | DB / E2E |
-| FR-REC-014 | Before a coil is saved, the app shall show a summary of every entered value, warn that the entry can't be edited or deleted afterwards, and offer "Back to edit" with all values kept. | P0 | UI / E2E |
+| FR-REC-014 | Before a coil is saved, the app shall show a summary of every entered value, warn that the entry can't be edited or deleted afterwards (REC-001: now "Only someone with Edit access can change it later, with a reason", FR-REC-031), and offer "Back to edit" with all values kept. | P0 | UI / E2E |
 | FR-REC-015 | Coil ID shall be a single text field, empty by default. Left empty, the database assigns a `COIL-` + 12-character ID (`coil_id_source = 'system'`). Typed, the trimmed value is stored (`'user'`). The app shall not show a temporary ID that differs from the one saved. | P0 | UI / DB |
 | FR-REC-016 | The receiving register shall show one compact row per coil (minimum 50 px): coil ID, status and entry date; thickness × width (mm); weight (kg). It shall fit at least 5 coils on a 6-inch phone without horizontal scrolling. Order: entry date newest first, then created time newest first. | P1 | UI |
 | FR-REC-017 | A count bar (All, Available, In slitting, Used up) shall show totals and work as a single-select status filter. | P1 | UI |
 | FR-REC-018 | Mistakes shall be shown under the field as the operator types or leaves the field. The save path button shall stay disabled and its label shall name the first missing or invalid field. | P1 | UI |
 | FR-REC-019 | Coil weight shall also be displayed in tonnes (kg ÷ 1000, 3 decimals) while typing and on the review screen. Tonnes are never stored. | P2 | UI |
 | FR-REC-020 | Entry date shall be chosen from a calendar picker, defaulting to today. | P1 | UI |
-| FR-REC-021 | Tapping a register row shall open a read-only history: who saved the coil and when, and when it was received into stock. No edit, delete or post action is offered (FR-REC-010, FR-REC-011). | P1 | UI / API |
+| FR-REC-021 | (REC-001: replaced by the coil screen, FR-REC-026 and 030.) Tapping a register row shall open a read-only history: who saved the coil and when, and when it was received into stock. No edit, delete or post action is offered (FR-REC-010, FR-REC-011). | P1 | UI / API |
 | FR-REC-022 | Save shall be protected against double taps and retries with one idempotency key per attempt, so only one coil is created. | P0 | DB / E2E |
 
 Existing requirements that still apply: FR-REC-006 (required fields), FR-REC-007 (optional references), FR-REC-009 (grid, newest first), FR-REC-010/011 (no edit, no delete), FR-REC-012 with DEC-024 (correction request hidden), NFR-UX-001 (loading, empty, success and error states), NFR-UX-002 (confirmation and no duplicate submission).
@@ -233,3 +233,19 @@ Design: `User Flow Design/23-11-2026-V2/receiving-flow.html`, `receiving-frd.md`
 No database change. PROP-006 (single-transaction save) is still separate.
 
 **Verification:** typecheck, lint and unit tests (32/32) pass locally. Not yet verified on a device.
+
+## 13. Edit and delete a received coil (REC-001, 9 Dec 2026)
+
+Owner 9 Dec 2026: "Allow Edit/delete HR recieve record by admin and record in history"; design draft 1 approved ("yes") with E1–E6 as recommended (DEC-072). Design: `User Flow Design/receiving/receiving-flow.html` steps 9–14. These replace FR-REC-010 (no edit) and the "can't be edited or deleted" text of FR-REC-014 and FR-REC-021. Delete itself is live (DEL-002, D1); the coil screen adds a button for it.
+
+| ID | Requirement | Priority | Verify by |
+|---|---|---|---|
+| FR-REC-025 | Edit key: new operation key `receiving.edit` ("Edit" on the Receiving card), needs the Available view, off by default with no back-fill; Admin holds it (E1). | P1 | DB / UI |
+| FR-REC-026 | Coil screen (REC-COIL): tapping a row on Available or History opens the coil: values, references, status and its history. **Edit** with `receiving.edit`; **Delete coil** with `receiving.delete` (the live DEL-002 delete: same rule, confirm and reason; grey "In use" once big slit). No keys = read only. | P1 | UI |
+| FR-REC-027 | Edit form (REC-EDIT): the receive form, filled in. While Available: coil ID, thickness, width, weight, received date and references can change. Once the coil is in slitting or used up: coil ID, thickness, width and weight are locked with "{coil} was big slit on {date}. To change its size or weight, delete that slitting first in Big slitting › Inventory."; date and references stay editable (E2). Changed fields get an amber border and "was {old}". Reason required. Button "Review {n} change(s)", off until at least 1 change and a reason. Same field checks as receiving; coil ID unique, soft-deleted IDs included. | P1 | UI |
+| FR-REC-028 | Check and save (REC-EDIT-CHECK): only the changed fields, old struck through → new, plus the reason; a weight change states the stock difference. **Save changes** / **Back to edit**. Toast "{coil} updated: {field} {old} → {new}." Double-tap safe (one idempotency key per attempt). | P1 | UI / DB |
+| FR-REC-029 | Database: `edit_received_coil` checks the key and E2 under a row lock, updates `receiving_drafts` and the parent coil, moves stock by the weight difference (`receipt_correction_in` / `_out`), and writes one `receiving_edit_log` row per changed field (coil, field, old, new, reason, by, at) in the same transaction; the log has no update, delete or client insert. Reports use the new date and weight (E5). PROP-046. | P1 | DB |
+| FR-REC-030 | History (REC-COIL-HISTORY, REC-ACTIVITY): the coil screen lists Received and every edit, newest first (who, when, old → new, reason). History-tab rows of edited coils show an **Edited** tag. Receiving › Activity lists edits under **Changed** with deletes under **Deleted**; tapping an edit opens the coil. Read only; readable with any Receiving view. | P1 | UI / DB |
+| FR-REC-031 | Language and tests: en.ts and zh.ts lines (the PM word-checks the Chinese). The review note reads "Once saved, this coil is ready for Big Slitting. Only someone with Edit access can change it later, with a reason." pgTAP: edit allowed; refused without the key; size/weight/ID refused once big slit; date/reference allowed once big slit; duplicate and soft-deleted IDs refused; stock moves by the difference; log rows written; replay of the same key changes nothing. | P1 | DB / UI |
+
+Data (PROP-046, migration `20261209900000_receiving_edit.sql`): key `receiving.edit`; table `receiving_edit_log`; `coil_movements` types `receipt_correction_in` and `receipt_correction_out`; `public.edit_received_coil(p_parent_coil_id, p_changes, p_reason, p_edit_id)`; `public.receiving_coil_edits(p_parent_coil_id)`; `public.process_activity` adds Receiving edits under Changed.

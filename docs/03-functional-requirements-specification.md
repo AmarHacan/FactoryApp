@@ -144,7 +144,7 @@ The starting content of the code registry (FR-USR-015). After build, the registr
 | FR-REC-007 | Source, bilty/delivery number and coil certification reference shall be optional receiving fields. | P1 | UI/API |
 | FR-REC-008 | Receiving shall preserve original coil measurements and associate the coil with its receipt/source record. | P0 | DB/E2E |
 | FR-REC-009 | The shared receiving register shall display coil entries in a tabular/grid layout with serial number, thickness, width, weight and entry date; default ordering shall be newest entry date first, with a deterministic secondary order for ties. | P1 | UI/API |
-| FR-REC-010 | A coil entry shall not be directly edited by its owner or another ordinary user. A correction must be submitted as a support ticket/request linked to the coil entry; direct self-service editing is not an allowed workflow. | P0 | DB/API/UI |
+| FR-REC-010 | **Replaced by FR-REC-025–031 (REC-001, DEC-072, 9 Dec 2026): a user with the Receiving Edit key edits a coil with a reason.** A coil entry shall not be directly edited by its owner or another ordinary user. A correction must be submitted as a support ticket/request linked to the coil entry; direct self-service editing is not an allowed workflow. | P0 | DB/API/UI |
 | FR-REC-011 | A coil entry owner shall not be able to delete the entry. Deletion/archive permissions and any exceptional removal workflow require a separately approved policy; do not infer owner deletion rights. | P0 | DB/API/UI |
 | FR-REC-012 | Authenticated users shall be able to submit a support correction request for a shared coil entry, with a required explanation and requester attribution. | P1 | DB/API/UI (UI deferred in current preview) |
 
@@ -164,6 +164,13 @@ The starting content of the code registry (FR-USR-015). After build, the registr
 | [FR-REC-022](25-raw-coil-receiving-redesign.md) | Save shall be protected against double taps and retries with one idempotency key per attempt, so only one … |
 | [FR-REC-023](25-raw-coil-receiving-redesign.md) | Check before saving: top row Save & add next (primary) and Back to edit; below, full width, Save & close |
 | [FR-REC-024](25-raw-coil-receiving-redesign.md) | A receiving operator sees only Available: no tab bar and no History; a line "{n} coils available · Newest … |
+| [FR-REC-025](25-raw-coil-receiving-redesign.md) | Edit key |
+| [FR-REC-026](25-raw-coil-receiving-redesign.md) | Coil screen (REC-COIL) |
+| [FR-REC-027](25-raw-coil-receiving-redesign.md) | Edit form (REC-EDIT) |
+| [FR-REC-028](25-raw-coil-receiving-redesign.md) | Check and save (REC-EDIT-CHECK) |
+| [FR-REC-029](25-raw-coil-receiving-redesign.md) | Database |
+| [FR-REC-030](25-raw-coil-receiving-redesign.md) | History (REC-COIL-HISTORY, REC-ACTIVITY) |
+| [FR-REC-031](25-raw-coil-receiving-redesign.md) | Language and tests |
 
 Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-receiving-redesign.md](25-raw-coil-receiving-redesign.md).
 

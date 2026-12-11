@@ -96,6 +96,8 @@ function AppTabs() {
         }}
       />
       <Tabs.Screen name="receive-coil" options={{ href: null, title: 'Receive coil', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="receiving-coil" options={{ href: null, title: 'Coil', headerShown: false }} />
+      <Tabs.Screen name="receiving-edit" options={{ href: null, title: 'Edit coil', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="big-slitting" options={{ href: null, title: 'Big Slitting', headerShown: false }} />
       <Tabs.Screen name="slitting-record" options={{ href: null, title: 'Record outputs', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="big-slitting-operation" options={{ href: null, title: 'Operation', headerShown: false }} />

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Modal, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFinishReceiving, useReceivingHistory, useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
+import { useEditedCoils, useFinishReceiving, useReceivingHistory, useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { receivingAvailable } from '@/src/features/home/process-counts';
 import type { ReceivingRegisterEntry } from '@/src/features/receiving/models/receiving-draft';
 import { receivingColors as c, receivingStatusDisplay } from '@/src/features/receiving/receiving-colors';
@@ -48,6 +48,7 @@ function ReceivingScreen() {
   const service = useMemo(() => new ReceivingService(new SupabaseReceivingRepository()), []);
   const register = useReceivingRegister(service);
   const finish = useFinishReceiving(service);
+  const edited = useEditedCoils();
 
   const [search, setSearch] = useState('');
   const [tabChoice, setTab] = useState<Tab>('available');
@@ -153,8 +154,14 @@ function ReceivingScreen() {
         onRefresh={() => void register.refetch()}
         onScrollBeginDrag={del.closeOpen}
         renderItem={({ item, index }) => {
+          // REC-001: a received coil opens its own screen (FR-REC-026); opening and unfinished entries keep the sheet.
+          const open = () => {
+            if (del.closeOpen()) return;
+            if (item.parentCoilId && !item.isOpening) router.push({ pathname: '/receiving-coil', params: { id: item.id } });
+            else setSelected(item);
+          };
           const row = <RegisterRow entry={item} compact={tab === 'available'} highlighted={item.id === highlightId} last={index === shown.length - 1}
-            onPress={() => { if (!del.closeOpen()) setSelected(item); }} />;
+            edited={tab === 'history' && Boolean(item.parentCoilId && edited.data?.has(item.parentCoilId))} onPress={open} />;
           // Delete only from Available (its inventory, DEL-REC).
           return tab === 'available' && item.parentCoilId ? <SwipeRow {...del.swipe(item.parentCoilId)}>{row}</SwipeRow> : row;
         }}
@@ -176,8 +183,8 @@ function ReceivingScreen() {
   );
 }
 
-function RegisterRow({ entry, compact, highlighted, last, onPress }: {
-  entry: ReceivingRegisterEntry; compact: boolean; highlighted: boolean; last: boolean; onPress: () => void;
+function RegisterRow({ entry, compact, highlighted, last, edited, onPress }: {
+  entry: ReceivingRegisterEntry; compact: boolean; highlighted: boolean; last: boolean; edited: boolean; onPress: () => void;
 }) {
   const { t, language } = useText();
   const status = receivingStatusDisplay[entry.status];
@@ -193,6 +200,8 @@ function RegisterRow({ entry, compact, highlighted, last, onPress }: {
       <View style={s.colMain}>
         <Text style={s.id} numberOfLines={1}>{entry.coilId}</Text>
         <View style={s.sub}>
+          {/* FR-REC-030: an edited coil's History row. */}
+          {edited ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
           <View style={[s.dot, { backgroundColor: status.dot }]} />
           {/* Available rows are all Available, so they say only when the coil was received (FR-REC-016). */}
           {/* Opening stock (FR-OPN-011): the grey tag stands where the received date would be. */}
@@ -299,6 +308,7 @@ const s = StyleSheet.create({
   sub: { alignItems: 'center', flexDirection: 'row', gap: 5, marginTop: 2 },
   subText: { color: c.muted, fontSize: 12 },
   dot: { borderRadius: 4, height: 8, width: 8 },
+  editedTag: { backgroundColor: c.warnBg, borderRadius: 4, color: c.warnFg, fontSize: 10.5, fontWeight: '600', overflow: 'hidden', paddingHorizontal: 5 },
   nv: { color: c.body, fontSize: 13, fontVariant: ['tabular-nums'] },
   nvBold: { color: c.fg, fontWeight: '700' },
   placeholder: { backgroundColor: c.soft, borderRadius: 6, flex: 1, height: 24 },

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateReceivingDraftInput, ReceivingRegisterEntry } from '@/src/features/receiving/models/receiving-draft';
 import type { ReceivingService } from '@/src/features/receiving/services/receiving.service';
+import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
 import { slittingQueryKeys } from '@/src/features/slitting/hooks';
 
 export const receivingQueryKeys = {
@@ -27,6 +28,24 @@ export function useReceivingHistory(service: ReceivingService, entry: ReceivingR
     queryKey: receivingQueryKeys.history(entry?.id ?? ''),
     queryFn: () => service.getHistory(entry as ReceivingRegisterEntry),
     enabled: entry !== null,
+  });
+}
+const editRepository = new SupabaseReceivingRepository();
+/** REC-001: the coil screen's history and the Edited tags. */
+export function useCoilHistory(parentCoilId: string | null) {
+  return useQuery({ queryKey: [...receivingQueryKeys.all, 'coil', parentCoilId ?? ''] as const,
+    queryFn: () => editRepository.coilHistory(parentCoilId as string), enabled: Boolean(parentCoilId) });
+}
+export function useEditedCoils() {
+  return useQuery({ queryKey: [...receivingQueryKeys.all, 'edited'] as const, queryFn: () => editRepository.editedParentIds() });
+}
+/** An edit moves stock, Home, reports and Activity, so every cached list reloads (as a delete does). */
+export function useEditCoil() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { parentCoilId: string; changes: Record<string, string>; reason: string; editId: string }) =>
+      editRepository.editCoil(input.parentCoilId, input.changes, input.reason, input.editId),
+    onSuccess: () => client.invalidateQueries(),
   });
 }
 export function useReceiveCoil(service: ReceivingService) {
