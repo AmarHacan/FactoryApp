@@ -3,6 +3,7 @@ import type {
   CreateReceivingDraftInput, ParentCoilLink, ReceiptMovement, ReceivingDraft, ReceivingDraftAuditEvent, ReceivingRegisterEntry,
 } from '@/src/features/receiving/models/receiving-draft';
 import type { ReceivingRepository } from '@/src/features/receiving/repositories/receiving.repository';
+import { type CoilHistory, toHistory } from '@/src/features/receiving/services/receiving-edit';
 import { isNotApplied } from '@/src/lib/not-applied';
 import { isCoilIdTaken } from '@/src/lib/coil-id-lookup';
 import { factoryDate } from '@/src/lib/factory-time';
@@ -109,6 +110,27 @@ export class SupabaseReceivingRepository implements ReceivingRepository {
       .eq('receiving_draft_id', draftId).order('occurred_at', { ascending: false }));
     if (error) throw error;
     return (data ?? []).map((row) => mapAudit(row as AuditRow));
+  }
+  /** REC-001 (PROP-046): one Save changes; editId is the attempt's idempotency key. */
+  async editCoil(parentCoilId: string, changes: Record<string, string>, reason: string, editId: string): Promise<void> {
+    const { error } = await withRequestTimeout(supabase.rpc('edit_received_coil', {
+      p_parent_coil_id: parentCoilId, p_changes: changes, p_reason: reason.trim(), p_edit_id: editId,
+    }));
+    if (error) throw error;
+  }
+  /** The coil screen's history; null before PROP-046 is applied. */
+  async coilHistory(parentCoilId: string): Promise<CoilHistory | null> {
+    const { data, error } = await withRequestTimeout(supabase.rpc('receiving_coil_history', { p_parent_coil_id: parentCoilId }));
+    if (isNotApplied(error)) return null;
+    if (error) throw error;
+    return toHistory(data);
+  }
+  /** Parent coils with at least one edit (the History tab's Edited tag); empty before PROP-046 is applied. */
+  async editedParentIds(): Promise<Set<string>> {
+    const { data, error } = await withRequestTimeout(supabase.from('receiving_edit_log').select('parent_coil_id'));
+    if (isNotApplied(error)) return new Set();
+    if (error) throw error;
+    return new Set((data ?? []).map((row) => String(row.parent_coil_id)));
   }
   async getReceiptMovement(parentCoilId: string): Promise<ReceiptMovement | null> {
     const { data, error } = await withRequestTimeout(supabase.from('coil_movements')

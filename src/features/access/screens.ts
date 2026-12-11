@@ -59,6 +59,9 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'machine-edit': { kind: 'process', process: 'machines' },
   receiving: { kind: 'process', process: 'receiving' },
   'receive-coil': { kind: 'op', op: 'receiving.receive_coil' },
+  // REC-001: a received coil's screen, and its Edit form (FR-REC-026, 027).
+  'receiving-coil': { kind: 'process', process: 'receiving' },
+  'receiving-edit': { kind: 'op', op: 'receiving.edit' },
   'big-slitting': { kind: 'process', process: 'big_slitting' },
   'big-slitting-operation': { kind: 'process', process: 'big_slitting' },
   'slitting-record': { kind: 'op', op: 'big_slitting.slit_coil' },

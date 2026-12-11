@@ -39,6 +39,8 @@ export const ACCESS_CATALOG = [
     views: [{ key: 'receiving.available', label: 'Available' }, { key: 'receiving.history', label: 'History' }],
     operations: [
       { key: 'receiving.receive_coil', label: 'Receive coil', needs: 'receiving.available' },
+      // REC-001 (FR-REC-025, E1): edit a received coil with a reason; off by default.
+      { key: 'receiving.edit', label: 'Edit', needs: 'receiving.available' },
       { key: 'receiving.delete', label: 'Delete', needs: 'receiving.available', danger: true },
     ],
   },
