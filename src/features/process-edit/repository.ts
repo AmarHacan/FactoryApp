@@ -25,6 +25,14 @@ export const processEditRepository = {
     if (error) throw error;
     return data;
   },
+  /** Cold rolling (FR-EDT-005): one rolled coil. */
+  async editRolledCoil(input: { runId: string; changes: Record<string, string>; reason: string; editId: string }): Promise<unknown> {
+    const { data, error } = await supabase.rpc('edit_rolled_coil', {
+      p_run_id: input.runId, p_changes: input.changes, p_reason: input.reason.trim(), p_edit_id: input.editId,
+    });
+    if (error) throw error;
+    return data;
+  },
   /** Big slitting (FR-EDT-005): one slitting, its lines and its date, reference and remarks. */
   async editBigSlitting(input: { operationId: string; changes: Record<string, unknown>; reason: string; editId: string }): Promise<unknown> {
     const { data, error } = await supabase.rpc('edit_big_slitting', {
