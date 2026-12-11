@@ -1,12 +1,16 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { File, Paths } from 'expo-file-system';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Checkbox, IconButton, Snackbar, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Checkbox, IconButton, SegmentedButtons, Snackbar, Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useDailyReport } from '@/src/features/analytics/hooks';
+import { useDailyReport, useProduction } from '@/src/features/analytics/hooks';
+import { buildPeriodXlsx, isoDay, parseProduction, periodFileName } from '@/src/features/analytics/production-logic';
+import { madeText, ProductionState } from '@/src/features/analytics/production-ui';
+import { RangeButton, RangeSheet } from '@/src/features/analytics/range-sheet';
+import { useAnalyticsRange } from '@/src/features/analytics/range-store';
 import {
   buildReportXlsx, processDays, REPORT_PROCESSES, reportFileName, type ProcessDay, type ReportProcess,
 } from '@/src/features/analytics/report-logic';
@@ -21,9 +25,10 @@ import { errorText } from '@/src/lib/errors';
 import { isNotApplied } from '@/src/lib/not-applied';
 
 /**
- * Daily production report (docs/42 FR-ANL-014, 015; AN-EXPORT; ANL-003): pick a day (today by default) and the
- * processes, each with what it made that day, then Export Excel builds Production_YYYY-MM-DD.xlsx and opens the share
- * menu. Needs Export Excel; the database checks it again before the file is built.
+ * Daily production report (docs/42 FR-ANL-014, 015, 023; AN-EXPORT; ANL-003, ANL-007): Day or Period. Day: pick a day
+ * (today by default); Period: the Analytics range. Then the processes, each with what it made, and Export Excel builds
+ * Production_YYYY-MM-DD.xlsx (or Production_FROM_to_TO.xlsx with a Date wise sheet) and opens the share menu. Needs
+ * Export Excel; the database checks it again before the file is built.
  */
 export default function AnalyticsExportRoute() {
   return <RequireAccess op="analytics.export"><ExportScreen /></RequireAccess>;
@@ -31,12 +36,21 @@ export default function AnalyticsExportRoute() {
 
 function ExportScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<'day' | 'period'>(params.mode === 'period' ? 'period' : 'day');
   const { t, dayMonth } = useText();
   const today = new Date();
+  const range = useAnalyticsRange(today);
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const from = isoDay(range.from);
+  const to = isoDay(range.to);
+  const period = useProduction(from, to);
+
   const [offset, setOffset] = useState(0);
   const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
   const day = toIsoDate(date);
   const report = useDailyReport(day);
+  const fileName = mode === 'period' ? periodFileName(from, to) : reportFileName(day);
   const [skipped, setSkipped] = useState<ReportProcess[]>([]);
   const [exporting, setExporting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -50,11 +64,20 @@ function ExportScreen() {
     setExporting(true);
     try {
       await reportRepository.exportCheck();
-      const fresh = await report.refetch();
-      if (!fresh.data) throw fresh.error ?? new Error(t('analytics.loadFailed'));
-      const file = new File(Paths.cache, reportFileName(day));
+      let bytes: Uint8Array;
+      if (mode === 'period') {
+        // The whole range's entries (PROP-048), read only when the file is made: a long range is a big answer.
+        const [entries, sums] = await Promise.all([reportRepository.dailyReport(from, to), period.query.refetch()]);
+        if (!sums.data) throw sums.error ?? new Error(t('analytics.loadFailed'));
+        bytes = buildPeriodXlsx(entries, parseProduction(sums.data), range, picked);
+      } else {
+        const fresh = await report.refetch();
+        if (!fresh.data) throw fresh.error ?? new Error(t('analytics.loadFailed'));
+        bytes = buildReportXlsx(fresh.data, picked);
+      }
+      const file = new File(Paths.cache, fileName);
       file.create({ overwrite: true });
-      file.write(buildReportXlsx(fresh.data, picked));
+      file.write(bytes);
       if (!(await Sharing.isAvailableAsync())) { setFailure(t('dispatch.challan.noShare')); return; }
       await Sharing.shareAsync(file.uri, { mimeType: XLSX_MIME, UTI: XLSX_UTI, dialogTitle: t('analytics.export.title') });
     } catch (error) {
@@ -78,15 +101,38 @@ function ExportScreen() {
     <View style={f.screen}>
       <StockHeader title={t('analytics.export.title')} back={() => router.navigate('/analytics')} />
       <ScrollView contentContainerStyle={a.content}>
-        <Text style={s.label}>{t('analytics.export.day')}</Text>
-        <View style={[f.card, s.dayRow]}>
+        <SegmentedButtons value={mode} onValueChange={(value) => setMode(value as 'day' | 'period')} buttons={[
+          { value: 'day', label: t('analytics.export.mode.day') },
+          { value: 'period', label: t('analytics.export.mode.period') },
+        ]} />
+        {mode === 'period' ? <RangeButton range={range} onPress={() => setRangeOpen(true)} /> : null}
+        {mode === 'day' ? <Text style={s.label}>{t('analytics.export.day')}</Text> : null}
+        {mode === 'day' ? <View style={[f.card, s.dayRow]}>
           <IconButton icon="chevron-left" accessibilityLabel={t('analytics.export.earlier')} onPress={() => setOffset(offset + 1)} />
           <Text style={s.day}>{offset === 0 ? t('analytics.export.today', { day: dayMonth(date) }) : dayMonth(date)}</Text>
           <IconButton icon="chevron-right" accessibilityLabel={t('analytics.export.later')} disabled={offset === 0}
             onPress={() => setOffset(Math.max(0, offset - 1))} />
-        </View>
-        <Text style={s.label}>{t('analytics.export.processes')}</Text>
-        <View style={f.card}>
+        </View> : null}
+        <Text style={s.label}>{t(mode === 'period' ? 'analytics.export.processesPeriod' : 'analytics.export.processes')}</Text>
+        {mode === 'period' ? (
+          <View style={f.card}>
+            <ProductionState query={period.query}>
+              {period.production.totals.map((item, index) => {
+                const checked = !skipped.includes(item.process);
+                const name = t(`analytics.export.process.${item.process}`);
+                const line = item.entries === 0 && item.kgOut === 0 ? t('analytics.export.none') : madeText(item, t);
+                return (
+                  <Pressable key={item.process} onPress={() => toggle(item.process)} accessibilityRole="checkbox" accessibilityState={{ checked }}
+                    accessibilityLabel={`${name}, ${line}`} style={({ pressed }) => [a.row, index < period.production.totals.length - 1 && a.line, pressed && f.rowPressed]}>
+                    <Checkbox.Android status={checked ? 'checked' : 'unchecked'} onPress={() => toggle(item.process)} />
+                    <Text style={[s.name, f.colMain]}>{name}</Text>
+                    <Text style={a.muted}>{line}</Text>
+                  </Pressable>
+                );
+              })}
+            </ProductionState>
+          </View>
+        ) : <View style={f.card}>
           {report.isLoading ? <View style={f.message}><ActivityIndicator color={c.primary} /></View> : null}
           {report.isError ? (
             <View style={f.message}>
@@ -106,13 +152,15 @@ function ExportScreen() {
               </Pressable>
             );
           }) : null}
-        </View>
-        <Text style={f.info}>{t('analytics.export.file', { file: reportFileName(day), n: picked.length + 1 })}</Text>
+        </View>}
+        <Text style={f.info}>{t('analytics.export.file', { file: fileName, n: picked.length + (mode === 'period' ? 2 : 1) })}</Text>
         <Button mode="contained" icon={({ color, size }) => <MaterialCommunityIcons name="microsoft-excel" color={color} size={size} />}
-          loading={exporting} disabled={exporting || !report.data || picked.length === 0} onPress={() => void onExport()}>
+          loading={exporting} disabled={exporting || !(mode === 'period' ? period.query.data : report.data) || picked.length === 0}
+          onPress={() => void onExport()}>
           {t('analytics.export.button')}
         </Button>
       </ScrollView>
+      <RangeSheet visible={rangeOpen} range={range} now={today} onClose={() => setRangeOpen(false)} />
       <Snackbar visible={failure !== null} onDismiss={() => setFailure(null)} style={f.toastError}>{failure ?? ''}</Snackbar>
     </View>
   );

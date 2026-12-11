@@ -18,8 +18,8 @@ create temp table today_k as select (now() at time zone 'Asia/Karachi')::date as
 grant select on today_k to authenticated;
 
 -- 1-2: grants.
-select ok(not has_function_privilege('anon', 'public.analytics_daily_report(date)', 'execute'), 'anon can''t read the report');
-select ok(has_function_privilege('authenticated', 'public.analytics_daily_report(date)', 'execute'), 'signed-in users can call it');
+select ok(not has_function_privilege('anon', 'public.analytics_daily_report(date, date)', 'execute'), 'anon can''t read the report');
+select ok(has_function_privilege('authenticated', 'public.analytics_daily_report(date, date)', 'execute'), 'signed-in users can call it');
 
 set local role authenticated;
 

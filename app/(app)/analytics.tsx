@@ -99,7 +99,9 @@ function AnalyticsScreen() {
       <PerDayChart columns={rangeColumns(days, picked, now)} range={picked} known={chartKnown} />
       <Text style={s.label}>{t('analytics.reports')}</Text>
       <View style={s.list}>
-        <ReportRow icon="chart-bar" title={t('analytics.report.stock')} onPress={() => router.push('/stock-report')}
+        <ReportRow icon="calendar-text" title={t('analytics.report.production')} onPress={() => router.push('/production-report')}
+          sub={t('analytics.report.productionSub', { range })} />
+        <ReportRow line icon="chart-bar" title={t('analytics.report.stock')} onPress={() => router.push('/stock-report')}
           sub={known ? t('analytics.report.stockSub', { kg: kgText(total.kgMilli) }) : dash} />
         <ReportRow line icon="chart-timeline-variant" title={t('analytics.report.yield')} onPress={() => router.push('/yield-report')}
           sub={wasteKnown ? t('analytics.report.yieldSub', { kg: kgText(wasteKg) }) : dash} />
@@ -113,7 +115,7 @@ function AnalyticsScreen() {
 
 /** A Reports row: icon, title, its figure line and ›. */
 function ReportRow({ icon, title, sub, line = false, onPress }: {
-  icon: 'chart-bar' | 'chart-timeline-variant' | 'clock-outline'; title: string; sub: string; line?: boolean; onPress: () => void;
+  icon: 'calendar-text' | 'chart-bar' | 'chart-timeline-variant' | 'clock-outline'; title: string; sub: string; line?: boolean; onPress: () => void;
 }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} accessibilityLabel={`${title}, ${sub}`}
