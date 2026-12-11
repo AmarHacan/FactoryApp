@@ -81,6 +81,7 @@ export const ACCESS_CATALOG = [
     operations: [
       { key: 'cold_rolling.start', label: 'Start rolling', needs: 'cold_rolling.ready' },
       { key: 'cold_rolling.finish', label: 'Finish rolling', needs: 'cold_rolling.in_rolling' },
+      { key: 'cold_rolling.edit', label: 'Edit', needs: 'cold_rolling.inventory' },
       { key: 'cold_rolling.delete', label: 'Delete', needs: 'cold_rolling.inventory', danger: true },
     ],
   },

@@ -15,6 +15,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 import { SwipeRow } from '@/src/features/access/ui';
 import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
+import { useEditedIds } from '@/src/features/process-edit/hooks';
 import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { fromParent } from '@/src/features/opening/opening-logic';
 import { WithOpeningTag } from '@/src/features/opening/ui';
@@ -66,6 +67,7 @@ function RollingScreen() {
   const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
   const del = useInventoryDelete('cold_rolling', (message, tone) => setToast({ message, tone }), runs.data);
+  const edited = useEditedIds('cold_rolling');
 
   useEffect(() => {
     if (!params.notice && !params.tab) return;
@@ -138,18 +140,23 @@ function RollingScreen() {
       const kg = formatDecimal(rolledWeightKg(run));
       return (
         <SwipeRow {...del.swipe(run.id)}>
-        <View accessible style={[f.grid, f.row, last ? f.rowLast : null]}
+        {/* Tap opens the rolled coil with Edit and Delete (EDT-001, FR-EDT-002). */}
+        <Pressable onPress={() => router.push({ pathname: '/rolling-coil', params: { id: run.id } })} accessibilityRole="button"
+          style={({ pressed }) => [f.grid, f.row, last ? f.rowLast : null, pressed ? f.rowPressed : null]}
           accessibilityLabel={t('common.label.coilRow', {
             code: run.childCode, opening: run.isOpening ? t('common.label.opening') : '', sub, kg,
             size: t('common.label.size', { thickness: formatDecimal(after), width: formatDecimal(run.widthOutMm ?? run.widthInMm, false) }),
           })}>
           <View style={f.colMain}>
-            <Text style={f.id} numberOfLines={1}>{run.childCode}</Text>
+            <View style={s.codeLine}>
+              <Text style={f.id} numberOfLines={1}>{run.childCode}</Text>
+              {edited.has(run.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
+            </View>
             <WithOpeningTag opening={run.isOpening}><StatusLine dot={c.ok} text={sub} /></WithOpeningTag>
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(after)} × {formatDecimal(run.widthOutMm ?? run.widthInMm, false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{kg}</Text>
-        </View>
+        </Pressable>
         </SwipeRow>
       );
     }
@@ -216,6 +223,8 @@ function RollingScreen() {
 }
 
 const s = StyleSheet.create({
+  codeLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  editedTag: { backgroundColor: c.warnBg, borderRadius: 4, color: c.warnFg, fontSize: 10.5, fontWeight: '600', overflow: 'hidden', paddingHorizontal: 5 },
   content: { padding: 14, paddingBottom: 32 },
   header: { gap: 10 },
   colSize: { width: 80 },

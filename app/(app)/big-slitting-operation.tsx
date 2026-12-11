@@ -12,12 +12,13 @@ import {
 import {
   BalancePanel, childLabel, CompleteDialog, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine,
 } from '@/src/features/slitting/ui';
-import { Operation, RequireAccess } from '@/src/features/access/guards';
+import { RequireAccess } from '@/src/features/access/guards';
 import { useCan } from '@/src/features/access/hooks';
 import { inUseText } from '@/src/features/inventory-delete/delete-logic';
 import { useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { changeLine } from '@/src/features/process-edit/edit-logic';
 import { useEditedIds, useRecordHistory } from '@/src/features/process-edit/hooks';
+import { RecordFooter } from '@/src/features/process-edit/ui';
 import { useText } from '@/src/i18n/language';
 import { countText, type Translate } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -215,22 +216,9 @@ function OperationScreen() {
       </ScrollView>
 
       {completed ? (
-        <View style={[f.foot, s.footRow, { paddingBottom: 14 + insets.bottom }]}>
-          <Operation op="big_slitting.edit">
-            <Button mode="contained" icon="pencil-outline" contentStyle={f.btn} style={[f.btnShape, f.flex]}
-              onPress={() => router.push({ pathname: '/big-slitting-edit', params: { id: operation.id } })}>{t('recEdit.edit')}</Button>
-          </Operation>
-          {del.allowed ? (
-            <View style={f.flex}>
-              <Button mode="outlined" icon="trash-can-outline" contentStyle={f.btn} style={[f.btnShape, deleteState?.canDelete ? s.danger : null]}
-                textColor={deleteState?.canDelete ? c.err : undefined} disabled={!deleteState?.canDelete}
-                onPress={() => deleteFrom && del.ask(deleteFrom)}>
-                {deleteState?.canDelete ? t('pedit.bs.deleteSlitting') : t('recEdit.inUse')}
-              </Button>
-              {deleteState?.use ? <Text style={f.small}>{inUseText(deleteState.use, t)}</Text> : null}
-            </View>
-          ) : null}
-        </View>
+        <RecordFooter editOp="big_slitting.edit" onEdit={() => router.push({ pathname: '/big-slitting-edit', params: { id: operation.id } })}
+          del={{ allowed: del.allowed, canDelete: Boolean(deleteState?.canDelete), label: t('pedit.bs.deleteSlitting'),
+            onPress: () => { if (deleteFrom) del.ask(deleteFrom); }, reason: deleteState?.use ? inUseText(deleteState.use, t) : null }} />
       ) : null}
 
       {!completed && canSlit ? (
@@ -274,6 +262,4 @@ const s = StyleSheet.create({
   event: { borderBottomColor: c.soft, borderBottomWidth: 1, gap: 2, paddingHorizontal: 12, paddingVertical: 10 },
   eventTitle: { color: c.fg, fontSize: 14, fontWeight: '600' },
   eventLine: { color: c.fg, fontSize: 14 },
-  footRow: { flexDirection: 'row', gap: 10 },
-  danger: { borderColor: c.err },
 });
