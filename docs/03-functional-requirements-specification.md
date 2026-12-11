@@ -213,7 +213,7 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 | FR-SLT-003 | Parent coil ID, thickness, width and original weight are immutable after receiving. | P0 | DB |
 | FR-SLT-004 | Each record is a child coil or a waste record with width > 0 and weight > 0, in mm and kg as NUMERIC. | P0 | DB |
 | FR-SLT-005 | Child coil IDs are unique, ignoring case, across receiving entries, parent coils and child coils. | P0 | DB |
-| FR-SLT-006 | The total child and waste weight can never exceed the parent's original weight; remaining weight is derived, never stored. | P0 | DB |
+| FR-SLT-006 | ~~The total child and waste weight can never exceed the parent's original weight;~~ **Changed by SLT-003 (2026-12-11, DEC-073):** the total may be over or under the parent's original weight ([FR-SLT-032](26-big-slitting-redesign.md)). Remaining weight and the difference are derived, never stored. | P0 | DB |
 | FR-SLT-007 | Saving records locks the parent, is one transaction, and is idempotent per request key. The parent becomes `reserved` while weight remains and `consumed` when the operation completes. | P0 | DB |
 | FR-SLT-008 | Saved child records are immutable and cannot be deleted; every save adds coil movement ledger rows. | P0 | DB |
 
@@ -244,6 +244,11 @@ Full screens, messages, data mapping and acceptance criteria: [25-raw-coil-recei
 | [FR-SLT-030](26-big-slitting-redesign.md) | Bookkeeping only |
 | [FR-SLT-029](26-big-slitting-redesign.md) | A completed operation can never be reopened or undone |
 | [FR-SLT-031](26-big-slitting-redesign.md) | Inventory lists slit child coils that aren't acid washed yet: `child_type = 'coil'`, status `available`, and … |
+| [FR-SLT-032](26-big-slitting-redesign.md) | Any total saves, over or under the received weight; every save completes the operation (SLT-003) |
+| [FR-SLT-033](26-big-slitting-redesign.md) | Weight bar is information only: amber over or under, green at 0, never blocks |
+| [FR-SLT-034](26-big-slitting-redesign.md) | Difference shown on Review, the completed screen and History; no automatic Tolerance waste |
+| [FR-SLT-035](26-big-slitting-redesign.md) | Next processes use the slit coil weights |
+| [FR-SLT-036](26-big-slitting-redesign.md) | Old Not finished coils complete whatever is left; tolerance no longer shown; old records kept |
 
 ### 6.2 Acid pickling / washing (V2, 2026-11-26)
 

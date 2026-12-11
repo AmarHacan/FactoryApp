@@ -88,7 +88,13 @@ Migration `20261124170000_big_slitting_tolerance.sql`:
 - **`complete_big_slitting_operation()` (FR-SLT-027)**: completes an operation already within the tolerance, adding the Tolerance waste record. It refuses more than the tolerance, and does nothing if the operation is already completed. It keeps its existing signature and its `authenticated` grant.
 - Internal helpers `big_slitting_next_waste_code()` and `big_slitting_complete_with_tolerance()` have no grant for app users.
 
-Tests: `supabase/tests/big_slitting_tolerance.test.sql`.
+Migration `20261211000000_big_slitting_no_weight_check.sql` (SLT-003, PROP-047, DEC-073; docs/26 FR-SLT-032, 034, 036) changes the two bullets above:
+
+- `add_big_slitting_children()` has no weight limit: the total of the slit coils and waste can be over or under the parent's `original_weight_kg`, and every save completes the operation. It adds no Tolerance waste and stores `completion_tolerance_pct` empty. The `slitting_consumption` movements equal the weights saved, so they no longer always add up to the parent weight; the difference is derived (sum of child weights − original weight).
+- `complete_big_slitting_operation()` completes a Not finished operation whatever is left, with no waste record and no stored %.
+- `big_slitting_settings`, `is_tolerance_waste` and the existing Tolerance waste rows stay as history. `big_slitting_complete_with_tolerance()` stays; both callers pass 0 kg left.
+
+Tests: `supabase/tests/big_slitting_no_weight_check.test.sql` (replaces `big_slitting_tolerance.test.sql`).
 
 ## Bookkeeping only (2026-11-25, DEC-036, PROP-010)
 

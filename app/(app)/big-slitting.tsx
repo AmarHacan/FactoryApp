@@ -5,11 +5,11 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Portal, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDecimal, formatShortDate } from '@/src/features/receiving/services/receiving-format';
-import { useBigSlittingOperations, useReadyParentCoils, useSlittingInventory, useSlittingTolerance } from '@/src/features/slitting/hooks';
+import { useBigSlittingOperations, useReadyParentCoils, useSlittingInventory } from '@/src/features/slitting/hooks';
 import { bigSlittingAvailable } from '@/src/features/home/process-counts';
 import type { BigSlittingChild, BigSlittingOperation, InventoryCoil, ParentCoil } from '@/src/features/slitting/models';
 import { SlittingRepository } from '@/src/features/slitting/repository';
-import { completionOutcome, formatMilli, operationBalance, pctToMilli, storedToMilli } from '@/src/features/slitting/slitting-math';
+import { completedWithoutCheck, differenceText, formatMilli, operationBalance, storedToMilli, weightDifference } from '@/src/features/slitting/slitting-math';
 import { childLabel, CountBar, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine } from '@/src/features/slitting/ui';
 import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
@@ -57,14 +57,6 @@ function BigSlittingScreen() {
   const operations = useBigSlittingOperations(repository);
   const ready = useReadyParentCoils(repository);
   const inventory = useSlittingInventory(repository);
-  const tolerance = useSlittingTolerance(repository);
-  const toleranceMilli = tolerance.data === undefined ? null : pctToMilli(tolerance.data);
-  // FR-SLT-027: an operation already within the tolerance is marked ready to complete.
-  const isReadyToComplete = (operation: BigSlittingOperation) => {
-    if (toleranceMilli === null) return false;
-    const balance = operationBalance(operation);
-    return completionOutcome(balance.weightLeft, balance.parentWeight, toleranceMilli) === 'tolerance';
-  };
   const [search, setSearch] = useState('');
   const [picked, setTab] = useState<Tab>('available');
   const { tab, allowed } = useProcessTabs('big_slitting', picked, TABS);
@@ -160,7 +152,7 @@ function BigSlittingScreen() {
       const width = isOp ? item.operation.parentWidthMm : item.parent.widthMm;
       const kg = isOp ? formatMilli(weightLeftMilli(item.operation)) : formatDecimal(item.parent.originalWeightKg);
       const sub = isOp
-        ? t(isReadyToComplete(item.operation) ? 'bigSlitting.sub.ready' : 'bigSlitting.sub.open')
+        ? t('bigSlitting.sub.open')
         : t('bigSlitting.sub.received', { date: formatShortDate(item.parent.receivedDate, language) });
       const parentId = isOp ? item.operation.parentCoilId : item.parent.id;
       return (
@@ -206,15 +198,19 @@ function BigSlittingScreen() {
       const left = weightLeftMilli(operation);
       const open = operation.status === 'in_progress';
       const status = operationStatusDisplay[operation.status];
+      // SLT-003 (FR-SLT-034): a completion with no weight check shows its difference; older ones look as before.
+      const balance = operationBalance(operation);
+      const diff = completedWithoutCheck(operation) ? differenceText(weightDifference(balance), balance.parentWeight, t) : null;
+      const date = formatShortDate(operation.operationDate, language);
       return (
         <Pressable onPress={() => openOperation(operation)} accessibilityRole="button" accessibilityHint={t('slitting.hint.operation')}
           accessibilityLabel={t('bigSlitting.label.group', {
             code: operation.parentCoilCode, date: formatShortDate(operation.operationDate, language),
-            state: open ? t('bigSlitting.label.groupOpen', { kg: formatMilli(left) }) : t('bigSlitting.label.groupDone'),
+            state: open ? t('bigSlitting.label.groupOpen', { kg: formatMilli(left) }) : t('bigSlitting.label.groupDone') + (diff ? `, ${diff}` : ''),
           })}
           style={({ pressed }) => [s.group, index > 0 ? s.groupGap : null, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
           <Text style={[f.id, s.groupId]} numberOfLines={1}>{operation.parentCoilCode}</Text>
-          <View style={s.groupSub}><StatusLine dot={status.dot} text={open ? t('bigSlitting.group.open', { date: formatShortDate(operation.operationDate, language) }) : formatShortDate(operation.operationDate, language)} /></View>
+          <View style={s.groupSub}><StatusLine dot={status.dot} text={open ? t('bigSlitting.group.open', { date }) : diff ? `${date} · ${diff}` : date} /></View>
           <Text style={[s.groupRight, open ? f.nvLeft : null]}>{open ? t('slitting.left', { kg: formatMilli(left) }) : t('slitting.status.completed')}</Text>
           <MaterialCommunityIcons name="chevron-right" size={16} color={c.outline} />
         </Pressable>

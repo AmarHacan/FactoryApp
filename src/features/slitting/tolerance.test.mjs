@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  completionOutcome, computeBalance, firstSlittingProblem, formatPctMilli, isWithinTolerance, kgToFinishMilli, leftPercent,
-  pctToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel, validateLines, washStateOf, coilStageOf, stageFromName,
+  completedWithoutCheck, completionOutcome, computeBalance, differenceText, firstSlittingProblem, formatPctMilli, isWithinTolerance,
+  kgToFinishMilli, leftPercent, pctToMilli, suggestChildCode, toleranceKgMilli, toleranceUsedLabel, validateLines, washStateOf,
+  coilStageOf, stageFromName, weightDifference,
 } from './slitting-math.ts';
 
 // CCC, 7,980 kg; default tolerance 1% = 79.8 kg (FR-SLT-015).
 const parentWeight = 7_980_000;
 const onePct = pctToMilli('1.000');
 
-describe('tolerance (FR-SLT-015, 025, 027)', () => {
+describe('tolerance helpers (Small slitting, FR-SSL-009; Big slitting history)', () => {
   it('parses and shows the percentage', () => {
     assert.equal(onePct, 1000);
     assert.equal(formatPctMilli(onePct), '1');
@@ -34,6 +35,10 @@ describe('tolerance (FR-SLT-015, 025, 027)', () => {
     assert.equal(completionOutcome(65_000, parentWeight, 0), 'open');
   });
 
+  it('says how much more to record to get within the tolerance (Small slitting)', () => {
+    assert.equal(kgToFinishMilli(20_000, 1_000_000, onePct), 10_000);
+  });
+
   it('shows kg left as a percentage with 2 decimals', () => {
     assert.equal(leftPercent(90_000, parentWeight), '1.13');
     assert.equal(leftPercent(65_000, parentWeight), '0.81');
@@ -45,28 +50,44 @@ describe('tolerance (FR-SLT-015, 025, 027)', () => {
   });
 });
 
-describe('every save finishes the coil (bookkeeping only, FR-SLT-030)', () => {
-  // 25 NOV from the phone test: 1,000 kg parent, 1% = 10 kg.
-  const p = { coilCode: '25 NOV', widthMm: '100', originalWeightKg: '1000' };
+describe('no weight check (SLT-003, FR-SLT-032-034)', () => {
+  // 25 NOV from the phone test (1,000 kg parent): any total can be reviewed.
   const lines = (weights) => weights.map((weightKg, index) => ({ key: String(index), type: 'coil', childCode: `25 NOV-${index + 1}`, widthMm: '50', weightKg }));
   const problemFor = (weights) => {
     const l = lines(weights);
-    return firstSlittingProblem(l, validateLines(l, new Set()), computeBalance(p, [], l), onePct);
+    return firstSlittingProblem(l, validateLines(l, new Set()));
   };
 
-  it('blocks a save that leaves more than the tolerance and says how much more to record', () => {
-    assert.equal(kgToFinishMilli(20_000, 1_000_000, onePct), 10_000);
-    assert.equal(problemFor(['500', '480']), 'Record 10 kg more to continue');
+  it('allows any total, over or under (the button reads Review)', () => {
+    assert.equal(problemFor(['500', '480']), null);
+    assert.equal(problemFor(['500', '520']), null);
+    assert.equal(problemFor(['10']), null);
   });
 
-  it('allows a save that leaves 0 kg or is within the tolerance', () => {
-    assert.equal(problemFor(['500', '500']), null);
-    assert.equal(problemFor(['500', '490']), null);
-    assert.equal(problemFor(['500', '495']), null);
+  it('still blocks an empty weight', () => {
+    assert.equal(problemFor(['500', '']), 'Enter weight on record 2');
   });
 
-  it('still names an over-weight save first', () => {
-    assert.equal(problemFor(['500', '520']), 'Reduce weight by 20 kg to continue');
+  it('works out the difference against the received weight', () => {
+    const ccc = { coilCode: 'CCC', widthMm: '1250', originalWeightKg: '7980' };
+    const over = lines(['3950', '4060']);
+    assert.equal(weightDifference(computeBalance(ccc, [], over)), 30_000);
+    const saved = [{ childCode: 'CCC-A', widthMm: '620', weightKg: '3950' }];
+    assert.equal(weightDifference(computeBalance(ccc, saved, lines(['4000']))), -30_000);
+  });
+
+  it('shows the difference as in the design (steps 12 and 13)', () => {
+    assert.equal(differenceText(30_000, 7_980_000), '+30 kg over (0.38%)');
+    assert.equal(differenceText(-90_000, 8_105_000), '−90 kg under (1.11%)');
+    assert.equal(differenceText(97_000, 21_765_000), '+97 kg over (0.45%)');
+    assert.equal(differenceText(0, 7_980_000), '0 kg');
+  });
+
+  it('tells new completions from those completed under the tolerance (FR-SLT-036)', () => {
+    assert.equal(completedWithoutCheck({ status: 'completed', completionTolerancePct: null }), true);
+    assert.equal(completedWithoutCheck({ status: 'completed', completionTolerancePct: '1.000' }), false);
+    assert.equal(completedWithoutCheck({ status: 'completed', completionTolerancePct: '0.000' }), false);
+    assert.equal(completedWithoutCheck({ status: 'in_progress', completionTolerancePct: null }), false);
   });
 });
 
