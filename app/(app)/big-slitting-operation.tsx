@@ -12,8 +12,12 @@ import {
 import {
   BalancePanel, childLabel, CompleteDialog, flowStyles as f, operationStatusDisplay, slittingColors as c, StatusLine,
 } from '@/src/features/slitting/ui';
-import { RequireAccess } from '@/src/features/access/guards';
+import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { useCan } from '@/src/features/access/hooks';
+import { inUseText } from '@/src/features/inventory-delete/delete-logic';
+import { useInventoryDelete } from '@/src/features/inventory-delete/ui';
+import { changeLine } from '@/src/features/process-edit/edit-logic';
+import { useEditedIds, useRecordHistory } from '@/src/features/process-edit/hooks';
 import { useText } from '@/src/i18n/language';
 import { countText, type Translate } from '@/src/i18n/text';
 import { useBackTo } from '@/src/lib/use-back-to';
@@ -42,7 +46,7 @@ function OperationScreen() {
   const { t, language } = useText();
   const canSlit = useCan('big_slitting.slit_coil');
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id?: string; saved?: string }>();
+  const params = useLocalSearchParams<{ id?: string; saved?: string; edited?: string }>();
   const repository = useMemo(() => new SlittingRepository(), []);
   const operations = useBigSlittingOperations(repository);
   const complete = useCompleteOperation(repository);
@@ -52,6 +56,17 @@ function OperationScreen() {
   const [completeError, setCompleteError] = useState<string | null>(null);
 
   const operation = (operations.data ?? []).find((item) => item.id === params.id);
+  // EDT-001 (PE-BS-REC, PE-BS-HISTORY): history, Edited tags, Edit and Delete (the live DEL-002 delete of the slitting).
+  const history = useRecordHistory('big_slitting', params.id ?? null);
+  const edited = useEditedIds('big_slitting');
+  const del = useInventoryDelete('big_slitting', (message, tone) => {
+    if (tone === 'ok') router.navigate('/big-slitting'); else setToast(message);
+  }, operations.data);
+  useEffect(() => {
+    if (!params.edited) return;
+    setToast(params.edited);
+    router.setParams({ edited: undefined });
+  }, [params.edited, router]);
 
   // Capture the "saved" signal, then build the toast once the refreshed operation has loaded.
   useEffect(() => {
@@ -118,6 +133,9 @@ function OperationScreen() {
       setCompleteError(t('common.completeFailed'));
     }
   }
+  // Delete takes any line of the slitting (D2); the live state of its first coil, else grey In use.
+  const deleteFrom = coils.find((child) => del.state(child.id))?.id ?? coils[0]?.id ?? null;
+  const deleteState = deleteFrom ? del.state(deleteFrom) : undefined;
   const sumKg = (list: typeof coils) => formatMilli(list.reduce((sum, child) => sum + storedToMilli(child.weightKg), 0));
 
   return (
@@ -149,7 +167,10 @@ function OperationScreen() {
                   size: child.isToleranceWaste ? t('bigSlitting.op.label.auto') : t('bigSlitting.op.label.width', { width: formatDecimal(child.widthMm, false) }),
                 })}>
                 <View style={f.colMain}>
-                  <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
+                  <View style={s.codeLine}>
+                    <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
+                    {edited.has(child.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
+                  </View>
                   <StatusLine dot={status.dot} text={`${t(status.label)} · ${child.isToleranceWaste ? t('slitting.auto') : timeOf(child.createdAt)}`} />
                 </View>
                 <Text style={[f.nv, f.right, s.colW]}>{child.isToleranceWaste ? '–' : formatDecimal(child.widthMm, false)}</Text>
@@ -176,7 +197,41 @@ function OperationScreen() {
         ) : (
           <Text style={f.info}>{t('bigSlitting.notFinished', { diff: diffText, parent: operation.parentCoilCode })}</Text>
         )}
+
+        <Text style={s.section}>{t('common.history')}</Text>
+        <View style={f.card}>
+          {(history.data?.edits ?? []).map((edit) => (
+            <View key={edit.id} style={s.event}>
+              <Text style={s.eventTitle}>{t('recEdit.editedBy', { name: edit.by ?? t('receiving.savedByUnknown') })}</Text>
+              {edit.changes.map((change) => <Text key={`${change.lineId ?? 'op'}-${change.field}`} style={s.eventLine}>{changeLine(change, t, language)}</Text>)}
+              <Text style={f.small}>{`${formatDateTime(edit.at, language)} · “${edit.reason}”`}</Text>
+            </View>
+          ))}
+          <View style={s.event}>
+            <Text style={s.eventTitle}>{t('pedit.bs.savedBy', { name: history.data?.savedBy ?? t('receiving.savedByUnknown') })}</Text>
+            <Text style={f.small}>{formatDateTime(history.data?.savedAt ?? operation.createdAt, language)}</Text>
+          </View>
+        </View>
       </ScrollView>
+
+      {completed ? (
+        <View style={[f.foot, s.footRow, { paddingBottom: 14 + insets.bottom }]}>
+          <Operation op="big_slitting.edit">
+            <Button mode="contained" icon="pencil-outline" contentStyle={f.btn} style={[f.btnShape, f.flex]}
+              onPress={() => router.push({ pathname: '/big-slitting-edit', params: { id: operation.id } })}>{t('recEdit.edit')}</Button>
+          </Operation>
+          {del.allowed ? (
+            <View style={f.flex}>
+              <Button mode="outlined" icon="trash-can-outline" contentStyle={f.btn} style={[f.btnShape, deleteState?.canDelete ? s.danger : null]}
+                textColor={deleteState?.canDelete ? c.err : undefined} disabled={!deleteState?.canDelete}
+                onPress={() => deleteFrom && del.ask(deleteFrom)}>
+                {deleteState?.canDelete ? t('pedit.bs.deleteSlitting') : t('recEdit.inUse')}
+              </Button>
+              {deleteState?.use ? <Text style={f.small}>{inUseText(deleteState.use, t)}</Text> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       {!completed && canSlit ? (
         <View style={[f.foot, { paddingBottom: 14 + insets.bottom }]}>
@@ -191,12 +246,13 @@ function OperationScreen() {
         </View>
       ) : null}
 
+      {del.dialog}
       <Portal>
         <CompleteDialog visible={confirmComplete} parentCode={operation.parentCoilCode} difference={diffText}
           busy={complete.isPending} error={completeError}
           onCancel={() => setConfirmComplete(false)} onConfirm={() => void completeNow()} />
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500} style={f.toastOk}
-          wrapperStyle={{ bottom: (completed ? 8 : canSlit ? 140 : 8) + insets.bottom }}>
+          wrapperStyle={{ bottom: (completed ? 80 : canSlit ? 140 : 8) + insets.bottom }}>
           {toast ?? ''}
         </Snackbar>
       </Portal>
@@ -212,4 +268,12 @@ const s = StyleSheet.create({
   size: { color: c.fg, fontSize: 13, fontVariant: ['tabular-nums'], marginTop: 2 },
   colW: { width: 60 },
   colKg: { width: 72 },
+  codeLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  editedTag: { backgroundColor: c.warnBg, borderRadius: 4, color: c.warnFg, fontSize: 10.5, fontWeight: '600', overflow: 'hidden', paddingHorizontal: 5 },
+  section: { color: c.muted, fontSize: 11, fontWeight: '600', letterSpacing: 0.6, marginTop: 6, textTransform: 'uppercase' },
+  event: { borderBottomColor: c.soft, borderBottomWidth: 1, gap: 2, paddingHorizontal: 12, paddingVertical: 10 },
+  eventTitle: { color: c.fg, fontSize: 14, fontWeight: '600' },
+  eventLine: { color: c.fg, fontSize: 14 },
+  footRow: { flexDirection: 'row', gap: 10 },
+  danger: { borderColor: c.err },
 });

@@ -3,7 +3,7 @@
  * history and Activity show. One log for every process card (process_edit_log, PROP-050); each process adds its fields.
  * Pure; the app's only write is the process's edit function.
  */
-import { formatDateTime, formatDecimal } from '../receiving/services/receiving-format.ts';
+import { formatDateTime, formatDecimal, formatLongDate } from '../receiving/services/receiving-format.ts';
 import type { TextKey } from '../../i18n/en.ts';
 import { english, type Translate } from '../../i18n/text.ts';
 
@@ -13,7 +13,7 @@ type Language = Translate['language'];
 export type EditCard = 'big_slitting' | 'washing' | 'cold_rolling' | 'small_slitting' | 'pipe_making';
 
 /** The record screen of each card that has one (Activity opens it). */
-export const RECORD_ROUTE: Partial<Record<EditCard, string>> = { washing: '/washing-coil' };
+export const RECORD_ROUTE: Partial<Record<EditCard, string>> = { washing: '/washing-coil', big_slitting: '/big-slitting-operation' };
 
 /** One changed value, with database field names (as the log keeps it). */
 export interface EditChange { lineId: string | null; code: string; field: string; old: string | null; new: string | null }
@@ -56,6 +56,7 @@ export function showValue(field: string, value: string | null, language: Languag
   if (field.endsWith('_kg')) return `${formatDecimal(raw)} kg`;
   if (field.endsWith('_mm')) return `${formatDecimal(raw)} mm`;
   if (field.endsWith('_at')) return formatDateTime(raw, language);
+  if (field.endsWith('_date') && /^\d{4}-\d{2}-\d{2}$/.test(raw)) return formatLongDate(raw, language);
   return raw;
 }
 
@@ -113,3 +114,66 @@ export function diffKg(changes: readonly EditChange[], field: string): number | 
   if (!change) return null;
   return Math.round((Number(change.new) - Number(change.old)) * 1000) / 1000;
 }
+
+// Big slitting · one slitting (FR-EDT-003; G3, G4): per line the ID, width and kg (coil and waste lines); the slitting's
+// date, reference and remarks. A coil already washed or used later is locked.
+export const BS_FIELDS = ['operation_date', 'reference', 'remarks'] as const;
+export type BsField = (typeof BS_FIELDS)[number];
+export const BS_LINE_FIELDS = ['child_code', 'width_mm', 'weight_kg'] as const;
+export type BsLineField = (typeof BS_LINE_FIELDS)[number];
+export interface BsLine { id: string; type: 'coil' | 'waste'; locked: boolean; child_code: string; width_mm: string; weight_kg: string }
+export interface BsForm { operation_date: string; reference: string; remarks: string; lines: BsLine[] }
+
+export interface BsSource {
+  operationDate: string; reference: string | null; remarks: string | null;
+  children: { id: string; childCode: string; childType: 'coil' | 'waste'; widthMm: string; weightKg: string; locked: boolean }[];
+}
+export const bsFormFrom = (op: BsSource): BsForm => ({
+  operation_date: op.operationDate, reference: op.reference ?? '', remarks: op.remarks ?? '',
+  lines: op.children.map((child) => ({ id: child.id, type: child.childType, locked: child.locked, child_code: child.childCode,
+    width_mm: formatDecimal(child.widthMm, false), weight_kg: formatDecimal(child.weightKg, false) })),
+});
+
+/** The slitting's changes (line changes carry the line id and its ID after the edit). */
+export function bsChanges(before: BsForm, form: BsForm, parentCode = ''): EditChange[] {
+  const changes: EditChange[] = BS_FIELDS.filter((field) => before[field].trim() !== form[field].trim())
+    .map((field) => ({ lineId: null, code: parentCode, field, old: before[field].trim() || null, new: form[field].trim() || null }));
+  for (const line of form.lines) {
+    const old = before.lines.find((item) => item.id === line.id);
+    if (!old) continue;
+    for (const field of BS_LINE_FIELDS) {
+      const [a, b] = [old[field].trim(), line[field].trim()];
+      if (field === 'child_code' ? a === b : sameNumber(a, b)) continue;
+      changes.push({ lineId: line.id, code: line.child_code.trim(), field, old: a || null, new: b || null });
+    }
+  }
+  return changes;
+}
+
+/** What edit_big_slitting gets: the slitting's fields and {lines: [{id, field: value}]}. */
+export function bsPayload(changes: readonly EditChange[]): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  const lines = new Map<string, Record<string, string>>();
+  for (const change of changes) {
+    if (change.lineId) lines.set(change.lineId, { ...(lines.get(change.lineId) ?? { id: change.lineId }), [change.field]: change.new ?? '' });
+    else payload[change.field] = change.new ?? '';
+  }
+  if (lines.size) payload.lines = [...lines.values()];
+  return payload;
+}
+
+/** The kg difference of the slit coils (stock moves by it; waste is not stock). */
+export function bsStockDiffKg(before: BsForm, changes: readonly EditChange[]): number {
+  return changes.filter((change) => change.field === 'weight_kg' && before.lines.find((line) => line.id === change.lineId)?.type === 'coil')
+    .reduce((sum, change) => Math.round((sum + Number(change.new) - Number(change.old)) * 1000) / 1000, 0);
+}
+
+/** IDs used twice in the form (case and spaces ignored). */
+export function bsDuplicateIds(form: BsForm): Set<string> {
+  const seen = new Map<string, number>();
+  for (const line of form.lines) { const key = line.child_code.trim().toLowerCase(); if (key) seen.set(key, (seen.get(key) ?? 0) + 1); }
+  return new Set([...seen].filter(([, n]) => n > 1).map(([key]) => key));
+}
+
+/** The database refused an ID that is taken (23505). */
+export const isIdTaken = (error: unknown) => (error as { code?: string } | null)?.code === '23505';

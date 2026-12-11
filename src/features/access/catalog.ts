@@ -53,6 +53,7 @@ export const ACCESS_CATALOG = [
     ],
     operations: [
       { key: 'big_slitting.slit_coil', label: 'Slit coil', needs: 'big_slitting.available' },
+      { key: 'big_slitting.edit', label: 'Edit', needs: 'big_slitting.inventory' },
       { key: 'big_slitting.delete', label: 'Delete', needs: 'big_slitting.inventory', danger: true },
     ],
   },

@@ -15,6 +15,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 import { SwipeRow } from '@/src/features/access/ui';
 import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
+import { useEditedIds } from '@/src/features/process-edit/hooks';
 import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { useText } from '@/src/i18n/language';
 import { countText } from '@/src/i18n/text';
@@ -63,6 +64,7 @@ function BigSlittingScreen() {
   const swipe = useTabSwipe(TABS.filter(allowed), tab, setTab);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
   const del = useInventoryDelete('big_slitting', (message, tone) => setToast({ message, tone }), inventory.data);
+  const edited = useEditedIds('big_slitting');
 
   const allOps = useMemo(() => operations.data ?? [], [operations.data]);
   // Available coils = not-finished operations + coils ready to slit, the same function as Home's figure (FR-APP-011).
@@ -177,18 +179,23 @@ function BigSlittingScreen() {
       const { coil } = item;
       return (
         <SwipeRow {...del.swipe(coil.id)}>
-        <View accessible style={[f.grid, f.row, isLastRow ? f.rowLast : null]}
+        {/* Tap opens the slitting with Edit and Delete (EDT-001, FR-EDT-002). */}
+        <Pressable onPress={() => { const op = allOps.find((item) => item.children.some((child) => child.id === coil.id)); if (op) openOperation(op); }}
+          accessibilityRole="button" style={({ pressed }) => [f.grid, f.row, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}
           accessibilityLabel={t('bigSlitting.label.stock', {
             code: coil.childCode, date: formatShortDate(coil.slitDate, language), thickness: formatDecimal(coil.thicknessMm),
             width: formatDecimal(coil.widthMm, false), kg: formatDecimal(coil.weightKg),
           })}>
           <View style={f.colMain}>
-            <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
+            <View style={s.codeLine}>
+              <Text style={f.id} numberOfLines={1}>{coil.childCode}</Text>
+              {edited.has(coil.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
+            </View>
             <StatusLine dot={c.ok} text={t('slitting.slitDate', { date: formatShortDate(coil.slitDate, language) })} />
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(coil.thicknessMm)} × {formatDecimal(coil.widthMm, false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(coil.weightKg)}</Text>
-        </View>
+        </Pressable>
         </SwipeRow>
       );
     }
@@ -210,6 +217,7 @@ function BigSlittingScreen() {
           })}
           style={({ pressed }) => [s.group, index > 0 ? s.groupGap : null, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
           <Text style={[f.id, s.groupId]} numberOfLines={1}>{operation.parentCoilCode}</Text>
+          {edited.has(operation.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
           <View style={s.groupSub}><StatusLine dot={status.dot} text={open ? t('bigSlitting.group.open', { date }) : diff ? `${date} · ${diff}` : date} /></View>
           <Text style={[s.groupRight, open ? f.nvLeft : null]}>{open ? t('slitting.left', { kg: formatMilli(left) }) : t('slitting.status.completed')}</Text>
           <MaterialCommunityIcons name="chevron-right" size={16} color={c.outline} />
@@ -229,7 +237,10 @@ function BigSlittingScreen() {
         })}
         style={({ pressed }) => [f.grid, f.row, s.child, isLastRow ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
-          <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
+          <View style={s.codeLine}>
+            <Text style={f.id} numberOfLines={1}>{child.childCode}</Text>
+            {edited.has(child.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
+          </View>
           <StatusLine dot={childStatus.dot} text={t(childStatus.label)} />
         </View>
         <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{size}</Text>
@@ -270,6 +281,8 @@ function BigSlittingScreen() {
 }
 
 const s = StyleSheet.create({
+  codeLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  editedTag: { backgroundColor: c.warnBg, borderRadius: 4, color: c.warnFg, fontSize: 10.5, fontWeight: '600', marginRight: 6, overflow: 'hidden', paddingHorizontal: 5 },
   content: { padding: 14, paddingBottom: 32 },
   footer: { marginTop: 10 },
   footerStrong: { color: c.fg, fontWeight: '700' },

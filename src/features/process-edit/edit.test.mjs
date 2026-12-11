@@ -38,3 +38,25 @@ test('toast, history and Activity read the log rows', () => {
       old: '2955.000', new: '2975.000' }] }, removed: null }]);
   assert.deepEqual(activityText(row), { title: 'Edited: BS-1207-A', line: 'by Kamran · kg out 2,955 kg → 2,975 kg' });
 });
+
+test('Big slitting: line changes, payload, stock difference (coils only) and duplicate IDs', async () => {
+  const { bsChanges, bsDuplicateIds, bsFormFrom, bsPayload, bsStockDiffKg, showValue } = await import('./edit-logic.ts');
+  const before = bsFormFrom({ operationDate: '2026-12-10', reference: 'BS-2026-015', remarks: null, children: [
+    { id: 'a', childCode: 'CCC-A', childType: 'coil', widthMm: '620.000', weightKg: '3950.000', locked: true },
+    { id: 'b', childCode: 'CCC-B', childType: 'coil', widthMm: '620.000', weightKg: '4060.000', locked: false },
+    { id: 'w', childCode: 'CCC-W1', childType: 'waste', widthMm: '8.000', weightKg: '25.000', locked: false },
+  ] });
+  assert.equal(before.lines[1].weight_kg, '4060');
+  const form = { ...before, reference: 'BS-2026-016', lines: before.lines.map((line) =>
+    line.id === 'b' ? { ...line, weight_kg: '3940' } : line.id === 'w' ? { ...line, weight_kg: '30', width_mm: '8.0' } : line) };
+  const changes = bsChanges(before, form, 'CCC');
+  assert.deepEqual(changes, [
+    { lineId: null, code: 'CCC', field: 'reference', old: 'BS-2026-015', new: 'BS-2026-016' },
+    { lineId: 'b', code: 'CCC-B', field: 'weight_kg', old: '4060', new: '3940' },
+    { lineId: 'w', code: 'CCC-W1', field: 'weight_kg', old: '25', new: '30' },
+  ], '8 and 8.0 are the same width');
+  assert.deepEqual(bsPayload(changes), { reference: 'BS-2026-016', lines: [{ id: 'b', weight_kg: '3940' }, { id: 'w', weight_kg: '30' }] });
+  assert.equal(bsStockDiffKg(before, changes), -120, 'waste is not stock');
+  assert.deepEqual([...bsDuplicateIds({ ...form, lines: form.lines.map((line) => (line.id === 'b' ? { ...line, child_code: ' ccc-a' } : line)) })], ['ccc-a']);
+  assert.equal(showValue('operation_date', '2026-12-10'), '10 Dec 2026');
+});

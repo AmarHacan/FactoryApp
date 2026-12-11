@@ -103,6 +103,7 @@ function AppTabs() {
       <Tabs.Screen name="big-slitting" options={{ href: null, title: 'Big Slitting', headerShown: false }} />
       <Tabs.Screen name="slitting-record" options={{ href: null, title: 'Record outputs', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="big-slitting-operation" options={{ href: null, title: 'Operation', headerShown: false }} />
+      <Tabs.Screen name="big-slitting-edit" options={{ href: null, title: 'Edit slitting', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="washing" options={{ href: null, title: 'Acid pickling / washing', headerShown: false }} />
       <Tabs.Screen name="washing-start" options={{ href: null, title: 'Start washing', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="washing-weigh" options={{ href: null, title: 'Weigh coil', headerShown: false, tabBarStyle: { display: 'none' } }} />

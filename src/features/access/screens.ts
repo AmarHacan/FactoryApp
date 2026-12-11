@@ -66,6 +66,7 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'receiving-edit': { kind: 'op', op: 'receiving.edit' },
   'big-slitting': { kind: 'process', process: 'big_slitting' },
   'big-slitting-operation': { kind: 'process', process: 'big_slitting' },
+  'big-slitting-edit': { kind: 'op', op: 'big_slitting.edit' },
   'slitting-record': { kind: 'op', op: 'big_slitting.slit_coil' },
   washing: { kind: 'process', process: 'washing' },
   'washing-start': { kind: 'op', op: 'washing.start' },
