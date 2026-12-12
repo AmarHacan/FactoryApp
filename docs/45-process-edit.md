@@ -70,8 +70,8 @@ One task, EDT-001, with **one PR per process** (P-14) in this order: Big slittin
 | 1 | Acid washing | PROP-050 | 20261213000000 |
 | 2 | Big slitting (after SLT-003 merges) | PROP-049 | 20261213100000 |
 | 3 | Cold rolling | PROP-051 | 20261213200000 |
-| 4 | Small slitting | PROP-052 | 20261213300000 |
-| 5 | Pipe making | PROP-053 | 20261213400000 |
+| 4 | Small slitting | PROP-052 | 20261214300000 |
+| 5 | Pipe making | PROP-053 | 20261214400000 |
 
 Developer: Developer-2 (DR-15). *Versions swapped by the lead (11 Dec) to match ship order: Washing ships first as PROP-050 / 20261213000000; Big slitting is PROP-049 / 20261213100000.*
 
