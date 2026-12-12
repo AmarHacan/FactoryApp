@@ -100,7 +100,8 @@ select is(jsonb_array_length(public.edit_small_slitting(pg_temp.op(), jsonb_buil
 select is(pg_temp.moves(), 'small_slitting_output_correction_out 10', 'the strip''s stock goes down by the difference; waste is not stock (G6)');
 select is((select (weight_kg, remaining_kg, weight_source)::text from public.small_slitting_outputs where code = 'SE-A1'),
   '(990.000,990.000,typed)', 'kg left follows the kg, and the kg is now typed');
-select is(pg_temp.edit(pg_temp.ln('SE-A1', '{"weight_kg":"1"}'), 'd9d30000-0000-4000-8000-000000000001')->'changes'->0->>'new', '990.000',
+select ok(pg_temp.edit(pg_temp.ln('SE-A1', '{"weight_kg":"1"}'), 'd9d30000-0000-4000-8000-000000000001')->'changes'
+    @> '[{"code": "SE-A1", "field": "weight_kg", "new": "990.000"}, {"code": "SE-A-W", "field": "weight_kg", "new": "50.000"}]'::jsonb,
   'a replay of the same edit returns the first result');
 select is((select count(*)::integer from public.process_edit_log where record_id = pg_temp.op()), 2, 'the replay wrote nothing');
 
