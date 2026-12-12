@@ -13,6 +13,7 @@ import {
   inYard, matchesStrip, onMachineRow, pipeTab, pipeTabs, readyRow, runningDays, supervisionReady,
   TAB_LABELS, type PipeTab,
 } from '@/src/features/pipe-making/pipe-logic';
+import { NO_PIPE_FILTER, onlyParam, type PipeFilter } from '@/src/features/analytics/pipe-filter';
 import { InventoryTab } from '@/src/features/pipe-making/inventory';
 import { MachinePanel, MyMachines } from '@/src/features/pipe-making/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -43,6 +44,8 @@ function PipeMakingScreen() {
   const tab = pipeTab(tabs, picked) ?? 'machines';
   const swipe = useTabSwipe(tabs, tab, setPicked);
   const [search, setSearch] = useState('');
+  // PIP-040: the Inventory filter chips; kept here only, so they reset when Pipe making is left (FR-PIP-045).
+  const [pipeFilter, setPipeFilter] = useState<PipeFilter>(NO_PIPE_FILTER);
   const [refreshing, setRefreshing] = useState(false);
   const mine = useMyMachines();
   const ready = useReadyStrips();
@@ -156,8 +159,8 @@ function PipeMakingScreen() {
         )) : null}
 
         {tab === 'inventory' && inventory.data ? (
-          <InventoryTab bundles={bundles} locks={locks.data} search={search} empty={empty}
-            onSize={(size) => router.push({ pathname: '/pipe-size', params: { size } })}
+          <InventoryTab bundles={bundles} locks={locks.data} search={search} filter={pipeFilter} onFilter={setPipeFilter} empty={empty}
+            onSize={(size) => { const only = onlyParam(pipeFilter); router.push({ pathname: '/pipe-size', params: only ? { size, only } : { size } }); }}
             onBundle={(id) => router.push({ pathname: '/pipe-bundle', params: { id } })} />
         ) : null}
       </ScrollView>

@@ -1238,7 +1238,6 @@ export const en = {
   'pipe.tol.belowLower': 'below',
   'pipe.tol.aboveLower': 'above',
   'pipe.perPipeKg': '{kg} kg/pipe',
-  'pipe.inventory.footer': '{totals}. Tap a size to see its bundles.',
   'pipe.size.above': '{n} above',
   'pipe.size.below': '{n} below',
   'pipe.size.standard': 'Per pipe: standard {kg} kg{tolerance}',
@@ -2346,6 +2345,25 @@ export const en = {
   'del.effect.removed': 'removed',
   'del.effect.order_cancelled': 'locked pipes freed, short orders closed',
   'del.effect.dispatch_cancelled': 'pipes back to inventory, challan {back} void',
+  // Pipe inventory filters (PIP-040; pipe-inventory-frd FR-PIP-043-047, FR-ANL-036)
+  'pipeInv.allSizes': 'All sizes',
+  'pipeInv.free': 'Free to sell',
+  'pipeInv.off': 'Off weight',
+  'pipeInv.opening': 'Opening',
+  'pipeInv.sheetTitle': 'Pipe size',
+  'pipeInv.clearSize': 'Show all sizes again, not only {size}',
+  'pipeInv.openingCount': '{n} opening',
+  'pipeInv.line.sizes': 'Showing {n} of {m} sizes',
+  'pipeInv.line.free': '{free} of {pipes} pipes free',
+  'pipeInv.line.off': '{n} of {m} bundles are off weight',
+  'pipeInv.line.opening': '{n} of {m} bundles are opening stock',
+  'pipeInv.line.bundles': 'Showing {n} of {m} bundles',
+  'pipeInv.clear': 'Clear',
+  'pipeInv.none': 'No bundles match these filters.',
+  'pipeInv.belowLimit': 'below {kg} kg per pipe',
+  'pipeInv.aboveLimit': 'above {kg} kg per pipe',
+  'pipeInv.only': '{filter} only · {n} of {m} bundles',
+  'pipeInv.showAll': 'Show all',
 } as const;
 
 export type TextKey = keyof typeof en;
