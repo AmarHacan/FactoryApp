@@ -15,6 +15,7 @@ export type EditCard = 'big_slitting' | 'washing' | 'cold_rolling' | 'small_slit
 /** The record screen of each card that has one (Activity opens it). */
 export const RECORD_ROUTE: Partial<Record<EditCard, string>> = {
   washing: '/washing-coil', big_slitting: '/big-slitting-operation', cold_rolling: '/rolling-coil',
+  small_slitting: '/small-slitting-operation',
 };
 
 /** One changed value, with database field names (as the log keeps it). */
@@ -171,11 +172,12 @@ export function bsStockDiffKg(before: BsForm, changes: readonly EditChange[]): n
 }
 
 /** IDs used twice in the form (case and spaces ignored). */
-export function bsDuplicateIds(form: BsForm): Set<string> {
+export function duplicateIds(codes: readonly string[]): Set<string> {
   const seen = new Map<string, number>();
-  for (const line of form.lines) { const key = line.child_code.trim().toLowerCase(); if (key) seen.set(key, (seen.get(key) ?? 0) + 1); }
+  for (const code of codes) { const key = code.trim().toLowerCase(); if (key) seen.set(key, (seen.get(key) ?? 0) + 1); }
   return new Set([...seen].filter(([, n]) => n > 1).map(([key]) => key));
 }
+export const bsDuplicateIds = (form: BsForm) => duplicateIds(form.lines.map((line) => line.child_code));
 
 /** The database refused an ID that is taken (23505). */
 export const isIdTaken = (error: unknown) => (error as { code?: string } | null)?.code === '23505';
@@ -207,3 +209,46 @@ export function crChanges(before: CrForm, form: CrForm, code = ''): EditChange[]
     return !sameNumber(a, b);
   }).map((field) => ({ lineId: null, code, field, old: before[field].trim() || null, new: form[field].trim() || null }));
 }
+
+// Small slitting · one slitting (FR-EDT-003; G3, G4): per line the ID, width (strips only; waste has none) and kg; the
+// slitting's date, reference and remarks. A strip on a pipe machine or used is locked.
+export const SS_FIELDS = BS_FIELDS;
+export const SS_LINE_FIELDS = ['code', 'width_mm', 'weight_kg'] as const;
+export type SsLineField = (typeof SS_LINE_FIELDS)[number];
+export interface SsLine { id: string; type: 'strip' | 'waste'; locked: boolean; code: string; width_mm: string; weight_kg: string }
+export interface SsForm { operation_date: string; reference: string; remarks: string; lines: SsLine[] }
+export interface SsSource {
+  operationDate: string; reference: string | null; remarks: string | null;
+  outputs: { id: string; code: string; outputType: 'strip' | 'waste'; widthMm: string | null; weightKg: string; locked: boolean }[];
+}
+export const ssFormFrom = (op: SsSource): SsForm => ({
+  operation_date: op.operationDate, reference: op.reference ?? '', remarks: op.remarks ?? '',
+  lines: op.outputs.map((out) => ({ id: out.id, type: out.outputType, locked: out.locked, code: out.code,
+    width_mm: num(out.widthMm), weight_kg: formatDecimal(out.weightKg, false) })),
+});
+
+/** The slitting's changes (line changes carry the line id and its ID after the edit; waste lines have no width). */
+export function ssChanges(before: SsForm, form: SsForm, coilCode = ''): EditChange[] {
+  const changes: EditChange[] = SS_FIELDS.filter((field) => before[field].trim() !== form[field].trim())
+    .map((field) => ({ lineId: null, code: coilCode, field, old: before[field].trim() || null, new: form[field].trim() || null }));
+  for (const line of form.lines) {
+    const old = before.lines.find((item) => item.id === line.id);
+    if (!old) continue;
+    for (const field of SS_LINE_FIELDS) {
+      if (field === 'width_mm' && line.type === 'waste') continue;
+      const [a, b] = [old[field].trim(), line[field].trim()];
+      if (field === 'code' ? a === b : sameNumber(a, b)) continue;
+      changes.push({ lineId: line.id, code: line.code.trim(), field, old: a || null, new: b || null });
+    }
+  }
+  return changes;
+}
+
+/** The kg difference of the strips (stock moves by it; waste is not stock). */
+export function ssStockDiffKg(before: SsForm, changes: readonly EditChange[]): number {
+  return changes.filter((change) => change.field === 'weight_kg' && before.lines.find((line) => line.id === change.lineId)?.type === 'strip')
+    .reduce((sum, change) => Math.round((sum + Number(change.new) - Number(change.old)) * 1000) / 1000, 0);
+}
+
+/** The total kg of all lines in the form (the save's weight rule compares it with the coil's kg in). */
+export const ssTotalKg = (form: SsForm) => form.lines.reduce((sum, line) => Math.round((sum + (Number(line.weight_kg) || 0)) * 1000) / 1000, 0);
