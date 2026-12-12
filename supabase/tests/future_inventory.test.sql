@@ -1,9 +1,9 @@
 begin;
 
 -- Future inventory and Sales › Inventory Live (ANL-008, PROP-055, DEC-077; docs/42 FR-ANL-025-030, 033-035).
--- A rolled coil is small slit into five strips (1.5 mm): FI-S1 and FI-S2 117 mm, FI-S3 97 mm, FI-S4 60 mm, FI-S5 40 mm.
+-- A rolled coil is small slit into five strips (1.5 mm): FI-S1 and FI-S2 117 mm, FI-S3 93 mm, FI-S4 60 mm, FI-S5 40 mm.
 -- Molds: FI-A and FI-B take 117 mm (gauges 1.4-1.6 at 7 kg and 1.45-1.55 at 6 kg); FI-D also 117 mm but inactive;
--- FI-C 97 mm with a gauge that has no standard weight; FI-E 60 mm with a gauge for 2.0-2.5 mm only; nothing takes 40 mm.
+-- FI-C 93 mm with a gauge that has no standard weight; FI-E 60 mm with a gauge for 2.0-2.5 mm only; nothing takes 40 mm.
 -- FI-S2 is on machine FI-M (FI-A, 16 G) in a running process with a 20-pipe 140 kg bundle, so 160 kg is left on it.
 select plan(14);
 
@@ -49,7 +49,7 @@ begin
   v_b := public.save_pipe_mold(null, 'FI-B', 30, 30, 117, true);
   perform public.save_pipe_gauge(null, v_b, 'FI 15 G', 1.45, 1.55, 6, null, null, true);
   perform public.save_pipe_gauge(null, v_b, 'FI 20 G', 0.9, 1.1, 5, null, null, true);
-  v_c := public.save_pipe_mold(null, 'FI-C', 20, 20, 97, true);
+  v_c := public.save_pipe_mold(null, 'FI-C', 20, 20, 93, true);
   perform public.save_pipe_gauge(null, v_c, 'FI C G', 1.4, 1.6, null, null, null, true);
   v_d := public.save_pipe_mold(null, 'FI-D', 19, 19, 117, true);
   perform public.save_pipe_gauge(null, v_d, 'FI D G', 1.4, 1.6, 1, null, null, true);
@@ -77,7 +77,7 @@ begin
   perform public.add_small_slitting_outputs((now() at time zone 'Asia/Karachi')::date, null, pg_temp.child('FI-C1'),
     '[{"output_type":"strip","code":"FI-S1","width_mm":117,"weight_kg":300,"weight_source":"typed"},
       {"output_type":"strip","code":"FI-S2","width_mm":117,"weight_kg":300,"weight_source":"typed"},
-      {"output_type":"strip","code":"FI-S3","width_mm":97,"weight_kg":150,"weight_source":"typed"},
+      {"output_type":"strip","code":"FI-S3","width_mm":93,"weight_kg":150,"weight_source":"typed"},
       {"output_type":"strip","code":"FI-S4","width_mm":60,"weight_kg":100,"weight_source":"typed"},
       {"output_type":"strip","code":"FI-S5","width_mm":40,"weight_kg":110,"weight_source":"typed"},
       {"output_type":"waste","code":"FI-SW","weight_kg":10}]'::jsonb, null, gen_random_uuid());
