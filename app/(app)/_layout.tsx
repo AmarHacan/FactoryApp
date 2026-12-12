@@ -4,6 +4,7 @@ import { Image } from 'react-native';
 import { useAccess } from '@/src/features/access/hooks';
 import { NotificationBell } from '@/src/features/notifications/bell';
 import { usePushSetup } from '@/src/features/notifications/use-push';
+import { usePresenceHeartbeat } from '@/src/features/presence/hooks';
 import { SessionSpinner, useAuth } from '@/src/features/auth/auth-provider';
 import { useApplyLanguage, useText } from '@/src/i18n/language';
 import { leaveBlocked } from '@/src/lib/leave-guard';
@@ -27,6 +28,8 @@ function AppTabs() {
   const analytics = access.ready && (access.access.isAdmin || access.can('analytics.view'));
   // NTF-003 (docs/43 FR-NTF-006, 008): this phone's registration and opening a tapped phone notification.
   usePushSetup();
+  // USR-010 (users-frd FR-USR-024): the heartbeat while the app is in front; Admin sees who is online.
+  usePresenceHeartbeat();
   return (
     <Tabs
       // A screen with unsaved changes (src/lib/leave-guard) asks before a tab press leaves it.
