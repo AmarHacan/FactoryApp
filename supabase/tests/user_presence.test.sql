@@ -4,7 +4,7 @@ begin;
 -- caller's row, once per user, never for a disabled account, and not again for the same screen within 30 seconds; the
 -- marks (active in 5 minutes, away earlier in the factory day, none) and the Activity card are for Admin only (not
 -- the Users list view); the card shows the screen only while active and the latest record the user saved.
-select plan(18);
+select plan(22);
 
 -- Users: 1 Admin; 2 worker (active now); 3 away; 4 disabled; 5 seen yesterday; 6 never signed in; 7 Users list view.
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data)
@@ -87,6 +87,34 @@ select is((select (a->'screen', a->>'last_seen_at' is not null, a->'last_saved')
   '(null,t,null)', 'not active: no screen, but the last active time; nothing saved');
 select throws_ok($$ select public.user_activity('d9f00000-0000-4000-8000-0000000000ff') $$, '22023', 'User not found.',
   'an unknown user is refused');
+
+-- Before their first heartbeat (fix, P-38): last active falls back to the sign-in and the last saved record. User 8
+-- signed in 2 days ago and receives a coil now; user 9 signed in yesterday only; user 10 signed in 6 minutes ago.
+insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data,last_sign_in_at) values
+  ('d9f00000-0000-4000-8000-000000000008','authenticated','authenticated','presence-8@example.test','',now(),'{}',now() - interval '2 days'),
+  ('d9f00000-0000-4000-8000-000000000009','authenticated','authenticated','presence-9@example.test','',now(),'{}',now() - interval '1 day'),
+  ('d9f00000-0000-4000-8000-000000000010','authenticated','authenticated','presence-10@example.test','',now(),'{}',now() - interval '6 minutes')
+on conflict(id) do nothing;
+insert into public.app_users(user_id, first_name, last_name, username) values
+  ('d9f00000-0000-4000-8000-000000000008','Person8','Test','presence_user_8'),
+  ('d9f00000-0000-4000-8000-000000000009','Person9','Test','presence_user_9'),
+  ('d9f00000-0000-4000-8000-000000000010','Person10','Test','presence_user_10');
+insert into public.app_user_roles(user_id, role_id) select 'd9f00000-0000-4000-8000-000000000008', id from public.app_roles where is_admin;
+select set_config('request.jwt.claim.sub', 'd9f00000-0000-4000-8000-000000000008', true);
+insert into public.receiving_drafts(id,coil_id,thickness_mm,width_mm,weight_kg,entry_date,created_by)
+values('d9f10000-0000-4000-8000-000000000002','PRS-Q',2.5,1250,4000,public.pipe_factory_date(),auth.uid());
+select public.post_receiving_draft('d9f10000-0000-4000-8000-000000000002');
+select pg_temp.as_user(1);
+select is((select (a->>'status', (a->>'last_seen_at')::timestamptz = now(), a->'screen')::text
+    from public.user_activity('d9f00000-0000-4000-8000-000000000008') a), '(active,t,null)',
+  'no heartbeat yet: last active is the record saved now, not "never"; no screen without a heartbeat');
+select is((select (status, last_seen_at)::text from public.user_presence() where user_id = 'd9f00000-0000-4000-8000-000000000009'),
+  (select ('none', now() - interval '1 day')::text), 'signed in yesterday only: none, with the sign-in time');
+select is((select status from public.user_presence() where user_id = 'd9f00000-0000-4000-8000-000000000010'),
+  case when public.pipe_factory_date(now() - interval '6 minutes') = public.pipe_factory_date(now()) then 'away' else 'none' end,
+  'signed in 6 minutes ago, no heartbeat: away (P-35 edge)');
+select is((select last_seen_at from public.user_presence() where user_id = pg_temp.uid(6)), null::timestamptz,
+  'no sign-in, no heartbeat, nothing saved: never');
 
 -- The table is closed to direct reads.
 set local role authenticated;
