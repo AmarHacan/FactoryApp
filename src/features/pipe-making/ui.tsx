@@ -12,6 +12,7 @@ import { useText } from '@/src/i18n/language';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { uuid } from '@/src/lib/uuid';
 import { AddBundleDialog } from './bundle-dialog';
+import { usePresenceDetail } from '../presence/hooks';
 import { useLoadStrip, useMyMachines, useReadyStrips, useRemoveStrip, useStartRun, useUnloadStrip } from './hooks';
 import {
   bundleRow, canShowStart, canShowUnload, cardLoadLine, leftLine, loadedNotice, machineState, matchesStrip, NO_MACHINE_BODY, NO_MACHINE_TITLE,
@@ -120,6 +121,8 @@ export function MachinePanel({ machineId }: { machineId: string }) {
   }, [notice, router]);
 
   const day = machines.data?.find((item) => item.machine.id === machineId);
+  // USR-010 (FR-USR-024): the heartbeat names the machine ("Pipe making › M2") while My machines shows it.
+  usePresenceDetail('pipe-machine', day?.machine.name);
   if (machines.isError) return <Message body={t('pipe.ui.machineFailed')} onRetry={refetch} />;
   if (!machines.data) return <View style={f.message}><ActivityIndicator color={c.primary} /></View>;
   if (!day) return <Message title={t(NO_MACHINE_TITLE)} body={t(NO_MACHINE_BODY)} />;

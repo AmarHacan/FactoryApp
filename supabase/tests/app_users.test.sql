@@ -49,8 +49,10 @@ select is((select array_agg(p.oid::regprocedure::text order by 1) from pg_catalo
     and pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE')
     and p.prosrc not like '%require_access%' and p.prosrc not like '%require_admin%'
     and p.prosrc not like '%pipe_require_operate%'
-    -- The caller's own messages, phone and switches; every signed-in user may (PROP-033, PROP-034; docs/43 FR-NTF-005, 008, 010).
-    and p.proname not in ('mark_notifications_read', 'register_push_token', 'remove_push_token', 'set_notification_push')), null,
+    -- The caller's own messages, phone and switches, and their own heartbeat; every signed-in user may (PROP-033, PROP-034,
+    -- PROP-057; docs/43 FR-NTF-005, 008, 010; users-frd FR-USR-024).
+    and p.proname not in ('mark_notifications_read', 'register_push_token', 'remove_push_token', 'set_notification_push',
+      'save_presence')), null,
   'every save function the app can call checks access');
 
 set local role authenticated;

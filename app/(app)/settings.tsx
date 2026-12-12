@@ -5,6 +5,8 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import type { AccessKey } from '@/src/features/access/catalog';
 import { useAccess, useRoles, useUsers } from '@/src/features/access/hooks';
+import { usePresence } from '@/src/features/presence/hooks';
+import { settingsLine } from '@/src/features/presence/presence-logic';
 import { useOpeningSummary } from '@/src/features/opening/hooks';
 import { accessColors as c, AdminGroup, AdminRow } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
@@ -42,6 +44,10 @@ export default function SettingsScreen() {
   // Admin features (FR-ACC-010): each row by its key (Admin has every key); Users and Roles say "View" without Admin.
   const roles = useRoles(can('roles.list'));
   const users = useUsers(can('users.list'));
+  // USR-010 (FR-USR-026, step 15): "{n} online · {n} active · {n} disabled" once the marks load; Admin only (null before
+  // the apply, and for the Users list view, which keeps "{n} active").
+  const presence = usePresence(access.isAdmin);
+  const marks = access.isAdmin ? presence.data ?? null : null;
   // Opening stock (docs/39 FR-OPN-001): only once its database part is applied (null before).
   const opening = useOpeningSummary(can('opening_stock.list'));
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -51,8 +57,11 @@ export default function SettingsScreen() {
   const setup = SETUP_ROWS.filter((row) => can(row.key));
   const viewOnly = t('settings.viewOnly');
   const adminRows = [
-    can('users.list') ? { key: 'users', icon: 'account-outline', title: t('settings.users.title'), subtitle: access.isAdmin ? t('settings.users.subtitle') : viewOnly,
-      right: users.data ? t('settings.users.active', { n: users.data.filter((user) => user.isActive).length }) : undefined, route: '/users' } : null,
+    can('users.list') ? (marks && users.data
+      ? { key: 'users', icon: 'account-outline', title: t('settings.users.title'), subtitle: settingsLine(users.data, marks, t),
+        route: '/users' }
+      : { key: 'users', icon: 'account-outline', title: t('settings.users.title'), subtitle: access.isAdmin ? t('settings.users.subtitle') : viewOnly,
+        right: users.data ? t('settings.users.active', { n: users.data.filter((user) => user.isActive).length }) : undefined, route: '/users' }) : null,
     can('roles.list') ? { key: 'roles', icon: 'shield-account-outline', title: t('settings.roles.title'), subtitle: access.isAdmin ? t('settings.roles.subtitle') : viewOnly,
       right: roles.data ? countText(t, 'settings.roles.count', roles.data.length) : undefined, route: '/roles' } : null,
     can('opening_stock.list') && opening.data ? { key: 'opening', icon: 'package-variant', title: t('settings.opening.title'), subtitle: t('settings.opening.subtitle'), route: '/opening-stock' } : null,

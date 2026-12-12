@@ -12,10 +12,12 @@ import { rowClaims, touchStartedOnRow } from '@/src/lib/tab-swipe';
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /** Tap-to-open row: icon or initials, name, one grey line, then an arrow or a lock. */
-export function AdminRow({ title, subtitle, icon, initials, locked, right, last, status, tag, highlight, onPress }: {
+export function AdminRow({ title, subtitle, icon, initials, locked, right, last, status, presence, tag, highlight, onPress }: {
   title: string; subtitle?: string; icon?: IconName; initials?: string; locked?: boolean; right?: string; last?: boolean;
   /** Users list (FR-USR-002): green dot active, grey dot disabled. */
   status?: 'active' | 'disabled';
+  /** Users list (USR-010, FR-USR-025): replaces the dot with green = active now, yellow = away, dark cross = no sign-in today. */
+  presence?: 'active' | 'away' | 'none';
   /** Settings lists (Molds, FR-PIP-030): a tag after the title, green when on, grey when off; amber when busy (Manage machines). */
   tag?: { label: string; on: boolean; busy?: boolean };
   /** Just added (FR-SET-004). */
@@ -30,7 +32,14 @@ export function AdminRow({ title, subtitle, icon, initials, locked, right, last,
         ? (
           <View style={[s.avatar, status === 'disabled' ? s.avatarOff : null]}>
             <Text style={s.avatarText}>{initials}</Text>
-            {status ? <View style={[s.dot, { backgroundColor: status === 'active' ? c.ok : c.outline }]} /> : null}
+            {presence
+              ? (
+                <View style={[s.dot, presence === 'none' ? s.cross : null,
+                  { backgroundColor: presence === 'active' ? c.ok : presence === 'away' ? c.away : c.fg }]}>
+                  {presence === 'none' ? <Text style={s.crossText}>✕</Text> : null}
+                </View>
+              )
+              : status ? <View style={[s.dot, { backgroundColor: status === 'active' ? c.ok : c.outline }]} /> : null}
           </View>
         )
         : icon ? <MaterialCommunityIcons name={icon} size={22} color={c.primary} style={s.icon} /> : null}
@@ -204,6 +213,8 @@ const s = StyleSheet.create({
   avatarText: { color: c.onTonal, fontSize: 13, fontWeight: '700' },
   avatarOff: { opacity: 0.55 },
   dot: { borderColor: c.surface, borderRadius: 6, borderWidth: 2, bottom: -1, height: 12, position: 'absolute', right: -1, width: 12 },
+  cross: { alignItems: 'center', borderRadius: 8, height: 16, justifyContent: 'center', width: 16 },
+  crossText: { color: c.surface, fontSize: 8, fontWeight: '700', lineHeight: 10 },
   titleOff: { color: c.muted },
   main: { flex: 1, gap: 2, minWidth: 0 },
   title: { color: c.fg, fontSize: 15, fontWeight: '600' },
