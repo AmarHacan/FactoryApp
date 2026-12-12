@@ -80,6 +80,7 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'rolling-edit': { kind: 'op', op: 'cold_rolling.edit' },
   'small-slitting': { kind: 'process', process: 'small_slitting' },
   'small-slitting-operation': { kind: 'process', process: 'small_slitting' },
+  'small-slitting-edit': { kind: 'op', op: 'small_slitting.edit' },
   'small-slitting-record': { kind: 'op', op: 'small_slitting.slit_coil' },
   'pipe-machine': { kind: 'op', op: 'pipe_making.my_machines' },
   'pipe-complete': { kind: 'op', op: 'pipe_making.end_complete' },

@@ -33,3 +33,9 @@ export function useEditRolledCoil() {
   const client = useQueryClient();
   return useMutation({ mutationFn: processEditRepository.editRolledCoil, onSettled: () => client.invalidateQueries() });
 }
+
+/** Small slitting's edit; every list, report and history refreshes after it (FR-EDT-009). */
+export function useEditSmallSlitting() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: processEditRepository.editSmallSlitting, onSettled: () => client.invalidateQueries() });
+}
