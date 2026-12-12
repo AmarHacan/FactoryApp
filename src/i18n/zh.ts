@@ -570,7 +570,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'presence.card.lastSaved': '最后保存',
   'presence.card.nothingSaved': '还没有保存记录',
   'presence.card.failed': '无法加载活动。',
-  'presence.card.lastViewed': '最近一次以其身份查看',
+  'presence.card.lastViewed': '最后被查看',
   'presence.viewingAs': '正在以 {name} 的身份查看',
   'viewAs.action': '以其身份查看',
   'viewAs.confirmTitle': '以 {name} 的身份查看应用？',
