@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Appbar, Button, HelperText, Text, TextInput } from 'react-native-paper';
+import { Appbar, Button, HelperText, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hasView, keysToSave, roleNameError } from '@/src/features/access/access-logic';
 import { AccessPicker } from '@/src/features/access/access-picker';
@@ -18,7 +18,8 @@ import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 
 /** Settings → Roles → Add role / a role (FR-ACC-002, FR-ACC-003). Changing is Admin only; anyone
  * with Roles list opens a role read-only, with no Save or Delete, and can't add one (FR-ACC-009). The Admin role itself
- * can't be opened. */
+ * can't be opened. Delete role is the bin at the top right (FR-ACC-012): red, or grey while users have the role, when
+ * tapping it says so; no bin in add mode. */
 export default function RoleEditRoute() {
   // A fresh form each time the screen opens (it stays mounted between visits).
   const formKey = useFreshFormKey();
@@ -58,6 +59,7 @@ function RoleEditScreen() {
   const [serverError, setServerError] = useState<{ place: 'name' | 'access' | 'form'; message: string } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     if (loaded || !role) return;
@@ -95,10 +97,20 @@ function RoleEditScreen() {
     });
   };
 
+  const inUse = (role?.userCount ?? 0) > 0;
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={() => back()} />
       <Appbar.Content title={editing ? (role?.name ?? t('roles.title.role')) : t('roles.add')} titleStyle={f.title} />
+      {role && !readOnly ? (
+        <Appbar.Action icon="delete-outline" color={inUse ? c.outline : c.err} accessibilityLabel={t('roles.delete')}
+          accessibilityHint={inUse ? `${userHave(role.userCount, t)} ${t('roles.changeFirst')}` : undefined}
+          onPress={() => {
+            if (inUse) { setToast(`${userHave(role.userCount, t)} ${t('roles.changeFirst')}`); return; }
+            setDeleteError(null);
+            setConfirm(true);
+          }} />
+      ) : null}
     </Appbar.Header>
   );
 
@@ -125,7 +137,6 @@ function RoleEditScreen() {
     );
   }
 
-  const inUse = (role?.userCount ?? 0) > 0;
 
   return (
     <View style={f.screen}>
@@ -148,13 +159,6 @@ function RoleEditScreen() {
             <AccessPicker value={keys} disabled={!loaded || readOnly}
               onChange={(next) => { setKeys(next); if (serverError?.place === 'access') setServerError(null); }} />
           </View>
-          {role && !readOnly ? (
-            <View style={s.section}>
-              <Button mode="outlined" icon="delete-outline" textColor={c.err} disabled={inUse}
-                onPress={() => { setDeleteError(null); setConfirm(true); }} style={s.start}>{t('roles.delete')}</Button>
-              {inUse ? <Text style={s.info}>{userHave(role.userCount, t)} {t('roles.changeFirst')}</Text> : null}
-            </View>
-          ) : null}
         </ScrollView>
         {readOnly ? null : (
           <SaveFooter label={t('roles.save')} busy={save.isPending} onPress={onSave}
@@ -163,6 +167,9 @@ function RoleEditScreen() {
       </KeyboardAvoidingView>
       <ConfirmDialog visible={confirm} title={t('roles.deleteTitle', { name: role?.name ?? '' })} body={t('roles.deleteBody')}
         action={t('delete.action')} busy={remove.isPending} error={deleteError} onCancel={() => setConfirm(false)} onConfirm={onDelete} />
+      <Portal>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4000}>{toast ?? ''}</Snackbar>
+      </Portal>
     </View>
   );
 }

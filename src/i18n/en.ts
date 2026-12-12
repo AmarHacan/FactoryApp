@@ -332,6 +332,12 @@ export const en = {
   'users.disableTitle': 'Disable {name}?',
   'users.disableBody': 'They are signed out and can\'t sign in. Everything they saved stays, with their name. You can enable them again later.',
   'users.disableAction': 'Disable',
+  // Delete a user (USR-009, users-frd FR-USR-020–023).
+  'users.delete': 'Delete user',
+  'users.deleteTitle': 'Delete {name}?',
+  'users.deleteBody': 'They are signed out, can’t sign in, and leave the Users list and every picker. Everything they saved stays, with their name. The username “{username}” can’t be used again. This can’t be undone.',
+  'users.deleteAction': 'Delete',
+  'users.deletedToast': '{name} deleted.',
   // Access catalog words (the English lines equal src/features/access/catalog.ts)
   'accessCatalog.process.receiving': 'Receiving',
   'accessCatalog.receiving.available': 'Available',

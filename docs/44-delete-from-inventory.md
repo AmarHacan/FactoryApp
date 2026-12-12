@@ -58,7 +58,7 @@ Delete is only on Inventory (never on History or the in-progress tabs). Every De
 | D12 | Customers: Delete | Customers › customer | No orders ever | Soft deleted (Decision 6): hidden everywhere; its name and code stay on the deleted row |
 | D13 | Dispatch: Delete | Dispatch detail › Cancel dispatch | Posted (live rule) | Today Admin only; becomes this tick. Challan number stays void |
 
-No Delete tick: Users and Roles (adding and changing them stays Admin only; Roles already deletes a role with no users), Prices, Short orders, Analytics and the Slitting planner (they save nothing of their own to delete). Never deleted: rejected or cancelled orders, history and audit logs, notifications.
+No Delete tick: Users and Roles (adding and changing them stays Admin only; Roles already deletes a role with no users; USR-009 adds Delete user, Admin only, docs/03 FR-USR-020–023), Prices, Short orders, Analytics and the Slitting planner (they save nothing of their own to delete). Never deleted: rejected or cancelled orders, history and audit logs, notifications.
 
 ## Build notes (DEL-002, PROP-038, DEC-064)
 
