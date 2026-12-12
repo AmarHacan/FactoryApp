@@ -8,7 +8,7 @@ import { hasView, keysToSave, roleSummary } from '@/src/features/access/access-l
 import { AccessPicker } from '@/src/features/access/access-picker';
 import type { AccessKey } from '@/src/features/access/catalog';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useAccess, useCreateUser, useDeleteUser, useResetPassword, useRoles, useSaveUser, useSetUserActive, useUsers } from '@/src/features/access/hooks';
+import { useAccess, useAddedBy, useCreateUser, useDeleteUser, useResetPassword, useRoles, useSaveUser, useSetUserActive, useUsers } from '@/src/features/access/hooks';
 import { accessColors as c, ConfirmDialog, ReasonConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import {
@@ -57,6 +57,7 @@ function UserEditScreen() {
 
   const editing = Boolean(id);
   const user = id ? users.data?.find((item) => item.id === id) : undefined;
+  const addedBy = useAddedBy(user?.createdBy && !users.data?.some((item) => item.id === user.createdBy) ? user.id : null);
   const allRoles = useMemo(() => roles.data ?? [], [roles.data]);
 
   const [firstName, setFirstName] = useState('');
@@ -307,7 +308,7 @@ function UserEditScreen() {
               )}
               {isMe && !readOnly ? <Text style={s.info}>{t('users.notYourself')}</Text> : null}
               {!user.isActive && activeError ? <HelperText type="error" visible style={s.noPad}>{activeError}</HelperText> : null}
-              <Text style={s.info}>{addedLine(user.createdAt, creator ? fullName(creator) : null, t, appLanguage)}</Text>
+              <Text style={s.info}>{addedLine(user.createdAt, creator ? fullName(creator) : addedBy.data ?? null, t, appLanguage)}</Text>
             </View>
           ) : null}
         </ScrollView>

@@ -11,7 +11,7 @@
 --     none = before today, never, or disabled. Admin or the Users list view only (FR-USR-028).
 --  4. user_activity(user): the Activity card (FR-USR-027): the mark, the screen while active, last sign-in, platform,
 --     and the latest record the user saved in any process (from the names already on records), read only.
--- Version 20261214900000 (lead, 13 Dec; final number at merge, L-55).
+-- Version 20261215000000 (placeholder above #146 at 20261214900000; final number from the lead at merge, L-55).
 begin;
 
 -- 1. Presence ----------------------------------------------------------------------------------------------------------

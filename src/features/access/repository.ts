@@ -120,6 +120,14 @@ export class RolesRepository {
     await adminUsers({ action: 'delete', user_id: userId, reason: reason.trim() });
   }
 
+  /** "Added by" name (FR-USR-006), kept after the creator is deleted (FR-USR-022); null before the apply. */
+  async addedBy(userId: string): Promise<string | null> {
+    const { data, error } = await supabase.rpc('app_user_added_by', { p_user_id: userId });
+    if (isMissingFunction(error)) return null;
+    if (error) throw error;
+    return typeof data === 'string' && data ? data : null;
+  }
+
   async deleteRole(roleId: string): Promise<void> {
     const { error } = await supabase.rpc('delete_app_role', { p_role_id: roleId });
     if (error) throw error;

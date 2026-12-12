@@ -85,6 +85,11 @@ export function useUsers(enabled = true) {
   return useQuery({ queryKey: usersQueryKeys.list(), queryFn: () => repository.listUsers(), enabled });
 }
 
+/** Who added a user whose creator is not in the Users list (deleted): read from the server (FR-USR-022). */
+export function useAddedBy(userId: string | null) {
+  return useQuery({ queryKey: ['users', 'addedBy', userId], queryFn: () => repository.addedBy(userId as string), enabled: Boolean(userId) });
+}
+
 /** After a user change: the users list, the roles' user counts and (for the admin's own row) access reload. */
 function useInvalidateUsers() {
   const client = useQueryClient();
