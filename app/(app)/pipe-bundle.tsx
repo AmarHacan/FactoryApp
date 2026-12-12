@@ -32,8 +32,10 @@ function Row({ label, value, last }: { label: string; value: string; last?: bool
 function PipeBundleScreen() {
   const router = useRouter();
   const { t, language } = useText();
-  const params = useLocalSearchParams<{ id?: string; notice?: string; size?: string }>();
-  const back = () => (params.size ? router.navigate({ pathname: '/pipe-size', params: { size: params.size } }) : router.navigate('/pipe-making'));
+  const params = useLocalSearchParams<{ id?: string; notice?: string; size?: string; only?: string }>();
+  // PIP-040: back to the size screen with the filter it carried (FR-PIP-046).
+  const back = () => (params.size ? router.navigate({ pathname: '/pipe-size', params: params.only ? { size: params.size, only: params.only } : { size: params.size } })
+    : router.navigate('/pipe-making'));
   useBackTo(back);
   const insets = useSafeAreaInsets();
   const bundle = useBundle(params.id ?? '');
@@ -82,7 +84,7 @@ function PipeBundleScreen() {
       )}
       {data ? (
         <RecordFooter editOp="pipe_making.edit" del={null}
-          onEdit={() => router.push({ pathname: '/pipe-bundle-edit', params: { id: data.id, ...(params.size ? { size: params.size } : {}) } })} />
+          onEdit={() => router.push({ pathname: '/pipe-bundle-edit', params: { id: data.id, ...(params.size ? { size: params.size } : {}), ...(params.only ? { only: params.only } : {}) } })} />
       ) : null}
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={5000} style={f.toastOk}

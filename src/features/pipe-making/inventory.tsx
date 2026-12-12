@@ -6,34 +6,42 @@ import { WithOpeningTag } from '@/src/features/opening/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
+import { pipeFilterOn, pipeView, NO_PIPE_FILTER, type PipeFilter } from '@/src/features/analytics/pipe-filter';
+import { PipeChips, PipeInventoryList } from '@/src/features/analytics/pipe-inventory-ui';
 import {
-  bundleTotals, inventoryFooter, inventoryRow, inventorySizes, matchesBundle, sizeBundleRow, sizeCard, sizeLockText, sizeRow, yardPart,
-  type InventoryBundle, type InventorySize,
+  bundleTotals, inventoryRow, matchesBundle, sizeBundleRow, sizeCard, sizeLockText, yardPart, type InventoryBundle, type InventorySize,
 } from './pipe-logic';
 
 /**
- * Pipe making › Inventory (docs/35 FR-PIP-016 revised 4 Dec; V3 steps 13, 13a; PIP-038). The tab shows one row per pipe
- * size and gauge; with text in the search it shows the matching bundles as one list. A size opens its bundles, where a
- * bundle outside the tolerance is a whole red (above) or yellow (below) row. An opening bundle shows the grey Opening tag
- * where the machine would be (docs/39 FR-OPN-011). With Sales (docs/41 FR-SAL-023) a size also shows its locked and free
- * pipes.
+ * Pipe making › Inventory (docs/35 FR-PIP-016 revised 4 Dec; PIP-038; PIP-040 FR-PIP-043–045). The tab takes the Analytics
+ * layout from the shared view (pipe-inventory-ui): totals on top, each pipe size with its bar, largest kg first, and its
+ * gauges under it with bundles, opening, Sales locks (docs/41 FR-SAL-023) and below / above. The filter chips sit on top;
+ * a gauge opens the size screen. With text in the search it shows the matching bundles, still filtered, as one list. An
+ * opening bundle shows the grey Opening tag where the machine would be (docs/39 FR-OPN-011).
  */
-export function InventoryTab({ bundles, locks, search, empty, onSize, onBundle }: {
+export function InventoryTab({ bundles, locks, search, filter, onFilter, empty, onSize, onBundle }: {
   bundles: readonly InventoryBundle[];
   /** Pipes locked to Sales orders per size (docs/41 FR-SAL-023); null or undefined while not known. */
   locks?: ReadonlyMap<string, number> | null;
   search: string;
+  /** The filter chips (PIP-040); the screen keeps them, so they reset when it is left. */
+  filter: PipeFilter;
+  onFilter: (filter: PipeFilter) => void;
   /** Shown when nothing is listed (it says when that is because of the search). */
   empty: (text: string) => ReactNode;
   onSize: (key: string) => void;
   onBundle: (id: string) => void;
 }) {
   const { t } = useText();
+  if (bundles.length === 0) return empty(t('pipe.ui.noBundles'));
+  const view = pipeView(bundles, filter, locks, t);
+  const chips = <PipeChips view={view} filter={filter} onChange={onFilter} canFree={Boolean(locks)} />;
   if (search.trim()) {
-    const shown = bundles.filter((bundle) => matchesBundle(bundle, search));
-    if (shown.length === 0) return empty(t('pipe.ui.noBundles'));
+    const shown = view.shown.filter((bundle) => matchesBundle(bundle, search));
+    if (shown.length === 0) return <>{chips}{empty(pipeFilterOn(filter) ? t('pipeInv.none') : t('pipe.ui.noBundles'))}</>;
     return (
       <>
+        {chips}
         <View style={f.card}>
           <Head title={t('pipe.ui.head.bundle')} />
           {shown.map((bundle, index) => {
@@ -52,34 +60,19 @@ export function InventoryTab({ bundles, locks, search, empty, onSize, onBundle }
       </>
     );
   }
-  if (bundles.length === 0) return empty(t('pipe.ui.noBundles'));
-  const sizes = inventorySizes(bundles, t);
   return (
     <>
-      <View style={f.card}>
-        <Head title={t('pipe.ui.head.size')} />
-        {sizes.map((size, index) => {
-          const row = sizeRow(size, t);
-          const lock = locks ? sizeLockText(Number(row.pipes), locks.get(size.key) ?? 0, t) : null;
-          return (
-            <Row key={size.key} label={size.title} last={index === sizes.length - 1} pipes={row.pipes} kg={row.kg}
-              onPress={() => onSize(size.key)} title={size.title} sub={<>
-                {row.count}
-                {row.above ? <Text style={s.above}> · {row.above}</Text> : null}
-                {row.below ? <Text style={s.below}> · {row.below}</Text> : null}
-                {lock ? <Text style={lock.gap ? s.below : null}> · {lock.text}</Text> : null}
-              </>} />
-          );
-        })}
-      </View>
-      <Text style={f.info}>{inventoryFooter(bundles, t)}</Text>
+      {chips}
+      <PipeInventoryList view={view} filter={filter} locks={locks} onGauge={onSize} onClear={() => onFilter(NO_PIPE_FILTER)} />
     </>
   );
 }
 
 /** One size (step 13a): mold, size and gauge with its totals and standard, then its bundles, newest first. */
-export function SizeBundles({ size, locked, onBundle, wrap }: {
+export function SizeBundles({ size, locked, note, onBundle, wrap }: {
   size: InventorySize;
+  /** Under the top card: the carried filter's line with Show all (PIP-040, FR-PIP-046). */
+  note?: ReactNode;
   /** Pipes of this size locked to Sales orders (FR-SAL-023); undefined while not known. */
   locked?: number;
   onBundle: (id: string) => void;
@@ -97,6 +90,7 @@ export function SizeBundles({ size, locked, onBundle, wrap }: {
         {lock ? <Text style={[s.muted, lock.gap ? s.below : null]}>{lock.text}</Text> : null}
         {card.standard ? <Text style={s.muted}>{card.standard}</Text> : null}
       </View>
+      {note}
       <View style={f.card}>
         <Head title={t('pipe.ui.head.bundle')} />
         {size.bundles.map((bundle, index) => {

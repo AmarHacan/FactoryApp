@@ -567,8 +567,6 @@ function totalsText(bundles: readonly Pick<Bundle, 'pipes' | 'weightKg'>[], t: T
   });
 }
 
-/** Inventory footer (step 13): the whole inventory. */
-export const inventoryFooter = (bundles: readonly InventoryBundle[], t: Translate = english) => t('pipe.inventory.footer', { totals: bundleTotals(bundles, t) });
 
 /** One pipe size and gauge in Inventory (FR-PIP-016 revised 4 Dec; steps 13, 13a): its bundles, newest first. */
 export interface InventorySize {

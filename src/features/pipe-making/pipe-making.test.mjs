@@ -3,7 +3,7 @@ import { english } from '../../i18n/text.ts';
 import { describe, it } from 'node:test';
 import {
   bundleHistory, bundleHeadLine, bundleSetup, bundleWeightLine, bundleWhen, correctedNotice, correctionEffect, correctionProblem,
-  inventoryFooter, inventoryRow, inventorySizes, matchesBundle, sizeBundleRow, sizeCard, sizeRow, onMachineRow, runningDays, runTotalsLine, supervisionReady, whoName,
+  inventoryRow, inventorySizes, matchesBundle, sizeBundleRow, sizeCard, sizeRow, onMachineRow, runningDays, runTotalsLine, supervisionReady, whoName,
   afterBundleLine, bundleSavedNotice, CANCEL_ACTIONS, cancelBody, completedNotice, completeProblem, completeSummary, emptyCompleteForm, nextBundleCode,
   perPipeCheck, pipesError, pipeTab, pipeTabs, rejectedLine, staysLoaded, weightError,
   canShowStart, canShowUnload, cardLoadLine, leftLine, loadedNotice, machineState, matchesStrip, noReadyLine, processBalance,
@@ -309,7 +309,6 @@ describe('supervision (FR-PIP-001, 002, 006, 016, 016a, 016b, 042)', () => {
     assert.deepEqual(sizeRow(sizes[1]), { count: '3 bundles', above: '1 above', below: '1 below', pipes: '126', kg: '1,737' });
     assert.deepEqual(sizeRow(sizes[3]), { count: '1 bundle', above: null, below: null, pipes: '10', kg: '100' });
     assert.equal(sizes.reduce((n, size) => n + size.bundles.length, 0), all.length);
-    assert.equal(inventoryFooter(all), '6 bundles · 202 pipes · 2,631 kg. Tap a size to see its bundles.');
     assert.deepEqual(sizeCard(sizes[1]), {
       size: 'SQ-50 · 50 × 50 mm · 16 G', totals: '3 bundles · 126 pipes · 1,737 kg',
       standard: 'Per pipe: standard 13.75 kg · tolerance 13.4–14.1 kg', footer: 'Red: above 14.1 kg per pipe. Yellow: below 13.4.',
