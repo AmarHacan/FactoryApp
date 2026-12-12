@@ -375,7 +375,7 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-013 | Check before completing. | [docs/35](35-pipe-making.md) |
 | FR-PIP-014 | Bundle ID DDMMYY-n (Asia/Karachi date, counted across all machines). | [docs/35](35-pipe-making.md) |
 | FR-PIP-015 | Completing in one transaction. | [docs/35](35-pipe-making.md) |
-| FR-PIP-016 | Inventory tab: pipe bundles, newest first. | [docs/35](35-pipe-making.md) |
+| FR-PIP-016 | Inventory tab: pipe bundles (changed by PIP-040: grouped, FR-PIP-043). | [docs/35](35-pipe-making.md) |
 | FR-PIP-016a | Bundle corrections with Correct bundle, with a reason. | [docs/35](35-pipe-making.md) |
 | FR-PIP-016b | Bundle history kept and shown. | [docs/35](35-pipe-making.md) |
 | FR-PIP-016c | My machines cards (everyone starts on Home, revised 5 Dec). | [docs/35](35-pipe-making.md) |
@@ -391,6 +391,11 @@ Full text: `docs/35-pipe-making.md`. Migration PROP-014.
 | FR-PIP-040 | Changes to machines, molds and assignments are logged. | [docs/38](38-manage-machines.md) |
 | FR-PIP-041 | Start process starts the day's process; Unload strip until Start. | [docs/35](35-pipe-making.md) |
 | FR-PIP-042 | Add pipe production: add bundles on any running machine from On machine. | [docs/35](35-pipe-making.md) |
+| FR-PIP-043 | Inventory grouped by pipe size, totals on top (PIP-040). | [docs/35](35-pipe-making.md) |
+| FR-PIP-044 | Inventory filter chips: Size, Free to sell, Off weight, Opening. | [docs/35](35-pipe-making.md) |
+| FR-PIP-045 | Inventory filter line with Clear. | [docs/35](35-pipe-making.md) |
+| FR-PIP-046 | Size screen carries the filter, with Show all. | [docs/35](35-pipe-making.md) |
+| FR-PIP-047 | Inventory filters: language and tests. | [docs/35](35-pipe-making.md) |
 | FR-SET-003 | Machine list shows mold with size, gauge, operators and status. | [docs/38](38-manage-machines.md) |
 | FR-SET-006 | Setup changes are kept on the phone until Save {machine}. | [docs/38](38-manage-machines.md) |
 | FR-SET-007 | Confirm before leaving a machine with no operator. | [docs/38](38-manage-machines.md) |
@@ -503,6 +508,7 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-ANL-033 | Sales Inventory icon (Sales Orders view). | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-034 | Sales Inventory › Live: pipes in stock and Free per size and gauge. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-035 | Sales Inventory › Future. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-036 | Pipe inventory filter chips, shared with Pipe making (PIP-040). | P2 | [docs/42](42-analytics.md) |
 
 ## Notifications (docs/43)
 

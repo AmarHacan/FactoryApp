@@ -4,6 +4,8 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Portal, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
+import { parseOnly, sizeOnly } from '@/src/features/analytics/pipe-filter';
+import { PipeFilterLine } from '@/src/features/analytics/pipe-inventory-ui';
 import { SwipeRow } from '@/src/features/access/ui';
 import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useInventory, useSizeLocks } from '@/src/features/pipe-making/hooks';
@@ -20,8 +22,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
  * Pipe making's Delete tick a bundle swipes left to delete it (docs/44 D6, DEL-PIPE).
  */
 export default function PipeSizeRoute() {
-  const { size } = useLocalSearchParams<{ size?: string }>();
-  return <RequireAccess op="pipe_making.inventory"><PipeSizeScreen key={size ?? ''} /></RequireAccess>;
+  const { size, only } = useLocalSearchParams<{ size?: string; only?: string }>();
+  return <RequireAccess op="pipe_making.inventory"><PipeSizeScreen key={`${size ?? ''}|${only ?? ''}`} /></RequireAccess>;
 }
 
 function PipeSizeScreen() {
@@ -30,13 +32,18 @@ function PipeSizeScreen() {
   const back = () => router.navigate('/pipe-making');
   useBackTo(back);
   const insets = useSafeAreaInsets();
-  const { size: key } = useLocalSearchParams<{ size?: string }>();
+  const { size: key, only: onlyText } = useLocalSearchParams<{ size?: string; only?: string }>();
+  // PIP-040 (FR-PIP-046): a filtered tab carries Off weight / Opening here; Show all drops it for this visit.
+  const [carried, setCarried] = useState(() => parseOnly(onlyText));
   const inventory = useInventory();
   const locks = useSizeLocks();
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
   const del = useInventoryDelete('pipe_making', (message, tone) => setToast({ message, tone }), inventory.data);
-  const size = inventorySizes(inYard(inventory.data ?? []), t).find((item) => item.key === key);
+  const whole = inventorySizes(inYard(inventory.data ?? []), t).find((item) => item.key === key);
+  const only = whole ? sizeOnly(whole.bundles, carried, t) : null;
+  const size = whole && only ? { ...whole, bundles: only.bundles } : undefined;
+  const carriedParam = [carried.off ? 'off' : null, carried.opening ? 'opening' : null].filter(Boolean).join(',');
   const onRefresh = async () => { setRefreshing(true); try { await Promise.all([inventory.refetch(), locks.refetch()]); } finally { setRefreshing(false); } };
 
   return (
@@ -56,7 +63,9 @@ function PipeSizeScreen() {
       ) : (
         <ScrollView contentContainerStyle={s.content} onScrollBeginDrag={del.closeOpen}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} colors={[c.primary]} />}>
-          <SizeBundles size={size} locked={locks.data ? locks.data.get(size.key) ?? 0 : undefined} onBundle={(id) => { if (!del.closeOpen()) router.push({ pathname: '/pipe-bundle', params: { id, size: size.key } }); }}
+          <SizeBundles size={size} locked={only?.line ? undefined : locks.data ? locks.data.get(size.key) ?? 0 : undefined}
+            note={only?.line ? <PipeFilterLine text={only.line} action={t('pipeInv.showAll')} onClear={() => setCarried({ off: false, opening: false })} /> : null}
+            onBundle={(id) => { if (!del.closeOpen()) router.push({ pathname: '/pipe-bundle', params: carriedParam ? { id, size: size.key, only: carriedParam } : { id, size: size.key } }); }}
             wrap={(id, row) => <SwipeRow {...del.swipe(id)}>{row}</SwipeRow>} />
         </ScrollView>
       )}

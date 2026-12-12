@@ -35,12 +35,12 @@ function PipeBundleEditScreen() {
   const router = useRouter();
   const { t } = useText();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id?: string; size?: string }>();
+  const params = useLocalSearchParams<{ id?: string; size?: string; only?: string }>();
   const bundle = useBundle(params.id ?? '');
   const people = usePipePeople();
   const back = useCallback((notice?: string) =>
-    router.navigate({ pathname: '/pipe-bundle', params: { id: params.id ?? '', ...(params.size ? { size: params.size } : {}), ...(notice ? { notice } : {}) } }),
-  [params.id, params.size, router]);
+    router.navigate({ pathname: '/pipe-bundle', params: { id: params.id ?? '', ...(params.size ? { size: params.size } : {}), ...(params.only ? { only: params.only } : {}), ...(notice ? { notice } : {}) } }),
+  [params.id, params.size, params.only, router]);
 
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
