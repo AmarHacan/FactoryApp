@@ -21,6 +21,8 @@ export const SCREEN_PROCESSES = {
   ORDER_SCREEN: ['sales_orders', 'approvals'],
   /** One dispatch and its challan: Dispatch users and those who see its order (FR-DSP-012, 013, FR-SAL-020). */
   DISPATCH_SCREEN: ['dispatch', 'sales_orders', 'approvals'],
+  /** One size × gauge of the Future inventory: from Analytics or from Sales › Inventory (docs/42 FR-ANL-028, 035). */
+  INVENTORY_SCREEN: ['analytics', 'sales_orders'],
 } as const satisfies Record<string, readonly ProcessId[]>;
 
 export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
@@ -43,6 +45,11 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'analytics-export': { kind: 'op', op: 'analytics.export' },
   'stock-sizes': { kind: 'process', process: 'analytics' },
   'stock-pipes': { kind: 'process', process: 'analytics' },
+  // Future inventory (ANL-008, FR-ANL-025-030): row 8 of the Stock report; one size × gauge opens from it or from Sales.
+  'future-inventory': { kind: 'process', process: 'analytics' },
+  'future-strips': { kind: 'anyOf', name: 'INVENTORY_SCREEN' },
+  // Sales › Inventory, Live and Future (FR-ANL-033-035): the Sales Orders view; no Analytics view needed.
+  'sales-inventory': { kind: 'process', process: 'sales_orders' },
   // Admin features (ACC-001, FR-ACC-010): by key; Users and Roles open read-only without the Admin role (FR-ACC-009).
   roles: { kind: 'process', process: 'roles' },
   'role-edit': { kind: 'process', process: 'roles' },

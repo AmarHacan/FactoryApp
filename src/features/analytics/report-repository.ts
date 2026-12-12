@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase';
+import type { RawFuture, RawLiveSize } from './future-logic';
 import type { DailyReport } from './report-logic';
 import type { RawProduction } from './production-logic';
 import type { RawRangeTotals } from './range-totals';
@@ -31,5 +32,17 @@ export const reportRepository = {
     const { data, error } = await supabase.rpc('analytics_range_totals', { p_from: fromIso, p_to: toIso });
     if (error) throw error;
     return data as RawRangeTotals;
+  },
+  /** Future inventory (ANL-008, PROP-055): the pipes each ready strip and strip on a machine can make. Analytics or Sales Orders view. */
+  async futureInventory(): Promise<RawFuture> {
+    const { data, error } = await supabase.rpc('analytics_future_inventory');
+    if (error) throw error;
+    return data as RawFuture;
+  },
+  /** Sales › Inventory › Live (ANL-008): pipes in the yard per size × gauge with Free and their bundles. */
+  async liveInventory(): Promise<{ sizes?: RawLiveSize[] }> {
+    const { data, error } = await supabase.rpc('sales_inventory_live');
+    if (error) throw error;
+    return data as { sizes?: RawLiveSize[] };
   },
 };
