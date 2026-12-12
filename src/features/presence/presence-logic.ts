@@ -111,11 +111,11 @@ export function statusText(isActive: boolean, presence: UserPresence | undefined
 
 // ---- The Users list -----------------------------------------------------------------------------------------------
 
-export interface PresenceUser { userId: string; firstName: string; isActive: boolean }
+export interface PresenceUser { id: string; firstName: string; isActive: boolean }
 
 /** A disabled user is always none, whatever an old row says. */
 export const statusOf = (user: PresenceUser, map: Map<string, UserPresence>): PresenceStatus =>
-  (user.isActive ? map.get(user.userId)?.status ?? 'none' : 'none');
+  (user.isActive ? map.get(user.id)?.status ?? 'none' : 'none');
 
 /** Active first, then away, then the rest by first name, with disabled users last (FR-USR-026). */
 export function sortByPresence<T extends PresenceUser>(users: readonly T[], map: Map<string, UserPresence>): T[] {

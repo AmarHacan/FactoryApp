@@ -81,11 +81,15 @@ export function matchesUser(user: Pick<UserRow, 'firstName' | 'lastName' | 'user
 export function userSubtitle(user: Pick<UserRow, 'username' | 'isActive' | 'roleIds' | 'extraKeys'>, roles: readonly RoleRef[],
   t: Translate = english): string {
   if (!user.isActive) return `${user.username} · ${t('users.disabled')}`;
+  return `${user.username} · ${userRolesText(user, roles, t)}`;
+}
+
+/** The role names A–Z ("+ extra" when extra keys are ticked); also the end of the online-status line (USR-010, FR-USR-026). */
+export function userRolesText(user: Pick<UserRow, 'roleIds' | 'extraKeys'>, roles: readonly RoleRef[], t: Translate = english): string {
   const names = roles.filter((role) => user.roleIds.includes(role.id)).map((role) => role.name)
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const extra = user.extraKeys.length > 0;
-  const what = names.length > 0 ? `${names.join(', ')}${extra ? t('users.plusExtra') : ''}` : extra ? t('users.extraOnly') : t('roles.noAccess');
-  return `${user.username} · ${what}`;
+  return names.length > 0 ? `${names.join(', ')}${extra ? t('users.plusExtra') : ''}` : extra ? t('users.extraOnly') : t('roles.noAccess');
 }
 
 /**

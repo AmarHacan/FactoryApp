@@ -14,6 +14,7 @@ import { useAuth } from '@/src/features/auth/auth-provider';
 import {
   addedLine, canDeleteUser, fullName, lockedFromRoles, nameError, passwordError, pickRoles, userErrorPlace, usernameError, type UserField,
 } from '@/src/features/access/users-logic';
+import { ActivityCard } from '@/src/features/presence/ui';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { useText } from '@/src/i18n/language';
@@ -239,6 +240,8 @@ function UserEditScreen() {
       {header}
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+          {/* USR-010 (FR-USR-027, step 17): the Activity card, read only. */}
+          {editing && user ? <ActivityCard userId={user.id} /> : null}
           <Field label={t('users.label.first')} value={firstName} maxLength={40} error={errors.first} disabled={!ready || readOnly}
             onChange={(text) => { setFirstName(text); clearServer('first'); }} />
           <Field label={t('users.label.last')} value={lastName} maxLength={40} error={errors.last} disabled={!ready || readOnly}

@@ -6,7 +6,7 @@
 --  2. save_presence(screen, platform): the app's heartbeat (open, back to the front, every 2 minutes in the front). The
 --     caller writes only their own row; a disabled or unknown user writes nothing; a repeat of the same screen within 30
 --     seconds writes nothing (no write storm). The screen is a route key with an optional record name, never field text.
---  3. user_presence(): every user's mark for the Users list and the Settings row (FR-USR-025, 026). Status on server time:
+--  3. user_presence(): every user's mark (deleted users, USR-009, are left out) for the Users list and the Settings row (FR-USR-025, 026). Status on server time:
 --     active = a signal in the last 5 minutes; away = a signal earlier in the factory day (Asia/Karachi, from midnight);
 --     none = before today, never, or disabled. Admin or the Users list view only (FR-USR-028).
 --  4. user_activity(user): the Activity card (FR-USR-027): the mark, the screen while active, last sign-in, platform,
@@ -86,7 +86,8 @@ begin
   return query
   select u.user_id, private.presence_status(u.is_active, p.last_seen_at), p.last_seen_at,
     case when not u.is_active then private.user_disabled_at(u.user_id) end
-  from public.app_users u left join public.app_user_presence p on p.user_id = u.user_id;
+  from public.app_users u left join public.app_user_presence p on p.user_id = u.user_id
+  where not u.is_deleted;
 end;
 $$;
 
@@ -139,7 +140,7 @@ declare
   v_row public.app_user_presence;
 begin
   if not private.presence_can_read() then perform private.raise_no_access(); end if;
-  select u.is_active into v_active from public.app_users u where u.user_id = p_user_id;
+  select u.is_active into v_active from public.app_users u where u.user_id = p_user_id and not u.is_deleted;
   if not found then raise exception using message = 'User not found.', errcode = '22023'; end if;
   select * into v_row from public.app_user_presence p where p.user_id = p_user_id;
   v_status := private.presence_status(v_active, v_row.last_seen_at);

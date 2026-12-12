@@ -12,6 +12,8 @@ export const receivingColors = {
   primary: appTheme.colors.primary, onPrimary: appTheme.colors.onPrimary, tonal: appTheme.colors.secondaryContainer,
   onTonal: appTheme.colors.onSecondaryContainer,
   ok: '#18794E', okBg: '#E3F1E8', warnBg: '#FCE8C3', warnFg: '#6B4500', newBg: '#E8F2EA', err: '#BA1A1A', errBg: '#FBE3E1',
+  /** Away, active earlier today (users-flow step 16, USR-010). */
+  away: '#F2B705',
 } as const;
 
 /** `label`: the status name in the text files (LNG-001). */

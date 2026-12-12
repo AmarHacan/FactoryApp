@@ -15,10 +15,10 @@ export const presenceRepository = {
       // Offline or not applied: the next heartbeat tries again.
     }
   },
-  /** Every user's mark (FR-USR-025, 026). */
-  async list(): Promise<Map<string, UserPresence>> {
+  /** Every user's mark (FR-USR-025, 026); null before the apply, so the list keeps its old line. */
+  async list(): Promise<Map<string, UserPresence> | null> {
     const { data, error } = await supabase.rpc('user_presence');
-    if (error) { if (isNotApplied(error)) return new Map(); throw error; }
+    if (error) { if (isNotApplied(error)) return null; throw error; }
     return toPresenceMap(data);
   },
   /** One user's Activity card (FR-USR-027). */
