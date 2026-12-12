@@ -57,7 +57,7 @@ function Line({ label, value, onPress }: { label: string; value: string; onPress
 
 /**
  * The Activity card on the user screen (FR-USR-027, step 17), read only: status, the screen while online, last active,
- * last sign-in and phone, and the last record saved (tap opens it). Hidden before the migration is applied.
+ * with the phone, last sign-in, and the last record saved (tap opens it). Hidden before the migration is applied.
  */
 export function ActivityCard({ userId }: { userId: string }) {
   const { t } = useText();
@@ -77,8 +77,10 @@ export function ActivityCard({ userId }: { userId: string }) {
   const now = new Date();
   const lang = t.language;
   const route = lastSavedRoute(card.lastSaved);
-  const signedIn = card.lastSignInAt
-    ? [formatDateTime(card.lastSignInAt, lang), platformText(card.platform, t)].filter(Boolean).join(' · ') : t('presence.never');
+  // The platform comes from the heartbeat, so it goes with Last active; Signed in is the time only (PM 13 Dec, FR-USR-027).
+  const lastActive = card.lastSeenAt
+    ? [formatDateTime(card.lastSeenAt, lang), platformText(card.platform, t)].filter(Boolean).join(' · ') : t('presence.never');
+  const signedIn = card.lastSignInAt ? formatDateTime(card.lastSignInAt, lang) : t('presence.never');
   return (
     <View style={s.card}>
       <Text style={s.title}>{t('presence.card.title')}</Text>
@@ -91,7 +93,7 @@ export function ActivityCard({ userId }: { userId: string }) {
         </View>
       </View>
       {card.screen ? <Line label={t('presence.card.screen')} value={screenLabel(card.screen, t) ?? ''} /> : null}
-      <Line label={t('presence.card.lastActive')} value={card.lastSeenAt ? formatDateTime(card.lastSeenAt, lang) : t('presence.never')} />
+      <Line label={t('presence.card.lastActive')} value={lastActive} />
       <Line label={t('presence.card.signedIn')} value={signedIn} />
       <Line label={t('presence.card.lastSaved')}
         value={card.lastSaved ? lastSavedText(card.lastSaved, now, t) : t('presence.card.nothingSaved')}

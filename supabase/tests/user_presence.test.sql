@@ -4,7 +4,7 @@ begin;
 -- caller's row, once per user, never for a disabled account, and not again for the same screen within 30 seconds; the
 -- marks (active in 5 minutes, away earlier in the factory day, none) and the Activity card are for Admin only (not
 -- the Users list view); the card shows the screen only while active and the latest record the user saved.
-select plan(22);
+select plan(23);
 
 -- Users: 1 Admin; 2 worker (active now); 3 away; 4 disabled; 5 seen yesterday; 6 never signed in; 7 Users list view.
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data)
@@ -108,6 +108,8 @@ select pg_temp.as_user(1);
 select is((select (a->>'status', (a->>'last_seen_at')::timestamptz = now(), a->'screen')::text
     from public.user_activity('d9f00000-0000-4000-8000-000000000008') a), '(active,t,null)',
   'no heartbeat yet: last active is the record saved now, not "never"; no screen without a heartbeat');
+select is((select (status, last_seen_at = now())::text from public.user_presence() where user_id = 'd9f00000-0000-4000-8000-000000000008'),
+  '(active,t)', 'the list too: the record saved now makes them active');
 select is((select (status, last_seen_at)::text from public.user_presence() where user_id = 'd9f00000-0000-4000-8000-000000000009'),
   (select ('none', now() - interval '1 day')::text), 'signed in yesterday only: none, with the sign-in time');
 select is((select status from public.user_presence() where user_id = 'd9f00000-0000-4000-8000-000000000010'),
