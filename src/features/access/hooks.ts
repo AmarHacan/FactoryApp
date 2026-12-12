@@ -3,6 +3,8 @@ import { useAuth } from '@/src/features/auth/auth-provider';
 import { allowedTab, can as canKey, canAnyView, LEGACY_ACCESS, type Access } from './access-logic';
 import type { AccessKey, ProcessId } from './catalog';
 import { RolesRepository, type NewUserInput, type RoleInput, type UserInput } from './repository';
+import { useViewAs } from '@/src/features/view-as/hooks';
+import { viewAccess } from '@/src/features/view-as/view-as-logic';
 
 /**
  * The one access module (FR-USR-013): my_access() is loaded once after sign-in (cached per user; the auth provider
@@ -36,7 +38,11 @@ export function useAccess(): AccessState {
     enabled: userId !== null,
     staleTime: Infinity,
   });
-  const access = query.data ?? NOTHING;
+  // USR-011 (FR-USR-032): while viewing as another user, every screen, tab and button uses that user's access (the
+  // Admin's own name and language stay, V8). The server overlays the same access, so this only narrows.
+  const view = useViewAs();
+  const own = query.data ?? NOTHING;
+  const access = view ? viewAccess(own, view) : own;
   return {
     ready: query.data !== undefined,
     failed: query.isError && query.data === undefined,

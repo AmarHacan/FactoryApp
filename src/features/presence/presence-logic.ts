@@ -7,6 +7,7 @@ import { SCREEN_ACCESS, SCREEN_PROCESSES } from '../access/screens.ts';
 import { RECORD_ROUTE, type EditCard } from '../process-edit/edit-logic.ts';
 import { formatShortDate } from '../receiving/services/receiving-format.ts';
 import { FACTORY_TIME_ZONE, factoryDate } from '../../lib/factory-time.ts';
+import { VIEW_AS_ROUTE } from '../view-as/view-as-logic.ts';
 import type { TextKey } from '../../i18n/en.ts';
 import { english, type Translate } from '../../i18n/text.ts';
 
@@ -59,6 +60,11 @@ export const platformSignal = (os: string): 'android' | 'ios' | 'web' | null =>
 export function screenLabel(stored: string | null, t: Translate = english): string | null {
   if (!stored) return null;
   const [route = '', ...rest] = stored.split(' › ');
+  // USR-011: the Admin's heartbeat while viewing ("view-as › {username} › {screen}") reads "Viewing as {username} › …".
+  if (route === VIEW_AS_ROUTE) {
+    const [name = '', ...more] = rest;
+    return [t('presence.viewingAs', { name }), screenLabel(more.join(' › ') || null, t)].filter(Boolean).join(' › ');
+  }
   const access = SCREEN_ACCESS[route];
   let label = route;
   if (route === 'dashboard') label = t('tabs.home');
@@ -147,6 +153,8 @@ export interface LastSaved { card: SavedCard; code: string; recordId: string | n
 export interface UserActivity {
   status: PresenceStatus; screen: string | null; lastSeenAt: string | null; platform: string | null;
   lastSignInAt: string | null; disabledAt: string | null; lastSaved: LastSaved | null;
+  /** USR-011 (FR-USR-027): the last View as of this user; null until the first one. */
+  lastViewed: { admin: string; at: string } | null;
 }
 
 const SAVED_CARDS: readonly SavedCard[] = ['receiving', 'washing', 'big_slitting', 'cold_rolling', 'small_slitting', 'pipe_making', 'sales', 'dispatch'];
@@ -157,11 +165,13 @@ export function toActivity(raw: unknown): UserActivity | null {
   const row = raw as Record<string, unknown>;
   const saved = row.last_saved && typeof row.last_saved === 'object' ? row.last_saved as Record<string, unknown> : null;
   const card = SAVED_CARDS.find((item) => item === saved?.card);
+  const viewed = row.last_viewed && typeof row.last_viewed === 'object' ? row.last_viewed as Record<string, unknown> : null;
   return {
     status: asStatus(row.status), screen: text(row.screen), lastSeenAt: text(row.last_seen_at), platform: text(row.platform),
     lastSignInAt: text(row.last_sign_in_at), disabledAt: text(row.disabled_at),
     lastSaved: saved && card && text(saved.at)
       ? { card, code: String(saved.code ?? ''), recordId: text(saved.record_id), at: String(saved.at) } : null,
+    lastViewed: viewed && text(viewed.at) ? { admin: String(viewed.admin ?? ''), at: String(viewed.at) } : null,
   };
 }
 

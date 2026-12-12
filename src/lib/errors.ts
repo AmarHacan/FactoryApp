@@ -1,4 +1,6 @@
 import { isNoSessionError } from './supabase-guard.ts';
+import { isViewAsError } from '../features/view-as/view-as-logic.ts';
+import { viewAsStore } from '../features/view-as/view-as-store.ts';
 
 /**
  * The message of a thrown error or a Supabase/PostgREST error object; '' when there is none (a network failure, or a
@@ -6,6 +8,8 @@ import { isNoSessionError } from './supabase-guard.ts';
  */
 export const errorText = (error: unknown) => {
   if (isNoSessionError(error)) return '';
+  // USR-011: a write while viewing as another user (refused in the app or by the database, VIW01) says read only.
+  if (isViewAsError(error)) return viewAsStore.readOnlyLine() || (error instanceof Error ? error.message : String((error as { message?: string }).message ?? ''));
   return error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? '');
 };
 

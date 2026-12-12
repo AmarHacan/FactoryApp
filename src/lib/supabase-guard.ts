@@ -31,11 +31,17 @@ export function isAnonDataRequest(input: unknown, headers: HeadersInit | undefin
   return authorization === null || authorization.trim() === `Bearer ${anonKey}`;
 }
 
-/** The fetch for createClient's `global.fetch`: only Supabase's own requests go through it. */
-export function guardedFetch(anonKey: string, baseUrl: string, fetchImpl: typeof fetch = fetch): typeof fetch {
-  return (input, init) => (isAnonDataRequest(input, init?.headers, anonKey, baseUrl)
-    ? Promise.reject(new NoSessionError())
-    : fetchImpl(input, init));
+/**
+ * The fetch for createClient's `global.fetch`: only Supabase's own requests go through it. `refuse` (USR-011, View as)
+ * may stop a request before it leaves the phone by returning the error to fail it with.
+ */
+export function guardedFetch(anonKey: string, baseUrl: string, fetchImpl: typeof fetch = fetch,
+  refuse: (input: unknown, init: { method?: string } | undefined) => Error | null = () => null): typeof fetch {
+  return (input, init) => {
+    if (isAnonDataRequest(input, init?.headers, anonKey, baseUrl)) return Promise.reject(new NoSessionError());
+    const refused = refuse(input, init);
+    return refused ? Promise.reject(refused) : fetchImpl(input, init);
+  };
 }
 
 /** A refused request, as an Error or as the error object supabase-js returns ("NoSessionError: …"). */

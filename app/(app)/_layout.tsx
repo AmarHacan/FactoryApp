@@ -5,6 +5,8 @@ import { useAccess } from '@/src/features/access/hooks';
 import { NotificationBell } from '@/src/features/notifications/bell';
 import { usePushSetup } from '@/src/features/notifications/use-push';
 import { usePresenceHeartbeat } from '@/src/features/presence/hooks';
+import { useViewAsLifecycle } from '@/src/features/view-as/hooks';
+import { ViewAsFrame } from '@/src/features/view-as/ui';
 import { SessionSpinner, useAuth } from '@/src/features/auth/auth-provider';
 import { useApplyLanguage, useText } from '@/src/i18n/language';
 import { leaveBlocked } from '@/src/lib/leave-guard';
@@ -30,7 +32,11 @@ function AppTabs() {
   usePushSetup();
   // USR-010 (users-frd FR-USR-024): the heartbeat while the app is in front; Admin sees who is online.
   usePresenceHeartbeat();
+  // USR-011 (FR-USR-033): View as ends on its expiry, and a view left open when the app closed ends at the next start.
+  useViewAsLifecycle();
   return (
+    // USR-011 (FR-USR-033): while viewing as another user, the banner and frame are on every screen.
+    <ViewAsFrame>
     <Tabs
       // A screen with unsaved changes (src/lib/leave-guard) asks before a tab press leaves it.
       screenListeners={({ navigation, route }) => ({
@@ -169,5 +175,6 @@ function AppTabs() {
         }}
       />
     </Tabs>
+    </ViewAsFrame>
   );
 }

@@ -15,6 +15,7 @@ import {
   addedLine, canDeleteUser, fullName, lockedFromRoles, nameError, passwordError, pickRoles, userErrorPlace, usernameError, type UserField,
 } from '@/src/features/access/users-logic';
 import { ActivityCard } from '@/src/features/presence/ui';
+import { useViewAsControls } from '@/src/features/view-as/hooks';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
 import { useText } from '@/src/i18n/language';
@@ -40,7 +41,7 @@ function UserEditScreen() {
   const back = () => router.navigate('/users');
   useBackTo(back);
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, notice } = useLocalSearchParams<{ id?: string; notice?: string }>();
   const { session } = useAuth();
   const users = useUsers();
   const roles = useRoles();
@@ -82,6 +83,16 @@ function UserEditScreen() {
   const [disableOpen, setDisableOpen] = useState(false);
   const [activeError, setActiveError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // USR-011 (FR-USR-029): View as {name}, and the toast when Exit brings the Admin back here.
+  const viewAs = useViewAsControls();
+  const [viewOpen, setViewOpen] = useState(false);
+  const [viewBusy, setViewBusy] = useState(false);
+  const [viewError, setViewError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    setToast(notice);
+    router.setParams({ notice: undefined });
+  }, [notice, router]);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -196,11 +207,26 @@ function UserEditScreen() {
   };
   // The red bin at the top (FR-USR-020): Admin only, not on yourself, the last active Admin, or in add mode.
   const showDelete = Boolean(editing && user && !readOnly && canDeleteUser(user, session?.user.id, users.data ?? [], allRoles));
+  // FR-USR-029 (V1): Admin only, an active user who is not you.
+  const showViewAs = Boolean(editing && user && me.isAdmin && user.isActive && user.id !== session?.user.id);
+  const onViewAs = () => {
+    if (!user) return;
+    setViewBusy(true);
+    setViewError(null);
+    viewAs.start(user.id)
+      .then(() => setViewOpen(false))
+      .catch((error: unknown) => setViewError(errorText(error) || SAVE_CONNECTION_ERROR))
+      .finally(() => setViewBusy(false));
+  };
 
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />
       <Appbar.Content title={editing ? (user ? fullName(user) : t('users.title.user')) : t('users.add')} titleStyle={f.title} />
+      {showViewAs ? (
+        <Appbar.Action icon="eye-outline" accessibilityLabel={t('viewAs.action')}
+          onPress={() => { setViewError(null); setViewOpen(true); }} />
+      ) : null}
       {showDelete ? (
         <Appbar.Action icon="delete-outline" color={c.err} accessibilityLabel={t('users.delete')}
           onPress={() => { setDeleteError(null); setDeleteOpen(true); }} />
@@ -374,6 +400,9 @@ function UserEditScreen() {
       <ReasonConfirmDialog visible={deleteOpen} title={t('users.deleteTitle', { name: user ? fullName(user) : '' })}
         body={t('users.deleteBody', { username: user?.username ?? '' })} action={t('users.deleteAction')}
         busy={remove.isPending} error={deleteError} onCancel={() => setDeleteOpen(false)} onConfirm={onDelete} />
+      <ConfirmDialog visible={viewOpen} title={t('viewAs.confirmTitle', { name: user ? fullName(user) : '' })}
+        body={t('viewAs.confirmBody', { name: user?.firstName ?? '' })} action={t('viewAs.confirmAction', { name: user?.firstName ?? '' })}
+        busy={viewBusy} error={viewError} onCancel={() => setViewOpen(false)} onConfirm={onViewAs} />
     </View>
   );
 }

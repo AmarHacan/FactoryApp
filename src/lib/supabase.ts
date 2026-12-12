@@ -3,6 +3,8 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import { secureAuthStorage } from '@/src/lib/secure-storage';
 import { guardedFetch } from '@/src/lib/supabase-guard';
+import { isWriteRequest, ViewAsReadOnlyError } from '@/src/features/view-as/view-as-logic';
+import { viewAsStore } from '@/src/features/view-as/view-as-store';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -23,5 +25,9 @@ export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
     persistSession: true,
     detectSessionInUrl: false,
   },
-  global: { fetch: guardedFetch(supabasePublishableKey, supabaseUrl) },
+  // USR-011 (FR-USR-032): while viewing as another user, no write leaves the phone (the server refuses it anyway).
+  global: {
+    fetch: guardedFetch(supabasePublishableKey, supabaseUrl, fetch, (input, init) =>
+      (viewAsStore.get() && isWriteRequest(input, init?.method, supabaseUrl) ? new ViewAsReadOnlyError(viewAsStore.readOnlyLine()) : null)),
+  },
 });

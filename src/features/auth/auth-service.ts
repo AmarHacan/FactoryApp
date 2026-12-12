@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { signInEmail } from '@/src/features/access/users-logic';
 import { supabase } from '@/src/lib/supabase';
 import { refetchesFailed } from './auth-rules';
+import { endViewQuietly } from '@/src/features/view-as/repository';
 
 /**
  * The app's one auth module (BUG-001): the only file that calls supabase.auth.* (auth-architecture.test.mjs checks
@@ -18,6 +19,9 @@ export async function signIn(username: string, password: string): Promise<{ erro
 }
 
 export async function signOut(): Promise<{ error: AuthError | null }> {
+  // USR-011 (FR-USR-033): signing out ends a View as session first (a few seconds at most; the server's 30 minutes
+  // end it anyway).
+  await endViewQuietly();
   const { error } = await supabase.auth.signOut();
   return { error };
 }

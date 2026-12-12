@@ -98,6 +98,10 @@ export function ActivityCard({ userId }: { userId: string }) {
       <Line label={t('presence.card.lastSaved')}
         value={card.lastSaved ? lastSavedText(card.lastSaved, now, t) : t('presence.card.nothingSaved')}
         onPress={route ? () => router.push(route as Href) : undefined} />
+      {card.lastViewed ? (
+        <Line label={t('presence.card.lastViewed')}
+          value={[card.lastViewed.admin, formatDateTime(card.lastViewed.at, lang)].filter(Boolean).join(' · ')} />
+      ) : null}
     </View>
   );
 }
