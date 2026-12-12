@@ -55,7 +55,8 @@ function UsersScreen() {
   const retry = () => { void users.refetch(); void roles.refetch(); };
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.allSettled([users.refetch(), roles.refetch(), presence.refetch()]);
+    // refetch() runs even on a disabled query, so the marks only for Admin (the server refuses everyone else).
+    await Promise.allSettled([users.refetch(), roles.refetch(), ...(isAdmin ? [presence.refetch()] : [])]);
     setRefreshing(false);
   };
   const now = new Date();
