@@ -15,7 +15,7 @@ export type EditCard = 'big_slitting' | 'washing' | 'cold_rolling' | 'small_slit
 /** The record screen of each card that has one (Activity opens it). */
 export const RECORD_ROUTE: Partial<Record<EditCard, string>> = {
   washing: '/washing-coil', big_slitting: '/big-slitting-operation', cold_rolling: '/rolling-coil',
-  small_slitting: '/small-slitting-operation',
+  small_slitting: '/small-slitting-operation', pipe_making: '/pipe-bundle',
 };
 
 /** One changed value, with database field names (as the log keeps it). */
@@ -252,3 +252,18 @@ export function ssStockDiffKg(before: SsForm, changes: readonly EditChange[]): n
 
 /** The total kg of all lines in the form (the save's weight rule compares it with the coil's kg in). */
 export const ssTotalKg = (form: SsForm) => form.lines.reduce((sum, line) => Math.round((sum + (Number(line.weight_kg) || 0)) * 1000) / 1000, 0);
+
+// Pipe making · one bundle (FR-EDT-003, 008; G3): pipes and kg (weight per pipe follows). A bundle with pipes on a
+// dispatch or locked to an order is locked; the database checks the order locks.
+export const PM_FIELDS = ['pipes_qty', 'weight_kg'] as const;
+export type PmField = (typeof PM_FIELDS)[number];
+export type PmForm = Record<PmField, string>;
+export const pmFormFrom = (bundle: { pipes: number; weightKg: string }): PmForm => ({
+  pipes_qty: String(bundle.pipes), weight_kg: formatDecimal(bundle.weightKg, false),
+});
+
+/** Only the fields that differ, numbers by value. */
+export function pmChanges(before: PmForm, form: PmForm, code = ''): EditChange[] {
+  return PM_FIELDS.filter((field) => !sameNumber(before[field].trim(), form[field].trim()))
+    .map((field) => ({ lineId: null, code, field, old: before[field].trim() || null, new: form[field].trim() || null }));
+}

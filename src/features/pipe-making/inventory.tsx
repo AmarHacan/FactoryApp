@@ -43,7 +43,7 @@ export function InventoryTab({ bundles, locks, search, empty, onSize, onBundle }
                 onPress={() => onBundle(bundle.id)} sub={row.sub} opening={bundle.isOpening} title={<>
                   {bundle.code}
                   {row.tag ? <Text style={bundle.tolerance === 'below' ? s.tagBelow : s.tagAbove}> {row.tag}</Text> : null}
-                  {row.corrected ? <Corrected /> : null}
+                  {row.corrected ? <EditedTag /> : null}
                 </>} />
             );
           })}
@@ -104,7 +104,7 @@ export function SizeBundles({ size, locked, onBundle, wrap }: {
           const tone = row.tone === 'above' ? s.above : row.tone === 'below' ? s.below : null;
           const line = (
             <Row label={bundle.code} last={index === size.bundles.length - 1} pipes={row.pipes} kg={row.kg}
-              onPress={() => onBundle(bundle.id)} tone={row.tone} opening={bundle.isOpening} title={<>{row.id}{row.corrected ? <Corrected /> : null}</>}
+              onPress={() => onBundle(bundle.id)} tone={row.tone} opening={bundle.isOpening} title={<>{row.id}{row.corrected ? <EditedTag /> : null}</>}
               sub={<Text style={tone}>{row.sub}</Text>} />
           );
           return <Fragment key={bundle.id}>{wrap ? wrap(bundle.id, line) : line}</Fragment>;
@@ -127,9 +127,10 @@ function Head({ title }: { title: string }) {
   );
 }
 
-function Corrected() {
+/** An edited (or, before EDT-001, corrected) bundle: the Edited tag of every process (FR-EDT-002). */
+function EditedTag() {
   const { t } = useText();
-  return <Text style={s.tagCorrected}>{t('pipe.ui.corrected')}</Text>;
+  return <>{' '}<Text style={s.tagEdited}>{` ${t('recEdit.tag')} `}</Text></>;
 }
 
 /** A tappable row: title and line, pipes, kg and ›. A tone colours the whole row (red above, yellow below). */
@@ -169,5 +170,5 @@ const s = StyleSheet.create({
   belowRow: { backgroundColor: c.warnBg },
   tagBelow: { backgroundColor: c.warnBg, color: c.warnFg, fontSize: 11 },
   tagAbove: { backgroundColor: c.errBg, color: c.err, fontSize: 11 },
-  tagCorrected: { backgroundColor: c.tonal, color: c.onTonal, fontSize: 11 },
+  tagEdited: { backgroundColor: c.warnBg, color: c.warnFg, fontSize: 10.5, fontWeight: '600' },
 });

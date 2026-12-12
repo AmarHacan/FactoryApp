@@ -21,7 +21,7 @@ insert into public.app_user_access(user_id, access_key) values
   ('d8300000-0000-4000-8000-000000000004','dispatch.ready'), ('d8300000-0000-4000-8000-000000000004','dispatch.dispatched'),
   ('d8300000-0000-4000-8000-000000000004','dispatch.create'), ('d8300000-0000-4000-8000-000000000004','dispatch.post'),
   ('d8300000-0000-4000-8000-000000000005','pipe_making.inventory'), ('d8300000-0000-4000-8000-000000000005','short_orders.list'),
-  ('d8300000-0000-4000-8000-000000000005','pipe_making.correct_bundle'),
+  ('d8300000-0000-4000-8000-000000000005','pipe_making.edit'),
   ('d8300000-0000-4000-8000-000000000006','molds.list');
 
 create function pg_temp.as_user(p_n integer) returns void language sql

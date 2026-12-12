@@ -221,13 +221,6 @@ export class PipeMakingRepository {
     };
   }
 
-  async correctBundle(input: { bundleId: string; pipes: number; weightKg: string; reason: string; key: string }): Promise<void> {
-    const { error } = await supabase.rpc('correct_pipe_bundle', {
-      p_bundle_id: input.bundleId, p_pipes_qty: input.pipes, p_weight_kg: input.weightKg, p_reason: input.reason, p_idempotency_key: input.key,
-    });
-    if (error) throw error;
-  }
-
   async loadStrip(stripId: string, machineId: string, idempotencyKey: string) {
     const { data, error } = await supabase.rpc('load_pipe_strip', { p_strip_id: stripId, p_machine_id: machineId, p_idempotency_key: idempotencyKey });
     if (error) throw error;

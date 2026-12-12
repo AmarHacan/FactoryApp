@@ -139,7 +139,7 @@ function AppTabs() {
       <Tabs.Screen name="pipe-run" options={{ href: null, title: 'Pipe making', headerShown: false }} />
       <Tabs.Screen name="pipe-size" options={{ href: null, title: 'Inventory', headerShown: false }} />
       <Tabs.Screen name="pipe-bundle" options={{ href: null, title: 'Bundle', headerShown: false }} />
-      <Tabs.Screen name="pipe-correct" options={{ href: null, title: 'Correct bundle', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="pipe-bundle-edit" options={{ href: null, title: 'Edit bundle', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="sales" options={{ href: null, title: 'Sales', headerShown: false }} />
       <Tabs.Screen name="sales-order" options={{ href: null, title: 'Order', headerShown: false }} />
       <Tabs.Screen name="order-edit" options={{ href: null, title: 'Order', headerShown: false, tabBarStyle: { display: 'none' } }} />
