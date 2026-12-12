@@ -20,7 +20,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
  * Sales (docs/41 FR-SAL-003, 010, 015; SAL-ORDERS, SAL-APPROVALS, SAL-CUSTOMERS): tabs Orders · Approvals · Customers,
  * each shown with its key. Orders: chips Open / Closed / All, search by customer or SO number, New order. Approvals (the
  * CEO): Pending / Approved. Customers: the list and Add customer; with Customers › Delete a customer with no orders swipes
- * to Delete (DEL-CUST, FR-DEL-009). The clock opens the Activity of the tab's card (orders or customers).
+ * to Delete (DEL-CUST, FR-DEL-009). The clock opens the Activity of the tab's card (orders or customers); the boxes icon
+ * beside it opens Inventory, Live and Future (FR-ANL-033).
  */
 export default function SalesRoute() {
   return <RequireAccess anyOf={SCREEN_PROCESSES.SALES_SCREEN}><SalesScreen /></RequireAccess>;
@@ -78,6 +79,10 @@ function SalesScreen() {
       <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
         <Appbar.BackAction onPress={back} />
         <Appbar.Content title={t('sales.title')} titleStyle={f.title} />
+        {/* Inventory, Live and Future (ANL-008, FR-ANL-033): every tab, with the Sales Orders view. */}
+        {canProcess('sales_orders') ? (
+          <Appbar.Action icon="package-variant-closed" accessibilityLabel={t('live.open')} onPress={() => router.push('/sales-inventory')} />
+        ) : null}
         {tab === 'customers' ? <ActivityAction card="customers" /> : canProcess('sales_orders') ? <ActivityAction card="sales_orders" /> : null}
       </Appbar.Header>
       <CountBar<Tab> loading={orders.isLoading || customers.isLoading} selected={tab} onSelect={(key) => { setPicked(key); setSearch(''); }}

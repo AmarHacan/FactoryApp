@@ -3,9 +3,11 @@ import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { countText } from '@/src/i18n/text';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useStock } from '@/src/features/analytics/hooks';
-import { kgText, share, STAGE_UNIT, stockStages, stockTotal, totalCounts, unitText, type Stage } from '@/src/features/analytics/stock-logic';
+import { futureSummary } from '@/src/features/analytics/future-logic';
+import { useFutureInventory, useStock } from '@/src/features/analytics/hooks';
+import { countGroup, kgText, share, STAGE_UNIT, stockStages, stockTotal, totalCounts, unitText, type Stage } from '@/src/features/analytics/stock-logic';
 import { analyticsStyles as a, ShareBar, StockHeader, StockState } from '@/src/features/analytics/ui';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { flowStyles as f } from '@/src/features/slitting/ui';
@@ -15,7 +17,8 @@ const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHou
 
 /**
  * Stock report (docs/42 FR-ANL-003, 007; AN-STOCK): stock now, one row per stage in the order the metal moves, with its
- * count, kg and a bar for its share of the total. A stage opens its size list (decision 3). Read only; pull to refresh.
+ * count, kg and a bar for its share of the total. A stage opens its size list (decision 3). Row 8, Future inventory
+ * (ANL-008, FR-ANL-025), is the pipes rows 5 and 6 can make; it is not added to the total. Read only; pull to refresh.
  */
 export default function StockReportRoute() {
   return <RequireAccess process="analytics"><StockReportScreen /></RequireAccess>;
@@ -25,8 +28,10 @@ function StockReportScreen() {
   const router = useRouter();
   const { t, dayMonth } = useText();
   const stock = useStock();
+  const future = useFutureInventory();
+  const futureSum = futureSummary(future.future);
   const [refreshing, setRefreshing] = useState(false);
-  const onRefresh = async () => { setRefreshing(true); try { await stock.refetch(); } finally { setRefreshing(false); } };
+  const onRefresh = async () => { setRefreshing(true); try { await Promise.all([stock.refetch(), future.query.refetch()]); } finally { setRefreshing(false); } };
   const stages = stockStages(stock.input);
   const total = stockTotal(stages);
   const open = (stage: Stage) => router.push((stage.id === 'pipes'
@@ -72,6 +77,24 @@ function StockReportScreen() {
               );
             })}
           </View>
+          <View style={f.card}>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/future-inventory' as Href)}
+              accessibilityLabel={t('future.rowLabel', { pipes: futureSum.pipes, sizes: futureSum.sizes })}
+              style={({ pressed }) => [a.row, s.future, pressed && f.rowPressed]}>
+              <View style={s.num}><Text style={s.numText}>{stages.length + 1}</Text></View>
+              <View style={f.colMain}>
+                <Text style={s.stage} numberOfLines={1}>{t('future.title')}</Text>
+                <Text style={a.muted} numberOfLines={2}>
+                  {future.query.isError ? t('future.rowFailed') : t('future.rowSub', { pipes: countGroup(futureSum.pipes), sizes: futureSum.sizes })}
+                </Text>
+              </View>
+              <Text style={[f.nv, f.nvBold, s.futureValue]}>
+                {future.query.isLoading || future.query.isError ? '—' : countText(t, 'future.pipesCount', futureSum.pipes, { n: countGroup(futureSum.pipes) })}
+              </Text>
+              <MaterialCommunityIcons name="chevron-right" size={18} color={c.outline} />
+            </Pressable>
+          </View>
+          <Text style={s.note}>{t('future.rowNote')}</Text>
         </StockState>
       </ScrollView>
     </View>
@@ -87,4 +110,7 @@ const s = StyleSheet.create({
   num: { alignItems: 'center', width: 24 },
   numText: { backgroundColor: c.tonal, borderRadius: 11, color: c.onTonal, fontSize: 12, fontWeight: '700', height: 22, lineHeight: 22, textAlign: 'center', width: 22 },
   stage: { color: c.fg, fontSize: 14, fontWeight: '600' },
+  future: { minHeight: 52 },
+  futureValue: { textAlign: 'right', width: 90 },
+  note: { color: c.muted, fontSize: 12.5, lineHeight: 18, paddingHorizontal: 4 },
 });
