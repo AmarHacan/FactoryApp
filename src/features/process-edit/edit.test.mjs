@@ -72,3 +72,26 @@ test('Cold rolling: the form from the rolling; numbers by value, times to the mi
   assert.deepEqual(toPayload(changes), { weight_out_kg: '2505', remarks: '' });
   assert.equal(diffKg(changes, 'weight_out_kg'), -10);
 });
+
+test('Small slitting: strips and waste (no width), stock difference (strips only), total and duplicate IDs', async () => {
+  const { bsPayload, duplicateIds, ssChanges, ssFormFrom, ssStockDiffKg, ssTotalKg, RECORD_ROUTE } = await import('./edit-logic.ts');
+  const before = ssFormFrom({ operationDate: '2026-12-11', reference: null, remarks: null, outputs: [
+    { id: 'a', code: 'SE-A1', outputType: 'strip', widthMm: '200.000', weightKg: '1000.000', locked: false },
+    { id: 'b', code: 'SE-A2', outputType: 'strip', widthMm: '200.000', weightKg: '900.000', locked: true },
+    { id: 'w', code: 'SE-A-W', outputType: 'waste', widthMm: null, weightKg: '40.000', locked: false },
+  ] });
+  assert.deepEqual(before.lines.map((line) => [line.width_mm, line.weight_kg]), [['200', '1000'], ['200', '900'], ['', '40']]);
+  const form = { ...before, lines: before.lines.map((line) =>
+    line.id === 'a' ? { ...line, weight_kg: '990', code: 'SE-A1X', width_mm: '200.0' } : line.id === 'w' ? { ...line, weight_kg: '50' } : line) };
+  const changes = ssChanges(before, form, 'SE-A');
+  assert.deepEqual(changes, [
+    { lineId: 'a', code: 'SE-A1X', field: 'code', old: 'SE-A1', new: 'SE-A1X' },
+    { lineId: 'a', code: 'SE-A1X', field: 'weight_kg', old: '1000', new: '990' },
+    { lineId: 'w', code: 'SE-A-W', field: 'weight_kg', old: '40', new: '50' },
+  ], '200 and 200.0 are the same width; waste has no width');
+  assert.deepEqual(bsPayload(changes), { lines: [{ id: 'a', code: 'SE-A1X', weight_kg: '990' }, { id: 'w', weight_kg: '50' }] });
+  assert.equal(ssStockDiffKg(before, changes), -10, 'waste is not stock');
+  assert.equal(ssTotalKg(form), 1940);
+  assert.deepEqual([...duplicateIds(['SE-A1', ' se-a1', 'SE-A2'])], ['se-a1']);
+  assert.equal(RECORD_ROUTE.small_slitting, '/small-slitting-operation');
+});

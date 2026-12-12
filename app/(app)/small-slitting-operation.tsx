@@ -12,13 +12,18 @@ import { outputLabel } from '@/src/features/small-slitting/output-label';
 import { SmallSlittingRepository } from '@/src/features/small-slitting/repository';
 import { formatMilli, storedToMilli } from '@/src/features/small-slitting/small-slitting-math';
 import { RequireAccess } from '@/src/features/access/guards';
+import { inUseText } from '@/src/features/inventory-delete/delete-logic';
+import { useInventoryDelete } from '@/src/features/inventory-delete/ui';
+import { changeLine } from '@/src/features/process-edit/edit-logic';
+import { useEditedIds, useRecordHistory } from '@/src/features/process-edit/hooks';
+import { RecordFooter } from '@/src/features/process-edit/ui';
 import { useText } from '@/src/i18n/language';
 import { useBackTo } from '@/src/lib/use-back-to';
 
 const hhmm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const sumKg = (outputs: SmallOutput[]) => formatMilli(outputs.reduce((sum, output) => sum + storedToMilli(output.weightKg), 0));
 
-/** FR-SSL-011: a completed Small slitting operation, read-only (coil, weight bar, ledger, summary). */
+/** FR-SSL-011: a completed Small slitting operation (coil, weight bar, ledger, summary); EDT-001 adds history, Edit and Delete. */
 /** FR-USR-017: guarded by access; the database refuses the save as well (FR-USR-016). */
 export default function SmallSlittingOperationRoute() {
   return <RequireAccess process="small_slitting"><SmallSlittingOperationScreen /></RequireAccess>;
@@ -30,11 +35,22 @@ function SmallSlittingOperationScreen() {
   const back = () => router.navigate('/small-slitting');
   useBackTo(back);
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id?: string; saved?: string }>();
+  const params = useLocalSearchParams<{ id?: string; saved?: string; edited?: string }>();
   const repository = useMemo(() => new SmallSlittingRepository(), []);
   const operations = useSmallOperations(repository);
   const [toast, setToast] = useState<string | null>(null);
   const operation = (operations.data ?? []).find((item) => item.id === params.id);
+  // EDT-001 (PE-SS-REC, PE-SS-HISTORY): history, Edited tags, Edit and Delete (the live DEL-002 delete of the slitting).
+  const history = useRecordHistory('small_slitting', params.id ?? null);
+  const edited = useEditedIds('small_slitting');
+  const del = useInventoryDelete('small_slitting', (message, tone) => {
+    if (tone === 'ok') router.navigate('/small-slitting'); else setToast(message);
+  }, operations.data);
+  useEffect(() => {
+    if (!params.edited) return;
+    setToast(params.edited);
+    router.setParams({ edited: undefined });
+  }, [params.edited, router]);
 
   // After a save: "CCC-A completed. CCC-A1 to CCC-A3 are available for Pipe making." (FR-SSL, messages).
   useEffect(() => {
@@ -76,11 +92,14 @@ function SmallSlittingOperationScreen() {
   const strips = operation.outputs.filter((output) => output.outputType === 'strip');
   const waste = operation.outputs.filter((output) => output.outputType === 'waste' && !output.isToleranceWaste);
   const toleranceWaste = operation.outputs.filter((output) => output.isToleranceWaste);
+  // Delete takes any strip of the slitting (D2); the live state of its first strip, else grey In use.
+  const deleteFrom = strips.find((strip) => del.state(strip.id))?.id ?? strips[0]?.id ?? null;
+  const deleteState = deleteFrom ? del.state(deleteFrom) : undefined;
 
   return (
     <View style={f.screen}>
       {header}
-      <ScrollView contentContainerStyle={[s.body, { paddingBottom: 24 + insets.bottom }]}>
+      <ScrollView contentContainerStyle={[s.body, { paddingBottom: 24 }]}>
         <View style={f.strip}>
           <View style={f.flex}>
             <Text style={f.small}>{t('slitting.slitDate', { date: formatShortDate(operation.operationDate, language) })}{operation.reference ? t('common.ref', { ref: operation.reference }) : ''}</Text>
@@ -105,7 +124,10 @@ function SmallSlittingOperationScreen() {
                   size: output.widthMm ? t('smallSlitting.op.label.width', { width: formatDecimal(output.widthMm, false) }) : t('slitting.noWidth'),
                 }) + (output.weightSource === 'width' ? t('smallSlitting.op.label.fromWidth') : '')}>
                 <View style={f.colMain}>
-                  <Text style={f.id} numberOfLines={1}>{output.code}</Text>
+                  <View style={s.codeLine}>
+                    <Text style={f.id} numberOfLines={1}>{output.code}</Text>
+                    {edited.has(output.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
+                  </View>
                   <StatusLine dot={status.dot} text={`${status.label} · ${output.isToleranceWaste ? t('slitting.auto') : output.weightSource === 'width' ? t('smallSlitting.op.fromWidth', { time: hhmm(output.createdAt) }) : hhmm(output.createdAt)}`} />
                 </View>
                 <Text style={[f.nv, f.right, s.colW]}>{output.widthMm ? formatDecimal(output.widthMm, false) : '–'}</Text>
@@ -124,9 +146,30 @@ function SmallSlittingOperationScreen() {
           <View style={f.dl}><Text style={f.dt}>{t('slitting.sum.completed')}</Text><Text style={f.dd}>{formatDateTime(operation.completedAt, language)}</Text></View>
           <View style={[f.dl, f.dlLast]}><Text style={f.dt}>{t('slitting.sum.toleranceUsed')}</Text><Text style={f.dd}>{formatPctMilli(pctToMilli(operation.completionTolerancePct))}%</Text></View>
         </View>
+
+        <Text style={s.section}>{t('common.history')}</Text>
+        <View style={f.card}>
+          {(history.data?.edits ?? []).map((edit) => (
+            <View key={edit.id} style={s.event}>
+              <Text style={s.eventTitle}>{t('recEdit.editedBy', { name: edit.by ?? t('receiving.savedByUnknown') })}</Text>
+              {edit.changes.map((change) => <Text key={`${change.lineId ?? 'op'}-${change.field}`} style={s.eventLine}>{changeLine(change, t, language)}</Text>)}
+              <Text style={f.small}>{`${formatDateTime(edit.at, language)} · “${edit.reason}”`}</Text>
+            </View>
+          ))}
+          <View style={s.event}>
+            <Text style={s.eventTitle}>{t('pedit.ss.savedBy', { name: history.data?.savedBy ?? t('receiving.savedByUnknown') })}</Text>
+            <Text style={f.small}>{formatDateTime(history.data?.savedAt ?? operation.createdAt, language)}</Text>
+          </View>
+        </View>
       </ScrollView>
+
+      <RecordFooter editOp="small_slitting.edit" onEdit={() => router.push({ pathname: '/small-slitting-edit', params: { id: operation.id } })}
+        del={{ allowed: del.allowed, canDelete: Boolean(deleteState?.canDelete), label: t('pedit.ss.deleteSlitting'),
+          onPress: () => { if (deleteFrom) del.ask(deleteFrom); }, reason: deleteState?.use ? inUseText(deleteState.use, t) : null }} />
+      {del.dialog}
       <Portal>
-        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500} style={f.toastOk}>{toast ?? ''}</Snackbar>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={4500} style={f.toastOk}
+          wrapperStyle={{ bottom: 80 + insets.bottom }}>{toast ?? ''}</Snackbar>
       </Portal>
     </View>
   );
@@ -140,4 +183,10 @@ const s = StyleSheet.create({
   pillText: { color: c.onTonal, fontSize: 12, fontWeight: '600' },
   colW: { width: 60 },
   colKg: { width: 70 },
+  codeLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  editedTag: { backgroundColor: c.warnBg, borderRadius: 4, color: c.warnFg, fontSize: 10.5, fontWeight: '600', overflow: 'hidden', paddingHorizontal: 5 },
+  section: { color: c.muted, fontSize: 11, fontWeight: '600', letterSpacing: 0.6, marginTop: 6, textTransform: 'uppercase' },
+  event: { borderBottomColor: c.soft, borderBottomWidth: 1, gap: 2, paddingHorizontal: 12, paddingVertical: 10 },
+  eventTitle: { color: c.fg, fontSize: 14, fontWeight: '600' },
+  eventLine: { color: c.fg, fontSize: 14 },
 });

@@ -16,6 +16,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess, useProcessTabs } from '@/src/features/access/hooks';
 import { SwipeRow } from '@/src/features/access/ui';
 import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
+import { useEditedIds } from '@/src/features/process-edit/hooks';
 import { useTabSwipe } from '@/src/lib/use-tab-swipe';
 import { WithOpeningTag } from '@/src/features/opening/ui';
 import { useRollingWeighs } from '@/src/features/rolling/hooks';
@@ -73,6 +74,8 @@ function SmallSlittingScreen() {
   const [sortOpen, setSortOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
   const del = useInventoryDelete('small_slitting', (message, tone) => setToast({ message, tone }), operations.data);
+  const edited = useEditedIds('small_slitting');
+  const openOperation = (id: string) => router.push({ pathname: '/small-slitting-operation', params: { id } });
 
   const coils = useMemo(() => smallSlittingAvailable(candidates.data ?? []), [candidates.data]);
   const ops = useMemo(() => operations.data ?? [], [operations.data]);
@@ -246,29 +249,35 @@ function SmallSlittingScreen() {
       const { strip, operation } = item.stock;
       return (
         <SwipeRow {...del.swipe(strip.id)}>
-        <View accessible style={[f.grid, f.row, sort === 'width' ? s.child : null, last ? f.rowLast : null]}
+        {/* Tap opens the slitting with Edit and Delete (EDT-001, FR-EDT-002). */}
+        <Pressable onPress={() => openOperation(operation.id)} accessibilityRole="button" accessibilityHint={t('slitting.hint.operation')}
+          style={({ pressed }) => [f.grid, f.row, sort === 'width' ? s.child : null, last ? f.rowLast : null, pressed ? f.rowPressed : null]}
           accessibilityLabel={t('smallSlitting.label.strip', {
             code: strip.code, date: formatShortDate(operation.operationDate, language), kg: formatDecimal(strip.weightKg),
             size: t('common.label.size', { thickness: formatDecimal(strip.thicknessMm), width: formatDecimal(strip.widthMm ?? '0', false) }),
           })}>
           <View style={f.colMain}>
-            <Text style={f.id} numberOfLines={1}>{strip.code}</Text>
+            <View style={s.codeLine}>
+              <Text style={f.id} numberOfLines={1}>{strip.code}</Text>
+              {edited.has(strip.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
+            </View>
             <StatusLine dot={c.ok} text={t('slitting.slitDate', { date: formatShortDate(operation.operationDate, language) })} />
           </View>
           <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{formatDecimal(strip.thicknessMm)} × {formatDecimal(strip.widthMm ?? '0', false)}</Text>
           <Text style={[f.nv, f.nvBold, f.right, s.colKg]} numberOfLines={1}>{formatDecimal(strip.weightKg)}</Text>
-        </View>
+        </Pressable>
         </SwipeRow>
       );
     }
     if (item.kind === 'group') {
       const { operation } = item;
       return (
-        <Pressable onPress={() => router.push({ pathname: '/small-slitting-operation', params: { id: operation.id } })}
+        <Pressable onPress={() => openOperation(operation.id)}
           accessibilityRole="button" accessibilityHint={t('slitting.hint.operation')}
           accessibilityLabel={t('smallSlitting.label.group', { code: operation.coilCode, date: formatShortDate(operation.operationDate, language) })}
           style={({ pressed }) => [s.group, index > 0 ? s.groupGap : null, pressed ? f.rowPressed : null]}>
           <Text style={[f.id, s.groupId]} numberOfLines={1}>{operation.coilCode}</Text>
+          {edited.has(operation.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
           <View style={f.flex}><StatusLine dot={c.outline} text={formatShortDate(operation.operationDate, language)} /></View>
           <Text style={s.groupRight}>{t('slitting.status.completed')}</Text>
           <MaterialCommunityIcons name="chevron-right" size={16} color={c.outline} />
@@ -278,7 +287,7 @@ function SmallSlittingScreen() {
     const { output, operation } = item;
     const status = outputLabel(output, t);
     return (
-      <Pressable onPress={() => router.push({ pathname: '/small-slitting-operation', params: { id: operation.id } })}
+      <Pressable onPress={() => openOperation(operation.id)}
         accessibilityRole="button" accessibilityHint={t('slitting.hint.operation')}
         accessibilityLabel={t('smallSlitting.label.output', {
           code: output.code, status: status.label, kg: formatDecimal(output.weightKg),
@@ -286,7 +295,10 @@ function SmallSlittingScreen() {
         })}
         style={({ pressed }) => [f.grid, f.row, s.child, last ? f.rowLast : null, pressed ? f.rowPressed : null]}>
         <View style={f.colMain}>
-          <Text style={f.id} numberOfLines={1}>{output.code}</Text>
+          <View style={s.codeLine}>
+            <Text style={f.id} numberOfLines={1}>{output.code}</Text>
+            {edited.has(output.id) ? <Text style={s.editedTag}>{t('recEdit.tag')}</Text> : null}
+          </View>
           <StatusLine dot={status.dot} text={status.label} />
         </View>
         <Text style={[f.nv, f.right, s.colSize]} numberOfLines={1}>{output.widthMm ? `${formatDecimal(output.thicknessMm)} × ${formatDecimal(output.widthMm, false)}` : '–'}</Text>
@@ -328,6 +340,8 @@ function SmallSlittingScreen() {
 
 const s = StyleSheet.create({
   content: { padding: 14, paddingBottom: 32 },
+  codeLine: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  editedTag: { backgroundColor: c.warnBg, borderRadius: 4, color: c.warnFg, fontSize: 10.5, fontWeight: '600', marginRight: 6, overflow: 'hidden', paddingHorizontal: 5 },
   header: { gap: 10 },
   filters: { flexDirection: 'row', gap: 8 },
   select: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.outline, borderRadius: 10, borderWidth: 1, flexDirection: 'row', gap: 6, height: 42, paddingHorizontal: 10 },
