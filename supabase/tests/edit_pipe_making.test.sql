@@ -70,9 +70,10 @@ begin
   perform public.add_pipe_bundle(pg_temp.machine(), 2, 30, 'd9e20000-0000-4000-8000-000000000010');
 end $$;
 -- One pipe of bundle 2 has left on a dispatch (only the bundle's pipes left matter for the lock).
-select set_config('factoryapp.pipe_write', 'on', true);
+-- The pipe guard needs factoryapp.pipe_write and the dispatch guard factoryapp.sales_write (P-34).
+select set_config('factoryapp.pipe_write', 'on', true), set_config('factoryapp.sales_write', 'on', true);
 update public.pipe_bundles set pipes_left = 1 where id = pg_temp.bundle(2);
-select set_config('factoryapp.pipe_write', 'off', true);
+select set_config('factoryapp.pipe_write', 'off', true), set_config('factoryapp.sales_write', 'off', true);
 
 select ok(exists(select 1 from public.app_access_catalog where key = 'pipe_making.edit' and is_active and needs_key = 'pipe_making.inventory')
   and not exists(select 1 from public.app_access_catalog where key = 'pipe_making.correct_bundle' and is_active),
