@@ -331,6 +331,12 @@ export const zh: Partial<Record<TextKey, string>> = {
   'users.disableTitle': '停用 {name}？',
   'users.disableBody': '此人会退出登录且无法登录。他们保存的内容和姓名都会保留。你以后可以重新启用。',
   'users.disableAction': '停用',
+  // Delete a user (USR-009).
+  'users.delete': '删除用户',
+  'users.deleteTitle': '删除 {name}？',
+  'users.deleteBody': '此人会退出登录且无法登录，并从用户列表和所有选择列表中移除。他们保存的内容和姓名都会保留。用户名“{username}”不能再使用。此操作无法撤销。',
+  'users.deleteAction': '删除',
+  'users.deletedToast': '{name} 已删除。',
   // Access catalog words (the English lines equal src/features/access/catalog.ts)
   'accessCatalog.process.receiving': '收货',
   'accessCatalog.receiving.available': '可用',

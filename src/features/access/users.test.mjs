@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { catalogRows } from './catalog.ts';
 import {
-  addedLine, lockedFromRoles, matchesUser, nameError, passwordError, pickRoles, SIGN_IN_DOMAIN, signInEmail, signInError,
+  addedLine, canDeleteUser, lockedFromRoles, matchesUser, nameError, passwordError, pickRoles, SIGN_IN_DOMAIN, signInEmail, signInError,
   sortUsers, userErrorPlace, usernameError, usersHeader, userSubtitle,
 } from './users-logic.ts';
 
@@ -106,5 +106,25 @@ describe('roles on the user screen (FR-USR-005)', () => {
     assert.match(addedLine('2026-11-28T10:00:00+05:00', 'Ahmed Raza'), /^Added \d+ Nov by Ahmed Raza$/);
     assert.match(addedLine('2026-11-28T10:00:00+05:00', null), /^Added \d+ Nov$/);
     assert.equal(addedLine('nope', null), '');
+  });
+});
+
+describe('Delete user bin (USR-009, FR-USR-020)', () => {
+  const roles = [ADMIN, { id: 'w', name: 'Washing', isAdmin: false, keys: [] }];
+  const me = { id: 'me', isActive: true, roleIds: ['a'] };
+  const other = { id: 'o', isActive: true, roleIds: ['a'] };
+  const worker = { id: 'k', isActive: true, roleIds: ['w'] };
+  const off = { id: 'x', isActive: false, roleIds: ['a'] };
+  it('is hidden on yourself and before you are known', () => {
+    assert.equal(canDeleteUser(me, 'me', [me, other, worker], roles), false);
+    assert.equal(canDeleteUser(worker, null, [me, worker], roles), false);
+  });
+  it('shows on a worker, a disabled admin, and an admin while another active admin remains', () => {
+    assert.equal(canDeleteUser(worker, 'me', [me, worker], roles), true);
+    assert.equal(canDeleteUser(off, 'me', [me, off], roles), true);
+    assert.equal(canDeleteUser(other, 'me', [me, other], roles), true);
+  });
+  it('is hidden on the last active admin', () => {
+    assert.equal(canDeleteUser(other, 'me', [{ ...me, roleIds: ['w'] }, other, off], roles), false);
   });
 });

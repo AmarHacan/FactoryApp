@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
-import { Button, Dialog, HelperText, Portal, Text } from 'react-native-paper';
+import { Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { useText } from '@/src/i18n/language';
@@ -136,6 +136,34 @@ export function ConfirmDialog({ visible, title, body, action, cancel, busy, erro
         <Dialog.Actions>
           <Button onPress={onCancel} disabled={busy}>{cancel ?? t('common.cancel')}</Button>
           <Button onPress={onConfirm} loading={busy} disabled={busy} textColor={c.err}>{action}</Button>
+        </Dialog.Actions>
+      </Dialog>
+    </Portal>
+  );
+}
+
+/** Title, what happens, a required reason, Cancel and a red action that stays off until a reason is typed (Delete user). */
+export function ReasonConfirmDialog({ visible, title, body, action, busy, error, onCancel, onConfirm }: {
+  visible: boolean; title: string; body: string; action: string; busy?: boolean; error?: string | null;
+  onCancel: () => void; onConfirm: (reason: string) => void;
+}) {
+  const { t } = useText();
+  const [reason, setReason] = useState('');
+  useEffect(() => { if (!visible) setReason(''); }, [visible]);
+  const ok = reason.trim().length > 0;
+  return (
+    <Portal>
+      <Dialog visible={visible} onDismiss={busy ? undefined : onCancel}>
+        <Dialog.Title>{title}</Dialog.Title>
+        <Dialog.Content style={s.dialogBody}>
+          <Text style={s.dialogText}>{body}</Text>
+          <TextInput mode="outlined" label={t('del.reason')} value={reason} onChangeText={setReason} maxLength={200}
+            disabled={busy} accessibilityLabel={t('del.reason')} />
+          {error ? <HelperText type="error" visible>{error}</HelperText> : null}
+        </Dialog.Content>
+        <Dialog.Actions>
+          <Button onPress={onCancel} disabled={busy}>{t('common.cancel')}</Button>
+          <Button onPress={() => onConfirm(reason.trim())} loading={busy} disabled={busy || !ok} textColor={c.err}>{action}</Button>
         </Dialog.Actions>
       </Dialog>
     </Portal>
