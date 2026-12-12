@@ -2,7 +2,7 @@ begin;
 
 -- Delete a user (USR-009, PROP-056, DEC-078; users-frd FR-USR-020-023, U1-U6).
 -- Users: 1 and 2 admins; 3 a worker with a role, an extra key, a machine and a session; 4 a worker with no admin.
-select plan(20);
+select plan(21);
 
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data)
 select ('d9b00000-0000-4000-8000-00000000000' || n)::uuid, 'authenticated', 'authenticated', 'du-' || n || '@example.test', '', now(), '{}'
