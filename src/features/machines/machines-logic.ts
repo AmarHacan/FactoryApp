@@ -38,7 +38,7 @@ export const personName = (person: Person, t: Translate = english) =>
 export const personFirstName = (person: Person, t: Translate = english) => person.firstName?.trim() || personName(person, t);
 export const personInitials = (person: Person) =>
   person.firstName === null && person.lastName === null ? '?' : userInitials({ firstName: person.firstName ?? '', lastName: person.lastName ?? '' });
-/** Initials from a display name ("Ali Hassan" → "AH"), for picker rows. */
+/** Initials from a display name ("Worker A" → "WA"), for picker rows. */
 export function nameInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   return `${words[0]?.charAt(0) ?? ''}${words.length > 1 ? words[words.length - 1]?.charAt(0) ?? '' : ''}`.toUpperCase();
@@ -226,7 +226,7 @@ export const leavesNoOperator = (machine: Pick<Machine, 'operators'>, draft: Dra
 export const noOperatorTitle = (name: string, t: Translate = english) => t('machines.noOperatorTitle', { name });
 export const noOperatorBody = (name: string, t: Translate = english) => t('machines.noOperatorBody', { name });
 
-/** The toast after Save (FR-SET-011): "M3 saved: RT-4060 · 18 G." / "M3 saved: Ali Hassan added." */
+/** The toast after Save (FR-SET-011): "M3 saved: RT-4060 · 18 G." / "M3 saved: Worker A added." */
 export function savedNotice(name: string, parts: { setup: { mold: string; gauge: string } | null; added: string[]; removed: string[] },
   t: Translate = english): string {
   const said = [

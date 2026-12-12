@@ -15,7 +15,7 @@ on conflict(id) do nothing;
 insert into public.app_users(user_id, first_name, last_name, username) values
   ('d3000000-0000-4000-8000-000000000001','Mm','Admin','mm_admin'),
   ('d3000000-0000-4000-8000-000000000002','Mm','Viewer','mm_viewer'),
-  ('d3000000-0000-4000-8000-000000000003','Ali','Khan','mm_operator'),
+  ('d3000000-0000-4000-8000-000000000003','Worker','A','mm_operator'),
   ('d3000000-0000-4000-8000-000000000004','Mm','Old','mm_old'),
   ('d3000000-0000-4000-8000-000000000005','Mm','Assigner','mm_assigner');
 insert into public.app_user_roles(user_id, role_id)
@@ -95,7 +95,7 @@ select pg_temp.as_user(5);
 select ok((select count(*) from public.list_pipe_operator_candidates() where user_id = pg_temp.op()) = 1,
   'Assign operators lists Ali in the picker');
 select is((select display_name || ' / ' || username from public.list_pipe_operator_candidates() where user_id = pg_temp.op()),
-  'Ali Khan / mm_operator', 'The picker gets the username with the name');
+  'Worker A / mm_operator', 'The picker gets the username with the name');
 select is(pg_get_function_result('public.list_pipe_operator_candidates()'::regprocedure),
   'TABLE(user_id uuid, display_name text, username text, machine_ids uuid[], machine_names text[])',
   'The picker returns names, username and machines only: no email');
@@ -107,7 +107,7 @@ select throws_ok($$ select * from public.list_pipe_machine_people() $$,
 select pg_temp.as_user(2);
 select results_eq($$ select m.name, p.first_name || ' ' || p.last_name, p.kind from public.list_pipe_machine_people() p join public.pipe_machines m on m.id = p.machine_id
   where m.name in ('M1','M4') order by 1, 3 $$,
-  $$ values ('M1'::text, 'Mm Admin'::text, 'started_run'::text), ('M4', 'Ali Khan', 'operator') $$,
+  $$ values ('M1'::text, 'Mm Admin'::text, 'started_run'::text), ('M4', 'Worker A', 'operator') $$,
   'Machines list reads operator names and who started the running process');
 select is(pg_get_function_result('public.list_pipe_machine_people()'::regprocedure),
   'TABLE(machine_id uuid, user_id uuid, first_name text, last_name text, kind text, at timestamp with time zone)', 'the people list returns no email or username');

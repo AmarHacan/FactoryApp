@@ -7,7 +7,7 @@ import {
 import { sizeLockText } from '../pipe-making/pipe-logic.ts';
 
 const row = (over = {}) => ({
-  id: 'o', code: 'SO-0001', status: 'pending', customerName: 'Al-Madina Traders', customerCity: 'Lahore', salespersonName: 'Kamran', mine: true,
+  id: 'o', code: 'SO-0001', status: 'pending', customerName: 'Customer A', customerCity: 'Lahore', salespersonName: 'Kamran', mine: true,
   requiredOn: '2026-12-12', reference: null, pricePct: 10, withTax: false, total: '485760.00', totalKg: '1800.000', kgUnknownLines: 0,
   avgRatePerKg: '269.87', sizes: 1, pipes: 96, shortSizes: 0, lockedPipes: 0, sentPipes: 0, lockSince: null, decisionReason: null,
   createdAt: '2026-12-06T09:00:00Z', ...over,
@@ -97,10 +97,10 @@ describe('lines (FR-SAL-011, 019)', () => {
 
 describe('lists (FR-SAL-010, 015)', () => {
   it('Open / Closed / All and search by customer or SO number', () => {
-    const orders = [row(), row({ id: 'p', code: 'SO-0002', status: 'cancelled', customerName: 'Hassan Pipe House' })];
+    const orders = [row(), row({ id: 'p', code: 'SO-0002', status: 'cancelled', customerName: 'Customer B' })];
     assert.deepEqual(shownOrders(orders, 'open', '').map((o) => o.id), ['o']);
     assert.deepEqual(shownOrders(orders, 'closed', '').map((o) => o.id), ['p']);
-    assert.deepEqual(shownOrders(orders, 'all', 'hassan').map((o) => o.id), ['p']);
+    assert.deepEqual(shownOrders(orders, 'all', 'customer b').map((o) => o.id), ['p']);
     assert.equal(matchesOrder(row(), 'so-0001'), true);
   });
   it('Approvals: Pending, and Approved with partly sent', () => {

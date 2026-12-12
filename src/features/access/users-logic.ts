@@ -138,7 +138,7 @@ export function pickRoles(current: readonly string[], add: readonly string[], ro
   return { roleIds: [...new Set([...base, ...add])], clearsExtra: false };
 }
 
-/** "Added 28 Nov by Ahmed Raza" (FR-USR-006); "Added 28 Nov" when the creator is unknown (back-filled accounts). */
+/** "Added 28 Nov by Worker A" (FR-USR-006); "Added 28 Nov" when the creator is unknown (back-filled accounts). */
 export function addedLine(createdAt: string, by: string | null, t: Translate = english, language: Language = 'en'): string {
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) return '';
