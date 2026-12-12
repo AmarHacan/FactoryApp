@@ -49,4 +49,12 @@ export const processEditRepository = {
     if (error) throw error;
     return data;
   },
+  /** Pipe making (FR-EDT-005, 008): one bundle's pipes and kg. */
+  async editPipeBundle(input: { bundleId: string; changes: Record<string, string>; reason: string; editId: string }): Promise<unknown> {
+    const { data, error } = await supabase.rpc('edit_pipe_bundle', {
+      p_bundle_id: input.bundleId, p_changes: input.changes, p_reason: input.reason.trim(), p_edit_id: input.editId,
+    });
+    if (error) throw error;
+    return data;
+  },
 };

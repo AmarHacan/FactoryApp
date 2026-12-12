@@ -95,3 +95,15 @@ test('Small slitting: strips and waste (no width), stock difference (strips only
   assert.deepEqual([...duplicateIds(['SE-A1', ' se-a1', 'SE-A2'])], ['se-a1']);
   assert.equal(RECORD_ROUTE.small_slitting, '/small-slitting-operation');
 });
+
+test('Pipe making: pipes and kg by value; Activity opens the bundle', async () => {
+  const { pmChanges, pmFormFrom, toPayload, RECORD_ROUTE } = await import('./edit-logic.ts');
+  const before = pmFormFrom({ pipes: 70, weightKg: '963.000' });
+  assert.deepEqual(before, { pipes_qty: '70', weight_kg: '963' });
+  assert.deepEqual(pmChanges(before, { pipes_qty: '70', weight_kg: '963.0' }), []);
+  const changes = pmChanges(before, { pipes_qty: '68', weight_kg: '935' }, '281126-5');
+  assert.deepEqual(changes.map((change) => [change.code, change.field, change.old, change.new]),
+    [['281126-5', 'pipes_qty', '70', '68'], ['281126-5', 'weight_kg', '963', '935']]);
+  assert.deepEqual(toPayload(changes), { pipes_qty: '68', weight_kg: '935' });
+  assert.equal(RECORD_ROUTE.pipe_making, '/pipe-bundle');
+});

@@ -39,3 +39,9 @@ export function useEditSmallSlitting() {
   const client = useQueryClient();
   return useMutation({ mutationFn: processEditRepository.editSmallSlitting, onSettled: () => client.invalidateQueries() });
 }
+
+/** Pipe making's edit; every list, report and history refreshes after it (FR-EDT-009). */
+export function useEditPipeBundle() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: processEditRepository.editPipeBundle, onSettled: () => client.invalidateQueries() });
+}
