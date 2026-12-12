@@ -115,6 +115,11 @@ export class RolesRepository {
     await adminUsers({ action: 'set_active', user_id: userId, active });
   }
 
+  /** USR-009 (FR-USR-021-023): soft delete with a reason; signs them out and blocks sign-in, as Disable does. */
+  async deleteUser(userId: string, reason: string): Promise<void> {
+    await adminUsers({ action: 'delete', user_id: userId, reason: reason.trim() });
+  }
+
   async deleteRole(roleId: string): Promise<void> {
     const { error } = await supabase.rpc('delete_app_role', { p_role_id: roleId });
     if (error) throw error;

@@ -8,11 +8,11 @@ import { hasView, keysToSave, roleSummary } from '@/src/features/access/access-l
 import { AccessPicker } from '@/src/features/access/access-picker';
 import type { AccessKey } from '@/src/features/access/catalog';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useAccess, useCreateUser, useResetPassword, useRoles, useSaveUser, useSetUserActive, useUsers } from '@/src/features/access/hooks';
-import { accessColors as c, ConfirmDialog, SaveFooter } from '@/src/features/access/ui';
+import { useAccess, useCreateUser, useDeleteUser, useResetPassword, useRoles, useSaveUser, useSetUserActive, useUsers } from '@/src/features/access/hooks';
+import { accessColors as c, ConfirmDialog, ReasonConfirmDialog, SaveFooter } from '@/src/features/access/ui';
 import { useAuth } from '@/src/features/auth/auth-provider';
 import {
-  addedLine, fullName, lockedFromRoles, nameError, passwordError, pickRoles, userErrorPlace, usernameError, type UserField,
+  addedLine, canDeleteUser, fullName, lockedFromRoles, nameError, passwordError, pickRoles, userErrorPlace, usernameError, type UserField,
 } from '@/src/features/access/users-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
@@ -24,8 +24,8 @@ import { useFreshFormKey } from '@/src/lib/use-fresh-form';
 /**
  * Settings → Users → Add user / a user (FR-USR-003–009): one screen for add and edit. Roles' ticks show locked and
  * grey; any other tick is extra access for this person. Changing is Admin only; anyone with Users list opens a user
- * read-only, with no Save, Disable, Enable or Reset password, and can't add one (FR-ACC-009). The database and
- * admin-users check everything again.
+ * read-only, with no Save, Disable, Enable or Reset password, and can't add one (FR-ACC-009). The red bin at the top
+ * deletes the user with a reason (USR-009, FR-USR-020-023). The database and admin-users check everything again.
  */
 export default function UserEditRoute() {
   // A fresh form each time the screen opens (it stays mounted between visits).
@@ -47,6 +47,7 @@ function UserEditScreen() {
   const save = useSaveUser();
   const reset = useResetPassword();
   const setActive = useSetUserActive();
+  const remove = useDeleteUser();
   const { t, language: appLanguage } = useText();
   const { access: me } = useAccess();
   // LNG-001: the Language section shows once PROP-024 is applied (my_access then returns a language).
@@ -78,6 +79,8 @@ function UserEditScreen() {
   const [resetError, setResetError] = useState<string | null>(null);
   const [disableOpen, setDisableOpen] = useState(false);
   const [activeError, setActiveError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user || loadedFor === user.id) return;
@@ -180,10 +183,26 @@ function UserEditScreen() {
     });
   };
 
+  // USR-009 (FR-USR-020-023): soft delete with a reason; back on Users with "{name} deleted."
+  const onDelete = (reason: string) => {
+    if (!user) return;
+    setDeleteError(null);
+    remove.mutate({ userId: user.id, reason }, {
+      onSuccess: () => { setDeleteOpen(false); router.navigate({ pathname: '/users', params: { notice: t('users.deletedToast', { name: fullName(user) }) } }); },
+      onError: (error) => setDeleteError(errorText(error) || SAVE_CONNECTION_ERROR),
+    });
+  };
+  // The red bin at the top (FR-USR-020): Admin only, not on yourself, the last active Admin, or in add mode.
+  const showDelete = Boolean(editing && user && !readOnly && canDeleteUser(user, session?.user.id, users.data ?? [], allRoles));
+
   const header = (
     <Appbar.Header style={f.appbar} statusBarHeight={insets.top}>
       <Appbar.BackAction onPress={back} />
       <Appbar.Content title={editing ? (user ? fullName(user) : t('users.title.user')) : t('users.add')} titleStyle={f.title} />
+      {showDelete ? (
+        <Appbar.Action icon="delete-outline" color={c.err} accessibilityLabel={t('users.delete')}
+          onPress={() => { setDeleteError(null); setDeleteOpen(true); }} />
+      ) : null}
     </Appbar.Header>
   );
 
@@ -348,6 +367,9 @@ function UserEditScreen() {
         body={t('users.disableBody')}
         action={t('users.disableAction')} busy={setActive.isPending} error={activeError} onCancel={() => setDisableOpen(false)}
         onConfirm={() => changeActive(false)} />
+      <ReasonConfirmDialog visible={deleteOpen} title={t('users.deleteTitle', { name: user ? fullName(user) : '' })}
+        body={t('users.deleteBody', { username: user?.username ?? '' })} action={t('users.deleteAction')}
+        busy={remove.isPending} error={deleteError} onCancel={() => setDeleteOpen(false)} onConfirm={onDelete} />
     </View>
   );
 }

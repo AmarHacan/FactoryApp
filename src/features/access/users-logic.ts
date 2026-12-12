@@ -88,6 +88,19 @@ export function userSubtitle(user: Pick<UserRow, 'username' | 'isActive' | 'role
   return `${user.username} · ${what}`;
 }
 
+/**
+ * Delete user (USR-009, FR-USR-020): the bin shows on another user who isn't the last active Admin. The database checks
+ * both again (FR-USR-023).
+ */
+export function canDeleteUser(user: Pick<UserRow, 'id' | 'isActive' | 'roleIds'>, meId: string | null | undefined,
+  users: readonly Pick<UserRow, 'id' | 'isActive' | 'roleIds'>[], roles: readonly Pick<RoleRef, 'id' | 'isAdmin'>[]): boolean {
+  if (!meId || user.id === meId) return false;
+  const adminIds = new Set(roles.filter((role) => role.isAdmin).map((role) => role.id));
+  const isAdmin = (item: Pick<UserRow, 'roleIds'>) => item.roleIds.some((id) => adminIds.has(id));
+  if (!user.isActive || !isAdmin(user)) return true;
+  return users.some((other) => other.id !== user.id && other.isActive && isAdmin(other));
+}
+
 /** FR-USR-002 header. */
 export function usersHeader(users: readonly Pick<UserRow, 'isActive'>[], t: Translate = english): string {
   const active = users.filter((user) => user.isActive).length;

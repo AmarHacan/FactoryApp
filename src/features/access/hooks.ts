@@ -109,6 +109,12 @@ export function useResetPassword() {
   return useMutation({ mutationFn: ({ userId, password }: { userId: string; password: string }) => repository.resetPassword(userId, password) });
 }
 
+/** Delete user (USR-009): the Users list, role counts and access refetch after it. */
+export function useDeleteUser() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({ mutationFn: ({ userId, reason }: { userId: string; reason: string }) => repository.deleteUser(userId, reason), onSuccess: invalidate });
+}
+
 export function useSetUserActive() {
   const invalidate = useInvalidateUsers();
   return useMutation({ mutationFn: ({ userId, active }: { userId: string; active: boolean }) => repository.setUserActive(userId, active), onSuccess: invalidate });

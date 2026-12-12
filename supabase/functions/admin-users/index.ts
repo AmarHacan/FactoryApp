@@ -1,5 +1,5 @@
 // Edge Function admin-users (PROP-015; docs/03 §3a FR-USR-003, 007, 008, 009; users-frd §3).
-// Auth accounts can only be created or changed with the service-role key, so these three actions run here, never in
+// Auth accounts can only be created or changed with the service-role key, so these actions run here, never in
 // the app. The key comes from the function's Supabase secrets (SUPABASE_SERVICE_ROLE_KEY), never from the request.
 // Every database step runs as the calling user (their JWT), so the database still decides: the functions it calls
 // refuse anyone but an active admin and enforce the safety rules (FR-USR-009).
@@ -7,6 +7,7 @@
 // POST { action: 'create', first_name, last_name, username, password, role_ids, extra_keys, language } -> { user_id }
 // POST { action: 'reset_password', user_id, password }                  -> { ok: true }
 // POST { action: 'set_active', user_id, active }                        -> { ok: true }
+// POST { action: 'delete', user_id, reason }                            -> { ok: true }   (USR-009, PROP-056)
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const SIGN_IN_DOMAIN = 'users.forest-steel.invalid';
@@ -97,6 +98,17 @@ Deno.serve(async (request) => {
     if (error) return fail(error.message);
     const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: body.active ? 'none' : BAN_FOREVER });
     if (banError) return fail(banError.message, 500);
+    return reply(200, { ok: true });
+  }
+
+  if (body.action === 'delete') {
+    // The database first (FR-USR-023): it refuses yourself, the last admin and a missing reason, then marks the user
+    // deleted, ends their sessions and machine assignments, and logs the reason. The login is kept (the username stays
+    // reserved, U4) but banned, as Disable does.
+    const { error } = await asCaller.rpc('delete_app_user', { p_user_id: userId, p_reason: text('reason') });
+    if (error) return fail(error.message);
+    const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: BAN_FOREVER });
+    if (banError) return fail(`The user was deleted, but blocking the sign-in failed: ${banError.message}`, 500);
     return reply(200, { ok: true });
   }
 
