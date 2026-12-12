@@ -1192,6 +1192,7 @@ export const en = {
   'pipe.hist.pipes': 'pipes {from} → {to}',
   'pipe.hist.weight': 'weight {from} → {to} kg',
   'pipe.hist.corrected': 'Corrected {parts}',
+  'pipe.hist.edited': 'Edited {parts}',
   'pipe.hist.sub': '{time} · {who} · “{reason}”',
   'pipe.hist.saved': 'Saved {pipes} · {kg} kg',
   'pipe.head.saved': 'saved {time} by {who}',
