@@ -59,21 +59,25 @@ describe('shared tab counts and today figures (FR-APP-011)', () => {
     assert.deepEqual(receivingToday(entries, day), { count: 2, kgMilli: 15_960_000 });
   });
 
-  it('Big slitting: not finished + ready; child coils saved today, waste not counted', () => {
+  it('Big slitting: not finished + ready; child coils of slittings dated today, waste not counted (ANL-009)', () => {
     const operations = [
-      { status: 'in_progress', children: [{ childType: 'coil', createdAt: at(9), weightKg: '3950' }, { childType: 'waste', createdAt: at(9), weightKg: '80' }] },
-      { status: 'completed', children: [{ childType: 'coil', createdAt: yesterday, weightKg: '4000' }] },
+      { status: 'in_progress', operationDate: '2026-11-28', children: [{ childType: 'coil', createdAt: at(9), weightKg: '3950' }, { childType: 'waste', createdAt: at(9), weightKg: '80' }] },
+      { status: 'completed', operationDate: '2026-11-27', children: [{ childType: 'coil', createdAt: yesterday, weightKg: '4000' }] },
+      // Saved today but dated yesterday (or edited to yesterday): counts on yesterday, not today.
+      { status: 'completed', operationDate: '2026-11-27', children: [{ childType: 'coil', createdAt: at(10), weightKg: '1000' }] },
     ];
     const available = bigSlittingAvailable(operations, [{ id: 'p1' }, { id: 'p2' }]);
     assert.deepEqual([available.inProgress.length, available.ready.length], [1, 2]);
     assert.deepEqual(bigSlittingToday(operations, day), { count: 1, kgMilli: 3_950_000 });
   });
 
-  it('Washing: ready, in the tank, inventory; weighed out today', () => {
+  it('Washing: ready, in the tank, inventory; washed today by the washed time (ANL-009)', () => {
     const coil = (over) => ({ childId: over.id, outAt: null, childStatus: 'available', rolled: false, weightAfterKg: null, weighedAt: null, ...over });
     const runs = [
       { status: 'in_washing', startedAt: at(8), coils: [coil({ id: 'a' }), coil({ id: 'b', outAt: at(10), weightAfterKg: '2650', weighedAt: at(10) })] },
-      { status: 'finished', startedAt: at(1), coils: [coil({ id: 'c', outAt: yesterday, weightAfterKg: '2600', weighedAt: yesterday, rolled: true })] },
+      { status: 'finished', startedAt: at(1), coils: [coil({ id: 'c', outAt: yesterday, weightAfterKg: '2600', weighedAt: yesterday, rolled: true }),
+        // Weighed in the app today, washed time yesterday: counts on yesterday.
+        coil({ id: 'd', outAt: yesterday, weightAfterKg: '2500', weighedAt: at(9), rolled: true })] },
     ];
     const tabs = washingTabs(runs, [{ childId: 'r' }]);
     assert.deepEqual([tabs.ready.length, tabs.inTank.length, tabs.washed.length], [1, 1, 1]);
@@ -94,12 +98,13 @@ describe('shared tab counts and today figures (FR-APP-011)', () => {
       { count: 1, kgMilli: 3_878_000 });
   });
 
-  it('Small slitting: available strips in Inventory; strips saved today, waste not counted', () => {
-    const operations = [{ outputs: [
+  it('Small slitting: available strips in Inventory; strips of small slittings dated today, waste not counted (ANL-009)', () => {
+    const operations = [{ operationDate: '2026-11-28', outputs: [
       { outputType: 'strip', status: 'available', createdAt: at(11), weightKg: '1268' },
       { outputType: 'strip', status: 'in_process', createdAt: at(11), weightKg: '1382' },
       { outputType: 'waste', status: 'recorded', createdAt: at(11), weightKg: '20' },
-      { outputType: 'strip', status: 'available', createdAt: yesterday, weightKg: '900' },
+    ] }, { operationDate: '2026-11-27', outputs: [
+      { outputType: 'strip', status: 'available', createdAt: at(10), weightKg: '900' },
     ] }];
     assert.equal(smallSlittingStock(operations).length, 2);
     assert.deepEqual(smallSlittingToday(operations, day), { count: 2, kgMilli: 2_650_000 });
@@ -123,6 +128,13 @@ describe('Pipe making row (PIP-025, FR-APP-003, FR-APP-004)', () => {
       { createdAt: at(10), pipes: 48, weightKg: '655.000', isOpening: true }];
     assert.deepEqual(pipeMakingToday(bundles, day), { count: 48, kgMilli: 660_000 });
   });
+  it('today counts bundles by their bundle day when it is read (ANL-009)', () => {
+    const day = localDay(new Date(2026, 11, 5, 12, 0));
+    const at = (h) => new Date(2026, 11, 5, h, 0).toISOString();
+    const bundles = [{ createdAt: at(9), bundleDay: '2026-12-05', pipes: 48, weightKg: '660.000' },
+      { createdAt: at(10), bundleDay: '2026-12-04', pipes: 40, weightKg: '551.000' }];
+    assert.deepEqual(pipeMakingToday(bundles, day), { count: 48, kgMilli: 660_000 });
+  });
 });
 
 describe('waste line (HOM-002, FR-APP-004, FR-ANL-017)', () => {
@@ -130,11 +142,12 @@ describe('waste line (HOM-002, FR-APP-004, FR-ANL-017)', () => {
   const at = (h) => new Date(2026, 10, 28, h).toISOString();
   const yesterday = new Date(2026, 10, 27, 23).toISOString();
 
-  it('Big slitting: waste children saved today, tolerance waste included', () => {
+  it('Big slitting: waste children of slittings dated today, tolerance waste included (ANL-009)', () => {
     const operations = [
-      { children: [{ childType: 'coil', createdAt: at(9), weightKg: '3950' }, { childType: 'waste', createdAt: at(9), weightKg: '80' },
+      { operationDate: '2026-11-28', children: [{ childType: 'coil', createdAt: at(9), weightKg: '3950' }, { childType: 'waste', createdAt: at(9), weightKg: '80' },
         { childType: 'waste', createdAt: at(10), weightKg: '12.5', isToleranceWaste: true }] },
-      { children: [{ childType: 'waste', createdAt: yesterday, weightKg: '40' }] },
+      { operationDate: '2026-11-27', children: [{ childType: 'waste', createdAt: yesterday, weightKg: '40' }] },
+      { operationDate: '2026-11-27', children: [{ childType: 'waste', createdAt: at(11), weightKg: '7' }] },
     ];
     assert.equal(bigSlittingWaste(operations, day), 92_500);
   });
@@ -149,12 +162,13 @@ describe('waste line (HOM-002, FR-APP-004, FR-ANL-017)', () => {
     assert.equal(rollingWaste(runs, day), 53_000);
   });
 
-  it('Small slitting: waste outputs saved today, strips not counted', () => {
-    const operations = [{ outputs: [
+  it('Small slitting: waste outputs of small slittings dated today, strips not counted (ANL-009)', () => {
+    const operations = [{ operationDate: '2026-11-28', outputs: [
       { outputType: 'strip', createdAt: at(11), weightKg: '1268' },
       { outputType: 'waste', createdAt: at(11), weightKg: '20' },
       { outputType: 'waste', createdAt: at(11), weightKg: '4.25', isToleranceWaste: true },
-      { outputType: 'waste', createdAt: yesterday, weightKg: '9' },
+    ] }, { operationDate: '2026-11-27', outputs: [
+      { outputType: 'waste', createdAt: at(10), weightKg: '9' },
     ] }];
     assert.equal(smallSlittingWaste(operations, day), 24_250);
   });

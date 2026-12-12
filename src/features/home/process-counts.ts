@@ -46,10 +46,10 @@ export const receivingToday = (entries: readonly ReceivingRegisterEntry[], day: 
 export function bigSlittingAvailable(operations: readonly BigSlittingOperation[], readyParents: readonly ParentCoil[]) {
   return { inProgress: operations.filter((operation) => operation.status === 'in_progress'), ready: [...readyParents] };
 }
-/** Child coils saved today (waste not counted). */
+/** Child coils of slittings dated today (waste not counted). Reports follow the record date (ANL-009, FR-ANL-031). */
 export const bigSlittingToday = (operations: readonly BigSlittingOperation[], day: Day): Today =>
-  total(operations.flatMap((operation) => operation.children)
-    .filter((child) => child.childType === 'coil' && within(child.createdAt, day)), (child) => child.weightKg);
+  total(operations.filter((operation) => operation.operationDate === day.date).flatMap((operation) => operation.children)
+    .filter((child) => child.childType === 'coil'), (child) => child.weightKg);
 
 // 3 Washing ------------------------------------------------------------------------------------------------------------
 export interface WashItem { run: WashingRun; coil: WashingRunCoil }
@@ -69,9 +69,9 @@ export function washingTabs(runs: readonly WashingRun[], candidates: readonly Wa
   const washed = [...latest.values()].sort((a, b) => (b.coil.outAt ?? '').localeCompare(a.coil.outAt ?? ''));
   return { ready: [...candidates], inTank, washed };
 }
-/** Coils weighed out today, with their washed weight. */
+/** Coils washed today (their washed time, which an edit can change; ANL-009), with their washed weight. */
 export const washingToday = (runs: readonly WashingRun[], day: Day): Today =>
-  total(runs.flatMap((run) => run.coils).filter((coil) => coil.weightAfterKg !== null && within(coil.weighedAt, day)),
+  total(runs.flatMap((run) => run.coils).filter((coil) => coil.weightAfterKg !== null && within(coil.outAt, day)),
     (coil) => coil.weightAfterKg);
 
 // 4 Cold rolling -------------------------------------------------------------------------------------------------------
@@ -96,39 +96,40 @@ export const smallSlittingStock = (operations: readonly SmallOperation[]): Strip
     .filter((output) => output.outputType === 'strip' && output.status === 'available')
     .map((strip) => ({ operation, strip })));
 export const smallSlittingAvailable = (candidates: readonly SmallCandidate[]) => [...candidates];
-/** Strips saved today (waste not counted). */
+/** Strips of small slittings dated today (waste not counted; ANL-009). */
 export const smallSlittingToday = (operations: readonly SmallOperation[], day: Day): Today =>
-  total(operations.flatMap((operation) => operation.outputs)
-    .filter((output) => output.outputType === 'strip' && within(output.createdAt, day)), (output) => output.weightKg);
+  total(operations.filter((operation) => operation.operationDate === day.date).flatMap((operation) => operation.outputs)
+    .filter((output) => output.outputType === 'strip'), (output) => output.weightKg);
 
 // 6 Pipe making ------------------------------------------------------------------------------------------------------
 /**
- * Pipes and kg of bundles saved today (rejected pipes are never in a bundle; FR-APP-004). Corrections are in the values.
- * Opening bundles are stock entered, not production (docs/39 FR-OPN-011), so they don't count.
+ * Pipes and kg of bundles of today's bundle day (rejected pipes are never in a bundle; FR-APP-004; ANL-009). Corrections are
+ * in the values. Opening bundles are stock entered, not production (docs/39 FR-OPN-011), so they don't count. A bundle read
+ * without its day (an older query) falls back to its save time.
  */
-export function pipeMakingToday(bundles: readonly { createdAt: string; pipes: number; weightKg: string; isOpening?: boolean }[], day: Day): Today {
-  const today = bundles.filter((bundle) => !bundle.isOpening && within(bundle.createdAt, day));
+export function pipeMakingToday(bundles: readonly { createdAt: string; bundleDay?: string | null; pipes: number; weightKg: string; isOpening?: boolean }[], day: Day): Today {
+  const today = bundles.filter((bundle) => !bundle.isOpening && (bundle.bundleDay ? bundle.bundleDay === day.date : within(bundle.createdAt, day)));
   return { count: today.reduce((n, bundle) => n + bundle.pipes, 0), kgMilli: today.reduce((n, bundle) => n + storedToMilli(bundle.weightKg), 0) };
 }
 
 // Waste saved today (HOM-002; FR-ANL-017, view only) ---------------------------------------------------------------
-// Only the processes that already record waste; kg in milli-kg, by the day the waste was saved, deleted rows left out
-// (the process screens' own queries already drop them). Washing and Receiving record none.
+// Only the processes that already record waste; kg in milli-kg, by the record's own date (ANL-009, FR-ANL-031), deleted
+// rows left out (the process screens' own queries already drop them). Washing and Receiving record none.
 const sumKg = <T>(items: T[], kg: (item: T) => string | null) => items.reduce((sum, item) => sum + storedToMilli(kg(item) ?? '0'), 0);
 
-/** Big slitting: waste children saved today (tolerance waste included). */
+/** Big slitting: waste children of slittings dated today (tolerance waste included). */
 export const bigSlittingWaste = (operations: readonly BigSlittingOperation[], day: Day): number =>
-  sumKg(operations.flatMap((operation) => operation.children)
-    .filter((child) => child.childType === 'waste' && within(child.createdAt, day)), (child) => child.weightKg);
+  sumKg(operations.filter((operation) => operation.operationDate === day.date).flatMap((operation) => operation.children)
+    .filter((child) => child.childType === 'waste'), (child) => child.weightKg);
 
 /** Cold rolling: the waste of coils finished today (weight in − weight out, saved at finish). */
 export const rollingWaste = (runs: readonly RollingRun[], day: Day): number =>
   sumKg(runs.filter((run) => run.status === 'finished' && within(run.finishedAt, day)), (run) => run.wasteKg);
 
-/** Small slitting: waste outputs saved today (tolerance waste included). */
+/** Small slitting: waste outputs of small slittings dated today (tolerance waste included). */
 export const smallSlittingWaste = (operations: readonly SmallOperation[], day: Day): number =>
-  sumKg(operations.flatMap((operation) => operation.outputs)
-    .filter((output) => output.outputType === 'waste' && within(output.createdAt, day)), (output) => output.weightKg);
+  sumKg(operations.filter((operation) => operation.operationDate === day.date).flatMap((operation) => operation.outputs)
+    .filter((output) => output.outputType === 'waste'), (output) => output.weightKg);
 
 /**
  * Pipe making: the waste of processes completed today. Completing sets pipe_runs.waste_weight_kg and spreads the same kg

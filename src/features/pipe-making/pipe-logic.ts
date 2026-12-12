@@ -509,6 +509,8 @@ export const bundleWhen = (bundle: Bundle, people: People) => `${hhmm(new Date(b
  */
 export interface InventoryBundle extends Bundle {
   perPipeKg: string;
+  /** The factory day the bundle counts on in reports and Home (ANL-009); null for opening stock. */
+  bundleDay?: string | null;
   /** Pipes still in the yard after dispatch (SAL-003, FR-DSP-011); = pipes before PROP-030 is applied. */
   pipesLeft: number;
   tolerance: ToleranceState | null;
