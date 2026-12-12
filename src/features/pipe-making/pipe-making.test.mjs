@@ -339,9 +339,9 @@ describe('supervision (FR-PIP-001, 002, 006, 016, 016a, 016b, 042)', () => {
   it('history, newest first, then the original save (step 15)', () => {
     const b = bundle({ pipes: 31, corrected: true, corrections: [
       { at: at(1, 18, 22), by: 'u-s', oldPipes: 30, newPipes: 31, oldKg: '438.000', newKg: '438.000', reason: 'Pipes miscounted: 31 in the bundle' },
-      { at: at(1, 19, 5), by: 'u-s', oldPipes: 31, newPipes: 31, oldKg: '438.000', newKg: '440.000', reason: 'Weighed again', fromEdit: true }] });
+      { at: at(1, 18, 40), by: 'u-s', oldPipes: 31, newPipes: 31, oldKg: '438.000', newKg: '440.000', reason: 'Weighed again', fromEdit: true }] });
     assert.deepEqual(bundleHistory(b, people), [
-      { title: 'Edited weight 438 → 440 kg', sub: '1 Dec 19:05 · Sana · “Weighed again”' },
+      { title: 'Edited weight 438 → 440 kg', sub: '1 Dec 18:40 · Sana · “Weighed again”' },
       { title: 'Corrected pipes 30 → 31', sub: '1 Dec 18:22 · Sana · “Pipes miscounted: 31 in the bundle”' },
       { title: 'Saved 30 pipes · 438 kg', sub: '1 Dec 18:10 · Worker' },
     ]);
