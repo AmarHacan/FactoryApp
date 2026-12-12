@@ -5,7 +5,7 @@ import {
   priceTitle, ratePerLength, rateError, shownPrices, taxError, toPaise,
 } from './sales-logic.ts';
 
-const customer = { id: '1', code: 'CUST-0001', name: 'Al-Madina Traders', city: 'Lahore', address: null, phone: '0305-555 0123', isActive: true };
+const customer = { id: '1', code: 'CUST-0001', name: 'Customer A', city: 'Lahore', address: null, phone: '0305-555 0123', isActive: true };
 const price = (over = {}) => ({
   id: 'p', moldId: 'm', moldCode: 'SQ-25', moldWidthMm: '25', moldLengthMm: '25', gaugeId: 'g', gaugeName: '16 G',
   ratePerLength: '4280.00', effectiveFrom: '2026-12-01', replacedFrom: null, isActive: true, ...over,
@@ -25,7 +25,7 @@ describe('customers (FR-SAL-003, 004)', () => {
     assert.ok(customerErrors({ name: 'a', city: 'b', address: '', phone: '---' }).phone, 'needs a digit');
   });
   it('search by name, city, code or phone digits', () => {
-    assert.equal(matchesCustomer(customer, 'madina'), true);
+    assert.equal(matchesCustomer(customer, 'customer a'), true);
     assert.equal(matchesCustomer(customer, 'lahore'), true);
     assert.equal(matchesCustomer(customer, 'cust-0001'), true);
     assert.equal(matchesCustomer(customer, '0305 5550'), true);

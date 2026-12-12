@@ -127,10 +127,10 @@ describe('Part 2: settings, sales and dispatch (DEL-003, FR-DEL-007–010)', () 
       'M3 is used, so it can\'t be deleted. Turn Active off to hide it.');
   });
   it('Customer: grey with "Has orders" (DEL-CUST); the confirm names its code', () => {
-    assert.equal(inUseText(state({ can_delete: false, reason: 'has_orders', ref: 'Al-Madina' }).use),
+    assert.equal(inUseText(state({ can_delete: false, reason: 'has_orders', ref: 'Customer A' }).use),
       'Has orders, so it can\'t be deleted. Turn Active off to hide it.');
-    assert.equal(confirmText('customers', state({ label: 'Al-Madina', back: 'CUST-0001' })).body,
-      'Al-Madina (CUST-0001) has no orders. It leaves the Customers list.');
+    assert.equal(confirmText('customers', state({ label: 'Customer A', back: 'CUST-0001' })).body,
+      'Customer A (CUST-0001) has no orders. It leaves the Customers list.');
   });
   it('Order: Cancel order, not Delete; it counts the locked pipes freed (DEL-ORDER)', () => {
     const order = confirmText('sales_orders', state({ label: 'SO-0012', pipes: 40 }));

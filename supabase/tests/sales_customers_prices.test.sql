@@ -44,7 +44,7 @@ select throws_ok($$ select * from public.customers $$, '42501', null, 'customers
 select throws_ok($$ select * from public.pipe_prices $$, '42501', null, 'prices can''t be read directly');
 select pg_temp.as_user(2);
 select lives_ok($$ select * from public.list_customers() $$, 'Customers list key: the list opens');
-select throws_ok($$ select public.save_customer(null, 'Al-Madina Traders', 'Lahore', null, '0305-555 0123', true) $$, '42501', null,
+select throws_ok($$ select public.save_customer(null, 'Customer A', 'Lahore', null, '0305-555 0123', true) $$, '42501', null,
   'without Add / edit customers a customer is not saved');
 select throws_ok($$ select public.save_pipe_price(null, pg_temp.mold('SP-A'), pg_temp.gauge('SP-A','G1'), 4280, date '2026-12-01', true) $$,
   '42501', null, 'without Add / edit prices a price is not saved');
@@ -52,19 +52,19 @@ select throws_ok($$ select public.save_tax_rate(17) $$, '42501', null, 'without 
 
 -- 11-18: customers (FR-SAL-004): codes issued once in order; rules; edit keeps the code; inactive, never deleted.
 select pg_temp.as_user(1);
-select is(public.save_customer(null, ' Al-Madina Traders ', 'Lahore', 'Sector 12, Ring Road', '0305-555 0123', true)->>'code', 'CUST-0001',
+select is(public.save_customer(null, ' Customer A ', 'Lahore', 'Sector 12, Ring Road', '0305-555 0123', true)->>'code', 'CUST-0001',
   'the first customer gets CUST-0001');
-select is(public.save_customer(null, 'New Punjab Steel', 'Faisalabad', '', '0301-222 8899', true)->>'code', 'CUST-0002',
+select is(public.save_customer(null, 'Customer B', 'Faisalabad', '', '0301-555 0144', true)->>'code', 'CUST-0002',
   'the next one gets CUST-0002');
-select is((select (name, address)::text from public.list_customers() where code = 'CUST-0002'), '("New Punjab Steel",)',
+select is((select (name, address)::text from public.list_customers() where code = 'CUST-0002'), '("Customer B",)',
   'names are trimmed and an empty address is saved as none');
 select throws_ok($$ select public.save_customer(null, '  ', 'Lahore', null, '0300', true) $$, 'P0001', 'Enter the name', 'the name is required');
 select throws_ok($$ select public.save_customer(null, 'X', 'Lahore', null, 'call me', true) $$, 'P0001',
   'Phone number: up to 20 digits, spaces and + - ( )', 'a phone number is digits, spaces and + - ( )');
-select is(public.save_customer((select id from public.list_customers() where code = 'CUST-0001'), 'Al-Madina Traders', 'Lahore', null,
+select is(public.save_customer((select id from public.list_customers() where code = 'CUST-0001'), 'Customer A', 'Lahore', null,
   '0305-555 0123', false)->>'code', 'CUST-0001', 'an edit keeps the code');
 select is((select is_active from public.list_customers() where code = 'CUST-0001'), false, 'a customer is made inactive');
-select is(public.save_customer(null, 'Hassan Pipe House', 'Multan', null, '0333-777 1100', true)->>'code', 'CUST-0003',
+select is(public.save_customer(null, 'Customer C', 'Multan', null, '0333-555 0166', true)->>'code', 'CUST-0003',
   'a number is never reused');
 
 -- Setup: molds SP-A (gauges G1, G2) and SP-B (gauge G1).

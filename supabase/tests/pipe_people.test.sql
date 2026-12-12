@@ -14,7 +14,7 @@ on conflict(id) do nothing;
 insert into public.app_users(user_id, first_name, last_name, username) values
   ('d5000000-0000-4000-8000-000000000001','Pp','Admin','pp_admin'),
   ('d5000000-0000-4000-8000-000000000002','Pp','Viewer','pp_viewer'),
-  ('d5000000-0000-4000-8000-000000000003','Kashif','Ali','pp_operator'),
+  ('d5000000-0000-4000-8000-000000000003','Worker','B','pp_operator'),
   ('d5000000-0000-4000-8000-000000000004','Pp','None','pp_none'),
   ('d5000000-0000-4000-8000-000000000005','Pp','Other','pp_other');
 insert into public.app_user_roles(user_id, role_id)
@@ -46,7 +46,7 @@ select throws_ok($$ select * from public.list_pipe_people() $$, '42501', 'You do
   'refused without a Pipe making view');
 select pg_temp.as_user(2);
 select is((select first_name || ' ' || last_name from public.list_pipe_people() where user_id = 'd5000000-0000-4000-8000-000000000003'),
-  'Kashif Ali', 'a recorder with only On machine gets the name of who started a process');
+  'Worker B', 'a recorder with only On machine gets the name of who started a process');
 select is((select count(*)::integer from public.list_pipe_people() where user_id = 'd5000000-0000-4000-8000-000000000005'), 0,
   'people in no Pipe making record are not listed');
 select is((select count(*)::integer from public.list_pipe_people() where user_id = 'd5000000-0000-4000-8000-000000000002'), 0,

@@ -19,7 +19,7 @@ const user = (over = {}) => ({
 
 describe('sign in (FR-USR-010)', () => {
   it('maps a username to the internal email and keeps an email as typed', () => {
-    assert.equal(signInEmail('  Ali.Hassan '), `ali.hassan@${SIGN_IN_DOMAIN}`);
+    assert.equal(signInEmail('  Worker.A '), `worker.a@${SIGN_IN_DOMAIN}`);
     assert.equal(signInEmail(' old@example.test '), 'old@example.test');
   });
 
@@ -38,7 +38,7 @@ describe('sign in (FR-USR-010)', () => {
 
 describe('user fields (FR-USR-003)', () => {
   it('checks username, names and password', () => {
-    assert.equal(usernameError('ali.hassan'), null);
+    assert.equal(usernameError('worker.a'), null);
     assert.match(usernameError('Al'), /3–20/);
     assert.match(usernameError('ali hassan'), /3–20/);
     assert.match(usernameError('Bilal', ['x']), /3–20/);
@@ -68,7 +68,7 @@ describe('users list (FR-USR-002)', () => {
     const list = sortUsers([user({ firstName: 'zara' }), user({ firstName: 'Bilal', isActive: false }), user({ firstName: 'ahmed' })]);
     assert.deepEqual(list.map((u) => u.firstName), ['ahmed', 'zara', 'Bilal']);
     assert.ok(matchesUser(user(), 'li kh'));
-    assert.ok(matchesUser(user({ username: 'ali.k' }), 'ALI.K'));
+    assert.ok(matchesUser(user({ username: 'worker.k' }), 'WORKER.K'));
     assert.ok(!matchesUser(user(), 'sana'));
   });
 
@@ -103,7 +103,7 @@ describe('roles on the user screen (FR-USR-005)', () => {
   });
 
   it('writes the added line', () => {
-    assert.match(addedLine('2026-11-28T10:00:00+05:00', 'Ahmed Raza'), /^Added \d+ Nov by Ahmed Raza$/);
+    assert.match(addedLine('2026-11-28T10:00:00+05:00', 'Worker A'), /^Added \d+ Nov by Worker A$/);
     assert.match(addedLine('2026-11-28T10:00:00+05:00', null), /^Added \d+ Nov$/);
     assert.equal(addedLine('nope', null), '');
   });

@@ -13,16 +13,16 @@ const rt4060 = { id: 'rt4060', code: 'RT-4060', widthMm: '40.00', lengthMm: '60.
 const g16 = { id: 'g16', name: '16 G', fromMm: '1.20', toMm: '1.60' };
 const machine = (over = {}) => ({
   id: 'm3', name: 'M3', note: 'Line 2, near the door', isActive: true, mold: rt4060, gauge: g16, run: null,
-  operators: [op('Usman', 'Farooq'), op('Hamza', 'Ali')], ...over,
+  operators: [op('Worker', 'E'), op('Worker', 'F')], ...over,
 });
-const run = { startedAt: new Date(2026, 10, 30, 7, 5).toISOString(), startedBy: { userId: 'u', firstName: 'Usman', lastName: 'Farooq' } };
+const run = { startedAt: new Date(2026, 10, 30, 7, 5).toISOString(), startedBy: { userId: 'u', firstName: 'Worker', lastName: 'E' } };
 
 describe('machine list (FR-PIP-021, FR-SET-003)', () => {
   it('sub-line: mold with size, gauge, operators by first name', () => {
-    assert.equal(machineSubtitle(machine()), 'RT-4060 40 × 60 mm · 16 G · Hamza, Usman');
+    assert.equal(machineSubtitle(machine()), 'RT-4060 40 × 60 mm · 16 G · Worker, Worker');
     assert.equal(machineSubtitle(machine({ mold: null, gauge: null, operators: [] })), 'No mold · no operator');
     assert.equal(machineSubtitle(machine({ gauge: null, operators: [] })), 'RT-4060 40 × 60 mm · no gauge · no operator');
-    assert.equal(machineSubtitle(machine({ mold: { ...rt4060, widthMm: null, lengthMm: null } })), 'RT-4060 · 16 G · Hamza, Usman');
+    assert.equal(machineSubtitle(machine({ mold: { ...rt4060, widthMm: null, lengthMm: null } })), 'RT-4060 · 16 G · Worker, Worker');
   });
   it('status, order and header', () => {
     assert.equal(machineStatus(machine()), 'Free');
@@ -35,13 +35,13 @@ describe('machine list (FR-PIP-021, FR-SET-003)', () => {
   });
   it('searches machine or operator', () => {
     assert.ok(matchesMachine(machine(), 'm3'));
-    assert.ok(matchesMachine(machine(), 'farooq'));
-    assert.ok(!matchesMachine(machine(), 'bilal'));
+    assert.ok(matchesMachine(machine(), 'worker e'));
+    assert.ok(!matchesMachine(machine(), 'worker b'));
   });
   it('names a user without an app_users row', () => {
     assert.equal(personName({ userId: 'x', firstName: null, lastName: null }), 'Unknown user');
-    assert.equal(personInitials({ userId: 'x', firstName: 'Usman', lastName: 'Farooq' }), 'UF');
-    assert.equal(nameInitials('Ali  Hassan'), 'AH');
+    assert.equal(personInitials({ userId: 'x', firstName: 'Worker', lastName: 'E' }), 'WE');
+    assert.equal(nameInitials('Worker  A'), 'WA');
     assert.equal(nameInitials('Ali'), 'A');
   });
 });
@@ -62,7 +62,7 @@ describe('locks (FR-SET-008, 010, SET-MM-VIEW)', () => {
       { inactive: false, busy: false, setup: false, operators: false, edit: false });
   });
   it('lines', () => {
-    assert.equal(busyLine(run), 'Process running since 07:05 (started by Usman). Mold and gauge are locked until it ends.');
+    assert.equal(busyLine(run), 'Process running since 07:05 (started by Worker). Mold and gauge are locked until it ends.');
     assert.equal(busyLine({ ...run, startedBy: null }), 'Process running since 07:05. Mold and gauge are locked until it ends.');
     assert.equal(inactiveLine('M5'), 'M5 is inactive. Turn it on in Edit machine to set it up or use it.');
   });
@@ -111,54 +111,54 @@ describe('operators and Save {machine} (FR-PIP-023, FR-SET-006, 007, 009, 011)',
   it('operator line with other machines', () => {
     assert.equal(operatorLine(new Date(2026, 10, 28, 9).toISOString(), []), 'since 28 Nov');
     assert.equal(operatorLine(new Date(2026, 10, 28, 9).toISOString(), ['M10', 'M1']), 'since 28 Nov · also on M1, M10');
-    const map = machinesByOperator([machine(), machine({ id: 'm1', name: 'M1', operators: [op('Usman', 'Farooq')] })]);
-    assert.deepEqual(map.get('Usman-Farooq'), ['M3', 'M1']);
+    const map = machinesByOperator([machine(), machine({ id: 'm1', name: 'M1', operators: [op('Worker', 'E')] })]);
+    assert.deepEqual(map.get('Worker-E'), ['M3', 'M1']);
   });
   it('the Save label counts the changes', () => {
     const m = machine();
     const draft = draftOf(m);
-    const ali = { userId: 'ali', name: 'Ali Hassan', username: 'ali.hassan', machineIds: [], machineNames: [] };
+    const ali = { userId: 'ali', name: 'Worker A', username: 'worker.a', machineIds: [], machineNames: [] };
     assert.equal(hasChanges(m, draft), false);
     assert.equal(setupSaveLabel('M3', m, draft), 'No changes');
     assert.equal(setupSaveLabel('M3', m, { ...draft, gaugeId: 'g18' }), 'Save M3');
     assert.equal(setupSaveLabel('M3', m, { ...draft, added: [ali] }), 'Save M3 (1 operator added)');
-    assert.equal(setupSaveLabel('M3', m, { ...draft, removed: ['Hamza-Ali'] }), 'Save M3 (1 operator removed)');
-    assert.equal(setupSaveLabel('M3', m, { ...draft, added: [ali, { ...ali, userId: 'k' }], removed: ['Hamza-Ali'] }), 'Save M3 (2 operators added · 1 removed)');
+    assert.equal(setupSaveLabel('M3', m, { ...draft, removed: ['Worker-F'] }), 'Save M3 (1 operator removed)');
+    assert.equal(setupSaveLabel('M3', m, { ...draft, added: [ali, { ...ali, userId: 'k' }], removed: ['Worker-F'] }), 'Save M3 (2 operators added · 1 removed)');
   });
   it('says what Leave drops (FR-SET-013, SET-MM-LEAVE)', () => {
     const m = machine();
     const draft = draftOf(m);
-    const ali = { userId: 'ali', name: 'Ali Hassan', username: 'ali.hassan', machineIds: [], machineNames: [] };
+    const ali = { userId: 'ali', name: 'Worker A', username: 'worker.a', machineIds: [], machineNames: [] };
     assert.equal(leaveTitle('M3'), 'Leave M3 without saving?');
     assert.equal(leaveBody(m, { ...draft, added: [ali] }), '1 operator added won’t be saved.');
-    assert.equal(leaveBody(m, { ...draft, removed: ['Hamza-Ali'] }), '1 operator removed won’t be saved.');
-    assert.equal(leaveBody(m, { ...draft, added: [ali, { ...ali, userId: 'k' }], removed: ['Hamza-Ali'] }),
+    assert.equal(leaveBody(m, { ...draft, removed: ['Worker-F'] }), '1 operator removed won’t be saved.');
+    assert.equal(leaveBody(m, { ...draft, added: [ali, { ...ali, userId: 'k' }], removed: ['Worker-F'] }),
       '2 operators added · 1 removed won’t be saved.');
     assert.equal(leaveBody(m, { ...draft, gaugeId: 'g18' }), 'The mold and gauge change won’t be saved.');
     assert.equal(leaveBody(m, chooseMold(draft, 'other')), 'The mold and gauge change won’t be saved.');
     assert.equal(leaveBody(m, { ...draft, gaugeId: 'g18', added: [ali] }), 'The mold and gauge change and 1 operator added won’t be saved.');
   });
   it('asks before leaving a machine with nobody', () => {
-    const m4 = machine({ name: 'M4', operators: [op('Bilal', 'Aslam')] });
-    assert.equal(leavesNoOperator(m4, { ...draftOf(m4), removed: ['Bilal-Aslam'] }), true);
-    assert.equal(leavesNoOperator(m4, { ...draftOf(m4), removed: ['Bilal-Aslam'], added: [{ userId: 'a', name: 'A', machineIds: [], machineNames: [] }] }), false);
+    const m4 = machine({ name: 'M4', operators: [op('Worker', 'B')] });
+    assert.equal(leavesNoOperator(m4, { ...draftOf(m4), removed: ['Worker-B'] }), true);
+    assert.equal(leavesNoOperator(m4, { ...draftOf(m4), removed: ['Worker-B'], added: [{ userId: 'a', name: 'A', machineIds: [], machineNames: [] }] }), false);
     assert.equal(leavesNoOperator(machine({ operators: [] }), draftOf(machine({ operators: [] }))), false);
     assert.equal(noOperatorTitle('M4'), 'Leave M4 with no operator?');
     assert.equal(noOperatorBody('M4'), 'Nobody will see M4 in My machines until you assign someone.');
   });
   it('the saved toast', () => {
     assert.equal(savedNotice('M3', { setup: { mold: 'RT-4060', gauge: '18 G' }, added: [], removed: [] }), 'M3 saved: RT-4060 · 18 G.');
-    assert.equal(savedNotice('M3', { setup: null, added: ['Ali Hassan'], removed: [] }), 'M3 saved: Ali Hassan added.');
-    assert.equal(savedNotice('M3', { setup: null, added: ['Ali Hassan'], removed: ['Hamza Ali'] }), 'M3 saved: Ali Hassan added; Hamza Ali removed.');
+    assert.equal(savedNotice('M3', { setup: null, added: ['Worker A'], removed: [] }), 'M3 saved: Worker A added.');
+    assert.equal(savedNotice('M3', { setup: null, added: ['Worker A'], removed: ['Worker F'] }), 'M3 saved: Worker A added; Worker F removed.');
   });
   it('the picker: free people first with their username, others with "stays there", none already here or chosen', () => {
     const c = (userId, name, names = []) => ({
       userId, name, username: name.split(' ')[0].toLowerCase(), machineIds: names.map((n) => n.toLowerCase()), machineNames: names,
     });
-    const groups = candidateGroups([c('n', 'Naveed Iqbal', ['M5']), c('k', 'Kashif Raza'), c('a', 'Ali Hassan'), c('u', 'Usman Farooq', ['M3', 'M1']),
-      c('b', 'Bilal Aslam', ['M4'])], 'm3', ['k']);
-    assert.deepEqual(groups.free.map((x) => [x.name, x.sub]), [['Ali Hassan', 'ali']]);
-    assert.deepEqual(groups.elsewhere.map((x) => [x.name, x.sub]), [['Bilal Aslam', 'on M4 · stays there'], ['Naveed Iqbal', 'on M5 · stays there']]);
+    const groups = candidateGroups([c('n', 'Worker C', ['M5']), c('k', 'Worker D'), c('a', 'Worker A'), c('u', 'Worker E', ['M3', 'M1']),
+      c('b', 'Worker B', ['M4'])], 'm3', ['k']);
+    assert.deepEqual(groups.free.map((x) => [x.name, x.sub]), [['Worker A', 'worker']]);
+    assert.deepEqual(groups.elsewhere.map((x) => [x.name, x.sub]), [['Worker B', 'on M4 · stays there'], ['Worker C', 'on M5 · stays there']]);
     assert.equal(addOperatorsLabel(1), 'Add 1 operator');
     assert.equal(addOperatorsLabel(2), 'Add 2 operators');
   });

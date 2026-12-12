@@ -87,7 +87,7 @@ describe('post needs every field and both photos (FR-DSP-007, 010)', () => {
 
 describe('challan (FR-DSP-013): no prices', () => {
   const detail = {
-    id: 'd', code: 'DSP-0001', status: 'posted', orderId: 'o', orderCode: 'SO-0001', orderStatus: 'partly', customerName: 'Al <Madina>',
+    id: 'd', code: 'DSP-0001', status: 'posted', orderId: 'o', orderCode: 'SO-0001', orderStatus: 'partly', customerName: 'Customer <A>',
     customerCity: 'Lahore', customerAddress: null, customerPhone: '0300', dispatchDate: '2026-12-06', vehicleNo: 'LES-4471', driver: 'Imran',
     expectedKg: '1045.000', actualKg: '1050.500', tolerancePct: '1.000', frontPhoto: null, backPhoto: null, challanCode: 'CHL-0001',
     postedAt: null, postedByName: null, cancelledAt: null, cancelledByName: null, cancelReason: null,
@@ -97,7 +97,7 @@ describe('challan (FR-DSP-013): no prices', () => {
   it('has the challan number, pipes and kg, escapes text, and never a price', () => {
     const html = challanHtml(detail, { front: null, back: null }, '6 Dec 2026');
     assert.ok(html.includes('CHL-0001') && html.includes('Delivery challan') && html.includes('1,050.5 kg') && html.includes('>55<'));
-    assert.ok(html.includes('Al &lt;Madina&gt;'));
+    assert.ok(html.includes('Customer &lt;A&gt;'));
     assert.doesNotMatch(html, /\b(Rs|rate|price|amount|tax)\b/i);
     assert.ok(!html.includes('VOID'));
     assert.ok(challanHtml({ ...detail, status: 'cancelled' }, { front: null, back: null }, '').includes('VOID'));

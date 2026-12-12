@@ -6,7 +6,7 @@ import { buildReportXlsx, factoryTime, processDays, rangeState, reportFileName, 
 const T = (hhmm) => `2026-12-05T${hhmm}:00+05:00`;
 const report = {
   day: '2026-12-05',
-  receiving: [{ at: T('08:40'), code: 'HR-1218', width_mm: 1219, thickness_mm: 1.6, kg: 10100, by: 'Ali Khan' }],
+  receiving: [{ at: T('08:40'), code: 'HR-1218', width_mm: 1219, thickness_mm: 1.6, kg: 10100, by: 'Worker A' }],
   big_slitting: [
     { at: T('09:05'), parent: 'HR-1210', parent_kg: 9900, child: 'BS-A', type: 'coil', width_mm: 400, kg: 3240, by: 'Imran' },
     { at: T('09:05'), parent: 'HR-1210', parent_kg: 9900, child: 'BS-B', type: 'coil', width_mm: 400, kg: 3240, by: 'Imran' },
@@ -95,7 +95,7 @@ describe('daily production report (FR-ANL-014, 017)', () => {
     assert.doesNotMatch(files['xl/worksheets/sheet7.xml'], /<pane /, 'the machine blocks are not frozen');
     const xfs = files['xl/styles.xml'].split('<cellXfs')[1].split('</cellXfs>')[0];
     assert.equal(xfs.split('<alignment horizontal="center"/>').length - 1, xfs.split('<xf ').length - 1, 'every cell style is centred');
-    assert.match(files['xl/sharedStrings.xml'], /Ali Khan/);
+    assert.match(files['xl/sharedStrings.xml'], /Worker A/);
     const only = open(buildReportXlsx(report, ['washing']));
     assert.equal(Object.keys(only).filter((name) => name.startsWith('xl/worksheets/')).length, 2);
   });
