@@ -12,6 +12,7 @@ import { useWashCandidates } from '@/src/features/washing/hooks';
 import { WashingRepository } from '@/src/features/washing/repository';
 import { reportRepository } from './report-repository';
 import type { StockInput } from './stock-logic';
+import { liveSizes, parseFuture } from './future-logic';
 import { parseProduction } from './production-logic';
 import { parseRangeTotals, type RangeTotals } from './range-totals';
 import type { Day } from '../home/process-counts';
@@ -91,4 +92,16 @@ export function useProduction(from: string, to: string) {
 /** The daily production report of one factory day (FR-ANL-014); only on the export screen. */
 export function useDailyReport(day: string) {
   return useQuery({ queryKey: ['analytics', 'daily-report', day], queryFn: () => reportRepository.dailyReport(day) });
+}
+
+/** Future inventory (FR-ANL-025–030, 035): one server answer, grouped by the screens. Read only; now only (F6). */
+export function useFutureInventory() {
+  const query = useQuery({ queryKey: ['analytics', 'future-inventory'], queryFn: () => reportRepository.futureInventory() });
+  return { future: parseFuture(query.data), query };
+}
+
+/** Sales › Inventory › Live (FR-ANL-034): pipes in stock per size × gauge with Free. */
+export function useLiveInventory() {
+  const query = useQuery({ queryKey: ['analytics', 'live-inventory'], queryFn: () => reportRepository.liveInventory() });
+  return { sizes: liveSizes(query.data), query };
 }

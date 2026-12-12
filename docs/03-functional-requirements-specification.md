@@ -484,6 +484,15 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-ANL-024 | Production report access (Analytics view). | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-031 | Report day = the record's own date (received date, operation date, washed time, finished time, bundle day). | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-032 | The same day rule in every report and on Home. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-025 | Stock report row 8, Future inventory (not in the total). | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-026 | Future inventory by pipe size and gauge. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-027 | Future inventory sum: strip kg ÷ the gauge's standard weight per pipe, rounded down. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-028 | One size × gauge: the strips and the sum. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-029 | Strips that can't make a pipe yet, with the reason. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-030 | Future inventory rules (now only, Analytics view, one server function). | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-033 | Sales Inventory icon (Sales Orders view). | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-034 | Sales Inventory › Live: pipes in stock and Free per size and gauge. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-035 | Sales Inventory › Future. | P1 | [docs/42](42-analytics.md) |
 
 ## Notifications (docs/43)
 
