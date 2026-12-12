@@ -4,8 +4,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Portal, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
-import { useAccess } from '@/src/features/access/hooks';
 import { useBundle, usePipePeople } from '@/src/features/pipe-making/hooks';
+import { RecordFooter } from '@/src/features/process-edit/ui';
 import { bundleHistory, bundleSetup, bundleWeightLine, whoName } from '@/src/features/pipe-making/pipe-logic';
 import { formatLongDate } from '@/src/features/receiving/services/receiving-format';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
@@ -17,8 +17,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
 
 /**
  * A bundle from Inventory (docs/35 FR-PIP-016, 016a, 016b; flow step 15): machine, mold and gauge, pipes, weight and
- * weight per pipe, who saved it and when, Correct bundle (with that operation) and its history, newest first. Nothing
- * is deleted; a corrected bundle keeps its ID. Opened from a size (PIP-038), ← goes back to that size.
+ * weight per pipe, who saved it and when, its history, newest first, and Edit (EDT-001, FR-EDT-008, replacing Correct
+ * bundle) in the record footer. An edited bundle keeps its ID. Opened from a size (PIP-038), ← goes back to that size.
  */
 export default function PipeBundleRoute() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -36,7 +36,6 @@ function PipeBundleScreen() {
   const back = () => (params.size ? router.navigate({ pathname: '/pipe-size', params: { size: params.size } }) : router.navigate('/pipe-making'));
   useBackTo(back);
   const insets = useSafeAreaInsets();
-  const { can } = useAccess();
   const bundle = useBundle(params.id ?? '');
   const people = usePipePeople();
   const [toast, setToast] = useState<string | null>(null);
@@ -70,10 +69,6 @@ function PipeBundleScreen() {
             <Row label={t('pipe.ui.weight')} value={bundleWeightLine(data, t)} />
             <Row label={t('pipe.bundle.saved')} value={`${formatLongDate(factoryDate(data.createdAt), language)} ${hhmm(new Date(data.createdAt))} · ${whoName(people, data.createdBy)}`} last />
           </View>
-          {can('pipe_making.correct_bundle') ? (
-            <Button mode="outlined" icon="pencil-outline" onPress={() => router.push({ pathname: '/pipe-correct', params: { id: data.id, ...(params.size ? { size: params.size } : {}) } })}
-              style={f.btnShape} contentStyle={f.btnSecondary}>{t('pipe.bundle.correct')}</Button>
-          ) : null}
           <Text style={s.head}>{t('common.history')}</Text>
           <View style={f.card}>
             {bundleHistory(data, people, t).map((item, index, all) => (
@@ -85,8 +80,13 @@ function PipeBundleScreen() {
           </View>
         </ScrollView>
       )}
+      {data ? (
+        <RecordFooter editOp="pipe_making.edit" del={null}
+          onEdit={() => router.push({ pathname: '/pipe-bundle-edit', params: { id: data.id, ...(params.size ? { size: params.size } : {}) } })} />
+      ) : null}
       <Portal>
-        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={5000} style={f.toastOk}>{toast ?? ''}</Snackbar>
+        <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={5000} style={f.toastOk}
+          wrapperStyle={{ bottom: 80 + insets.bottom }}>{toast ?? ''}</Snackbar>
       </Portal>
     </View>
   );

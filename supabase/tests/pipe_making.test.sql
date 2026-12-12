@@ -24,10 +24,10 @@ select u.id, c.key from (values ('f1000000-0000-4000-8000-000000000002'::uuid), 
   ('f1000000-0000-4000-8000-000000000004'), ('f1000000-0000-4000-8000-000000000005')) u(id)
 cross join public.app_access_catalog c
 where c.process in ('receiving', 'big_slitting', 'washing', 'cold_rolling', 'small_slitting', 'pipe_making')
-  and c.key <> 'pipe_making.correct_bundle';
+  and c.key <> 'pipe_making.edit';
 insert into public.app_user_access(user_id, access_key)
 select 'f1000000-0000-4000-8000-000000000002', key from public.app_access_catalog
-where (kind = 'section' or key in ('pipe_making.correct_bundle', 'machines.set_mold_gauge', 'operators.assign'))
+where (kind = 'section' or key in ('pipe_making.edit', 'machines.set_mold_gauge', 'operators.assign'))
 on conflict do nothing;
 insert into public.app_user_access(user_id, access_key)
 select 'f1000000-0000-4000-8000-000000000006', key from public.app_access_catalog where process = 'pipe_making' and kind = 'section';

@@ -190,14 +190,18 @@ export class PipeMakingRepository {
 
   /** One bundle with its corrections and where a correction is booked (FR-PIP-016a, 016b). */
   async getBundle(bundleId: string): Promise<BundleDetail | null> {
-    const [bundle, corrections] = await Promise.all([
+    const [bundle, corrections, edits] = await Promise.all([
       withOptionalColumns((left) => withOpeningColumns((opening) => supabase.from('pipe_bundles').select(INVENTORY_SELECT + opening + left)
         .eq('id', bundleId).maybeSingle(), BUNDLE_OPENING_COLUMNS), PIPES_LEFT_COLUMN),
       supabase.from('pipe_bundle_corrections')
-        .select('corrected_at, corrected_by, old_pipes_qty, new_pipes_qty, old_weight_kg, new_weight_kg, reason').eq('bundle_id', bundleId),
+        .select('corrected_at, corrected_by, old_pipes_qty, new_pipes_qty, old_weight_kg, new_weight_kg, reason, idempotency_key').eq('bundle_id', bundleId),
+      // A correction an edit made carries the edit's id (EDT-001, FR-EDT-008).
+      supabase.from('process_edit_log').select('edit_id').eq('card', 'pipe_making').eq('record_id', bundleId),
     ]);
     if (bundle.error) throw bundle.error;
     if (corrections.error) throw corrections.error;
+    if (edits.error) throw edits.error;
+    const editIds = new Set(((edits.data ?? []) as { edit_id: string }[]).map((edit) => String(edit.edit_id)));
     if (!bundle.data) return null;
     const row = bundle.data as unknown as InventoryRow;
     const base = toInventory(row);
@@ -211,21 +215,15 @@ export class PipeMakingRepository {
         .reduce((total, strip) => total + storedToMilli(String(strip.start_kg)) - storedToMilli(String(strip.used_kg)) - storedToMilli(String(strip.waste_kg)), 0);
     }
     type CorrectionRow = { corrected_at: string; corrected_by: string; old_pipes_qty: number; new_pipes_qty: number; old_weight_kg: unknown;
-      new_weight_kg: unknown; reason: string };
+      new_weight_kg: unknown; reason: string; idempotency_key: string | null };
     return {
       ...base, leftMilli, wasteMilli: waste === null || waste === undefined ? null : storedToMilli(String(waste)),
       corrections: ((corrections.data ?? []) as CorrectionRow[]).map((c) => ({
         at: String(c.corrected_at), by: String(c.corrected_by), oldPipes: Number(c.old_pipes_qty), newPipes: Number(c.new_pipes_qty),
         oldKg: String(c.old_weight_kg), newKg: String(c.new_weight_kg), reason: String(c.reason),
+        fromEdit: c.idempotency_key !== null && editIds.has(String(c.idempotency_key)),
       })),
     };
-  }
-
-  async correctBundle(input: { bundleId: string; pipes: number; weightKg: string; reason: string; key: string }): Promise<void> {
-    const { error } = await supabase.rpc('correct_pipe_bundle', {
-      p_bundle_id: input.bundleId, p_pipes_qty: input.pipes, p_weight_kg: input.weightKg, p_reason: input.reason, p_idempotency_key: input.key,
-    });
-    if (error) throw error;
   }
 
   async loadStrip(stripId: string, machineId: string, idempotencyKey: string) {

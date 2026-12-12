@@ -658,7 +658,8 @@ export function sizeBundleRow(bundle: InventoryBundle, t: Translate = english) {
   };
 }
 
-export interface Correction { at: string; by: string; oldPipes: number; newPipes: number; oldKg: string; newKg: string; reason: string }
+/** fromEdit: made by an edit (EDT-001, FR-EDT-008); older corrections keep "Corrected" in the history. */
+export interface Correction { at: string; by: string; oldPipes: number; newPipes: number; oldKg: string; newKg: string; reason: string; fromEdit?: boolean }
 
 /** Bundle detail (step 15) with where a correction is booked: the running process's weight left, or the completed waste. */
 export interface BundleDetail extends InventoryBundle {
@@ -682,7 +683,7 @@ export function bundleHistory(bundle: BundleDetail, people: People, t: Translate
     const parts = [c.oldPipes !== c.newPipes ? t('pipe.hist.pipes', { from: c.oldPipes, to: c.newPipes }) : null,
       storedToMilli(c.oldKg) !== storedToMilli(c.newKg) ? t('pipe.hist.weight', { from: kg(storedToMilli(c.oldKg)), to: kg(storedToMilli(c.newKg)) }) : null];
     return {
-      title: t('pipe.hist.corrected', { parts: parts.filter(Boolean).join(', ') }),
+      title: t(c.fromEdit ? 'pipe.hist.edited' : 'pipe.hist.corrected', { parts: parts.filter(Boolean).join(', ') }),
       sub: t('pipe.hist.sub', { time: dayTime(c.at, t), who: whoName(people, c.by), reason: c.reason }),
     };
   });

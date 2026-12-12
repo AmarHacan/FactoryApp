@@ -95,7 +95,7 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'pipe-run': { kind: 'op', op: 'pipe_making.on_machine' },
   'pipe-size': { kind: 'op', op: 'pipe_making.inventory' },
   'pipe-bundle': { kind: 'op', op: 'pipe_making.inventory' },
-  'pipe-correct': { kind: 'op', op: 'pipe_making.correct_bundle' },
+  'pipe-bundle-edit': { kind: 'op', op: 'pipe_making.edit' },
   // Sales (docs/41): Orders · Approvals · Customers, each by its key (SAL-002).
   sales: { kind: 'anyOf', name: 'SALES_SCREEN' },
   'sales-order': { kind: 'anyOf', name: 'ORDER_SCREEN' },

@@ -133,14 +133,6 @@ export function useBundle(id: string) {
   return useQuery({ queryKey: pipeQueryKeys.bundle(id), queryFn: () => repository.getBundle(id), enabled: id !== '' });
 }
 
-export function useCorrectBundle() {
-  const invalidate = useInvalidatePipe();
-  return useMutation({
-    mutationFn: (input: Parameters<PipeMakingRepository['correctBundle']>[0]) => repository.correctBundle(input),
-    onSettled: invalidate,
-  });
-}
-
 /** Pipes locked to Sales orders per size (FR-SAL-023); null before PROP-029. Reloads with every Sales change. */
 export function useSizeLocks(enabled = true) {
   return useQuery({ queryKey: salesQueryKeys.pipeLocks(), queryFn: () => repository.sizeLocks(), enabled });

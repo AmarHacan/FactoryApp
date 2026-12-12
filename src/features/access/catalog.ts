@@ -113,7 +113,7 @@ export const ACCESS_CATALOG = [
       { key: 'pipe_making.add_bundle', label: 'Add bundle', needs: 'pipe_making.my_machines' },
       { key: 'pipe_making.add_production', label: 'Add pipe production', needs: 'pipe_making.on_machine' },
       { key: 'pipe_making.end_complete', label: 'End & complete', needs: 'pipe_making.my_machines' },
-      { key: 'pipe_making.correct_bundle', label: 'Correct bundle', needs: 'pipe_making.inventory' },
+      { key: 'pipe_making.edit', label: 'Edit', needs: 'pipe_making.inventory' },
       { key: 'pipe_making.delete', label: 'Delete', needs: 'pipe_making.inventory', danger: true },
     ],
   },

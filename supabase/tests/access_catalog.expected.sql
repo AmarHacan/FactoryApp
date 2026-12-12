@@ -48,7 +48,7 @@ select results_eq(
     ('pipe_making.add_bundle', 'pipe_making', 'operation', 'Add bundle', 'pipe_making.my_machines', true, 380),
     ('pipe_making.add_production', 'pipe_making', 'operation', 'Add pipe production', 'pipe_making.on_machine', true, 390),
     ('pipe_making.end_complete', 'pipe_making', 'operation', 'End & complete', 'pipe_making.my_machines', true, 400),
-    ('pipe_making.correct_bundle', 'pipe_making', 'operation', 'Correct bundle', 'pipe_making.inventory', true, 410),
+    ('pipe_making.edit', 'pipe_making', 'operation', 'Edit', 'pipe_making.inventory', true, 410),
     ('pipe_making.delete', 'pipe_making', 'operation', 'Delete', 'pipe_making.inventory', true, 420),
     ('molds.list', 'molds', 'section', 'Molds list', null::text, true, 430),
     ('molds.edit', 'molds', 'operation', 'Add / edit molds', 'molds.list', true, 440),
