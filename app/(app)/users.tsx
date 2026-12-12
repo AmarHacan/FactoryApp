@@ -17,7 +17,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
 /** Settings → Users (FR-USR-002): first name A–Z, disabled last; search; Add user at the bottom (Admin only).
  * Anyone with Users list sees it read-only: no Add user (FR-ACC-009).
  * USR-010 (FR-USR-025, 026): each row's status mark and line (status · roles), active first, then away; the All · Active ·
- * Away · No login filter and legend; refreshes on open and on pull-down. Before the migration is applied, as before. */
+ * Away · No login filter and legend; refreshes on open and on pull-down. Admin only; the Users list view and the time
+ * before the migration is applied keep the old line. */
 export default function UsersRoute() {
   return <RequireAccess process="users"><UsersScreen /></RequireAccess>;
 }
@@ -34,7 +35,8 @@ function UsersScreen() {
   const isAdmin = useAccess().access.isAdmin;
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
-  const presence = usePresence();
+  // USR-010 marks: Admin only (FR-USR-026); the Users list view keeps the old line.
+  const presence = usePresence(isAdmin);
   const [filter, setFilter] = useState<PresenceFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -45,7 +47,7 @@ function UsersScreen() {
   }, [params.notice, router]);
 
   // The marks; null before the apply (the old line and sort stay).
-  const marks = presence.data ?? null;
+  const marks = isAdmin ? presence.data ?? null : null;
   const all = marks ? sortByPresence(users.data ?? [], marks) : sortUsers(users.data ?? []);
   const shown = all.filter((user) => matchesUser(user, search) && (!marks || matchesFilter(user, marks, filter)));
   const failed = users.isError || roles.isError;

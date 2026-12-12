@@ -44,8 +44,10 @@ export default function SettingsScreen() {
   // Admin features (FR-ACC-010): each row by its key (Admin has every key); Users and Roles say "View" without Admin.
   const roles = useRoles(can('roles.list'));
   const users = useUsers(can('users.list'));
-  // USR-010 (FR-USR-026, step 15): "{n} online · {n} active · {n} disabled" once the marks load (null before the apply).
-  const marks = usePresence(can('users.list')).data ?? null;
+  // USR-010 (FR-USR-026, step 15): "{n} online · {n} active · {n} disabled" once the marks load; Admin only (null before
+  // the apply, and for the Users list view, which keeps "{n} active").
+  const presence = usePresence(access.isAdmin);
+  const marks = access.isAdmin ? presence.data ?? null : null;
   // Opening stock (docs/39 FR-OPN-001): only once its database part is applied (null before).
   const opening = useOpeningSummary(can('opening_stock.list'));
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -57,7 +59,7 @@ export default function SettingsScreen() {
   const adminRows = [
     can('users.list') ? (marks && users.data
       ? { key: 'users', icon: 'account-outline', title: t('settings.users.title'), subtitle: settingsLine(users.data, marks, t),
-        right: access.isAdmin ? undefined : viewOnly, route: '/users' }
+        route: '/users' }
       : { key: 'users', icon: 'account-outline', title: t('settings.users.title'), subtitle: access.isAdmin ? t('settings.users.subtitle') : viewOnly,
         right: users.data ? t('settings.users.active', { n: users.data.filter((user) => user.isActive).length }) : undefined, route: '/users' }) : null,
     can('roles.list') ? { key: 'roles', icon: 'shield-account-outline', title: t('settings.roles.title'), subtitle: access.isAdmin ? t('settings.roles.subtitle') : viewOnly,

@@ -2,8 +2,8 @@ begin;
 
 -- Online status and last activity (PROP-057, USR-010; users-frd FR-USR-024–028; DEC-079): the heartbeat writes only the
 -- caller's row, once per user, never for a disabled account, and not again for the same screen within 30 seconds; the
--- marks (active in 5 minutes, away earlier in the factory day, none) and the Activity card are for Admin or the Users
--- list view only; the card shows the screen only while active and the latest record the user saved.
+-- marks (active in 5 minutes, away earlier in the factory day, none) and the Activity card are for Admin only (not
+-- the Users list view); the card shows the screen only while active and the latest record the user saved.
 select plan(18);
 
 -- Users: 1 Admin; 2 worker (active now); 3 away; 4 disabled; 5 seen yesterday; 6 never signed in; 7 Users list view.
@@ -70,10 +70,9 @@ select is(array[pg_temp.status(5), pg_temp.status(6), pg_temp.status(4)], array[
 select is((select disabled_at from public.user_presence() where user_id = pg_temp.uid(4)), now() - interval '2 days',
   'a disabled user carries the day they were disabled');
 
--- The Users list view alone may read too.
+-- The Users list view alone can't read presence (Admin only, FR-USR-026, 027).
 select pg_temp.as_user(7);
-select is((select count(*)::integer from public.user_presence() where user_id = pg_temp.uid(2) and status = 'active'), 1,
-  'the Users list view reads the marks');
+select throws_ok($$ select public.user_presence() $$, '42501', null, 'the Users list view can''t read the marks');
 
 -- The Activity card (FR-USR-027): user 1 receives a coil, so their last saved record is that coil.
 select pg_temp.as_user(1);

@@ -241,8 +241,8 @@ function UserEditScreen() {
       {header}
       <KeyboardAvoidingView style={f.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-          {/* USR-010 (FR-USR-027, step 17): the Activity card, read only. */}
-          {editing && user ? <ActivityCard userId={user.id} /> : null}
+          {/* USR-010 (FR-USR-027, step 17): the Activity card, read only, Admin only. */}
+          {editing && user && me.isAdmin ? <ActivityCard userId={user.id} /> : null}
           <Field label={t('users.label.first')} value={firstName} maxLength={40} error={errors.first} disabled={!ready || readOnly}
             onChange={(text) => { setFirstName(text); clearServer('first'); }} />
           <Field label={t('users.label.last')} value={lastName} maxLength={40} error={errors.last} disabled={!ready || readOnly}

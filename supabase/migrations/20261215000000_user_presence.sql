@@ -8,7 +8,7 @@
 --     seconds writes nothing (no write storm). The screen is a route key with an optional record name, never field text.
 --  3. user_presence(): every user's mark (deleted users, USR-009, are left out) for the Users list and the Settings row (FR-USR-025, 026). Status on server time:
 --     active = a signal in the last 5 minutes; away = a signal earlier in the factory day (Asia/Karachi, from midnight);
---     none = before today, never, or disabled. Admin or the Users list view only (FR-USR-028).
+--     none = before today, never, or disabled. Admin only (FR-USR-026–028; lead, 13 Dec: not the Users list view).
 --  4. user_activity(user): the Activity card (FR-USR-027): the mark, the screen while active, last sign-in, platform,
 --     and the latest record the user saved in any process (from the names already on records), read only.
 -- Version 20261215000000 (placeholder above #146 at 20261214900000; final number from the lead at merge, L-55).
@@ -62,10 +62,10 @@ as $$
     else 'none' end
 $$;
 
--- Admin or anyone with the Users list view (FR-USR-028); workers can't see others.
+-- Admin only (FR-USR-026, 027; lead 13 Dec): the Users list view and workers can't see presence.
 create function private.presence_can_read()
 returns boolean language sql stable security definer set search_path=''
-as $$ select auth.uid() is not null and (private.is_admin(auth.uid()) or private.can_read(array['users.list'])) $$;
+as $$ select auth.uid() is not null and private.is_admin(auth.uid()) $$;
 
 -- The day an account was last disabled, from the users audit (the time text "Disabled {date}").
 create function private.user_disabled_at(p_user uuid)
