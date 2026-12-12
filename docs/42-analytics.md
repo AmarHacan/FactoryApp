@@ -77,7 +77,7 @@
 | ANL-005 | Excel Small slitting sheet, one row per parent coil | FR-ANL-014 | Migration PROP-041 (20261209300000) + OTA |
 | ANL-006 | Range totals summed on the server (no 1000-row cap, L-41) | FR-ANL-012, 013, 016, 017, 018 | Migration PROP-043 (20261209500000) + OTA |
 | ANL-007 | Production report, period wise and date wise (AN-PROD, AN-PROD-DAYS, AN-PROD-PROCESS); Excel for a period | FR-ANL-019–024 | Migration PROP-048 (20261212000000) + OTA |
-| ANL-008 | Future inventory (FI-ENTRY, FI-SIZES, FI-STRIPS, FI-NOSIZE) and Sales › Inventory Live and Future (SI-ENTRY, SI-LIVE, SI-FUTURE, SI-FUTURE-SIZE) | FR-ANL-025–030, 033–035 | Migration PROP-055 (20261214100000) + OTA |
+| ANL-008 | Future inventory (FI-ENTRY, FI-SIZES, FI-STRIPS, FI-NOSIZE) and Sales › Inventory Live and Future (SI-ENTRY, SI-LIVE, SI-FUTURE, SI-FUTURE-SIZE) | FR-ANL-025–030, 033–035 | Migration PROP-055 (20261214500000) + OTA |
 
 **HOM-002, Home waste line (separate, no dependency):** changes FR-APP-004 in `app/docs/03`. Under each Home process row's today figure, a muted line **"{kg} waste"** when that process recorded waste today (FR-ANL-017 rule): Big slitting, Cold rolling, Small slitting, Pipe making. Nothing shown when 0. Washing and Receiving unchanged. Output figures stay as they are (waste still not counted in them). Reads only; OTA. If Home figures come from a database function, its change is a migration with a PROP from the lead.
 
