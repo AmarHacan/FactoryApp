@@ -40,6 +40,12 @@ Deno.serve(async (request) => {
   const { data: me, error: meError } = await asCaller.rpc('my_access').maybeSingle<{ is_admin: boolean }>();
   if (meError) return fail(meError.message, 401);
   if (!me?.is_admin) return fail('Only an admin can do this.', 403);
+  // USR-011 (FR-USR-031): nothing changes while the Admin views the app as another user. Checked before any call with
+  // the service role, because those (create login, new password, block sign-in) are outside the database's guard.
+  // Before the migration is applied the function doesn't exist (PGRST202): no view can be on then.
+  const { data: view, error: viewError } = await asCaller.rpc('view_as_state');
+  if (viewError && viewError.code !== 'PGRST202') return fail(viewError.message, 500);
+  if (view) return fail('Read only while viewing as another user.', 403);
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return fail('Send JSON.'); }
