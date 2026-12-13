@@ -15,11 +15,11 @@ import { XLSX_LOGO_BASE64 } from './xlsx-logo.ts';
  * mm and averages, "0.0" for %; red for out of range. head: column names, bold white on green. headline / muted: the
  * header block. money "#,##0.00", boldMid and note: the price list's rates, sizes and note (as before XLS-001).
  * greenKg / peachKg (and bold): the Stock report's free pipes and weight columns; yellowDec2: an average outside its range
- * (FR-XLS-007).
+ * (FR-XLS-007). countText: right-aligned text such as "0 coils", so it never reads into the number beside it (fix round).
  */
 export const XS = {
   text: 0, bold: 1, kg: 2, dec2: 3, pct: 4, red: 5, boldKg: 6, title: 7, headline: 8, muted: 9, head: 10, money: 11, boldMid: 12, note: 13,
-  greenKg: 14, peachKg: 15, yellowDec2: 16, boldGreenKg: 17, boldPeachKg: 18,
+  greenKg: 14, peachKg: 15, yellowDec2: 16, boldGreenKg: 17, boldPeachKg: 18, countText: 19,
 } as const;
 export type XStyle = (typeof XS)[keyof typeof XS];
 
@@ -97,13 +97,14 @@ const STYLES = `${HEAD}<styleSheet xmlns="${MAIN}">`
   + `${solid(GREEN)}${solid('FFC6EFCE')}${solid('FFFCE4D6')}${solid('FFFFFF00')}</fills>`
   + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
   + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-  + '<cellXfs count="19">'
+  + '<cellXfs count="20">'
   + xf(0, 0, 0, CENTER) + xf(0, 1, 0, CENTER) + xf(3, 0, 0, CENTER) + xf(2, 0, 0, CENTER) + xf(164, 0, 0, CENTER) + xf(0, 2, 0, CENTER)
   + xf(3, 1, 0, CENTER) + xf(0, 3, 0, CENTER)
   + xf(0, 4, 0, '<alignment horizontal="left" vertical="center"/>') + xf(0, 5, 0, '<alignment horizontal="left"/>')
   + xf(0, 6, 2, '<alignment horizontal="center" vertical="center"/>')
   + xf(165, 0, 0, '') + xf(0, 1, 0, '<alignment vertical="center"/>') + xf(0, 7, 0, '<alignment horizontal="right"/>')
   + xf(3, 0, 3, CENTER) + xf(3, 0, 4, CENTER) + xf(2, 0, 5, CENTER) + xf(3, 1, 3, CENTER) + xf(3, 1, 4, CENTER)
+  + xf(0, 0, 0, '<alignment horizontal="right"/>')
   + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
 /** Sheet names: at most 31 characters, none of : \ / ? * [ ]. */
@@ -113,6 +114,8 @@ const sheetName = (name: string) => name.replace(/[:\\/?*[\]]/g, ' ').slice(0, 3
 export const HEADER_ROWS = 3;
 /** Row 1's height (points), for the 16 pt headline. */
 const HEADLINE_PT = 30;
+/** The embedded logo's size in pixels (assets/images/logo-header@3x.png; xlsx.test.mjs checks it). */
+export const LOGO_SIZE = { width: 467, height: 84 };
 
 /** Bytes of base64 text (no atob: not on every JavaScript engine the app runs on). */
 export function fromBase64(text: string): Uint8Array {
@@ -137,31 +140,75 @@ export function pngSize(png: Uint8Array): { width: number; height: number } {
 }
 
 /** A column's width in pixels, as Excel draws Calibri 11 (default width 8.43). */
-const colPx = (width: number | undefined) => Math.trunc((width ?? 8.43) * 7 + 5);
+export const colPx = (width: number | undefined) => Math.trunc((width ?? 8.43) * 7 + 5);
 const EMU = 9525;
 const PAD_PX = 4;
+/** The logo is never narrower than this (fix round, owner's phone): column B widens to make room. */
+export const LOGO_MIN_PX = 180;
+/** Rows 1–3 in pixels: 30 pt, 15 pt, 15 pt, written as fixed heights so every viewer uses the same box. */
+const ROW_PX = [40, 20, 20];
 
-/** The logo's drawing: anchored at A1 only (it floats; filters and sorting never move it), sized to fit A1:B3. */
-function logoDrawing(widths: readonly number[], logo: { width: number; height: number }): string {
-  const boxW = colPx(widths[0]) + colPx(widths[1]) - 2 * PAD_PX;
-  const boxH = Math.round(((HEADLINE_PT + 2 * 15) * 4) / 3) - 2 * PAD_PX;
+/** Where the logo goes on a sheet: its size and the cell it ends in, all inside A1:B3 (FR-XLS-001). */
+export interface LogoPlace {
+  /** Column B's width, widened when A + B is too narrow for LOGO_MIN_PX. */
+  widthB: number;
+  boxPx: { width: number; height: number };
+  sizePx: { width: number; height: number };
+  /** The bottom-right corner as a cell (0 = A / row 1) and a pixel offset into it. */
+  to: { col: number; colOff: number; row: number; rowOff: number };
+}
+
+/** The largest logo that fits A1:B3 with 4 px padding, keeping its shape; column B widens to fit at least 180 px. */
+export function logoPlace(widths: readonly number[], logo: { width: number; height: number }): LogoPlace {
+  const a = colPx(widths[0]);
+  let widthB = widths[1] ?? 8.43;
+  const boxH = ROW_PX.reduce((n, px) => n + px, 0) - 2 * PAD_PX;
+  const minW = Math.min(LOGO_MIN_PX, Math.floor((boxH * logo.width) / logo.height));
+  if (a + colPx(widthB) - 2 * PAD_PX < minW) widthB = Math.ceil(((minW + 2 * PAD_PX - a - 5) / 7) * 100) / 100;
+  const b = colPx(widthB);
+  const boxW = a + b - 2 * PAD_PX;
   const scale = Math.min(boxW / logo.width, boxH / logo.height);
-  const cx = Math.round(logo.width * scale) * EMU;
-  const cy = Math.round(logo.height * scale) * EMU;
+  const sizePx = { width: Math.floor(logo.width * scale), height: Math.floor(logo.height * scale) };
+  const endX = PAD_PX + sizePx.width;
+  const endY = PAD_PX + sizePx.height;
+  const [col, colOff] = endX <= a ? [0, endX] : [1, endX - a];
+  let row = 0;
+  let top = 0;
+  while (row < ROW_PX.length - 1 && endY > top + (ROW_PX[row] ?? 0)) { top += ROW_PX[row] ?? 0; row += 1; }
+  return { widthB, boxPx: { width: boxW, height: boxH }, sizePx, to: { col, colOff, row, rowOff: endY - top } };
+}
+
+/**
+ * The logo's drawing: a twoCellAnchor from A1 to its end cell inside B3, so a viewer that measures columns its own way
+ * (phone viewers do) still keeps it inside A1:B3; it moves with the cells but never resizes (filters and sorting are on
+ * row 4 and below).
+ */
+function logoDrawing(place: LogoPlace): string {
   const pad = PAD_PX * EMU;
-  return `${HEAD}<xdr:wsDr xmlns:xdr="${XDR}" xmlns:a="${DML}" xmlns:r="${REL}"><xdr:oneCellAnchor>`
+  const cx = place.sizePx.width * EMU;
+  const cy = place.sizePx.height * EMU;
+  const { to } = place;
+  return `${HEAD}<xdr:wsDr xmlns:xdr="${XDR}" xmlns:a="${DML}" xmlns:r="${REL}"><xdr:twoCellAnchor editAs="oneCell">`
     + `<xdr:from><xdr:col>0</xdr:col><xdr:colOff>${pad}</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>${pad}</xdr:rowOff></xdr:from>`
-    + `<xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo" descr="Forest Steel"/>`
+    + `<xdr:to><xdr:col>${to.col}</xdr:col><xdr:colOff>${to.colOff * EMU}</xdr:colOff><xdr:row>${to.row}</xdr:row><xdr:rowOff>${to.rowOff * EMU}</xdr:rowOff></xdr:to>`
+    + '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo" descr="Forest Steel"/>'
     + '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
     + '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
-    + `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>`
-    + '</xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>';
+    + `<xdr:spPr><a:xfrm><a:off x="${pad}" y="${pad}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>`
+    + '</xdr:pic><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>';
 }
+
+/**
+ * A column name's width in characters (fix round, item 18): bold text runs about 1.2 × a normal character, Chinese
+ * characters are two wide, and 3 more leave room for the filter arrow.
+ */
+export const headWidth = (name: string) => Math.ceil([...name].reduce((n, ch) => n + (/[⺀-￿]/.test(ch) ? 2 : 1), 0) * 1.2) + 3;
 
 /** A sheet as it is written: the header block on top, styled; column widths at least as wide as its column names. */
 function finished(sheet: XSheet, download: XDownload | undefined) {
   if (!sheet.header) {
-    return { rows: sheet.rows, merges: sheet.merges ?? [], freeze: sheet.freezeRows ?? 1, filter: null as string | null, widths: sheet.widths ?? [] };
+    return { rows: sheet.rows, merges: sheet.merges ?? [], freeze: sheet.freezeRows ?? 1, filter: null as string | null, widths: sheet.widths ?? [],
+      place: null as LogoPlace | null };
   }
   const width = Math.max(1, ...sheet.rows.map((row) => row.length));
   const top: XCell[][] = [
@@ -175,13 +222,15 @@ function finished(sheet: XSheet, download: XDownload | undefined) {
   const tail = filtered ? Math.min(sheet.tailRows ?? 0, Math.max(0, sheet.rows.length - 1)) : 0;
   const body = tail ? [...sheet.rows.slice(0, -tail), [], ...sheet.rows.slice(-tail)] : sheet.rows;
   const rows = [...top, ...body];
-  const widths = Array.from({ length: width }, (_, c) => Math.max(sheet.widths?.[c] ?? 8.43,
-    ...sheet.rows.map((row) => { const cell = row[c]; return cell?.s === XS.head && cell.t === 'text' ? cell.v.length + 3 : 0; })));
+  const widths = Array.from({ length: Math.max(width, 2) }, (_, c) => Math.max(sheet.widths?.[c] ?? 8.43,
+    ...sheet.rows.map((row) => { const cell = row[c]; return cell?.s === XS.head && cell.t === 'text' ? headWidth(cell.v) : 0; })));
+  const place = logoPlace(widths, LOGO_SIZE);
+  widths[1] = place.widthB;
   const firstTail = sheet.rows.length - tail + 1;
   const moved = (sheet.merges ?? []).map((m) => m.replace(/([A-Z]+)(\d+)/g, (_, col: string, row: string) =>
     `${col}${Number(row) + HEADER_ROWS + (tail && Number(row) >= firstTail ? 1 : 0)}`));
   const filter = filtered ? `A${HEADER_ROWS + 1}:${colLetter(width - 1)}${HEADER_ROWS + sheet.rows.length - tail}` : null;
-  return { rows, merges: moved, freeze: sheet.freezeRows ?? HEADER_ROWS + 1, filter, widths };
+  return { rows, merges: moved, freeze: sheet.freezeRows ?? HEADER_ROWS + 1, filter, widths, place };
 }
 
 /** The .xlsx bytes of a workbook. Sheets with a header get rows 1–3 and the logo; `download` fills row 3. */
@@ -202,7 +251,8 @@ export function buildWorkbook(sheets: readonly XSheet[], download?: XDownload): 
   sheets.forEach((sheet, n) => {
     const done = finished(sheet, download);
     const width = Math.max(1, ...done.rows.map((row) => row.length));
-    const data = done.rows.map((row, r) => `<row r="${r + 1}"${sheet.header && r === 0 ? ` ht="${HEADLINE_PT}" customHeight="1"` : ''}>${row.map((cell, c) => {
+    const height = (r: number) => (!sheet.header || r >= HEADER_ROWS ? '' : ` ht="${r === 0 ? HEADLINE_PT : 15}" customHeight="1"`);
+    const data = done.rows.map((row, r) => `<row r="${r + 1}"${height(r)}>${row.map((cell, c) => {
       if (!cell) return '';
       const ref = `${colLetter(c)}${r + 1}`;
       const s = cell.s ?? XS.text;
@@ -222,7 +272,7 @@ export function buildWorkbook(sheets: readonly XSheet[], download?: XDownload): 
     const drawing = sheet.header && logo ? '<drawing r:id="rId1"/>' : '';
     if (drawing && logo) {
       drawings.push(n + 1);
-      files[`xl/drawings/drawing${n + 1}.xml`] = strToU8(logoDrawing(done.widths, logo));
+      files[`xl/drawings/drawing${n + 1}.xml`] = strToU8(logoDrawing(done.place ?? logoPlace(done.widths, logo)));
       files[`xl/drawings/_rels/drawing${n + 1}.xml.rels`] = strToU8(`${HEAD}<Relationships xmlns="${PKG}">`
         + `<Relationship Id="rId1" Type="${REL}/image" Target="../media/logo.png"/></Relationships>`);
       files[`xl/worksheets/_rels/sheet${n + 1}.xml.rels`] = strToU8(`${HEAD}<Relationships xmlns="${PKG}">`

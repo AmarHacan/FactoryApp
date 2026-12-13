@@ -100,7 +100,7 @@ function summarySheet(report: DailyReport, picked: readonly ReportProcess[]): XS
     const lost = day.kgIn === null ? null : day.kgIn - day.kgOut;
     rows.push([
       xText(PROCESS_SHEET[day.process]), xNum(day.entries),
-      day.inCount === null ? null : xText(`${day.inCount} ${day.inUnit}`), xText(`${day.outCount} ${day.outUnit}`),
+      day.inCount === null ? null : xText(`${day.inCount} ${day.inUnit}`, XS.countText), xText(`${day.outCount} ${day.outUnit}`, XS.countText),
       day.kgIn === null ? null : kg(day.kgIn), kg(day.kgOut), lost === null ? null : kg(lost),
       day.waste === null ? null : kg(day.waste),
       day.kgIn ? xNum(Math.round((day.kgOut / day.kgIn) * 1000) / 10, XS.pct) : null,

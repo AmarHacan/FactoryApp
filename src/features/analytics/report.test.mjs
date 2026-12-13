@@ -111,6 +111,8 @@ describe('daily production report (FR-ANL-014, 017)', () => {
     assert.deepEqual(sheets[3].rows[1].slice(0, 2).map((cell) => cell?.v), ['05-12-2026 08:10', '05-12-2026 09:30']);
     for (const sheet of sheets.slice(0, 6)) assert.equal(sheet.rows[0][0]?.s, 10, `${sheet.name}: column names green`);
     for (const sheet of sheets.slice(0, 6)) assert.equal(sheet.tailRows, 1, `${sheet.name}: Total kept out of the filter`);
+    const big = sheets[0].rows.find((row) => row[0]?.v === 'Big slitting');
+    assert.deepEqual([big[2].v, big[2].s, big[3].s], ['1 coils', 19, 19], 'count text right-aligned, never read into Entries (fix round)');
   });
 
   it('a day still running adds "up to HH:mm"', () => {
