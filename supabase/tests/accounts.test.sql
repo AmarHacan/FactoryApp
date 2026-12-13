@@ -131,7 +131,7 @@ select throws_ok($$ select public.issue_invoice(pg_temp.d(1)) $$, '42501', null,
 select pg_temp.as_user(5);
 select is((select (j->>'code') || ' ' || (j->>'subtotal') || ' ' || (j->>'tax_amount') || ' ' || (j->>'total') || ' ' || (j->>'status')
   from public.issue_invoice(pg_temp.d(1)) j), 'INV-0001 142000.00 25560.00 167560.00 issued', 'INV-0001: subtotal, tax 18%, total');
-select is((select (j->>'code') || ' ' || (j->>'already')) from public.issue_invoice(pg_temp.d(1)) j), 'INV-0001 true',
+select is((select (j->>'code') || ' ' || (j->>'already') from public.issue_invoice(pg_temp.d(1)) j), 'INV-0001 true',
   'a repeated Issue returns the same invoice (idempotent)');
 reset role;
 select is((select last_no from public.document_counters where code = 'INV'), 1, 'the repeat used no number');
@@ -170,7 +170,7 @@ select is(public.issue_invoice(pg_temp.d(1))->>'code', 'INV-0002', 'issued again
 select is((select string_agg((r->>'code') || ':' || (r->>'status') || ':' || coalesce(r->>'replaced_by', '-'), ' ' order by ord)
   from jsonb_array_elements(public.list_invoices()) with ordinality t(r, ord)), 'INV-0002:issued:- INV-0001:void:INV-0002',
   'newest first; the voided one names the number that replaced it');
-select is((select (j->>'void_reason') || ' ' || (j->>'voided_by_name')) from public.get_invoice(pg_temp.inv('INV-0001')) j), 'Wrong rate Worker 5',
+select is((select (j->>'void_reason') || ' ' || (j->>'voided_by_name') from public.get_invoice(pg_temp.inv('INV-0001')) j), 'Wrong rate Worker 5',
   'the void reason and who voided it are kept');
 select ok(not (public.get_invoice(pg_temp.inv('INV-0002')) ?| array['weight_kg', 'actual_kg', 'expected_kg']), 'no weight on the invoice (B9)');
 
