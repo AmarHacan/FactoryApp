@@ -80,3 +80,574 @@ select private.tmp_patch('public.dispatch_options(uuid)',
 select private.tmp_patch('public.get_sales_order(uuid)',
   '''sent_pipes'', l\.sent_pipes,', '''sent_pipes'', l.sent_pipes, ''released_pipes'', l.released_pipes,', 1);
 drop function private.tmp_patch(regprocedure, text, text, integer);
+
+-- 4. Post releases ready pipes not loaded (FR-DSP-021, 022; A1–A3) -----------------------------------------------------
+-- Body from 20261209000000_dispatch_line_weight.sql; adds p_more_trucks, locks every size of the order first, the release
+-- per line with dispatch_sizes, the close short, the dispatch figures, and the audit figures the notification reads.
+drop function public.post_dispatch(uuid, uuid, date, text, text, text, text, text, jsonb, uuid[]);
+create function public.post_dispatch(p_dispatch_id uuid, p_order_id uuid, p_date date, p_vehicle text, p_driver text,
+  p_actual_kg text, p_front text, p_back text, p_lines jsonb, p_take_from uuid[], p_more_trucks boolean default null)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare
+  v_d public.dispatches%rowtype;
+  v_order public.sales_orders%rowtype;
+  v_dl record;
+  v_res record;
+  v_donor record;
+  v_bundle record;
+  v_stock integer;
+  v_own integer;
+  v_need integer;
+  v_take integer;
+  v_left integer;
+  v_part uuid;
+  v_short public.short_orders%rowtype;
+  v_mine public.short_orders%rowtype;
+  v_taken jsonb := '[]'::jsonb;
+  v_no integer;
+  v_pipes integer := 0;
+  v_size text;
+  v_line record;
+  v_so record;
+  v_loaded integer;
+  v_active integer;
+  v_ready integer;
+  v_rel integer;
+  v_short_n integer;
+  v_released integer := 0;
+  v_shorts integer := 0;
+  v_kept integer := 0;
+  v_ordered integer := 0;
+  v_more boolean := p_more_trucks is distinct from false;
+  v_closed boolean := false;
+begin
+  if not private.require_access('dispatch.post') then perform private.raise_no_access(); end if;
+  v_d := private.write_dispatch(p_dispatch_id, p_order_id, p_date, p_vehicle, p_driver, p_actual_kg, p_front, p_back, p_lines);
+  if v_d.status <> 'draft' then return private.dispatch_result(v_d.id, null) || jsonb_build_object('already', true); end if;
+  v_order := private.order_for_update(v_d.order_id);
+  for v_line in select distinct mold_id, gauge_id from public.sales_order_lines where order_id = v_order.id order by mold_id, gauge_id loop
+    perform private.lock_size(v_line.mold_id, v_line.gauge_id);
+  end loop;
+  if v_d.dispatch_date is null then raise exception 'Choose the dispatch date'; end if;
+  if v_d.vehicle_no is null then raise exception 'Enter the vehicle no'; end if;
+  if v_d.driver is null then raise exception 'Enter the driver'; end if;
+  select m.code || ' · ' || g.name into v_size from public.dispatch_lines dl join public.pipe_molds m on m.id = dl.mold_id
+    join public.pipe_gauges g on g.id = dl.gauge_id where dl.dispatch_id = v_d.id and dl.weight_kg is null
+  order by m.code, g.name limit 1;
+  if v_size is not null then raise exception 'Enter the weight for %', v_size; end if;
+  if v_d.front_photo is null or not exists(select 1 from storage.objects where bucket_id = 'dispatch-photos' and name = v_d.front_photo) then
+    raise exception 'Take the photo of the front of the truck';
+  end if;
+  if v_d.back_photo is null or not exists(select 1 from storage.objects where bucket_id = 'dispatch-photos' and name = v_d.back_photo) then
+    raise exception 'Take the photo of the back of the loaded truck';
+  end if;
+  if not exists(select 1 from public.dispatch_lines where dispatch_id = v_d.id) then raise exception 'Enter the pipes to send'; end if;
+
+  for v_dl in select dl.*, m.code as mold_code, g.name as gauge_name from public.dispatch_lines dl
+    join public.pipe_molds m on m.id = dl.mold_id join public.pipe_gauges g on g.id = dl.gauge_id
+    where dl.dispatch_id = v_d.id order by dl.mold_id, dl.gauge_id
+  loop
+    perform private.lock_size(v_dl.mold_id, v_dl.gauge_id);
+    v_stock := coalesce((select s.in_stock_pipes from private.size_stock() s where s.mold_id = v_dl.mold_id and s.gauge_id = v_dl.gauge_id), 0);
+    if v_dl.pipes > v_stock then
+      raise exception 'Only % pipes of % · % are in stock', v_stock, v_dl.mold_code, v_dl.gauge_name;
+    end if;
+    perform private.sales_write(true);
+    -- This order's locks, oldest first.
+    select coalesce(sum(pipes), 0) into v_own from public.stock_reservations where line_id = v_dl.line_id and state = 'active';
+    v_left := least(v_dl.pipes, v_own);
+    for v_res in select id, pipes from public.stock_reservations where line_id = v_dl.line_id and state = 'active'
+      order by created_at, id for update
+    loop
+      exit when v_left <= 0;
+      v_take := least(v_left, v_res.pipes);
+      v_part := private.split_reservation(v_res.id, v_take);
+      update public.stock_reservations set state = 'consumed', dispatch_id = v_d.id where id = v_part;
+      v_left := v_left - v_take;
+    end loop;
+    -- More than this order's lock: from other orders' locks, only those the dispatcher confirmed (FR-DSP-009).
+    v_need := v_dl.pipes - least(v_dl.pipes, v_own);
+    if v_need > 0 then
+      select * into v_mine from public.short_orders where line_id = v_dl.line_id and status <> 'closed' for update;
+      if not found then raise exception 'Only % pipes of % · % are locked to this order', v_own, v_dl.mold_code, v_dl.gauge_name; end if;
+      for v_donor in select * from private.size_donors(v_dl.mold_id, v_dl.gauge_id, v_order.id) loop
+        exit when v_need <= 0;
+        if not (v_donor.order_id = any(coalesce(p_take_from, '{}'))) then
+          raise exception 'Pipes locked to % are needed. Open the dispatch again to confirm.', v_donor.code using errcode = 'DSP01';
+        end if;
+        v_take := least(v_need, v_donor.pipes);
+        v_left := v_take;
+        for v_res in select * from public.stock_reservations where order_id = v_donor.order_id and mold_id = v_dl.mold_id
+          and gauge_id = v_dl.gauge_id and state = 'active' order by created_at desc, id for update
+        loop
+          exit when v_left <= 0;
+          v_part := private.split_reservation(v_res.id, least(v_left, v_res.pipes));
+          update public.stock_reservations set state = 'released', released_at = now() where id = v_part;
+          -- The giving order waits again, at the front of Short orders.
+          if v_res.short_order_id is not null then
+            update public.short_orders set status = 'open', queued_at = private.short_front(v_dl.mold_id, v_dl.gauge_id, id)
+            where id = v_res.short_order_id;
+          else
+            select * into v_short from public.short_orders where line_id = v_res.line_id;
+            if found then
+              update public.short_orders set needed_pipes = needed_pipes + least(v_left, v_res.pipes), status = 'open',
+                closed_at = null, queued_at = private.short_front(v_dl.mold_id, v_dl.gauge_id, id)
+              where id = v_short.id;
+            else
+              insert into public.short_orders(line_id, order_id, mold_id, gauge_id, needed_pipes, queued_at)
+              values (v_res.line_id, v_res.order_id, v_dl.mold_id, v_dl.gauge_id, least(v_left, v_res.pipes),
+                private.short_front(v_dl.mold_id, v_dl.gauge_id, null));
+            end if;
+          end if;
+          v_left := v_left - least(v_left, v_res.pipes);
+        end loop;
+        insert into public.stock_reservations(line_id, order_id, mold_id, gauge_id, pipes, source, short_order_id, state, dispatch_id, created_by)
+        values (v_dl.line_id, v_order.id, v_dl.mold_id, v_dl.gauge_id, v_take, 'transfer', v_mine.id, 'consumed', v_d.id, auth.uid());
+        insert into public.sales_audit(order_id, action, after, by) values
+          (v_donor.order_id, 'lock_given', jsonb_build_object('pipes', v_take, 'mold_code', v_dl.mold_code, 'gauge_name', v_dl.gauge_name,
+            'to_order', v_order.code, 'dispatch', v_d.code), auth.uid()),
+          (v_order.id, 'lock_taken', jsonb_build_object('pipes', v_take, 'mold_code', v_dl.mold_code, 'gauge_name', v_dl.gauge_name,
+            'from_order', v_donor.code, 'dispatch', v_d.code), auth.uid());
+        v_taken := v_taken || jsonb_build_object('order_code', v_donor.code, 'pipes', v_take, 'mold_code', v_dl.mold_code,
+          'gauge_name', v_dl.gauge_name);
+        v_need := v_need - v_take;
+      end loop;
+      if v_need > 0 then
+        raise exception 'Only % pipes of % · % are locked to orders', v_dl.pipes - v_need, v_dl.mold_code, v_dl.gauge_name;
+      end if;
+      if v_mine.needed_pipes <= coalesce((select sum(pipes) from public.stock_reservations where short_order_id = v_mine.id
+        and state <> 'released'), 0) then
+        update public.short_orders set status = 'filled' where id = v_mine.id;
+      end if;
+    end if;
+    -- Off the bundles: opening stock first, then the oldest made (FR-DSP-011); a bundle may be taken in part. Pipe making's
+    -- guard lets bundles change only with pipe_write on; private.pipe_bundle_pipes_left allows pipes_left with sales_write.
+    v_left := v_dl.pipes;
+    perform private.pipe_write(true);
+    for v_bundle in select b.id, b.pipes_left, b.per_pipe_kg from public.pipe_bundles b left join public.pipe_runs r on r.id = b.run_id
+      where not b.is_deleted and b.pipes_left > 0 and coalesce(b.mold_id, r.mold_id) = v_dl.mold_id
+        and coalesce(b.gauge_id, r.gauge_id) = v_dl.gauge_id
+      order by b.is_opening desc, b.created_at, b.id for update of b
+    loop
+      exit when v_left <= 0;
+      v_take := least(v_left, v_bundle.pipes_left);
+      update public.pipe_bundles set pipes_left = pipes_left - v_take where id = v_bundle.id;
+      insert into public.dispatch_stock_moves(dispatch_id, dispatch_line_id, bundle_id, pipes, kg)
+      values (v_d.id, v_dl.id, v_bundle.id, v_take, round(v_take * v_bundle.per_pipe_kg, 3));
+      v_left := v_left - v_take;
+    end loop;
+    perform private.pipe_write(false);
+    update public.sales_order_lines set sent_pipes = sent_pipes + v_dl.pipes where id = v_dl.line_id;
+    v_pipes := v_pipes + v_dl.pipes;
+  end loop;
+
+  perform private.sales_write(true);
+  -- Release on post (FR-DSP-022): per line still open before this truck, this order's locks left after loading are
+  -- released unless More trucks coming (or an app before this update). Short orders stay open: a lock a short order made
+  -- lowers its need by the pipes released, so its short pipes stay on order; one left needing nothing closes.
+  for v_line in select l.* from public.sales_order_lines l where l.order_id = v_order.id order by l.line_no for update loop
+    v_loaded := coalesce((select dl.pipes from public.dispatch_lines dl where dl.dispatch_id = v_d.id and dl.line_id = v_line.id), 0);
+    continue when v_line.qty_pipes - (v_line.sent_pipes - v_loaded) - v_line.released_pipes <= 0;
+    select coalesce(sum(pipes), 0) into v_active from public.stock_reservations where line_id = v_line.id and state = 'active';
+    v_ready := v_active + coalesce((select sum(pipes) from public.stock_reservations where line_id = v_line.id and state = 'consumed'
+      and dispatch_id = v_d.id and source <> 'transfer'), 0);
+    v_rel := 0;
+    if not v_more and v_active > 0 then
+      for v_so in select short_order_id as id, sum(pipes)::integer as pipes from public.stock_reservations
+        where line_id = v_line.id and state = 'active' and short_order_id is not null group by short_order_id order by short_order_id
+      loop
+        update public.short_orders set needed_pipes = needed_pipes - v_so.pipes where id = v_so.id and needed_pipes > v_so.pipes;
+        if not found then
+          update public.short_orders set status = 'closed', closed_at = now() where id = v_so.id and status <> 'closed';
+        end if;
+      end loop;
+      update public.stock_reservations set state = 'released', released_at = now() where line_id = v_line.id and state = 'active';
+      update public.sales_order_lines set released_pipes = released_pipes + v_active where id = v_line.id;
+      v_rel := v_active;
+    end if;
+    v_short_n := greatest(0, v_line.qty_pipes - v_line.sent_pipes - v_line.released_pipes - v_rel - (v_active - v_rel));
+    insert into public.dispatch_sizes(dispatch_id, line_id, ordered_pipes, ready_pipes, loaded_pipes, released_pipes, kept_pipes, short_pipes)
+    values (v_d.id, v_line.id, v_line.qty_pipes, v_ready, v_loaded, v_rel, v_active - v_rel, v_short_n);
+    v_released := v_released + v_rel;
+    v_kept := v_kept + v_active - v_rel;
+    v_shorts := v_shorts + v_short_n;
+  end loop;
+  select coalesce(sum(qty_pipes), 0) into v_ordered from public.sales_order_lines where order_id = v_order.id;
+
+  v_no := private.next_document_no('CHL');
+  if not exists(select 1 from public.sales_order_lines where order_id = v_order.id and sent_pipes < qty_pipes) then
+    -- Fully sent: nothing is left to lock or make for it.
+    update public.stock_reservations set state = 'released', released_at = now() where order_id = v_order.id and state = 'active';
+    update public.short_orders set status = 'closed', closed_at = now() where order_id = v_order.id and status = 'open';
+    update public.sales_orders set status = 'closed', closed_at = now(), closed_by = auth.uid(), updated_at = now(), updated_by = auth.uid() where id = v_order.id;
+    v_closed := true;
+  elsif not exists(select 1 from public.sales_order_lines where order_id = v_order.id and qty_pipes - sent_pipes - released_pipes > 0) then
+    -- Nothing short and nothing kept: the rest was released, so the order closes short (A3).
+    update public.short_orders set status = 'closed', closed_at = now() where order_id = v_order.id and status <> 'closed';
+    update public.sales_orders set status = 'closed_short', closed_at = now(), closed_by = auth.uid(), close_reason = 'released on dispatch',
+      updated_at = now(), updated_by = auth.uid() where id = v_order.id;
+    v_closed := true;
+  else
+    update public.sales_orders set status = 'partly', updated_at = now(), updated_by = auth.uid() where id = v_order.id;
+  end if;
+  update public.dispatches set status = 'posted', challan_no = v_no, challan_code = private.doc_code('CHL', v_no),
+    expected_kg = (select coalesce(sum(expected_kg), 0) from public.dispatch_lines where dispatch_id = v_d.id),
+    tolerance_pct = (select tolerance_pct from public.big_slitting_settings where id), posted_at = now(), posted_by = auth.uid(),
+    more_trucks = v_more, released_pipes = v_released, short_pipes = v_shorts, closed_order = v_closed,
+    updated_at = now(), updated_by = auth.uid()
+  where id = v_d.id returning * into v_d;
+  insert into public.sales_audit(order_id, action, after, by)
+  values (v_order.id, 'dispatched', jsonb_build_object('dispatch', v_d.code, 'challan', v_d.challan_code, 'pipes', v_pipes,
+    'actual_kg', v_d.actual_kg, 'ordered', v_ordered, 'released', v_released, 'short', v_shorts, 'kept', v_kept, 'more', v_more,
+    'closed', v_closed), auth.uid());
+  perform private.sales_write(false);
+  -- Released pipes are free stock: every size of the order goes through the short-order queue again.
+  for v_line in select distinct mold_id, gauge_id from public.sales_order_lines where order_id = v_order.id order by mold_id, gauge_id loop
+    perform private.allocate_production_pipes(v_line.mold_id, v_line.gauge_id);
+  end loop;
+  return private.dispatch_result(v_d.id, v_taken);
+end;
+$$;
+revoke all on function public.post_dispatch(uuid, uuid, date, text, text, text, text, text, jsonb, uuid[], boolean) from public, anon;
+grant execute on function public.post_dispatch(uuid, uuid, date, text, text, text, text, text, jsonb, uuid[], boolean) to authenticated;
+
+
+-- 5. The dispatch notification (FR-DSP-024) ------------------------------------------------------------------------------
+-- Body from 20261209700000_notify_actor_name.sql; only the 'dispatched' branch changes (recipients and figures).
+create or replace function private.notify_from_sales_audit()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare
+  v_o public.sales_orders%rowtype;
+  v_owner uuid[];
+  v_line record;
+  v_locked integer;
+  v_short integer;
+  v_dispatch uuid;
+  v_by jsonb;
+begin
+  begin
+    select * into v_o from public.sales_orders where id = new.order_id;
+    if not found then return null; end if;
+    v_owner := array[v_o.salesperson_id];
+    -- {"by": first name} of the person who acted, or {} when there is none. `by` is a PL/pgSQL keyword, so new.by
+    -- can't be read as a field (P-23); the row's JSON gives it.
+    v_by := jsonb_strip_nulls(jsonb_build_object('by',
+      (select nullif(btrim(u.first_name), '') from public.app_users u where u.user_id = (to_jsonb(new)->>'by')::uuid)));
+    case new.action
+    when 'submitted' then
+      -- N1 New order to approve, or N2 resubmitted after a send back.
+      perform private.notify(private.key_holders('approvals.decide'), null,
+        case when exists(select 1 from public.sales_audit a where a.order_id = new.order_id and a.action = 'sent_back' and a.id < new.id)
+          then 'order_resubmitted' else 'order_submitted' end,
+        v_o.id, null, jsonb_build_object('code', v_o.code, 'customer', v_o.customer_name,
+          'pipes', (select coalesce(sum(l.qty_pipes), 0) from public.sales_order_lines l where l.order_id = v_o.id),
+          'from', (select u.first_name from public.app_users u where u.user_id = v_o.submitted_by)));
+    when 'approved' then
+      select coalesce(sum((x->>'locked')::integer), 0), coalesce(sum((x->>'short')::integer), 0) into v_locked, v_short
+      from jsonb_array_elements(coalesce(new.after->'lines', '[]'::jsonb)) x;
+      -- N3 to the creator and Admins; N6 to Dispatch Ready when pipes were locked; N7 to Short orders per short size.
+      perform private.notify(v_owner || private.admins(), null, 'order_approved', v_o.id, null,
+        jsonb_build_object('code', v_o.code, 'customer', v_o.customer_name, 'locked', v_locked, 'short', v_short, 'to', 'owner') || v_by);
+      if v_locked > 0 then
+        perform private.notify(private.key_holders('dispatch.ready'), v_owner, 'dispatch_ready', v_o.id, null,
+          jsonb_build_object('code', v_o.code, 'customer', v_o.customer_name, 'locked', v_locked, 'to', 'dispatch') || v_by);
+      end if;
+      for v_line in
+        select m.code as mold_code, g.name as gauge_name, (x->>'short')::integer as pipes
+        from jsonb_array_elements(coalesce(new.after->'lines', '[]'::jsonb)) x
+        join public.sales_order_lines l on l.id = (x->>'line_id')::uuid
+        join public.pipe_molds m on m.id = l.mold_id join public.pipe_gauges g on g.id = l.gauge_id
+        where (x->>'short')::integer > 0 order by l.line_no
+      loop
+        perform private.notify(private.key_holders('short_orders.list'), null, 'short_order_new', v_o.id, null,
+          jsonb_build_object('code', v_o.code, 'mold', v_line.mold_code, 'gauge', v_line.gauge_name, 'pipes', v_line.pipes, 'to', 'short_orders'));
+      end loop;
+    when 'sent_back' then
+      perform private.notify(v_owner || private.admins(), null, 'order_sent_back', v_o.id, null,
+        jsonb_build_object('code', v_o.code, 'reason', new.note, 'to', 'owner') || v_by);
+    when 'rejected' then
+      perform private.notify(v_owner || private.admins(), null, 'order_rejected', v_o.id, null,
+        jsonb_build_object('code', v_o.code, 'reason', new.note, 'to', 'owner') || v_by);
+    when 'short_fill' then
+      -- N8 only when production filled the short order (nothing left to make).
+      if (new.after->>'left')::integer = 0 then
+        select m.code as mold_code, g.name as gauge_name, s.needed_pipes as pipes into v_line
+        from public.short_orders s join public.pipe_molds m on m.id = s.mold_id join public.pipe_gauges g on g.id = s.gauge_id
+        where s.line_id = (new.after->>'line_id')::uuid;
+        if found then
+          perform private.notify(v_owner, null, 'short_order_filled', v_o.id, null, jsonb_build_object('code', v_o.code,
+            'mold', v_line.mold_code, 'gauge', v_line.gauge_name, 'pipes', v_line.pipes, 'to', 'owner'));
+          perform private.notify(private.key_holders('dispatch.ready'), v_owner, 'short_order_filled', v_o.id, null,
+            jsonb_build_object('code', v_o.code, 'mold', v_line.mold_code, 'gauge', v_line.gauge_name, 'pipes', v_line.pipes, 'to', 'dispatch'));
+        end if;
+      end if;
+    when 'dispatched' then
+      -- FR-DSP-024: the order's salesperson and the Dispatches key holders (private.dispatch_alert_recipients), with loaded
+      -- of ordered, released, kept and short from post_dispatch; pipes, kg and left stay for apps before SAL-010.
+      select d.id into v_dispatch from public.dispatches d where d.code = new.after->>'dispatch';
+      perform private.notify(private.dispatch_alert_recipients(v_o.id), null, 'order_dispatched', v_o.id, v_dispatch,
+        jsonb_build_object('code', v_o.code, 'customer', v_o.customer_name,
+        'dispatch', new.after->>'dispatch', 'pipes', (new.after->>'pipes')::integer, 'kg', new.after->'actual_kg',
+        'left', (select coalesce(sum(l.qty_pipes - l.sent_pipes - l.released_pipes), 0) from public.sales_order_lines l where l.order_id = v_o.id),
+        'to', 'owner') || jsonb_strip_nulls(jsonb_build_object('ordered', new.after->'ordered', 'released', new.after->'released',
+        'short', new.after->'short', 'kept', new.after->'kept', 'more', new.after->'more')) || v_by);
+    when 'lock_given' then
+      -- N10: this order's locked pipes went to another order's dispatch.
+      perform private.notify(v_owner, null, 'pipes_taken', v_o.id, null, jsonb_build_object('code', v_o.code,
+        'mold', new.after->>'mold_code', 'gauge', new.after->>'gauge_name', 'pipes', (new.after->>'pipes')::integer,
+        'for_order', new.after->>'to_order', 'to', 'owner'));
+      perform private.notify(private.key_holders('short_orders.list'), v_owner, 'pipes_taken', v_o.id, null, jsonb_build_object('code', v_o.code,
+        'mold', new.after->>'mold_code', 'gauge', new.after->>'gauge_name', 'pipes', (new.after->>'pipes')::integer,
+        'for_order', new.after->>'to_order', 'to', 'short_orders'));
+    when 'closed_short' then
+      perform private.notify(v_owner, null, 'order_closed_short', v_o.id, null, jsonb_build_object('code', v_o.code, 'reason', new.note, 'to', 'owner'));
+      perform private.notify(private.key_holders('dispatch.ready'), v_owner, 'order_closed_short', v_o.id, null,
+        jsonb_build_object('code', v_o.code, 'reason', new.note, 'to', 'dispatch'));
+    else
+      null;
+    end case;
+  exception when others then
+    raise warning 'Notifications for % on order % were not saved: %', new.action, new.order_id, sqlerrm;
+  end;
+  return null;
+end;
+$$;
+-- 6. Cancel: released pipes stay free (FR-DSP-014, A6) --------------------------------------------------------------------
+-- Body from 20261209200000_delete_part2.sql. Only consumed locks come back, as before, so pipes this dispatch released are
+-- never locked again; an order it closed short opens again with its loaded pipes locked.
+create or replace function private.del_dispatch(p_id uuid, p_reason text)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare
+  v_d public.dispatches%rowtype;
+  v_order public.sales_orders%rowtype;
+  v_size record;
+  v_move record;
+  v_line record;
+  v_relock boolean;
+  v_removed jsonb;
+  v_pipes integer;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('dispatch:' || p_id::text, 0));
+  select * into v_d from public.dispatches where id = p_id for update;
+  if not found then raise exception 'Dispatch not found'; end if;
+  if v_d.status <> 'posted' then raise exception 'Only a posted dispatch can be cancelled'; end if;
+  v_order := private.order_for_update(v_d.order_id);
+  for v_size in select distinct mold_id, gauge_id from public.dispatch_lines where dispatch_id = v_d.id order by mold_id, gauge_id loop
+    perform private.lock_size(v_size.mold_id, v_size.gauge_id);
+  end loop;
+  v_removed := jsonb_build_object('dispatches', jsonb_build_array(to_jsonb(v_d)),
+    'dispatch_lines', (select coalesce(jsonb_agg(to_jsonb(l)), '[]'::jsonb) from public.dispatch_lines l where l.dispatch_id = v_d.id));
+  select coalesce(sum(pipes), 0) into v_pipes from public.dispatch_lines where dispatch_id = v_d.id;
+  -- An order this dispatch closed short (released on dispatch) opens again, as a fully sent one does (A6).
+  v_relock := v_order.status in ('approved', 'partly', 'closed') or (v_order.status = 'closed_short' and v_d.closed_order);
+  perform private.sales_write(true);
+  perform private.pipe_write(true);
+  for v_move in select bundle_id, pipes from public.dispatch_stock_moves where dispatch_id = v_d.id order by bundle_id loop
+    update public.pipe_bundles set pipes_left = pipes_left + v_move.pipes where id = v_move.bundle_id;
+  end loop;
+  perform private.pipe_write(false);
+  if v_relock then
+    update public.stock_reservations set state = 'active', dispatch_id = null where dispatch_id = v_d.id and state = 'consumed';
+  else
+    update public.stock_reservations set state = 'released', released_at = now() where dispatch_id = v_d.id and state = 'consumed';
+  end if;
+  for v_line in select line_id, pipes from public.dispatch_lines where dispatch_id = v_d.id loop
+    update public.sales_order_lines set sent_pipes = sent_pipes - v_line.pipes where id = v_line.line_id;
+  end loop;
+  if v_relock then
+    update public.sales_orders set status = case when exists(select 1 from public.sales_order_lines where order_id = v_order.id
+      and sent_pipes > 0) then 'partly' else 'approved' end, closed_at = null, closed_by = null, close_reason = null, updated_at = now(), updated_by = auth.uid()
+    where id = v_order.id;
+  end if;
+  update public.dispatches set status = 'cancelled', cancelled_at = now(), cancelled_by = auth.uid(), cancel_reason = p_reason,
+    updated_at = now(), updated_by = auth.uid()
+  where id = v_d.id;
+  insert into public.sales_audit(order_id, action, after, note, by)
+  values (v_order.id, 'dispatch_cancelled', jsonb_build_object('dispatch', v_d.code, 'challan', v_d.challan_code,
+    'pipes', v_pipes, 'relocked', v_relock, 'released', v_d.released_pipes), p_reason, auth.uid());
+  perform private.sales_write(false);
+  if not v_relock then
+    for v_size in select distinct mold_id, gauge_id from public.dispatch_lines where dispatch_id = v_d.id order by mold_id, gauge_id loop
+      perform private.allocate_production_pipes(v_size.mold_id, v_size.gauge_id);
+    end loop;
+  end if;
+  return private.del_log('dispatch', 'D13', v_d.id, v_d.code, v_removed, 'dispatch_cancelled',
+    jsonb_build_object('label', v_d.code, 'back', v_d.challan_code, 'pipes', v_pipes), p_reason);
+end;
+$$;
+-- 7. Reads (FR-DSP-023, 025–027) ------------------------------------------------------------------------------------------
+-- get_dispatch: body from 20261209000000_dispatch_line_weight.sql plus the figures and sizes; who may read it is unchanged.
+create or replace function public.get_dispatch(p_dispatch_id uuid)
+returns jsonb language plpgsql stable security definer set search_path=''
+as $$
+declare
+  v_d public.dispatches%rowtype;
+  v_order public.sales_orders%rowtype;
+begin
+  if not private.can_any(array['dispatch.ready', 'dispatch.dispatched', 'sales_orders.list', 'approvals.approved']) then
+    perform private.raise_no_access();
+  end if;
+  select * into v_d from public.dispatches where id = p_dispatch_id;
+  if not found then return null; end if;
+  select * into v_order from public.sales_orders where id = v_d.order_id;
+  if not (private.can_any(array['dispatch.ready', 'dispatch.dispatched']) or private.order_visible(v_order.status)) then return null; end if;
+  return jsonb_build_object('id', v_d.id, 'code', v_d.code, 'status', v_d.status, 'order_id', v_d.order_id, 'order_code', v_order.code,
+    'order_status', v_order.status, 'customer_name', v_d.customer_name, 'customer_city', v_d.customer_city,
+    'customer_address', v_d.customer_address, 'customer_phone', v_d.customer_phone, 'dispatch_date', v_d.dispatch_date,
+    'vehicle_no', v_d.vehicle_no, 'driver', v_d.driver, 'expected_kg', v_d.expected_kg, 'actual_kg', v_d.actual_kg,
+    'tolerance_pct', v_d.tolerance_pct, 'front_photo', v_d.front_photo, 'back_photo', v_d.back_photo, 'challan_code', v_d.challan_code,
+    'posted_at', v_d.posted_at, 'posted_by_name', (select first_name from public.app_users where user_id = v_d.posted_by),
+    'cancelled_at', v_d.cancelled_at, 'cancelled_by_name', (select first_name from public.app_users where user_id = v_d.cancelled_by),
+    'cancel_reason', v_d.cancel_reason, 'more_trucks', v_d.more_trucks, 'released_pipes', v_d.released_pipes,
+    'short_pipes', v_d.short_pipes, 'closed_order', v_d.closed_order,
+    'ordered_pipes', (select coalesce(sum(l.qty_pipes), 0) from public.sales_order_lines l where l.order_id = v_d.order_id),
+    'sizes', coalesce((select jsonb_agg(jsonb_build_object('line_id', z.line_id, 'mold_code', m.code, 'mold_width_mm', m.width_mm,
+        'mold_length_mm', m.length_mm, 'gauge_name', g.name, 'ordered', z.ordered_pipes, 'ready', z.ready_pipes, 'loaded', z.loaded_pipes,
+        'released', z.released_pipes, 'kept', z.kept_pipes, 'short', z.short_pipes) order by l.line_no)
+      from public.dispatch_sizes z join public.sales_order_lines l on l.id = z.line_id join public.pipe_molds m on m.id = l.mold_id
+      join public.pipe_gauges g on g.id = l.gauge_id where z.dispatch_id = v_d.id), '[]'::jsonb),
+    'lines', coalesce((select jsonb_agg(jsonb_build_object('line_id', dl.line_id, 'mold_code', m.code, 'mold_width_mm', m.width_mm,
+        'mold_length_mm', m.length_mm, 'gauge_name', g.name, 'pipes', dl.pipes, 'expected_kg', dl.expected_kg, 'weight_kg', dl.weight_kg) order by l.line_no)
+      from public.dispatch_lines dl join public.sales_order_lines l on l.id = dl.line_id join public.pipe_molds m on m.id = dl.mold_id
+      join public.pipe_gauges g on g.id = dl.gauge_id where dl.dispatch_id = v_d.id), '[]'::jsonb));
+end;
+$$;
+-- An order's dispatches (FR-SAL-020) plus what each released, its short and the tick (FR-DSP-025). New columns, so dropped.
+drop function public.list_order_dispatches(uuid);
+create function public.list_order_dispatches(p_order_id uuid)
+returns table(id uuid, code text, status text, challan_code text, dispatch_date date, pipes integer, actual_kg numeric,
+  released_pipes integer, short_pipes integer, more_trucks boolean)
+language plpgsql stable security definer set search_path=''
+as $$
+declare v_status text;
+begin
+  if not private.can_any(array['sales_orders.list', 'approvals.pending', 'approvals.approved', 'dispatch.dispatched']) then
+    perform private.raise_no_access();
+  end if;
+  select o.status into v_status from public.sales_orders o where o.id = p_order_id;
+  if v_status is null or not (private.order_visible(v_status) or private.require_access('dispatch.dispatched')) then return; end if;
+  return query
+  select d.id, d.code, d.status, d.challan_code, d.dispatch_date,
+    (select coalesce(sum(dl.pipes), 0)::integer from public.dispatch_lines dl where dl.dispatch_id = d.id), d.actual_kg,
+    d.released_pipes, d.short_pipes, d.more_trucks
+  from public.dispatches d where d.order_id = p_order_id and d.status <> 'draft'
+  order by d.posted_at, d.code;
+end;
+$$;
+
+-- Sales › Dispatches (FR-DSP-026): posted and cancelled dispatches, newest first. Key holders see every order's; other
+-- Orders users only their own orders'. Loaded of ordered, released, short, the tick and kg; no money.
+create function public.list_sales_dispatches()
+returns jsonb language plpgsql stable security definer set search_path=''
+as $$
+declare v_all boolean;
+begin
+  if not private.require_access('sales_orders.list') then perform private.raise_no_access(); end if;
+  v_all := private.require_access('sales_orders.dispatch_alerts');
+  return coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'code', d.code, 'status', d.status, 'challan_code', d.challan_code,
+      'order_id', o.id, 'order_code', o.code, 'customer_name', d.customer_name, 'dispatch_date', d.dispatch_date, 'posted_at', d.posted_at,
+      'loaded', (select coalesce(sum(dl.pipes), 0) from public.dispatch_lines dl where dl.dispatch_id = d.id),
+      'ordered', (select coalesce(sum(l.qty_pipes), 0) from public.sales_order_lines l where l.order_id = o.id),
+      'released', d.released_pipes, 'short', d.short_pipes, 'more_trucks', d.more_trucks, 'actual_kg', d.actual_kg)
+      order by d.posted_at desc, d.code desc)
+    from public.dispatches d join public.sales_orders o on o.id = d.order_id
+    where d.status <> 'draft' and (v_all or o.salesperson_id = auth.uid())), '[]'::jsonb);
+end;
+$$;
+
+revoke all on function public.list_order_dispatches(uuid), public.list_sales_dispatches() from public, anon;
+grant execute on function public.list_order_dispatches(uuid), public.list_sales_dispatches() to authenticated;
+
+-- 8. Access catalog (FR-DSP-020): generated by `npm run access:sql` from src/features/access/catalog.ts. --------------------
+insert into public.app_access_catalog(key, process, kind, label, needs_key, is_active, sort) values
+  ('receiving.available', 'receiving', 'section', 'Available', null::text, true, 10),
+  ('receiving.history', 'receiving', 'section', 'History', null::text, true, 20),
+  ('receiving.receive_coil', 'receiving', 'operation', 'Receive coil', 'receiving.available', true, 30),
+  ('receiving.edit', 'receiving', 'operation', 'Edit', 'receiving.available', true, 40),
+  ('receiving.delete', 'receiving', 'operation', 'Delete', 'receiving.available', true, 50),
+  ('big_slitting.available', 'big_slitting', 'section', 'Available coils', null::text, true, 60),
+  ('big_slitting.inventory', 'big_slitting', 'section', 'Inventory', null::text, true, 70),
+  ('big_slitting.history', 'big_slitting', 'section', 'History', null::text, true, 80),
+  ('big_slitting.slit_coil', 'big_slitting', 'operation', 'Slit coil', 'big_slitting.available', true, 90),
+  ('big_slitting.edit', 'big_slitting', 'operation', 'Edit', 'big_slitting.inventory', true, 100),
+  ('big_slitting.delete', 'big_slitting', 'operation', 'Delete', 'big_slitting.inventory', true, 110),
+  ('washing.ready', 'washing', 'section', 'Ready to wash', null::text, true, 120),
+  ('washing.in_washing', 'washing', 'section', 'In washing', null::text, true, 130),
+  ('washing.inventory', 'washing', 'section', 'Inventory', null::text, true, 140),
+  ('washing.start', 'washing', 'operation', 'Start washing', 'washing.ready', true, 150),
+  ('washing.weigh_out', 'washing', 'operation', 'Weigh out', 'washing.in_washing', true, 160),
+  ('washing.edit', 'washing', 'operation', 'Edit', 'washing.inventory', true, 170),
+  ('washing.delete', 'washing', 'operation', 'Delete', 'washing.inventory', true, 180),
+  ('cold_rolling.ready', 'cold_rolling', 'section', 'Ready to roll', null::text, true, 190),
+  ('cold_rolling.in_rolling', 'cold_rolling', 'section', 'In rolling', null::text, true, 200),
+  ('cold_rolling.inventory', 'cold_rolling', 'section', 'Inventory', null::text, true, 210),
+  ('cold_rolling.start', 'cold_rolling', 'operation', 'Start rolling', 'cold_rolling.ready', true, 220),
+  ('cold_rolling.finish', 'cold_rolling', 'operation', 'Finish rolling', 'cold_rolling.in_rolling', true, 230),
+  ('cold_rolling.edit', 'cold_rolling', 'operation', 'Edit', 'cold_rolling.inventory', true, 240),
+  ('cold_rolling.delete', 'cold_rolling', 'operation', 'Delete', 'cold_rolling.inventory', true, 250),
+  ('small_slitting.available', 'small_slitting', 'section', 'Available coils', null::text, true, 260),
+  ('small_slitting.inventory', 'small_slitting', 'section', 'Inventory', null::text, true, 270),
+  ('small_slitting.history', 'small_slitting', 'section', 'History', null::text, true, 280),
+  ('small_slitting.slit_coil', 'small_slitting', 'operation', 'Slit coil', 'small_slitting.available', true, 290),
+  ('small_slitting.edit', 'small_slitting', 'operation', 'Edit', 'small_slitting.inventory', true, 300),
+  ('small_slitting.delete', 'small_slitting', 'operation', 'Delete', 'small_slitting.inventory', true, 310),
+  ('pipe_making.my_machines', 'pipe_making', 'section', 'My machines', null::text, true, 320),
+  ('pipe_making.on_machine', 'pipe_making', 'section', 'On machine', null::text, true, 330),
+  ('pipe_making.inventory', 'pipe_making', 'section', 'Inventory', null::text, true, 340),
+  ('pipe_making.all_machines', 'pipe_making', 'section', 'All machines', null::text, true, 350),
+  ('pipe_making.load_strip', 'pipe_making', 'operation', 'Load strip', 'pipe_making.my_machines', true, 360),
+  ('pipe_making.start_process', 'pipe_making', 'operation', 'Start process', 'pipe_making.my_machines', true, 370),
+  ('pipe_making.add_bundle', 'pipe_making', 'operation', 'Add bundle', 'pipe_making.my_machines', true, 380),
+  ('pipe_making.add_production', 'pipe_making', 'operation', 'Add pipe production', 'pipe_making.on_machine', true, 390),
+  ('pipe_making.end_complete', 'pipe_making', 'operation', 'End & complete', 'pipe_making.my_machines', true, 400),
+  ('pipe_making.edit', 'pipe_making', 'operation', 'Edit', 'pipe_making.inventory', true, 410),
+  ('pipe_making.delete', 'pipe_making', 'operation', 'Delete', 'pipe_making.inventory', true, 420),
+  ('molds.list', 'molds', 'section', 'Molds list', null::text, true, 430),
+  ('molds.edit', 'molds', 'operation', 'Add / edit molds', 'molds.list', true, 440),
+  ('molds.delete', 'molds', 'operation', 'Delete', 'molds.list', true, 450),
+  ('gauges.list', 'gauges', 'section', 'Gauges list', null::text, true, 460),
+  ('gauges.edit', 'gauges', 'operation', 'Add / edit gauges', 'gauges.list', true, 470),
+  ('gauges.delete', 'gauges', 'operation', 'Delete', 'gauges.list', true, 480),
+  ('machines.list', 'machines', 'section', 'Machines list', null::text, true, 490),
+  ('machines.edit', 'machines', 'operation', 'Add / edit machines', 'machines.list', true, 500),
+  ('machines.set_mold_gauge', 'machines', 'operation', 'Set mold & gauge', 'machines.list', true, 510),
+  ('operators.assign', 'machines', 'operation', 'Assign operators', 'machines.list', true, 520),
+  ('machines.delete', 'machines', 'operation', 'Delete', 'machines.list', true, 530),
+  ('sales_orders.list', 'sales_orders', 'section', 'Orders', null::text, true, 540),
+  ('sales_orders.edit', 'sales_orders', 'operation', 'Create / edit order', 'sales_orders.list', true, 550),
+  ('sales_orders.submit', 'sales_orders', 'operation', 'Submit to CEO', 'sales_orders.list', true, 560),
+  ('sales_orders.dispatch_alerts', 'sales_orders', 'operation', 'Dispatches: notify & history', 'sales_orders.list', true, 570),
+  ('sales_orders.delete', 'sales_orders', 'operation', 'Delete', 'sales_orders.list', true, 580),
+  ('approvals.pending', 'approvals', 'section', 'Pending', null::text, true, 590),
+  ('approvals.approved', 'approvals', 'section', 'Approved', null::text, true, 600),
+  ('approvals.decide', 'approvals', 'operation', 'Order Approve / Reject', 'approvals.pending', true, 610),
+  ('customers.list', 'customers', 'section', 'Customers list', null::text, true, 620),
+  ('customers.edit', 'customers', 'operation', 'Add / edit customers', 'customers.list', true, 630),
+  ('customers.delete', 'customers', 'operation', 'Delete', 'customers.list', true, 640),
+  ('prices.list', 'prices', 'section', 'Prices list', null::text, true, 650),
+  ('prices.edit', 'prices', 'operation', 'Add / edit prices', 'prices.list', true, 660),
+  ('short_orders.list', 'short_orders', 'section', 'Short orders', null::text, true, 670),
+  ('dispatch.ready', 'dispatch', 'section', 'Ready', null::text, true, 680),
+  ('dispatch.dispatched', 'dispatch', 'section', 'Dispatched', null::text, true, 690),
+  ('dispatch.create', 'dispatch', 'operation', 'Create dispatch', 'dispatch.ready', true, 700),
+  ('dispatch.post', 'dispatch', 'operation', 'Post dispatch', 'dispatch.ready', true, 710),
+  ('dispatch.delete', 'dispatch', 'operation', 'Delete', 'dispatch.dispatched', true, 720),
+  ('analytics.view', 'analytics', 'section', 'Analytics', null::text, true, 730),
+  ('analytics.export', 'analytics', 'operation', 'Export Excel', 'analytics.view', true, 740),
+  ('users.list', 'users', 'section', 'Users list', null::text, true, 750),
+  ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 760),
+  ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 770),
+  ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 780),
+  ('opening_stock.delete', 'opening_stock', 'operation', 'Delete', 'opening_stock.list', true, 790),
+  ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 800)
+on conflict (key) do update set process = excluded.process, kind = excluded.kind, label = excluded.label,
+  needs_key = excluded.needs_key, is_active = excluded.is_active, sort = excluded.sort;
+
+update public.app_access_catalog set is_active = false
+where key not in ('receiving.available', 'receiving.history', 'receiving.receive_coil', 'receiving.edit', 'receiving.delete', 'big_slitting.available', 'big_slitting.inventory', 'big_slitting.history', 'big_slitting.slit_coil', 'big_slitting.edit', 'big_slitting.delete', 'washing.ready', 'washing.in_washing', 'washing.inventory', 'washing.start', 'washing.weigh_out', 'washing.edit', 'washing.delete', 'cold_rolling.ready', 'cold_rolling.in_rolling', 'cold_rolling.inventory', 'cold_rolling.start', 'cold_rolling.finish', 'cold_rolling.edit', 'cold_rolling.delete', 'small_slitting.available', 'small_slitting.inventory', 'small_slitting.history', 'small_slitting.slit_coil', 'small_slitting.edit', 'small_slitting.delete', 'pipe_making.my_machines', 'pipe_making.on_machine', 'pipe_making.inventory', 'pipe_making.all_machines', 'pipe_making.load_strip', 'pipe_making.start_process', 'pipe_making.add_bundle', 'pipe_making.add_production', 'pipe_making.end_complete', 'pipe_making.edit', 'pipe_making.delete', 'molds.list', 'molds.edit', 'molds.delete', 'gauges.list', 'gauges.edit', 'gauges.delete', 'machines.list', 'machines.edit', 'machines.set_mold_gauge', 'operators.assign', 'machines.delete', 'sales_orders.list', 'sales_orders.edit', 'sales_orders.submit', 'sales_orders.dispatch_alerts', 'sales_orders.delete', 'approvals.pending', 'approvals.approved', 'approvals.decide', 'customers.list', 'customers.edit', 'customers.delete', 'prices.list', 'prices.edit', 'short_orders.list', 'dispatch.ready', 'dispatch.dispatched', 'dispatch.create', 'dispatch.post', 'dispatch.delete', 'analytics.view', 'analytics.export', 'users.list', 'roles.list', 'opening_stock.list', 'opening_stock.enter', 'opening_stock.delete', 'slitting_planner.use');
+
+commit;
+
