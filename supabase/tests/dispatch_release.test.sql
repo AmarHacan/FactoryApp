@@ -201,13 +201,14 @@ select throws_ok($$ select public.list_sales_dispatches() $$, '42501', null, 'wi
 select is((select (d->>'released_pipes', jsonb_array_length(d->'sizes'), d->'sizes'->1->>'released')::text
   from public.get_dispatch(pg_temp.d(1)) d), '(30,2,20)', 'the detail has the figures and every size (approvals.approved reads it)');
 
--- 39–51: owner 13 Dec ("1"), mixed sizes in one order. Opening stock 20 more of DR 14 G and 10 of DR 16 G (free).
+-- 39–51: owner 13 Dec ("1"), mixed sizes in one order. Opening stock 35 more of DR 14 G and 40 of DR 16 G: the queued short
+-- orders take theirs first (SO-0002 DR 14 G 15; SO-0001 DR 16 G 20, SO-0002 DR 16 G 10), leaving 20 and 10 free.
 select pg_temp.as_user(1);
 do $$
 begin
-  perform public.open_stock_save('bundles', jsonb_build_array(jsonb_build_object('code', '', 'pipes_qty', '20', 'weight_kg', '380',
+  perform public.open_stock_save('bundles', jsonb_build_array(jsonb_build_object('code', '', 'pipes_qty', '35', 'weight_kg', '665',
     'mold_id', pg_temp.mold(), 'gauge_id', pg_temp.gauge('DR 14 G'))), gen_random_uuid());
-  perform public.open_stock_save('bundles', jsonb_build_array(jsonb_build_object('code', '', 'pipes_qty', '10', 'weight_kg', '160',
+  perform public.open_stock_save('bundles', jsonb_build_array(jsonb_build_object('code', '', 'pipes_qty', '40', 'weight_kg', '640',
     'mold_id', pg_temp.mold(), 'gauge_id', pg_temp.gauge('DR 16 G'))), gen_random_uuid());
 end;
 $$;
@@ -231,12 +232,12 @@ select is((select (p->>'released', p->>'short', p->>'short_cancelled', p->>'left
 select is((select (d->>'short_cancelled_pipes', d->'sizes'->0->>'short_cancelled', d->'sizes'->1->>'short_cancelled')::text
   from public.get_dispatch(pg_temp.d(5)) d), '(10,10,0)', 'the detail has short cancelled, in total and per size');
 -- 48–51: cancel brings the cancelled short back: need ordered − sent, the DR 14 G short order opens again at the front.
--- (The 5 released went to SO-0002's DR 14 G short order when DSP-0005 posted, so they don't come back.)
+-- The 5 it released are still free, so they lock to that short order again.
 select pg_temp.as_user(1);
 select is(public.cancel_dispatch(pg_temp.d(5), 'Wrong truck')->>'order_status', 'approved', 'cancelling DSP-0005 opens SO-0004 again');
 select is(pg_temp.order_state('SO-0004'), 'approved - 0+0+0 0+0+0', '… nothing counts as released or short cancelled any more');
-select is(pg_temp.short_order('SO-0004'), 'open 15, open 20', 'DR 14 G needs 30: 15 locked again, 15 back in Short orders');
-select is(pg_temp.locks('SO-0004'), 'active 25, released 5', 'the 25 loaded pipes lock again');
+select is(pg_temp.short_order('SO-0004'), 'open 15, open 20', 'DR 14 G needs 30: 15 locked again, 15 back in Short orders (5 of them locked)');
+select is(pg_temp.locks('SO-0004'), 'active 30, released 5', 'the 25 loaded pipes and the 5 free lock again');
 
 select * from finish();
 rollback;
