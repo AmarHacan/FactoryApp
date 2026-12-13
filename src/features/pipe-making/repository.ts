@@ -1,6 +1,7 @@
 import { withOpeningColumns } from '@/src/features/opening/repository';
 import { factoryDate } from '@/src/lib/factory-time';
 import { withOptionalColumns } from '@/src/lib/not-applied';
+import { allPages } from '@/src/lib/paged';
 import { supabase } from '@/src/lib/supabase';
 import { storedToMilli } from '@/src/features/slitting/slitting-math';
 import {
@@ -182,8 +183,10 @@ export class PipeMakingRepository {
 
   /** Inventory (FR-PIP-016): every saved bundle, newest first, with its process. */
   async listInventory(): Promise<InventoryBundle[]> {
-    const { data, error } = await withOptionalColumns((left) => withOpeningColumns((opening) => supabase.from('pipe_bundles')
-      .select(INVENTORY_SELECT + opening + left).order('created_at', { ascending: false }), BUNDLE_OPENING_COLUMNS), PIPES_LEFT_COLUMN);
+    // Paged (P-46): past 1000 bundles one answer would drop the oldest, the ones most likely still in the yard.
+    const { data, error } = await allPages((from, to) => withOptionalColumns((left) => withOpeningColumns((opening) => supabase.from('pipe_bundles')
+      .select(INVENTORY_SELECT + opening + left).order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to),
+    BUNDLE_OPENING_COLUMNS), PIPES_LEFT_COLUMN));
     if (error) throw error;
     return ((data ?? []) as unknown as InventoryRow[]).map(toInventory);
   }
