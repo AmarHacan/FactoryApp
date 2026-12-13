@@ -1798,7 +1798,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'dispatch.detail.note': '此次发货从库存扣除了 {pipes} 根。',
   'dispatch.dialog.cancel': '取消 {code}？',
   'dispatch.dialog.cancel.body': '管子回到库存并重新锁定给订单。送货单号保持作废。',
-  'dispatch.dialog.cancel.released': '此次发货释放的 {n} 根仍为可用。订单会重新需要它们。',
+  'dispatch.dialog.cancel.released': '此次发货释放的 {n} 根仍为可用。订单仍需要这 {n} 根。',
   'dispatch.more.label': '此订单还有车要来',
   'dispatch.more.off': '不勾选：过账时释放 {n} 根已备好但未装车的管子。',
   'dispatch.more.on': '已勾选：未装车的已备好管子仍锁定给此订单。',

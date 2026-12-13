@@ -1804,7 +1804,7 @@ export const en = {
   'dispatch.detail.note': '{pipes} pipes left inventory with this dispatch.',
   'dispatch.dialog.cancel': 'Cancel {code}?',
   'dispatch.dialog.cancel.body': 'The pipes go back to inventory and lock again to the order. The challan number stays void.',
-  'dispatch.dialog.cancel.released': '{n} pipes this dispatch released stay free. The order needs them again.',
+  'dispatch.dialog.cancel.released': '{n} pipes this dispatch released stay free. The order still needs those {n}.',
   'dispatch.more.label': 'More trucks coming for this order',
   'dispatch.more.off': 'Leave off: the {n} ready pipes not loaded are released when you post.',
   'dispatch.more.on': 'Ticked: ready pipes not loaded stay locked to this order.',
