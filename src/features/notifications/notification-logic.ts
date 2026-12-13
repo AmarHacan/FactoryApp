@@ -129,13 +129,15 @@ export const badgeText = (unread: number) => (unread <= 0 ? '' : unread > 9 ? '9
  * Reject gets N1, N2; whoever makes orders gets the messages about their orders; Dispatch Ready gets N6, N8, N11; Short
  * orders gets N7, N10. Admin has every key, so every kind. In the order of the design table.
  */
-export function receivableKinds(can: (key: 'approvals.decide' | 'sales_orders.edit' | 'dispatch.ready' | 'short_orders.list') => boolean): NoticeKind[] {
+export function receivableKinds(can: (key: 'approvals.decide' | 'sales_orders.edit' | 'sales_orders.dispatch_alerts' | 'dispatch.ready' | 'short_orders.list') => boolean): NoticeKind[] {
   const kinds = new Set<NoticeKind>();
   if (can('approvals.decide')) ['order_submitted', 'order_resubmitted'].forEach((kind) => kinds.add(kind as NoticeKind));
   if (can('sales_orders.edit')) {
     ['order_approved', 'order_sent_back', 'order_rejected', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short']
       .forEach((kind) => kinds.add(kind as NoticeKind));
   }
+  // SAL-010 (FR-DSP-024): Dispatches: notify & history gets every dispatch.
+  if (can('sales_orders.dispatch_alerts')) kinds.add('order_dispatched');
   if (can('dispatch.ready')) ['dispatch_ready', 'short_order_filled', 'order_closed_short'].forEach((kind) => kinds.add(kind as NoticeKind));
   if (can('short_orders.list')) ['short_order_new', 'pipes_taken'].forEach((kind) => kinds.add(kind as NoticeKind));
   return NOTICE_KINDS.filter((kind) => kinds.has(kind));

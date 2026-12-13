@@ -187,6 +187,10 @@ function SalesOrderScreen() {
                 {!live && (line.lockedPipes > 0 || line.shortLeft > 0 || line.sentPipes > 0) ? (
                   <Text style={s.sub}>{t('orders.line.locks', { locked: groupInt(line.lockedPipes), sent: groupInt(line.sentPipes), short: groupInt(line.shortLeft) })}</Text>
                 ) : null}
+                {!live && line.releasedPipes > 0 ? (
+                  <Text style={s.amberSmall}>{[t('orders.line.released', { n: groupInt(line.releasedPipes) }), line.shortCancelledPipes > 0
+                    ? t('orders.line.shortCancelled', { n: groupInt(line.shortCancelledPipes) }) : null].filter(Boolean).join(' · ')}</Text>
+                ) : null}
               </View>
             );
           })}
@@ -258,6 +262,17 @@ function SalesOrderScreen() {
                     </Text>
                     <Text style={s.sub}>{[row.dispatchDate ? formatLongDate(row.dispatchDate, language) : null, pipesText(row.pipes, t),
                       actual === null ? null : kgText(actual)].filter(Boolean).join(' · ')}</Text>
+                    {row.releasedPipes > 0 ? (
+                      <Text style={s.amberSmall}>{[t('orders.dispatch.released', { n: groupInt(row.releasedPipes) }), row.shortCancelledPipes > 0
+                        ? t('orders.dispatch.shortCancelled', { n: groupInt(row.shortCancelledPipes) }) : null].filter(Boolean).join(' · ')}</Text>
+                    ) : null}
+                    {row.moreTrucks && row.shortPipes !== null ? <Text style={s.sub}>{t('orders.dispatch.more')}</Text> : null}
+                    {row.challanCode ? (
+                      <Button compact mode="text" icon="file-document-outline" style={s.challanButton}
+                        onPress={() => router.push({ pathname: '/dispatch-challan', params: { id: row.id, from: 'order' } })}>
+                        {t('orders.dispatch.challan', { code: row.challanCode })}
+                      </Button>
+                    ) : null}
                   </Pressable>
                 );
               })}
@@ -376,6 +391,8 @@ const s = StyleSheet.create({
   sub: { color: c.muted, fontSize: 13 },
   red: { color: c.err },
   redSmall: { color: c.err, fontSize: 13, fontWeight: '600' },
+  amberSmall: { color: c.warnFg, fontSize: 13, fontWeight: '600' },
+  challanButton: { alignSelf: 'flex-start', marginLeft: -8 },
   reasonRed: { backgroundColor: c.errBg, borderRadius: 10, gap: 2, padding: 12 },
   reasonTitle: { color: c.err, fontSize: 13, fontWeight: '700' },
   reasonText: { color: c.err, fontSize: 15 },

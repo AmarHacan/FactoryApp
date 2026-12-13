@@ -51,9 +51,22 @@ export function noticeText(notice: { kind: NoticeKind; params: Record<string, un
       return { title: t('ntf.shortNew.title', { size }), line: t('ntf.shortNew.line', { pipes: count(p.pipes), code }) };
     case 'short_order_filled':
       return { title: t('ntf.shortFilled.title', { size }), line: t('ntf.shortFilled.line', { code, pipes: count(p.pipes) }) };
-    case 'order_dispatched':
-      return { title: t('ntf.dispatched.title', { code }), line: t('ntf.dispatched.line', {
-        dispatch: str(p.dispatch), pipes: count(p.pipes), kg: groupNumber(p.kg), left: count(p.left) }) };
+    case 'order_dispatched': {
+      // SAL-010 (FR-DSP-024): loaded of ordered, released or more trucks coming, short cancelled (owner 13 Dec), short that stays.
+      // Older messages have no "ordered".
+      if (p.ordered === undefined || p.ordered === null) {
+        return { title: t('ntf.dispatched.title', { code }), line: t('ntf.dispatched.line', {
+          dispatch: str(p.dispatch), pipes: count(p.pipes), kg: groupNumber(p.kg), left: count(p.left) }) };
+      }
+      const of = { code, loaded: count(p.pipes), ordered: count(p.ordered) };
+      const title = p.more === true ? t('ntf.dispatched.titleMore', of)
+        : Number(p.released) > 0 ? t('ntf.dispatched.titleReleased', { ...of, released: count(p.released) }) : t('ntf.dispatched.titleOf', of);
+      // No kg on the Sales side (PM 13 Dec); the old line above keeps it for messages saved before.
+      const line = { customer: str(p.customer), dispatch: str(p.dispatch) };
+      const cancelled = Number(p.short_cancelled) > 0 ? t('ntf.dispatched.cancelled', { n: count(p.short_cancelled) }) : null;
+      const base = Number(p.short) > 0 ? t('ntf.dispatched.lineShort', { ...line, short: count(p.short) }) : t('ntf.dispatched.lineAll', line);
+      return { title, line: cancelled ? `${base} · ${cancelled}` : base };
+    }
     case 'pipes_taken':
       return { title: t('ntf.taken.title', { code, pipes: count(p.pipes) }), line: t('ntf.taken.line', { size, order: str(p.for_order) }) };
     case 'order_closed_short':

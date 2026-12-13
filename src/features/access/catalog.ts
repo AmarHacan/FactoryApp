@@ -152,6 +152,8 @@ export const ACCESS_CATALOG = [
     operations: [
       { key: 'sales_orders.edit', label: 'Create / edit order', needs: 'sales_orders.list' },
       { key: 'sales_orders.submit', label: 'Submit to CEO', needs: 'sales_orders.list' },
+      // SAL-010 (FR-DSP-020): the notification for every dispatch, the Sales › Dispatches tab with every order's dispatches.
+      { key: 'sales_orders.dispatch_alerts', label: 'Dispatches: notify & history', needs: 'sales_orders.list' },
       { key: 'sales_orders.delete', label: 'Delete', needs: 'sales_orders.list', danger: true },
     ],
   },

@@ -652,6 +652,14 @@ Full text: `docs/45-process-edit.md`. DEC-075; migrations PROP-049–053 (EDT-00
 | FR-DSP-012 | Posted detail: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
 | FR-DSP-013 | Challan: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
 | FR-DSP-014 | Cancel posted dispatch: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-DSP-020 | Dispatches key: see [docs/41](41-sales-and-dispatch.md). | P1 | DB / UI |
+| FR-DSP-021 | More trucks tick: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-DSP-022 | Release on post: see [docs/41](41-sales-and-dispatch.md). | P1 | DB |
+| FR-DSP-023 | Posted screens: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-DSP-024 | Dispatch notification: see [docs/41](41-sales-and-dispatch.md). | P1 | DB / UI |
+| FR-DSP-025 | Order detail and cancel: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
+| FR-DSP-026 | Sales Dispatches tab: see [docs/41](41-sales-and-dispatch.md). | P1 | UI / DB |
+| FR-DSP-027 | Challan for Sales: see [docs/41](41-sales-and-dispatch.md). | P1 | UI |
 
 ## 11. Reporting and audit
 

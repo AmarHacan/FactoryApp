@@ -3,14 +3,14 @@ import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Appbar, Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
+import { Appbar, Button, Checkbox, Dialog, HelperText, Portal, Text, TextInput } from 'react-native-paper';
 import { DatePickerModal, en, registerTranslation, zh } from 'react-native-paper-dates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { accessColors as c } from '@/src/features/access/ui';
 import {
-  borrowPlan, defaultPipes, isLocksMoved, leftToSend, lineKgError, loadedGrams, pipesError, postMissing, takeFrom,
-  type OptionLine, type PhotoSide,
+  borrowPlan, defaultPipes, isLocksMoved, leftToSend, lineKgError, loadedGrams, pipesError, postedNotice, postMissing, releasePlan,
+  takeFrom, type OptionLine, type PhotoSide, type ReleasePlan,
 } from '@/src/features/dispatch/dispatch-logic';
 import { dispatchRepository, useDispatchOptions, usePhotoUrls, usePostDispatch, useSaveDispatch } from '@/src/features/dispatch/hooks';
 import type { DispatchInput } from '@/src/features/dispatch/repository';
@@ -31,7 +31,8 @@ registerTranslation('zh', zh);
  * New dispatch (docs/41 FR-DSP-007 to 011; SAL-NEW, SAL-PICK, SAL-REVIEW): the order's customer, date, the next challan
  * number (issued at post), vehicle and driver; per size the pipes on this vehicle (filled with what is left, up to the
  * lock) and their weight, typed (PROP-037: no worked-out kg is shown); the total loaded weight is their sum; two camera
- * photos of the loaded truck. Save draft keeps it on Ready; Post asks first when pipes come from another order's lock and names that order.
+ * photos of the loaded truck. SAL-010 (FR-DSP-021): the More trucks coming tick, off by default, and per size what Post
+ * releases (or keeps) and what stays short; shown only when the server releases on post (L-45). Save draft keeps it on Ready; Post asks first when pipes come from another order's lock and names that order.
  * No money. post_dispatch checks it all again and is safe to send twice.
  */
 export default function DispatchNewRoute() {
@@ -66,6 +67,7 @@ function DispatchNewScreen() {
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [moreTrucks, setMoreTrucks] = useState(false);
 
   const data = options.data ?? null;
   useEffect(() => {
@@ -100,6 +102,9 @@ function DispatchNewScreen() {
   const lineProblems = Object.fromEntries(lines.map((line) => [line.lineId, pipesError(picks[line.lineId] ?? '0', line, t)]));
   const missing = postMissing({ date, vehicle, driver, front: photos.front !== null, back: photos.back !== null, lines: picked });
   const borrow = takeFrom(picked);
+  const releaseOnPost = data?.releaseOnPost ?? false;
+  const plan = releasePlan(picked, moreTrucks);
+  const notLoaded = releasePlan(picked, false).released;
 
   const input = (): DispatchInput => ({
     id, orderId, date: date || null, vehicle, driver, frontPhoto: photos.front?.path ?? null, backPhoto: photos.back?.path ?? null,
@@ -134,11 +139,12 @@ function DispatchNewScreen() {
   };
   const doPost = (confirmed: string[]) => {
     setError(null);
-    post.mutate({ dispatch: input(), takeFrom: confirmed }, {
+    post.mutate({ dispatch: input(), takeFrom: confirmed, moreTrucks: releaseOnPost ? moreTrucks : null }, {
       onSuccess: (result) => {
         setConfirming(false);
+        const challan = result.challanCode ?? '';
         router.replace({ pathname: '/dispatch-detail', params: { id: result.id,
-          notice: t('dispatch.done.posted', { code: result.code, challan: result.challanCode ?? '' }) } });
+          notice: releaseOnPost ? postedNotice(result.code, challan, plan, moreTrucks, t) : t('dispatch.done.posted', { code: result.code, challan }) } });
       },
       onError: (failure) => {
         setConfirming(false);
@@ -213,6 +219,9 @@ function DispatchNewScreen() {
           </View>
         ) : null}
         {need('weight') ? <Text style={s.redSmall}>{t('dispatch.need.weight')}</Text> : null}
+        {releaseOnPost && open.length > 0 ? (
+          <AfterTruck plan={plan} moreTrucks={moreTrucks} notLoaded={notLoaded} onToggle={() => setMoreTrucks((now) => !now)} disabled={busy} />
+        ) : null}
 
         <Text style={s.section}>{t('dispatch.new.photos')}</Text>
         <View style={s.pair}>
@@ -270,6 +279,42 @@ function DispatchNewScreen() {
   );
 }
 
+/**
+ * After this truck (FR-DSP-021, 022): the tick, then per size ordered · ready · loaded · released (or kept) · short
+ * cancelled (owner 13 Dec) · short, and what happens to the order. The short note only counts sizes whose short stays.
+ */
+function AfterTruck({ plan, moreTrucks, notLoaded, onToggle, disabled }: {
+  plan: ReleasePlan; moreTrucks: boolean; notLoaded: number; onToggle: () => void; disabled: boolean;
+}) {
+  const { t } = useText();
+  return (
+    <View style={s.card}>
+      <Pressable onPress={onToggle} disabled={disabled} accessibilityRole="checkbox" accessibilityState={{ checked: moreTrucks }} style={s.tickRow}>
+        <Checkbox.Android status={moreTrucks ? 'checked' : 'unchecked'} onPress={onToggle} disabled={disabled} />
+        <Text style={s.title}>{t('dispatch.more.label')}</Text>
+      </Pressable>
+      <Text style={moreTrucks ? s.sub : s.amberText}>
+        {moreTrucks ? t('dispatch.more.on') : t('dispatch.more.off', { n: groupInt(notLoaded) })}
+      </Text>
+      {plan.rows.map((row) => (
+        <View key={row.line.lineId} style={s.sizeRow}>
+          <Text style={s.sizeName}>{sizeTitle(row.line)}</Text>
+          <Text style={s.sub}>
+            {[t('dispatch.size.ordered', { n: groupInt(row.ordered) }), t('dispatch.size.ready', { n: groupInt(row.ready) }),
+              t('dispatch.size.loaded', { n: groupInt(row.loaded) }),
+              moreTrucks ? t('dispatch.size.kept', { n: groupInt(row.kept) }) : t('dispatch.size.released', { n: groupInt(row.released) }),
+              row.shortCancelled > 0 ? t('dispatch.size.shortCancelled', { n: groupInt(row.shortCancelled) }) : null,
+              t('dispatch.size.short', { n: groupInt(row.short) })].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+      ))}
+      {plan.shortCancelled > 0 ? <Text style={s.amberText}>{t('dispatch.more.shortCancelled', { n: groupInt(plan.shortCancelled) })}</Text> : null}
+      {plan.short > 0 ? <Text style={s.sub}>{t('dispatch.more.shortNote', { n: groupInt(plan.short) })}</Text> : null}
+      {plan.closes ? <Text style={s.sub}>{t('dispatch.more.closes')}</Text> : null}
+    </View>
+  );
+}
+
 /** One size: ordered, sent, locked, in stock; pipes on this vehicle and their weight, typed; pipes from another order. */
 function PickCard({ line, value, problem, tried, onChange, kg, onKg }: {
   line: OptionLine; value: string; problem: string | null; tried: boolean; onChange: (value: string) => void; kg: string;
@@ -316,6 +361,9 @@ const s = StyleSheet.create({
   sumRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   sumValue: { color: c.fg, fontSize: 15, fontVariant: ['tabular-nums'], fontWeight: '700' },
   amberText: { color: c.warnFg, fontSize: 13, fontWeight: '600' },
+  tickRow: { alignItems: 'center', flexDirection: 'row', gap: 4, marginLeft: -8 },
+  sizeRow: { borderTopColor: c.line, borderTopWidth: 1, gap: 2, paddingTop: 6 },
+  sizeName: { color: c.fg, fontSize: 14, fontWeight: '600' },
   photo: { alignItems: 'center', backgroundColor: c.surface, borderColor: c.line, borderRadius: 12, borderWidth: 1, flex: 1, gap: 4,
     justifyContent: 'center', minHeight: 150, overflow: 'hidden', padding: 10 },
   photoMissing: { borderColor: c.err, borderWidth: 2 },

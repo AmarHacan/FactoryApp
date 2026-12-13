@@ -25,8 +25,8 @@ const toLine = (row: Json): OrderLine => ({
   moldLengthMm: text(row.mold_length_mm), gaugeId: String(row.gauge_id), gaugeName: String(row.gauge_name), pipes: num(row.qty_pipes),
   weightKg: text(row.weight_kg), avgKgPerPipe: text(row.avg_kg_per_pipe), baseRatePerLength: text(row.base_rate_per_length),
   ratePerLength: text(row.rate_per_length), pricePct: row.price_pct === null || row.price_pct === undefined ? null : num(row.price_pct),
-  amount: text(row.amount), sentPipes: num(row.sent_pipes), lockedPipes: num(row.locked_pipes),
-  shortLeft: num(row.short_left), freePipes: num(row.free_pipes),
+  amount: text(row.amount), sentPipes: num(row.sent_pipes), releasedPipes: num(row.released_pipes), lockedPipes: num(row.locked_pipes),
+  shortLeft: num(row.short_left), freePipes: num(row.free_pipes), shortCancelledPipes: num(row.short_cancelled_pipes),
 });
 
 /** One short order (FR-SAL-021): pipes and kg, no money. */

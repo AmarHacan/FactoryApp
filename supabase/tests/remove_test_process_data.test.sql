@@ -23,7 +23,7 @@ create temp table later_list(name text primary key) on commit drop;
 insert into later_list values
   ('customers'), ('pipe_prices'), ('sales_settings'), ('document_counters'), ('sales_settings_log'),
   ('sales_orders'), ('sales_order_lines'), ('short_orders'), ('stock_reservations'), ('sales_audit'),
-  ('dispatches'), ('dispatch_lines'), ('dispatch_stock_moves'),
+  ('dispatches'), ('dispatch_lines'), ('dispatch_stock_moves'), ('dispatch_sizes'),
   ('notifications'), ('push_tokens'), ('notification_settings'),
   ('delete_log'), ('receiving_edit_log'), ('process_edit_log'), ('app_user_presence');
 
