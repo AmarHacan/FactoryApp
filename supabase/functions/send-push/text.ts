@@ -53,7 +53,7 @@ export const TEXT: Record<'en' | 'zh', Record<string, string>> = {
     "ntf.bell.label": "通知",
     "ntf.bell.unread": "通知，{n} 条未读",
     "ntf.closedShort.title": "{code} 已短交结单",
-    "ntf.dispatched.cancelled": "取消短缺 {n} 根",
+    "ntf.dispatched.cancelled": "{n} 根短缺已取消",
     "ntf.dispatched.line": "{dispatch} · {pipes} 根 · {kg} kg · 剩余 {left} 根",
     "ntf.dispatched.lineAll": "{customer} · {dispatch}",
     "ntf.dispatched.lineShort": "{customer} · {dispatch} · {short} 根短缺仍在订单上",
