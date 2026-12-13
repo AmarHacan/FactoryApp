@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase';
+import type { RawCoilYield } from './coil-yield-logic';
 import type { RawFuture, RawLiveSize } from './future-logic';
 import type { DailyReport } from './report-logic';
 import type { RawProduction } from './production-logic';
@@ -32,6 +33,12 @@ export const reportRepository = {
     const { data, error } = await supabase.rpc('analytics_range_totals', { p_from: fromIso, p_to: toIso });
     if (error) throw error;
     return data as RawRangeTotals;
+  },
+  /** Coil yield (ANL-011, PROP-064): every HR coil received in the days from–to (both included), traced to pipe. */
+  async coilYield(from: string, to: string): Promise<RawCoilYield> {
+    const { data, error } = await supabase.rpc('analytics_coil_yield', { p_from: from, p_to: to });
+    if (error) throw error;
+    return data as RawCoilYield;
   },
   /** Future inventory (ANL-008, PROP-055): the pipes each ready strip and strip on a machine can make. Analytics or Sales Orders view. */
   async futureInventory(): Promise<RawFuture> {
