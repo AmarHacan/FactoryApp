@@ -16,7 +16,8 @@ describe('Delete keys (docs/44 FR-DEL-001)', () => {
   it('every card has a red Delete operation that needs one of its views', () => {
     for (const process of ACCESS_CATALOG) {
       const op = process.operations.find((item) => item.key === `${process.id}.delete`);
-      if (['approvals', 'prices', 'short_orders', 'analytics', 'users', 'roles', 'slitting_planner'].includes(process.id)) {
+      // ACT-001 (B5): an invoice is never deleted; Accounts has Void instead.
+      if (['approvals', 'prices', 'short_orders', 'accounts', 'analytics', 'users', 'roles', 'slitting_planner'].includes(process.id)) {
         assert.equal(op, undefined, `${process.id} has no Delete (design: no Delete tick)`);
         continue;
       }

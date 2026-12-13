@@ -17,7 +17,7 @@
 export interface CatalogView { key: string; label: string; inactive?: boolean; wider?: boolean }
 /** `danger`: shown in red in the access picker (Delete, FR-DEL-001). */
 export interface CatalogOperation { key: string; label: string; needs: string; inactive?: boolean; danger?: boolean }
-export type CatalogGroup = 'sales' | 'short_orders' | 'dispatch' | 'analytics' | 'admin';
+export type CatalogGroup = 'sales' | 'short_orders' | 'dispatch' | 'accounts' | 'analytics' | 'admin';
 export interface CatalogProcess {
   id: string;
   name: string;
@@ -189,6 +189,15 @@ export const ACCESS_CATALOG = [
       { key: 'dispatch.create', label: 'Create dispatch', needs: 'dispatch.ready' },
       { key: 'dispatch.post', label: 'Post dispatch', needs: 'dispatch.ready' },
       { key: 'dispatch.delete', label: 'Delete', needs: 'dispatch.dispatched', danger: true },
+    ],
+  },
+  // Accounts (ACT-001, accounts-frd FR-ACT-001, B1): To invoice and Invoices tabs; Issue and Void. Off in every role, no back-fill.
+  {
+    id: 'accounts', name: 'Accounts', group: 'accounts',
+    views: [{ key: 'accounts.to_invoice', label: 'To invoice' }, { key: 'accounts.invoices', label: 'Invoices' }],
+    operations: [
+      { key: 'accounts.issue', label: 'Issue invoice', needs: 'accounts.to_invoice' },
+      { key: 'accounts.void', label: 'Void invoice', needs: 'accounts.invoices', danger: true },
     ],
   },
   // Analytics (docs/42 FR-ANL-001, 015; PROP-032): the Analytics tab; Export Excel comes with ANL-003.

@@ -9,10 +9,11 @@ import { SCREEN_PROCESSES } from '@/src/features/access/screens';
 import { accessColors as c } from '@/src/features/access/ui';
 import { useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useOrderDispatches } from '@/src/features/dispatch/hooks';
+import { money, orderInvoiced } from '@/src/features/accounts/accounts-logic';
 import { formatDateTime, formatLongDate } from '@/src/features/receiving/services/receiving-format';
 import { useApproveOrder, useDecideOrder, useOrder } from '@/src/features/sales/hooks';
 import {
-  groupInt, kgText, lineStock, lockIsOld, overallLabel, pctLabel, perKgText, pipesText, savedRupees, sizeTitle, tenthsOf, toGrams, unknownText,
+  groupInt, kgText, lineStock, lockIsOld, overallLabel, pctLabel, perKgText, pipesText, rupees, savedRupees, sizeTitle, tenthsOf, toGrams, unknownText,
   type HistoryEntry,
 } from '@/src/features/sales/order-logic';
 import { ReasonDialog, StatusTag } from '@/src/features/sales/order-ui';
@@ -267,6 +268,8 @@ function SalesOrderScreen() {
                         ? t('orders.dispatch.shortCancelled', { n: groupInt(row.shortCancelledPipes) }) : null].filter(Boolean).join(' · ')}</Text>
                     ) : null}
                     {row.moreTrucks && row.shortPipes !== null ? <Text style={s.sub}>{t('orders.dispatch.more')}</Text> : null}
+                    {/* ACT-001 (FR-ACT-008, B7): the live invoice, with Rs only where the order's money shows. */}
+                    {row.invoiceCode ? <Text style={s.sub}>{data.total ? `${row.invoiceCode} · ${money(row.invoiceTotal)}` : row.invoiceCode}</Text> : null}
                     {row.challanCode ? (
                       <Button compact mode="text" icon="file-document-outline" style={s.challanButton}
                         onPress={() => router.push({ pathname: '/dispatch-challan', params: { id: row.id, from: 'order' } })}>
@@ -277,6 +280,16 @@ function SalesOrderScreen() {
                 );
               })}
             </View>
+            {data.total ? (() => {
+              const box = orderInvoiced(data.total, shipped.data);
+              return (
+                <View style={s.card}>
+                  <Row label={t('orders.invoice.total')} value={savedRupees(data.total)} />
+                  <Row label={t('orders.invoice.invoiced')} value={rupees(box.invoicedPaise)} />
+                  <Row label={t('orders.invoice.left')} value={rupees(box.leftPaise)} bold />
+                </View>
+              );
+            })() : null}
           </>
         ) : null}
 

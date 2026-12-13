@@ -19,8 +19,9 @@ export const SCREEN_PROCESSES = {
   SALES_SCREEN: ['sales_orders', 'approvals', 'customers'],
   /** One order and the order editor: salespeople and the CEO (FR-SAL-016, 017, 020). */
   ORDER_SCREEN: ['sales_orders', 'approvals'],
-  /** One dispatch and its challan: Dispatch users and those who see its order (FR-DSP-012, 013, FR-SAL-020). */
-  DISPATCH_SCREEN: ['dispatch', 'sales_orders', 'approvals'],
+  /** One dispatch and its challan: Dispatch users and those who see its order (FR-DSP-012, 013, FR-SAL-020); Accounts
+   * reads it too (ACT-001, FR-DSP-013, B3). */
+  DISPATCH_SCREEN: ['dispatch', 'sales_orders', 'approvals', 'accounts'],
   /** One size × gauge of the Future inventory: from Analytics or from Sales › Inventory (docs/42 FR-ANL-028, 035). */
   INVENTORY_SCREEN: ['analytics', 'sales_orders'],
 } as const satisfies Record<string, readonly ProcessId[]>;
@@ -111,6 +112,9 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   'dispatch-new': { kind: 'op', op: 'dispatch.create' },
   'dispatch-detail': { kind: 'anyOf', name: 'DISPATCH_SCREEN' },
   'dispatch-challan': { kind: 'anyOf', name: 'DISPATCH_SCREEN' },
+  // Accounts (ACT-001, accounts-frd FR-ACT-001, 003–007): either Accounts view.
+  accounts: { kind: 'process', process: 'accounts' },
+  invoice: { kind: 'process', process: 'accounts' },
 };
 
 /** The guard JSX a screen file must contain for its entry (checked as text by the test). */

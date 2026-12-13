@@ -156,7 +156,12 @@ describe('Sales access entries (docs/41 FR-SAL-008, SAL-001, SAL-002)', () => {
     assert.deepEqual(grouped.filter((p) => p.group === 'sales').map((p) => p.id), ['sales_orders', 'approvals', 'customers', 'prices']);
     assert.deepEqual(grouped.filter((p) => p.group === 'short_orders').map((p) => p.id), ['short_orders']);
     // ANL-001 (docs/42 FR-ANL-001, 015): Analytics after the Sales groups, before Admin features.
-    assert.deepEqual([...new Set(grouped.map((p) => p.group))], ['sales', 'short_orders', 'dispatch', 'analytics', 'admin']);
+    // ACT-001 (accounts-frd FR-ACT-001): Accounts after Dispatch, before Analytics.
+    assert.deepEqual([...new Set(grouped.map((p) => p.group))], ['sales', 'short_orders', 'dispatch', 'accounts', 'analytics', 'admin']);
+    assert.deepEqual(catalogRows().filter((r) => r.process === 'accounts').map((r) => [r.key, r.kind, r.needsKey]), [
+      ['accounts.to_invoice', 'section', null], ['accounts.invoices', 'section', null],
+      ['accounts.issue', 'operation', 'accounts.to_invoice'], ['accounts.void', 'operation', 'accounts.invoices'],
+    ]);
     assert.deepEqual(catalogRows().filter((r) => r.process === 'analytics').map((r) => [r.key, r.kind, r.needsKey]), [
       ['analytics.view', 'section', null], ['analytics.export', 'operation', 'analytics.view'],
     ]);

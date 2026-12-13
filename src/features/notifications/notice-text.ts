@@ -5,7 +5,7 @@
  */
 export const NOTICE_KINDS = [
   'order_submitted', 'order_resubmitted', 'order_approved', 'order_sent_back', 'order_rejected', 'dispatch_ready',
-  'short_order_new', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short',
+  'short_order_new', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short', 'invoice_issued',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 /** A text lookup: the app's `t`, or the Edge Function's lookup over the copied lines. */
@@ -50,6 +50,10 @@ export function noticeText(notice: { kind: NoticeKind; params: Record<string, un
     case 'short_order_filled':
       return { title: t('ntf.shortFilled.title', { size }), line: t('ntf.shortFilled.line', { code, pipes: count(p.pipes) }) };
     case 'order_dispatched': {
+      // ACT-001 (FR-ACT-002): Accounts gets "{SO} dispatched · invoice to make", body as for Sales.
+      if (p.to === 'accounts') {
+        return { title: t('ntf.dispatched.titleAccounts', { code }), line: t('ntf.dispatched.lineAll', { customer: str(p.customer), dispatch: str(p.dispatch) }) };
+      }
       // SAL-010 (FR-DSP-024): loaded of ordered, released or more trucks coming, short cancelled (owner 13 Dec), short that stays.
       // Older messages have no "ordered".
       if (p.ordered === undefined || p.ordered === null) {
@@ -69,5 +73,9 @@ export function noticeText(notice: { kind: NoticeKind; params: Record<string, un
       return { title: t('ntf.taken.title', { code, pipes: count(p.pipes) }), line: t('ntf.taken.line', { size, order: str(p.for_order) }) };
     case 'order_closed_short':
       return { title: t('ntf.closedShort.title', { code }), line: reason };
+    case 'invoice_issued':
+      // ACT-001 (FR-ACT-005): to the order's salesperson; no money (FR-NTF-003).
+      return { title: name ? t('ntf.invoiced.titleBy', { code, name }) : t('ntf.invoiced.title', { code }),
+        line: t('ntf.invoiced.line', { order: str(p.order), customer: str(p.customer), dispatch: str(p.dispatch) }) };
   }
 }
