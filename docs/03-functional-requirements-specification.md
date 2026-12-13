@@ -515,6 +515,9 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-ANL-034 | Sales Inventory › Live: pipes in stock and Free per size and gauge. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-035 | Sales Inventory › Future. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-036 | Pipe inventory filter chips, shared with Pipe making (PIP-040). | P2 | [docs/42](42-analytics.md) |
+| FR-ANL-037 | Pipe inventory download icon (Export Excel only) opens Export on Pipe stock. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-038 | Export › Pipe stock: stock now, sheets and file name; Export Excel shares the file. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-039 | Pipe stock file: By size, Size × gauge, Bundles; same figures as Pipe inventory. | P1 | [docs/42](42-analytics.md) |
 
 ## Notifications (docs/43)
 
