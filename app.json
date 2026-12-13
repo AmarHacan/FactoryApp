@@ -38,7 +38,7 @@
     "android": {
       "package": "com.factoryapp.mobile",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 84,
+      "versionCode": 85,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
