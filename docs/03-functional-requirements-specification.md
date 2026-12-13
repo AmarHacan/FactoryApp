@@ -522,6 +522,12 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-ANL-041 | Coil list: every HR coil received in the range, worst % lost first, chips. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-042 | One coil: kg in → out, waste and difference per step; pipes and still in process. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-043 | Coil yield rules: traced on the server; received = pipes + in process + lost. | P1 | [docs/42](42-analytics.md) |
+| FR-XLS-001 | Excel header block: logo, headline, data time, downloaded by; green column names with filter; rows 1–4 frozen. | P1 | [docs/42](42-analytics.md) |
+| FR-XLS-002 | Excel data time (row 2) per file; "up to HH:mm" while the day runs. | P1 | [docs/42](42-analytics.md) |
+| FR-XLS-003 | Excel row times: full date and time. | P1 | [docs/42](42-analytics.md) |
+| FR-XLS-004 | Excel column names in full with units (XL-NAMES). | P1 | [docs/42](42-analytics.md) |
+| FR-XLS-005 | Excel file names; price list gains HHmm. | P2 | [docs/42](42-analytics.md) |
+| FR-XLS-006 | Excel sheet text stays English. | P2 | [docs/42](42-analytics.md) |
 
 ## Notifications (docs/43)
 

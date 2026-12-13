@@ -4,9 +4,9 @@
  * 12-month range is never cut at the API's 1000 rows (L-41). These pure functions turn its answer into the screens'
  * rows and the Period Excel's Date wise sheet. Read only.
  */
-import { buildWorkbook, XS, xNum, xText, type XCell, type XSheet } from '../../lib/xlsx.ts';
+import { buildWorkbook, XS, xNum, xText, type XCell, type XDownload, type XSheet } from '../../lib/xlsx.ts';
 import { DAILY_MAX } from './range-logic.ts';
-import { PROCESS_SHEET, REPORT_PROCESSES, reportSheets, type DailyReport, type ReportProcess } from './report-logic.ts';
+import { PROCESS_SHEET, REPORT_PROCESSES, reportDataTime, reportSheets, withReportHeader, type DailyReport, type ReportProcess } from './report-logic.ts';
 
 type Num = number | string | null | undefined;
 
@@ -117,7 +117,7 @@ export const periodFileName = (from: string, to: string) => `Production_${from}_
 /** The Date wise sheet: a row per day (oldest first), kg out per process, a bold Total row (FR-ANL-023). */
 export function dateWiseSheet(production: Production, range: { from: Date; to: Date }, picked: readonly ReportProcess[]): XSheet {
   const processes = REPORT_PROCESSES.filter((process) => picked.includes(process));
-  const rows: XCell[][] = [['Day', ...processes.map((process) => `${PROCESS_SHEET[process]} kg out`)].map((name) => xText(name, XS.bold))];
+  const rows: XCell[][] = [['Date', ...processes.map((process) => `${PROCESS_SHEET[process]} output (kg)`)].map((name) => xText(name, XS.head))];
   const totals = processes.map(() => 0);
   const days: string[] = [];
   for (let day = new Date(range.from.getFullYear(), range.from.getMonth(), range.from.getDate()); day <= range.to;
@@ -131,14 +131,16 @@ export function dateWiseSheet(production: Production, range: { from: Date; to: D
     })]);
   }
   rows.push([xText('Total', XS.bold), ...totals.map((kg) => xNum(kg, XS.boldKg))]);
-  return { name: 'Date wise', rows, widths: [12, ...processes.map(() => 16)] };
+  return { name: 'Date wise', rows, widths: [12, ...processes.map(() => 16)], tailRows: 1 };
 }
 
-/** The Period file: Summary, Date wise, then the process sheets for the whole range (FR-ANL-023). */
-export function periodSheets(report: DailyReport, production: Production, range: { from: Date; to: Date }, picked: readonly ReportProcess[]): XSheet[] {
-  const [summary, ...processes] = reportSheets(report, picked);
-  return [...(summary ? [summary] : []), dateWiseSheet(production, range, picked), ...processes];
+/** The Period file: Summary, Date wise, then the process sheets for the whole range (FR-ANL-023), each with the header block. */
+export function periodSheets(report: DailyReport, production: Production, range: { from: Date; to: Date }, picked: readonly ReportProcess[],
+  at: Date): XSheet[] {
+  const [summary, ...processes] = reportSheets(report, picked, at);
+  const dateWise = withReportHeader(dateWiseSheet(production, range, picked), reportDataTime(report, at));
+  return [...(summary ? [summary] : []), dateWise, ...processes];
 }
 
-export const buildPeriodXlsx = (report: DailyReport, production: Production, range: { from: Date; to: Date }, picked: readonly ReportProcess[]) =>
-  buildWorkbook(periodSheets(report, production, range, picked));
+export const buildPeriodXlsx = (report: DailyReport, production: Production, range: { from: Date; to: Date }, picked: readonly ReportProcess[],
+  download: XDownload) => buildWorkbook(periodSheets(report, production, range, picked, download.at), download);

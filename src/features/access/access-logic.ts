@@ -35,6 +35,10 @@ export interface Access {
   language: Language | null;
 }
 
+/** The signed-in user's own name ("First Last", else the username), e.g. for an Excel file's Downloaded line (XLS-001). */
+export const accessName = (access: Pick<Access, 'firstName' | 'lastName' | 'username'>): string | null =>
+  [access.firstName, access.lastName].filter(Boolean).join(' ') || access.username || null;
+
 const known = new Set<string>(catalogRows().map((row) => row.key));
 const onlyKnown = (keys: readonly string[] | null | undefined) => (keys ?? []).filter((key): key is AccessKey => known.has(key));
 

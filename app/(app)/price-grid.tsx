@@ -6,9 +6,9 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Chip, Portal, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
-import { useCan } from '@/src/features/access/hooks';
+import { accessName } from '@/src/features/access/access-logic';
+import { useAccess, useCan } from '@/src/features/access/hooks';
 import { accessColors as c } from '@/src/features/access/ui';
-import { toIsoDate } from '@/src/features/receiving/services/receiving-format';
 import { usePriceGrid, useTaxRate } from '@/src/features/sales/hooks';
 import { buildPriceListXlsx, priceListFileName, XLSX_MIME, XLSX_UTI } from '@/src/features/sales/price-excel';
 import { buildPriceGrid, cellRate, kgRange, sizeText, type GridCell, type GridUnit } from '@/src/features/sales/price-grid-logic';
@@ -23,7 +23,7 @@ import { useBackTo } from '@/src/lib/use-back-to';
  * (sizes on one strip share a band), one column per gauge name, thinnest first. A cell is the active base rate over the
  * gauge's min–max kg per length; + Add with no price; — when the size has no such gauge. Tapping a cell or + Add price
  * opens SAL-PRICE-SET and needs Add / edit prices. The size column stays put while the gauges scroll sideways.
- * The download icon shares the grid as Price_list_YYYY-MM-DD.xlsx (FR-SAL-028, SAL-PRICE-EXCEL); nothing is saved.
+ * The download icon shares the grid as Price_list_YYYY-MM-DD_HHmm.xlsx (FR-SAL-028, SAL-PRICE-EXCEL); nothing is saved.
  */
 export default function PriceGridRoute() {
   return <RequireAccess process="prices"><PriceGridScreen /></RequireAccess>;
@@ -44,6 +44,7 @@ function PriceGridScreen() {
   const query = usePriceGrid();
   const tax = useTaxRate();
   const canEdit = useCan('prices.edit');
+  const { access } = useAccess();
   const [unit, setUnit] = useState<GridUnit>('ft');
   const [toast, setToast] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -61,10 +62,11 @@ function PriceGridScreen() {
     setFailure(null);
     setExporting(true);
     try {
-      const isoDate = toIsoDate(new Date());
-      const file = new File(Paths.cache, priceListFileName(isoDate));
+      // The file's time is the tap (XLS-001): its name, "Prices as of" and the Downloaded line.
+      const download = { at: new Date(), by: accessName(access) };
+      const file = new File(Paths.cache, priceListFileName(download.at));
       file.create({ overwrite: true });
-      file.write(buildPriceListXlsx(grid, unit, isoDate));
+      file.write(buildPriceListXlsx(grid, unit, download));
       if (!(await Sharing.isAvailableAsync())) { setFailure(t('dispatch.challan.noShare')); return; }
       await Sharing.shareAsync(file.uri, { mimeType: XLSX_MIME, UTI: XLSX_UTI, dialogTitle: t('priceGrid.excel') });
     } catch (error) {

@@ -1,5 +1,5 @@
-import { FACTORY_TIME_ZONE } from '../../lib/factory-time.ts';
-import { buildWorkbook, XS, xNum, xText, type XCell, type XSheet } from '../../lib/xlsx.ts';
+import { FACTORY_TIME_ZONE, factoryDateTime } from '../../lib/factory-time.ts';
+import { buildWorkbook, XS, xNum, xText, type XCell, type XDownload, type XSheet } from '../../lib/xlsx.ts';
 import { inYard, sizeKey, yardPart, type InventoryBundle } from '../pipe-making/pipe-logic.ts';
 import { storedToMilli } from '../slitting/slitting-math.ts';
 import type { PipeLocks } from './pipe-filter.ts';
@@ -13,6 +13,8 @@ import { pipeSizes, yardStock, type PipeSize } from './stock-logic.ts';
  * Locks (lead, 13 Dec): Sales locks are per gauge, so each gauge's locked pipes go to its bundles oldest first, capped at
  * the pipes in the yard (Locked + Free = Pipes on every sheet). Without lock read access the Locked and Free cells stay
  * empty, never 0.
+ * XLS-001 (FR-XLS-001–004): each sheet has the header block ("Pipe stock · <sheet>", "Data as of", who downloaded it),
+ * column names in full with units, and the Bundles sheet's Made at with its time.
  */
 
 const SHEETS = ['By size', 'Size × gauge', 'Bundles'] as const;
@@ -82,8 +84,10 @@ function figures(list: readonly InventoryBundle[], locked: Map<string, number> |
 const bundlesOf = (size: PipeSize) => size.gauges.flatMap((gauge) => gauge.size.bundles);
 const txt = (v: string) => (v ? xText(v) : null);
 const cell = (v: number | null, s?: (typeof XS)[keyof typeof XS]) => (v === null ? null : xNum(v, s));
-const head = (names: readonly string[]) => names.map((name) => xText(name, XS.bold));
-const top = (at: Date, note?: string) => [xText(`Pipe stock at ${pipeStockTime(at)}${note ? ` · ${note}` : ''}`, XS.title)];
+const head = (names: readonly string[]) => names.map((name) => xText(name, XS.head));
+/** Row 2 (FR-XLS-002): a snapshot at the download. */
+const dataAsOf = (at: Date, note?: string) => `Data as of: ${factoryDateTime(at)} (factory time)${note ? ` · ${note}` : ''}`;
+export const LOCK_NOTE = 'Locked pipes are per gauge, given to its bundles oldest first';
 
 /** What the export screen shows before the file is made (FR-ANL-038). */
 export interface PipeStockSummary { bundles: number; pipes: number; kgMilli: number; sizes: number; rows: [number, number, number] }
@@ -94,7 +98,7 @@ export function pipeStockSummary(bundles: readonly InventoryBundle[]): PipeStock
   return { ...total, sizes: sizes.length, rows: [sizes.length, sizes.reduce((n, size) => n + size.gauges.length, 0), total.bundles] };
 }
 
-/** The three sheets (FR-ANL-039). Row 1: download time; row 2: frozen header; last row: bold Total. */
+/** The three sheets (FR-ANL-039): the header block, the column names (row 4, frozen, filter), last row a bold Total. */
 export function pipeStockSheets(bundles: readonly InventoryBundle[], locks: PipeLocks, at: Date): XSheet[] {
   const yard = inYard(bundles);
   const sizes = pipeSizes(yard);
@@ -102,7 +106,8 @@ export function pipeStockSheets(bundles: readonly InventoryBundle[], locks: Pipe
   const free = (f: Figures) => (f.locked === null ? null : f.pipes - f.locked);
   const all = figures(yard, locked);
 
-  const bySize: XCell[][] = [top(at), head(['Pipe size', 'W × L', 'Bundles', 'Pipes', 'kg', 'Locked pipes', 'Free pipes', 'Below', 'Above'])];
+  const bySize: XCell[][] = [head(['Pipe size', 'Width × length (mm)', 'Bundles', 'Pipes', 'Weight (kg)', 'Locked pipes', 'Free pipes',
+    'Bundles below range', 'Bundles above range'])];
   for (const size of sizes) {
     const f = figures(bundlesOf(size), locked);
     const wl = size.widthMm && size.lengthMm ? `${Number(size.widthMm)}×${Number(size.lengthMm)}` : '';
@@ -112,7 +117,8 @@ export function pipeStockSheets(bundles: readonly InventoryBundle[], locks: Pipe
   bySize.push([xText('Total', XS.bold), null, xNum(all.bundles, XS.boldKg), xNum(all.pipes, XS.boldKg), xNum(all.kgMilli / 1000, XS.boldKg),
     cell(all.locked, XS.boldKg), cell(free(all), XS.boldKg), xNum(all.below, XS.boldKg), xNum(all.above, XS.boldKg)]);
 
-  const byGauge: XCell[][] = [top(at), head(['Pipe size', 'Gauge', 'Bundles', 'Pipes', 'kg', 'Avg kg per pipe', 'Std range kg', 'Locked', 'Free', 'Below', 'Above'])];
+  const byGauge: XCell[][] = [head(['Pipe size', 'Gauge', 'Bundles', 'Pipes', 'Weight (kg)', 'Avg kg per pipe', 'Standard range (kg per pipe)',
+    'Locked pipes', 'Free pipes', 'Bundles below range', 'Bundles above range'])];
   for (const size of sizes) {
     for (const gauge of size.gauges) {
       const f = figures(gauge.size.bundles, locked);
@@ -125,26 +131,28 @@ export function pipeStockSheets(bundles: readonly InventoryBundle[], locks: Pipe
   byGauge.push([xText('Total', XS.bold), null, xNum(all.bundles, XS.boldKg), xNum(all.pipes, XS.boldKg), xNum(all.kgMilli / 1000, XS.boldKg),
     null, null, cell(all.locked, XS.boldKg), cell(free(all), XS.boldKg), xNum(all.below, XS.boldKg), xNum(all.above, XS.boldKg)]);
 
-  const byBundle: XCell[][] = [top(at, 'Locked pipes are per gauge, given to its bundles oldest first'),
-    head(['Bundle', 'Made on', 'Machine', 'Pipe size', 'Gauge', 'Pipes in yard', 'kg', 'Avg kg per pipe', 'Weight', 'Locked', 'Free', 'Opening'])];
+  const byBundle: XCell[][] = [head(['Bundle ID', 'Made at (date and time)', 'Machine', 'Pipe size', 'Gauge', 'Pipes in yard', 'Weight (kg)',
+    'Avg kg per pipe', 'Weight check', 'Locked pipes', 'Free pipes', 'Opening stock'])];
   for (const bundle of oldestFirst(yard)) {
     const pipes = yardPart(bundle).pipes;
     const lock = locked ? locked.get(bundle.id) ?? 0 : null;
-    const weight = bundle.tolerance === 'below' ? 'below' : bundle.tolerance === 'above' ? 'above' : bundle.tolerance === 'within' ? 'OK' : '';
-    byBundle.push([xText(bundle.code), xText(dayText(parts(new Date(bundle.createdAt)))), xText(bundle.isOpening ? '—' : bundle.machine ?? '—'),
+    const weight = bundle.tolerance === 'below' ? 'Below range' : bundle.tolerance === 'above' ? 'Above range' : bundle.tolerance === 'within' ? 'Within range' : '';
+    byBundle.push([xText(bundle.code), xText(factoryDateTime(bundle.createdAt)), xText(bundle.isOpening ? '—' : bundle.machine ?? '—'),
       xText(bundle.moldCode ?? 'No pipe size'), xText(bundle.gaugeName ?? 'No gauge'), xNum(pipes), xNum(kgOf(bundle) / 1000, XS.dec2),
-      xNum(storedToMilli(bundle.perPipeKg) / 1000, XS.dec2), weight === 'OK' || weight === '' ? txt(weight) : xText(weight, XS.red),
+      xNum(storedToMilli(bundle.perPipeKg) / 1000, XS.dec2), weight === 'Within range' || weight === '' ? txt(weight) : xText(weight, XS.red),
       cell(lock), cell(lock === null ? null : pipes - lock), txt(bundle.isOpening ? 'yes' : '')]);
   }
   byBundle.push([xText('Total', XS.bold), null, null, null, null, xNum(all.pipes, XS.boldKg), xNum(all.kgMilli / 1000, XS.boldKg), null, null,
     cell(all.locked, XS.boldKg), cell(free(all), XS.boldKg), null]);
 
+  const header = (sheet: string, note?: string) => ({ title: `Pipe stock · ${sheet}`, dataTime: dataAsOf(at, note) });
   return [
-    { name: SHEETS[0], rows: bySize, freezeRows: 2, widths: [14, 10, 10, 10, 12, 13, 12, 8, 8] },
-    { name: SHEETS[1], rows: byGauge, freezeRows: 2, widths: [14, 10, 10, 10, 12, 15, 14, 10, 10, 8, 8] },
-    { name: SHEETS[2], rows: byBundle, freezeRows: 2, widths: [14, 13, 10, 12, 10, 13, 12, 15, 10, 10, 10, 10] },
+    { name: SHEETS[0], rows: bySize, header: header(SHEETS[0]), tailRows: 1, widths: [14, 10, 10, 10, 12, 13, 12, 8, 8] },
+    { name: SHEETS[1], rows: byGauge, header: header(SHEETS[1]), tailRows: 1, widths: [14, 10, 10, 10, 12, 15, 14, 10, 10, 8, 8] },
+    { name: SHEETS[2], rows: byBundle, header: header(SHEETS[2], LOCK_NOTE), tailRows: 1, widths: [14, 17, 10, 12, 10, 13, 12, 15, 13, 10, 10, 10] },
   ];
 }
 
-export const buildPipeStockXlsx = (bundles: readonly InventoryBundle[], locks: PipeLocks, at: Date) =>
-  buildWorkbook(pipeStockSheets(bundles, locks, at));
+/** The file, made at `download.at` (also the "Data as of" time and the file name's time). */
+export const buildPipeStockXlsx = (bundles: readonly InventoryBundle[], locks: PipeLocks, download: XDownload) =>
+  buildWorkbook(pipeStockSheets(bundles, locks, download.at), download);

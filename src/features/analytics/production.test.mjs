@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   addMade, bucketMade, bucketRange, buckets, dateWiseSheet, parseProduction, periodFileName, periodSheets,
 } from './production-logic.ts';
-import { factoryStamp, reportSheets } from './report-logic.ts';
+import { reportDataTime, reportSheets } from './report-logic.ts';
 
 // ANL-007 (docs/42 FR-ANL-019–023): the production report reads one server answer of sums by day and process.
 const raw = {
@@ -56,22 +56,26 @@ test('over 62 days, one line per month, clipped to the range, newest first', () 
   assert.equal(buckets({ from: new Date(2026, 9, 5), to: new Date(2026, 11, 5) }).length, 62, '62 days stay daily');
 });
 
-test('the Period file: Summary, Date wise (a row per day, Total), then the process sheets; times carry the day', () => {
+test('the Period file: Summary, Date wise (a row per day, Total), then the process sheets; times carry the day; header block (XLS-001)', () => {
   const production = parseProduction(raw);
   const range = { from: new Date(2026, 11, 1), to: new Date(2026, 11, 5) };
   assert.equal(periodFileName('2026-12-01', '2026-12-05'), 'Production_2026-12-01_to_2026-12-05.xlsx');
   const sheet = dateWiseSheet(production, range, ['receiving', 'pipe_making']);
   assert.equal(sheet.rows.length, 1 + 5 + 1);
-  assert.deepEqual(sheet.rows[0].map((cell) => cell?.v), ['Day', 'HR coil receiving kg out', 'Pipe making kg out']);
+  assert.deepEqual(sheet.rows[0].map((cell) => cell?.v), ['Date', 'HR coil receiving output (kg)', 'Pipe making output (kg)']);
   assert.deepEqual(sheet.rows[4].map((cell) => cell?.v), ['04-12-2026', 0, 5200]);
   assert.deepEqual(sheet.rows[6].map((cell) => cell?.v), ['Total', 18600, 9570]);
-  const report = { day: '2026-12-01', to: '2026-12-05', receiving: [{ at: '2026-12-05T03:40:00Z', code: 'HR-1', width_mm: 1219, thickness_mm: 1.6, kg: 10100, by: 'Ali' }],
+  const report = { day: '2026-12-01', to: '2026-12-05', receiving: [{ at: '2026-12-05T03:40:00Z', code: 'HR-1', width_mm: 1219, thickness_mm: 1.6, kg: 10100, by: 'worker.a' }],
     big_slitting: [], washing: [], rolling: [], small_slitting: [], pipe_bundles: [], pipe_machines: [] };
-  const sheets = periodSheets(report, production, range, ['receiving', 'pipe_making']);
+  const at = new Date('2026-12-05T13:42:00Z'); // 18:42 on the period's last day
+  const sheets = periodSheets(report, production, range, ['receiving', 'pipe_making'], at);
   assert.deepEqual(sheets.map((item) => item.name), ['Summary', 'Date wise', 'HR coil receiving', 'Pipe making']);
-  assert.equal(sheets[2].rows[1][0]?.v, '05-12 08:40');
-  assert.equal(sheets[2].widths?.[0], 12);
-  assert.equal(factoryStamp('2026-12-05T03:40:00Z'), '05-12 08:40');
-  const oneDay = reportSheets({ ...report, to: undefined }, ['receiving']);
-  assert.equal(oneDay[1].rows[1][0]?.v, '08:40', 'the day file keeps the time only');
+  assert.deepEqual(sheets.map((item) => item.header?.title), ['Production report · Summary', 'Production report · Date wise',
+    'Production report · HR coil receiving', 'Production report · Pipe making']);
+  for (const item of sheets) assert.equal(item.header?.dataTime, 'Period: 01-12-2026 to 05-12-2026 (5 days, factory time) · up to 18:42');
+  assert.equal(reportDataTime(report, new Date('2026-12-13T13:42:00Z')), 'Period: 01-12-2026 to 05-12-2026 (5 days, factory time)');
+  assert.equal(sheets[2].rows[1][0]?.v, '05-12-2026 08:40');
+  assert.equal(sheets[1].tailRows, 1);
+  const oneDay = reportSheets({ ...report, to: undefined }, ['receiving'], at);
+  assert.equal(oneDay[1].rows[1][0]?.v, '05-12-2026 08:40', 'the day file shows the full date and time too (FR-XLS-003)');
 });

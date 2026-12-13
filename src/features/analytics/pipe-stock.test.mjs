@@ -28,7 +28,7 @@ const at = new Date('2026-12-13T10:40:00Z'); // 15:40 factory time
 const value = (c) => (c ? c.v : null);
 const rows = (sheet) => sheet.rows.map((row) => row.map(value));
 const total = (sheet) => rows(sheet).at(-1);
-const col = (sheet, name) => rows(sheet)[1].indexOf(name);
+const col = (sheet, name) => rows(sheet)[0].indexOf(name);
 
 describe('Pipe stock file name and time (FR-ANL-038)', () => {
   it('uses factory time', () => {
@@ -50,30 +50,38 @@ describe('Pipe stock sheets (FR-ANL-039)', () => {
   const [bySize, byGauge, byBundle] = sheets;
   const screen = pipeView(bundles, NO_PIPE_FILTER, locks).total;
 
-  it('three sheets, time on top, frozen header', () => {
+  it('three sheets, header block (XLS-001), column names in full, Total last', () => {
     assert.deepEqual(sheets.map((s) => s.name), ['By size', 'Size × gauge', 'Bundles']);
+    assert.deepEqual(sheets.map((s) => s.header.title), ['Pipe stock · By size', 'Pipe stock · Size × gauge', 'Pipe stock · Bundles']);
     for (const sheet of sheets) {
-      assert.match(String(value(sheet.rows[0][0])), /^Pipe stock at 13 Dec 2026, 15:40/);
-      assert.equal(sheet.freezeRows, 2);
+      assert.match(sheet.header.dataTime, /^Data as of: 13-12-2026 15:40 \(factory time\)/);
+      assert.equal(sheet.tailRows, 1);
+      assert.equal(sheet.rows[0][0].s, 10, 'column names green');
       assert.equal(value(sheet.rows.at(-1)[0]), 'Total');
     }
-    assert.match(String(value(byBundle.rows[0][0])), /per gauge, given to its bundles oldest first/);
+    assert.equal(byBundle.header.dataTime, 'Data as of: 13-12-2026 15:40 (factory time) · Locked pipes are per gauge, given to its bundles oldest first');
+    assert.deepEqual(rows(bySize)[0], ['Pipe size', 'Width × length (mm)', 'Bundles', 'Pipes', 'Weight (kg)', 'Locked pipes', 'Free pipes',
+      'Bundles below range', 'Bundles above range']);
+    assert.deepEqual(rows(byGauge)[0], ['Pipe size', 'Gauge', 'Bundles', 'Pipes', 'Weight (kg)', 'Avg kg per pipe', 'Standard range (kg per pipe)',
+      'Locked pipes', 'Free pipes', 'Bundles below range', 'Bundles above range']);
+    assert.deepEqual(rows(byBundle)[0], ['Bundle ID', 'Made at (date and time)', 'Machine', 'Pipe size', 'Gauge', 'Pipes in yard', 'Weight (kg)',
+      'Avg kg per pipe', 'Weight check', 'Locked pipes', 'Free pipes', 'Opening stock']);
   });
 
   it('every sheet total equals the Pipe inventory screen', () => {
     for (const sheet of sheets) {
       const t = total(sheet);
       assert.equal(t[col(sheet, sheet === byBundle ? 'Pipes in yard' : 'Pipes')], screen.pipes);
-      assert.equal(t[col(sheet, 'kg')], screen.kgMilli / 1000);
+      assert.equal(t[col(sheet, 'Weight (kg)')], screen.kgMilli / 1000);
     }
     assert.equal(total(bySize)[col(bySize, 'Bundles')], screen.bundles);
     assert.equal(total(byGauge)[col(byGauge, 'Bundles')], screen.bundles);
-    assert.equal(byBundle.rows.length - 3, screen.bundles);
+    assert.equal(byBundle.rows.length - 2, screen.bundles);
     assert.deepEqual(screen, { bundles: 6, pipes: 350, kgMilli: 3332000 });
   });
 
   it('By size: largest kg first, locked + free = pipes, below / above', () => {
-    assert.deepEqual(rows(bySize).slice(2), [
+    assert.deepEqual(rows(bySize).slice(1), [
       ['SQ-B', '50×50', 2, 100, 2.1e3, 100, 0, 0, 1],
       ['SQ-A', '50×50', 4, 250, 1232, 120, 130, 1, 0],
       ['Total', null, 6, 350, 3332, 220, 130, 1, 1],
@@ -81,27 +89,27 @@ describe('Pipe stock sheets (FR-ANL-039)', () => {
   });
 
   it('Size × gauge: average and standard range', () => {
-    assert.deepEqual(rows(byGauge)[3], ['SQ-A', '16 G', 3, 200, 982, 4.91, '4.80–5.40', 120, 80, 1, 0]);
-    assert.deepEqual(rows(byGauge)[4].slice(0, 5), ['SQ-A', '18 G', 1, 50, 250]);
+    assert.deepEqual(rows(byGauge)[2], ['SQ-A', '16 G', 3, 200, 982, 4.91, '4.80–5.40', 120, 80, 1, 0]);
+    assert.deepEqual(rows(byGauge)[3].slice(0, 5), ['SQ-A', '18 G', 1, 50, 250]);
   });
 
   it('Bundles: oldest first; opening bundle; part-dispatched counts the yard part', () => {
-    const list = rows(byBundle).slice(2, -1);
+    const list = rows(byBundle).slice(1, -1);
     assert.deepEqual(list.map((row) => row[0]), ['A4', 'A1', 'A2', 'A3', 'B1', 'B2']);
-    assert.deepEqual(list[0], ['A4', '20 Nov 2026', '—', 'SQ-A', '18 G', 50, 250, 5, 'OK', 0, 50, 'yes']);
+    assert.deepEqual(list[0], ['A4', '20-11-2026 10:00', '—', 'SQ-A', '18 G', 50, 250, 5, 'Within range', 0, 50, 'yes']);
     assert.deepEqual(list[3].slice(5, 7), [40, 200]);
-    assert.deepEqual(list.map((row) => row[8]), ['OK', 'OK', 'below', 'OK', 'OK', 'above']);
+    assert.deepEqual(list.map((row) => row[8]), ['Within range', 'Within range', 'Below range', 'Within range', 'Within range', 'Above range']);
   });
 
   it('without lock read access, Locked and Free are empty, never 0', () => {
     const [s1, s2, s3] = pipeStockSheets(bundles, null, at);
     assert.deepEqual(total(s1).slice(5, 7), [null, null]);
     assert.deepEqual(total(s2).slice(7, 9), [null, null]);
-    assert.deepEqual(rows(s3)[2].slice(9, 11), [null, null]);
+    assert.deepEqual(rows(s3)[1].slice(9, 11), [null, null]);
   });
 
   it('no money and no customer names in the file', () => {
-    const files = unzipSync(buildPipeStockXlsx(bundles, locks, at));
+    const files = unzipSync(buildPipeStockXlsx(bundles, locks, { at, by: 'Admin user' }));
     assert.ok(files['xl/worksheets/sheet3.xml']);
     const text = strFromU8(files['xl/sharedStrings.xml']);
     assert.doesNotMatch(text, /price|PKR|bRsb|customer|amount/i);
@@ -120,7 +128,7 @@ describe('Pipe stock over 1000 bundles (P-46)', () => {
     const { data } = await allPages(async (from, to) => ({ data: many.slice(from, Math.min(to + 1, from + 1000)), error: null }));
     const [bySize, , byBundle] = pipeStockSheets(data, new Map([['a:g16', 25]]), at);
     assert.equal(total(bySize)[col(bySize, 'Pipes')], 15000);
-    assert.equal(byBundle.rows.length - 3, 1500);
-    assert.deepEqual(rows(byBundle).slice(2, 5).map((row) => [row[0], row[9]]), [['P1', 10], ['P2', 10], ['P3', 5]]);
+    assert.equal(byBundle.rows.length - 2, 1500);
+    assert.deepEqual(rows(byBundle).slice(1, 4).map((row) => [row[0], row[9]]), [['P1', 10], ['P2', 10], ['P3', 5]]);
   });
 });

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Checkbox, IconButton, SegmentedButtons, Snackbar, Text } from 'react-native-paper';
 import { RequireAccess } from '@/src/features/access/guards';
+import { accessName } from '@/src/features/access/access-logic';
 import { useAccess } from '@/src/features/access/hooks';
 import { useDailyReport, useProduction } from '@/src/features/analytics/hooks';
 import { buildPeriodXlsx, isoDay, parseProduction, periodFileName } from '@/src/features/analytics/production-logic';
@@ -48,7 +49,7 @@ function ExportScreen() {
   const params = useLocalSearchParams<{ mode?: string; from?: string }>();
   const [mode, setMode] = useState<Mode>(parseMode(params.mode));
   const { t, dayMonth } = useText();
-  const { can } = useAccess();
+  const { can, access } = useAccess();
   // Pipe stock: the bundles and the Sales locks of Pipe inventory; the locks only for someone who may read them.
   const pipes = useInventory(mode === 'pipes');
   const lockRead = can('pipe_making.inventory') || can('short_orders.list');
@@ -83,22 +84,24 @@ function ExportScreen() {
       await reportRepository.exportCheck();
       let bytes: Uint8Array;
       let name = fileName;
+      // Row 3 of every sheet (XLS-001): when the file was made and by whom.
+      const download = { at: new Date(), by: accessName(access) };
       if (mode === 'pipes') {
         // Stock at the moment of the tap (X1): fresh bundles and locks, and the file named after that moment.
-        const at = new Date();
+        const at = download.at;
         const [fresh, freshLocks] = await Promise.all([pipes.refetch(), lockRead ? locks.refetch() : Promise.resolve(null)]);
         if (!fresh.data || freshLocks?.isError) throw fresh.error ?? freshLocks?.error ?? new Error(t('analytics.loadFailed'));
-        bytes = buildPipeStockXlsx(fresh.data, freshLocks?.data ?? null, at);
+        bytes = buildPipeStockXlsx(fresh.data, freshLocks?.data ?? null, download);
         name = pipeStockFileName(at);
       } else if (mode === 'period') {
         // The whole range's entries (PROP-048), read only when the file is made: a long range is a big answer.
         const [entries, sums] = await Promise.all([reportRepository.dailyReport(from, to), period.query.refetch()]);
         if (!sums.data) throw sums.error ?? new Error(t('analytics.loadFailed'));
-        bytes = buildPeriodXlsx(entries, parseProduction(sums.data), range, picked);
+        bytes = buildPeriodXlsx(entries, parseProduction(sums.data), range, picked, download);
       } else {
         const fresh = await report.refetch();
         if (!fresh.data) throw fresh.error ?? new Error(t('analytics.loadFailed'));
-        bytes = buildReportXlsx(fresh.data, picked);
+        bytes = buildReportXlsx(fresh.data, picked, download);
       }
       const file = new File(Paths.cache, name);
       file.create({ overwrite: true });
