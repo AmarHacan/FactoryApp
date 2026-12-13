@@ -15,14 +15,14 @@
 | 3 | Both a Home bell list (30 days) and a phone notification. |
 | 4 | One switch per kind; switches stop only the phone notification, the bell keeps everything. |
 | 5 | Scope: sales, approvals, dispatch and short orders (N1–N11). Factory process messages later. |
-| 6 | The person who did the action is never notified of it. |
+| 6 | The person who did the action is not notified of it, unless they are an Admin (NTF-006, owner 13 Dec 2026: "Yes, alert me too"). |
 | 7 | The Approvals operation `approvals.decide` is relabelled **Order Approve / Reject** (key unchanged; ships in ANL-001). |
 
 ## Requirements
 
 | ID | Requirement | Pri | Layer |
 |---|---|---|---|
-| FR-NTF-001 | **Events and recipients** (table N1–N11 in the design): N1 submitted and N2 resubmitted → `approvals.decide`; N3 approved, N4 sent back (reason), N5 rejected (reason) → the order's creator; N6 approved with locked pipes → dispatch Ready view; N7 new short order → `short_orders.list`; N8 short order filled → dispatch Ready view and the creator; N9 dispatch posted → the creator; N10 pipes taken from another order → that order's creator and `short_orders.list`; N11 closed short → the creator and dispatch Ready view. Admin counts as holding every key, and N3, N4, N5 and N9 also go to every active Admin (NTF-004), so Admin gets every kind. The actor is excluded. | P1 | DB |
+| FR-NTF-001 | **Events and recipients** (table N1–N11 in the design): N1 submitted and N2 resubmitted → `approvals.decide`; N3 approved, N4 sent back (reason), N5 rejected (reason) → the order's creator; N6 approved with locked pipes → dispatch Ready view; N7 new short order → `short_orders.list`; N8 short order filled → dispatch Ready view and the creator; N9 dispatch posted → the creator; N10 pipes taken from another order → that order's creator and `short_orders.list`; N11 closed short → the creator and dispatch Ready view. Admin counts as holding every key, and N3, N4, N5 and N9 also go to every active Admin (NTF-004), so Admin gets every kind; `invoice_issued` too (NTF-006, DR-21). One message per person per event. A non-Admin actor is excluded; an Admin is told about their own action too (NTF-006). | P1 | DB |
 | FR-NTF-002 | **Saved messages:** table `notifications` (user_id, kind, refs such as order / short order / dispatch IDs, params jsonb with the figures shown, created_at, read_at). Rows are inserted by the same functions that do the action (`submit_order`, `approve_order`, `send_back_order`, `reject_order`, `close_order_short`, `allocate_production_pipes`, the dispatch post and take-from-order functions) inside the same transaction. RLS: a user reads and marks only their own rows; no client insert. Rows older than 30 days are deleted nightly. | P1 | DB |
 | FR-NTF-003 | **No money:** params never hold a price, rate, amount or tax. | P0 | DB |
 | FR-NTF-004 | **Home bell** (NTF-HOME-BELL): top right of Home for every signed-in user; red unread count (hidden at 0, "9+" above 9); refreshes on Home focus and pull to refresh (Realtime optional, as a hint only). | P1 | UI |
@@ -56,6 +56,12 @@ Technical design, within FR-NTF-001–003:
 - **30 days.** There is no nightly job in the project (no pg_cron). Rows older than 30 days are deleted whenever new messages are written, and the list shows only the last 30 days.
 - **No money (FR-NTF-003)** is a CHECK on `params`: no price, rate, amount, tax or total keys.
 - **Mark read** goes through `mark_notifications_read(ids)` (null for all); a user can only read their own rows (RLS) and can't insert or change them directly.
+
+## Build notes (NTF-006, PROP-063)
+
+- **Owner rule DR-21 (13 Dec 2026):** every notification kind of every feature also reaches every active Admin, and an Admin is told about their own action ("Yes, alert me too"); a non-Admin actor still is not.
+- `private.notify` skips the actor only when they are not an Admin. `invoice_issued` adds `private.admins()`; `dispatch_ready` no longer skips an Admin who created the order. Where a kind has two audiences (short order filled, pipes taken, closed short, order dispatched for Sales and Accounts), an Admin still gets one copy.
+- `supabase/tests/notify_admins_all.test.sql` reads every kind from `notifications_kind_check` and fails if one misses an Admin (P-47).
 
 ## Build notes (NTF-004, PROP-035)
 

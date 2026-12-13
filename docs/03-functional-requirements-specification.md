@@ -529,7 +529,7 @@ Full text: `docs/43-notifications.md`. DEC-062; tables PROP-033 (NTF-002), PROP-
 
 | ID | Summary | Pri | Full text |
 |---|---|---|---|
-| FR-NTF-001 | Events and recipients N1–N11 from the access ticks at the time; Admin holds every key; the actor is never told. | P1 | [docs/43](43-notifications.md) |
+| FR-NTF-001 | Events and recipients N1–N11 from the access ticks at the time; Admin holds every key and gets every kind (DR-21); the actor is never told unless they are an Admin (NTF-006). | P1 | [docs/43](43-notifications.md) |
 | FR-NTF-002 | Saved messages: `notifications` table written in the action's transaction; own rows only; 30 days. | P1 | [docs/43](43-notifications.md) |
 | FR-NTF-003 | No money in any message. | P0 | [docs/43](43-notifications.md) |
 | FR-NTF-004 | Home bell with the unread count. | P1 | [docs/43](43-notifications.md) |
