@@ -16,7 +16,10 @@ begin;
 -- 1. Number sequence -----------------------------------------------------------------------------------------------------
 alter table public.document_counters drop constraint document_counters_code_check;
 alter table public.document_counters add constraint document_counters_code_check check (code in ('CUST', 'SO', 'DSP', 'CHL', 'INV'));
+-- document_counters has sales_guard (P-44).
+select private.sales_write(true);
 insert into public.document_counters(code) values ('INV');
+select private.sales_write(false);
 
 -- 2. Tables --------------------------------------------------------------------------------------------------------------
 create table public.invoices (
@@ -151,8 +154,8 @@ begin
   v_draft := private.invoice_draft(v_d.id);
   if (v_draft->>'pipes')::integer = 0 then raise exception 'This dispatch has no pipes to invoice'; end if;
   if (v_draft->>'unpriced')::boolean then raise exception 'A size of this order has no price'; end if;
-  update public.document_counters set last_no = last_no + 1 where code = 'INV' returning last_no into v_no;
   perform private.sales_write(true);
+  update public.document_counters set last_no = last_no + 1 where code = 'INV' returning last_no into v_no;
   insert into public.invoices(inv_no, code, dispatch_id, order_id, order_code, reference, dispatch_code, challan_code, dispatch_date,
     vehicle_no, driver, customer_id, customer_code, customer_name, customer_city, customer_address, customer_phone, pipes, with_tax,
     tax_rate_pct, subtotal, tax_amount, total, issued_by)
