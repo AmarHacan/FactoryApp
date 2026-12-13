@@ -5,7 +5,8 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { Banner, IconButton, Text } from 'react-native-paper';
 import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { PerDayChart } from '@/src/features/analytics/charts';
-import { useMachines, useRangeTotals, useStock } from '@/src/features/analytics/hooks';
+import { useCoilYield, useMachines, useRangeTotals, useStock } from '@/src/features/analytics/hooks';
+import { isoDay } from '@/src/features/analytics/production-logic';
 import { previousRange, rangeColumns, rangeText, rangeWindow } from '@/src/features/analytics/range-logic';
 import { RangeButton, RangeSheet } from '@/src/features/analytics/range-sheet';
 import { useAnalyticsRange } from '@/src/features/analytics/range-store';
@@ -40,6 +41,8 @@ function AnalyticsScreen() {
   const current = useRangeTotals(window);
   const before = useRangeTotals(rangeWindow(previousRange(picked)));
   const machines = useMachines();
+  // Coil yield (FR-ANL-040): the count of HR coils received in the range; the list reads the same cached answer.
+  const coilYield = useCoilYield(isoDay(picked.from), isoDay(picked.to));
   const [refreshing, setRefreshing] = useState(false);
   const { refetch } = stock;
   useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
@@ -105,6 +108,9 @@ function AnalyticsScreen() {
           sub={known ? t('analytics.report.stockSub', { kg: kgText(total.kgMilli) }) : dash} />
         <ReportRow line icon="chart-timeline-variant" title={t('analytics.report.yield')} onPress={() => router.push('/yield-report')}
           sub={wasteKnown ? t('analytics.report.yieldSub', { kg: kgText(wasteKg) }) : dash} />
+        <ReportRow line icon="pipe" title={t('analytics.report.coilYield')} onPress={() => router.push('/coil-yield' as Href)}
+          sub={coilYield.query.isLoading || coilYield.query.isError ? dash
+            : t('analytics.report.coilYieldSub', { range, n: coilYield.coils.length })} />
         <ReportRow line icon="clock-outline" title={t('analytics.report.machines')} onPress={() => router.push('/machine-use')}
           sub={machines.isLoading || machines.isError ? dash : t('analytics.report.machinesSub', { n: (machines.data ?? []).length })} />
       </View>
@@ -115,7 +121,7 @@ function AnalyticsScreen() {
 
 /** A Reports row: icon, title, its figure line and ›. */
 function ReportRow({ icon, title, sub, line = false, onPress }: {
-  icon: 'calendar-text' | 'chart-bar' | 'chart-timeline-variant' | 'clock-outline'; title: string; sub: string; line?: boolean; onPress: () => void;
+  icon: 'calendar-text' | 'chart-bar' | 'chart-timeline-variant' | 'clock-outline' | 'pipe'; title: string; sub: string; line?: boolean; onPress: () => void;
 }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} accessibilityLabel={`${title}, ${sub}`}

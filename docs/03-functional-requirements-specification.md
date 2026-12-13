@@ -518,6 +518,10 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-ANL-037 | Pipe inventory download icon (Export Excel only) opens Export on Pipe stock. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-038 | Export › Pipe stock: stock now, sheets and file name; Export Excel shares the file. | P1 | [docs/42](42-analytics.md) |
 | FR-ANL-039 | Pipe stock file: By size, Size × gauge, Bundles; same figures as Pipe inventory. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-040 | Coil yield row on the Analytics dashboard, following the range. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-041 | Coil list: every HR coil received in the range, worst % lost first, chips. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-042 | One coil: kg in → out, waste and difference per step; pipes and still in process. | P1 | [docs/42](42-analytics.md) |
+| FR-ANL-043 | Coil yield rules: traced on the server; received = pipes + in process + lost. | P1 | [docs/42](42-analytics.md) |
 
 ## Notifications (docs/43)
 

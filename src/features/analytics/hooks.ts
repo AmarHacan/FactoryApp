@@ -12,6 +12,7 @@ import { useWashCandidates } from '@/src/features/washing/hooks';
 import { WashingRepository } from '@/src/features/washing/repository';
 import { reportRepository } from './report-repository';
 import type { StockInput } from './stock-logic';
+import { parseCoilYield } from './coil-yield-logic';
 import { liveSizes, parseFuture } from './future-logic';
 import { parseProduction } from './production-logic';
 import { parseRangeTotals, type RangeTotals } from './range-totals';
@@ -87,6 +88,15 @@ export function useProduction(from: string, to: string) {
     queryFn: () => reportRepository.productionDays(from, to),
   });
   return { production: parseProduction(query.data), query };
+}
+
+/** Coil yield (FR-ANL-040–043, ANL-011): the HR coils received in the days from–to, traced and summed on the server. */
+export function useCoilYield(from: string, to: string) {
+  const query = useQuery({
+    queryKey: ['analytics', 'coil-yield', from, to],
+    queryFn: () => reportRepository.coilYield(from, to),
+  });
+  return { ...parseCoilYield(query.data), query };
 }
 
 /** The daily production report of one factory day (FR-ANL-014); only on the export screen. */

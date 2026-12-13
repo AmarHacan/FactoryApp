@@ -40,6 +40,8 @@ export const SCREEN_ACCESS: Record<string, ScreenAccess> = {
   analytics: { kind: 'process', process: 'analytics' },
   'stock-report': { kind: 'process', process: 'analytics' },
   'yield-report': { kind: 'process', process: 'analytics' },
+  'coil-yield': { kind: 'process', process: 'analytics' },
+  'coil-yield-coil': { kind: 'process', process: 'analytics' },
   'production-report': { kind: 'process', process: 'analytics' },
   'production-process': { kind: 'process', process: 'analytics' },
   'machine-use': { kind: 'process', process: 'analytics' },
