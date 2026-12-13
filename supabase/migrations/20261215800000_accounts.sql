@@ -10,7 +10,7 @@
 --    get_dispatch (the challan) also opens for accounts.to_invoice / accounts.invoices, read only (FR-DSP-013, B3);
 --    list_order_dispatches adds the invoice number and total per dispatch (B7). Kind invoice_issued for the salesperson.
 --  * Existing data (L-56): posted dispatches before the update appear in To invoice; no notification, no back-fill.
--- Version 20261215600000 (placeholder; final number from the lead at merge, L-55).
+-- Version 20261215800000 (placeholder; final number from the lead at merge, L-55).
 begin;
 
 -- 1. Number sequence -----------------------------------------------------------------------------------------------------
