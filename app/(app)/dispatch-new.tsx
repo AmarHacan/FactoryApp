@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { accessColors as c } from '@/src/features/access/ui';
 import {
-  borrowPlan, defaultPipes, isLocksMoved, leftToSend, lineKgError, loadedGrams, pipesError, postedNotice, postMissing, releasePlan,
+  borrowPlan, defaultPipes, isLocksMoved, leftToSend, lineKgError, loadedGrams, maxPipes, phoneError, pipesError, postedNotice, postMissing, releasePlan,
   takeFrom, type OptionLine, type PhotoSide, type ReleasePlan,
 } from '@/src/features/dispatch/dispatch-logic';
 import { dispatchRepository, useDispatchOptions, usePhotoUrls, usePostDispatch, useSaveDispatch } from '@/src/features/dispatch/hooks';
@@ -59,6 +59,7 @@ function DispatchNewScreen() {
   const [date, setDate] = useState('');
   const [vehicle, setVehicle] = useState('');
   const [driver, setDriver] = useState('');
+  const [driverPhone, setDriverPhone] = useState('');
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [kgs, setKgs] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<Record<PhotoSide, Photo | null>>({ front: null, back: null });
@@ -78,6 +79,7 @@ function DispatchNewScreen() {
       setDate(draft.dispatchDate ?? data.today);
       setVehicle(draft.vehicleNo ?? '');
       setDriver(draft.driver ?? '');
+      setDriverPhone(draft.driverPhone ?? '');
       const saved = new Map(draft.lines.map((line) => [line.lineId, line]));
       setPicks(Object.fromEntries(data.lines.map((line) => [line.lineId, String(saved.get(line.lineId)?.pipes ?? 0)])));
       setKgs(Object.fromEntries(draft.lines.map((line) => [line.lineId, line.weightKg === null ? '' : String(Number(line.weightKg))])));
@@ -103,11 +105,13 @@ function DispatchNewScreen() {
   const missing = postMissing({ date, vehicle, driver, front: photos.front !== null, back: photos.back !== null, lines: picked });
   const borrow = takeFrom(picked);
   const releaseOnPost = data?.releaseOnPost ?? false;
+  const phoneOn = data?.driverPhoneOn ?? false;
+  const phoneProblem = phoneOn ? phoneError(driverPhone, t) : null;
   const plan = releasePlan(picked, moreTrucks);
   const notLoaded = releasePlan(picked, false).released;
 
   const input = (): DispatchInput => ({
-    id, orderId, date: date || null, vehicle, driver, frontPhoto: photos.front?.path ?? null, backPhoto: photos.back?.path ?? null,
+    id, orderId, date: date || null, vehicle, driver, driverPhone: phoneOn ? driverPhone : null, frontPhoto: photos.front?.path ?? null, backPhoto: photos.back?.path ?? null,
     lines: picked.map(({ line, pipes, weightKg }) => ({ lineId: line.lineId, pipes, weightKg })),
   });
   const fail = (failure: unknown) => setError(errorText(failure) || SAVE_CONNECTION_ERROR);
@@ -132,6 +136,7 @@ function DispatchNewScreen() {
 
   const onSave = () => {
     setError(null);
+    if (phoneProblem) { setTried(true); setError(t('dispatch.fixFirst')); return; }
     save.mutate(input(), {
       onSuccess: (result) => router.navigate({ pathname: '/dispatch', params: { tab: 'ready', notice: t('dispatch.done.saved', { code: result.code }) } }),
       onError: fail,
@@ -154,7 +159,7 @@ function DispatchNewScreen() {
   };
   const onPost = () => {
     setTried(true);
-    if (missing.length > 0 || Object.values(lineProblems).some(Boolean)) { setError(t('dispatch.fixFirst')); return; }
+    if (missing.length > 0 || phoneProblem || Object.values(lineProblems).some(Boolean)) { setError(t('dispatch.fixFirst')); return; }
     if (borrow.length > 0) { setError(null); setConfirming(true); return; }
     doPost([]);
   };
@@ -203,6 +208,13 @@ function DispatchNewScreen() {
             <HelperText type="error" visible={need('driver')}>{t('dispatch.need.driver')}</HelperText>
           </View>
         </View>
+        {phoneOn ? (
+          <View>
+            <TextInput mode="outlined" label={t('dispatch.label.driverPhone')} value={driverPhone} onChangeText={setDriverPhone} maxLength={20}
+              keyboardType="phone-pad" error={Boolean(phoneProblem) && (tried || driverPhone.trim() !== '')} />
+            <HelperText type="error" visible={Boolean(phoneProblem) && (tried || driverPhone.trim() !== '')}>{phoneProblem ?? ''}</HelperText>
+          </View>
+        ) : null}
 
         <Text style={s.section}>{t('dispatch.new.pipes')}</Text>
         {open.length === 0 ? <Text style={s.info}>{t('dispatch.new.nothingLeft')}</Text> : null}
@@ -300,7 +312,10 @@ function AfterTruck({ plan, moreTrucks, notLoaded, onToggle, disabled }: {
         <View key={row.line.lineId} style={s.sizeRow}>
           <Text style={s.sizeName}>{sizeTitle(row.line)}</Text>
           <Text style={s.sub}>
-            {[t('dispatch.size.ordered', { n: groupInt(row.ordered) }), t('dispatch.size.ready', { n: groupInt(row.ready) }),
+            {[t('dispatch.size.ordered', { n: groupInt(row.ordered) }),
+              // SAL-009 (FR-DSP-017): only "sent before" is added to SAL-010's size line, when something was sent.
+              row.line.sentPipes > 0 ? t('dispatch.size.sentBefore', { n: groupInt(row.line.sentPipes) }) : null,
+              t('dispatch.size.ready', { n: groupInt(row.ready) }),
               t('dispatch.size.loaded', { n: groupInt(row.loaded) }),
               moreTrucks ? t('dispatch.size.kept', { n: groupInt(row.kept) }) : t('dispatch.size.released', { n: groupInt(row.released) }),
               row.shortCancelled > 0 ? t('dispatch.size.shortCancelled', { n: groupInt(row.shortCancelled) }) : null,
@@ -330,9 +345,9 @@ function PickCard({ line, value, problem, tried, onChange, kg, onKg }: {
     <View style={s.card}>
       <Text style={s.title}>{sizeTitle(line)}</Text>
       <Text style={s.sub}>{t('dispatch.pick.counts', { ordered: groupInt(line.qtyPipes), sent: groupInt(line.sentPipes), locked: groupInt(line.lockedPipes),
-        stock: groupInt(line.inStock) })}</Text>
+        stock: groupInt(line.inStock) })} · {t('dispatch.pick.left', { n: groupInt(leftToSend(line)) })}</Text>
       <View style={s.pickRow}>
-        <TextInput mode="outlined" dense label={t('dispatch.pick.label')} value={value} onChangeText={onChange} keyboardType="number-pad" maxLength={5}
+        <TextInput mode="outlined" dense label={t('dispatch.pick.labelMax', { n: groupInt(maxPipes(line)) })} value={value} onChangeText={onChange} keyboardType="number-pad" maxLength={5}
           style={s.pickInput} error={show} />
         <TextInput mode="outlined" dense label={t('dispatch.pick.kg')} value={kg} onChangeText={onKg} keyboardType="decimal-pad" maxLength={17}
           style={s.pickInput} error={showKg} right={<TextInput.Affix text="kg" />} />

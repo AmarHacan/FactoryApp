@@ -10,7 +10,7 @@ import { readyGrams, readyPipes } from '@/src/features/dispatch/dispatch-logic';
 import { ActivityAction } from '@/src/features/inventory-delete/ui';
 import { useDispatches, useDispatchReady } from '@/src/features/dispatch/hooks';
 import { formatLongDate } from '@/src/features/receiving/services/receiving-format';
-import { kgText, pipesText, sizeTitle, toGrams } from '@/src/features/sales/order-logic';
+import { groupInt, kgText, pipesText, sizeTitle, toGrams } from '@/src/features/sales/order-logic';
 import { CountBar, flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { isNotApplied } from '@/src/lib/not-applied';
@@ -84,8 +84,12 @@ function DispatchScreen() {
                   const sizes = order.lines.map((line) => sizeTitle(line)).join(', ');
                   return (
                     <AdminRow key={order.orderId} title={`${order.orderCode} · ${order.customerName}`}
-                      subtitle={[order.customerCity, sizes, t('dispatch.ready.locked', { pipes: pipesText(readyPipes(order), t), kg: kgText(readyGrams(order)) }),
+                      subtitle={[order.customerCity, sizes].filter(Boolean).join('\n')}
+                      // SAL-009 (FR-DSP-015): a partly sent order shows "{sent} of {ordered} sent"; short pipes as waiting, in amber.
+                      detail={[order.sentPipes > 0 ? t('dispatch.ready.sent', { sent: groupInt(order.sentPipes), ordered: groupInt(order.orderedPipes) }) : null,
+                        t('dispatch.ready.locked', { pipes: pipesText(readyPipes(order), t), kg: kgText(readyGrams(order)) }),
                         t('dispatch.ready.required', { date: formatLongDate(order.requiredOn, language) })].filter(Boolean).join('\n')}
+                      warn={order.waitingPipes > 0 ? t('dispatch.ready.waiting', { n: groupInt(order.waitingPipes) }) : undefined}
                       tag={order.draftCode ? { label: t('dispatch.ready.draft', { code: order.draftCode }), on: true, busy: true }
                         : { label: t(`orders.status.${order.status === 'partly' ? 'partly' : 'approved'}`), on: true }}
                       last={index === readyRows.length - 1}

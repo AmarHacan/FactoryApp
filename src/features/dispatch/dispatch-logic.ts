@@ -17,6 +17,8 @@ export interface ReadyLine extends SizeNames { lineId: string; qtyPipes: number;
 export interface ReadyOrder {
   orderId: string; orderCode: string; status: string; customerName: string; customerCity: string; requiredOn: string;
   draftId: string | null; draftCode: string | null; lines: ReadyLine[];
+  /** SAL-009 (FR-DSP-015): over all the order's sizes; waiting = what it still waits for that no lock covers (short). */
+  orderedPipes: number; sentPipes: number; waitingPipes: number;
 }
 
 /** Dispatched (FR-DSP-006) and an order's dispatches (FR-SAL-020). */
@@ -52,6 +54,7 @@ export interface OptionLine extends SizeNames {
 export interface DraftDispatch {
   id: string; code: string; dispatchDate: string | null; vehicleNo: string | null; driver: string | null; actualKg: string | null;
   frontPhoto: string | null; backPhoto: string | null; lines: { lineId: string; pipes: number; weightKg: string | null }[];
+  driverPhone: string | null;
 }
 /** New dispatch (FR-DSP-007 to 009). */
 export interface DispatchOptions {
@@ -59,10 +62,18 @@ export interface DispatchOptions {
   customerPhone: string; today: string; nextChallan: string; tolerancePct: string | null; lines: OptionLine[]; draft: DraftDispatch | null;
   /** The server releases on post (SAL-010): only then the app shows the More trucks tick and sends it (L-45). */
   releaseOnPost: boolean;
+  /** The server takes the driver phone (SAL-009, FR-DSP-028): only then the app shows and sends it (L-45). */
+  driverPhoneOn: boolean;
 }
 
-/** weightKg: typed at dispatch (PROP-037); null on dispatches posted before it, which show their total only. */
-export interface DetailLine extends SizeNames { lineId: string; pipes: number; expectedKg: string | null; weightKg: string | null }
+/**
+ * weightKg: typed at dispatch (PROP-037); null on dispatches posted before it, which show their total only. qtyPipes,
+ * sentBefore, balanceAfter (SAL-009, FR-DSP-017, 018): frozen at post; null on a draft.
+ */
+export interface DetailLine extends SizeNames {
+  lineId: string; pipes: number; expectedKg: string | null; weightKg: string | null; qtyPipes: number; sentBefore: number | null;
+  balanceAfter: number | null;
+}
 /** A posted or cancelled dispatch (FR-DSP-012, 013). */
 export interface DispatchDetail {
   id: string; code: string; status: DispatchStatus; orderId: string; orderCode: string; orderStatus: string; customerName: string;
@@ -73,6 +84,8 @@ export interface DispatchDetail {
   /** SAL-010 (FR-DSP-023): written once at post; dispatches posted before it have shortPipes null and no sizes. */
   moreTrucks: boolean; releasedPipes: number; shortPipes: number | null; closedOrder: boolean; orderedPipes: number; sizes: SizeFigures[];
   shortCancelledPipes: number;
+  /** SAL-009: FR-DSP-028 (null before it or when not typed) and the order's sent now (FR-DSP-014 cancel dialog). */
+  driverPhone: string | null; orderSentPipes: number;
 }
 
 /**
@@ -113,6 +126,20 @@ export function borrowPlan(line: OptionLine, pipes: number): Donor[] {
 }
 
 const WHOLE = /^\d{1,5}$/;
+
+/** FR-DSP-028: optional; digits, spaces and a leading +, 7–15 digits (write_dispatch checks the same). */
+export function phoneError(text: string, t: Translate = english): string | null {
+  const value = text.trim();
+  if (!value) return null;
+  const digits = value.replace(/\D/g, '').length;
+  return value.length <= 20 && /^\+?[0-9 ]+$/.test(value) && digits >= 7 && digits <= 15 ? null : t('dispatch.phone.invalid');
+}
+
+/** The pick and detail line (FR-DSP-016, 017): "Ordered 30 · this truck 10 · sent before 10 · left 10". */
+export function lineCounts(line: { qtyPipes: number; pipes: number; sentBefore: number; left: number }, t: Translate = english): string {
+  return t('dispatch.counts.line', { ordered: groupInt(line.qtyPipes), truck: groupInt(line.pipes), before: groupInt(line.sentBefore),
+    left: groupInt(line.left) });
+}
 /** null when the pipes typed are fine; 0 leaves the size off this vehicle. */
 export function pipesError(text: string, line: OptionLine, t: Translate = english): string | null {
   const value = text.trim();
@@ -262,6 +289,16 @@ export const isLocksMoved = (error: unknown) => Boolean(error && typeof error ==
 
 // ---- Challan (FR-DSP-013) ------------------------------------------------------------------------------------------
 
+/** The challan's driver (FR-DSP-028): "Driver B · +00 0000 000000"; no phone before it or when none was typed. */
+export const driverText = (detail: Pick<DispatchDetail, 'driver' | 'driverPhone'>) =>
+  [detail.driver ?? '–', detail.driverPhone].filter(Boolean).join(' · ');
+
+/** The challan's balance under a size (FR-DSP-018): frozen at post; null on a dispatch posted before SAL-009's back-fill. */
+export function challanBalance(line: Pick<DetailLine, 'qtyPipes' | 'pipes' | 'balanceAfter'>, t: Translate = english): string | null {
+  if (typeof line.balanceAfter !== 'number') return null;
+  return t('dispatch.challan.balance', { ordered: groupInt(line.qtyPipes), truck: groupInt(line.pipes), balance: groupInt(line.balanceAfter) });
+}
+
 const escapeHtml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -273,7 +310,7 @@ export function challanHtml(detail: DispatchDetail, photos: { front: string | nu
   t: Translate = english): string {
   const e = (value: string | null | undefined) => escapeHtml(value ?? '–');
   const totalPipes = detail.lines.reduce((n, line) => n + line.pipes, 0);
-  const rows = detail.lines.map((line) => `<tr><td>${e(sizeTitle(line))}</td><td class="n">${groupInt(line.pipes)}</td>`
+  const rows = detail.lines.map((line) => `<tr><td>${e(sizeTitle(line))}${challanBalance(line, t) ? `<br/><small>${e(challanBalance(line, t))}</small>` : ''}</td><td class="n">${groupInt(line.pipes)}</td>`
     + `<td class="n">${line.weightKg === null ? '' : e(kgExact(line.weightKg))}</td></tr>`).join('');
   const photo = (uri: string | null, label: string) => (uri ? `<figure><img src="${escapeHtml(uri)}"/><figcaption>${e(label)}</figcaption></figure>` : '');
   const void_ = detail.status === 'cancelled' ? `<p class="void">${e(t('dispatch.challan.void'))}</p>` : '';
@@ -285,7 +322,7 @@ h1{font-size:22px;margin:0}h2{font-size:15px;margin:2px 0 14px;font-weight:600;c
 table{width:100%;border-collapse:collapse;margin:10px 0}td,th{border:1px solid #bbb;padding:6px 8px;text-align:left}
 th{background:#f1f1f4}.n{text-align:right}.meta td{border:none;padding:2px 8px 2px 0}
 .photos{display:flex;gap:12px;margin-top:12px}figure{margin:0;flex:1}img{width:100%;max-height:220px;object-fit:cover;border:1px solid #bbb}
-figcaption{font-size:11px;color:#555}.sign{display:flex;gap:40px;margin-top:48px}.sign div{flex:1;border-top:1px solid #1b1b1f;padding-top:4px}
+figcaption{font-size:11px;color:#555}small{color:#555;font-size:11px}.sign{display:flex;gap:40px;margin-top:48px}.sign div{flex:1;border-top:1px solid #1b1b1f;padding-top:4px}
 .void{color:#b3261e;font-weight:700;font-size:16px}
 </style></head><body>
 <div class="top"><div><h1>${e(t('dispatch.challan.company'))}</h1><h2>${e(t('dispatch.challan.heading'))}</h2></div>
@@ -295,7 +332,7 @@ ${void_}
 ${detail.customerAddress ? `<tr><td></td><td>${e(detail.customerAddress)}</td></tr>` : ''}
 <tr><td>${e(t('dispatch.challan.phone'))}</td><td>${e(detail.customerPhone)}</td></tr>
 <tr><td>${e(t('dispatch.challan.order'))}</td><td>${e(detail.orderCode)} · ${e(detail.code)}</td></tr>
-<tr><td>${e(t('dispatch.challan.vehicle'))}</td><td>${e(detail.vehicleNo)} · ${e(t('dispatch.challan.driver'))}: ${e(detail.driver)}</td></tr></table>
+<tr><td>${e(t('dispatch.challan.vehicle'))}</td><td>${e(detail.vehicleNo)} · ${e(t('dispatch.challan.driver'))}: ${e(driverText(detail))}</td></tr></table>
 <table><tr><th>${e(t('dispatch.challan.size'))}</th><th class="n">${e(t('dispatch.challan.pipes'))}</th><th class="n">${e(t('dispatch.challan.kg'))}</th></tr>
 ${rows}<tr><th>${e(t('dispatch.challan.total'))}</th><th class="n">${groupInt(totalPipes)}</th><th class="n">${e(kgExact(detail.actualKg))}</th></tr></table>
 <div class="photos">${photo(photos.front, t('dispatch.photo.front'))}${photo(photos.back, t('dispatch.photo.back'))}</div>

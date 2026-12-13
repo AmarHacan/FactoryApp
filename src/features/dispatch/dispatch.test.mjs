@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  base64ToBytes, borrowPlan, challanHtml, defaultPipes, dispatchLinesPayload, isLocksMoved, kgExact, lineKgError, loadedGrams,
+  base64ToBytes, borrowPlan, challanBalance, challanHtml, defaultPipes, driverText, lineCounts, phoneError, dispatchLinesPayload, isLocksMoved, kgExact, lineKgError, loadedGrams,
   filterSalesDispatches, groupByDay, leftToSend, maxPipes, photoPath, pipesError, postedNotice, postMissing, releasePlan, takeFrom,
 } from './dispatch-logic.ts';
 import { inYard, yardPart } from '../pipe-making/pipe-logic.ts';
@@ -179,5 +179,43 @@ describe('Sales › Dispatches (FR-DSP-026)', () => {
   });
   it('groups by day, newest first', () => {
     assert.deepEqual(groupByDay(rows).map((g) => [g.day, g.rows.length]), [['2026-12-13', 2], ['2026-12-01', 1]]);
+  });
+});
+
+describe('partial dispatch counts and driver phone (SAL-009, FR-DSP-016–018, 028)', () => {
+  const line = { lineId: 'l', moldCode: 'SQ-25', moldWidthMm: '25', moldLengthMm: '25', gaugeName: '16 G', pipes: 10, expectedKg: null,
+    weightKg: '200.000', qtyPipes: 30, sentBefore: 10, balanceAfter: 10 };
+  const detail = {
+    id: 'd', code: 'DSP-0002', status: 'posted', orderId: 'o', orderCode: 'SO-0001', orderStatus: 'partly', customerName: 'Customer A',
+    customerCity: 'City A', customerAddress: null, customerPhone: '0000', dispatchDate: '2026-12-13', vehicleNo: 'TRK-101', driver: 'Driver A',
+    expectedKg: null, actualKg: '200.000', tolerancePct: null, frontPhoto: null, backPhoto: null, challanCode: 'CHL-0002', postedAt: null,
+    postedByName: null, cancelledAt: null, cancelledByName: null, cancelReason: null, driverPhone: '+00 0000 000000', lines: [line],
+  };
+  it('the phone is optional: 7 to 15 digits, spaces and a leading +', () => {
+    assert.equal(phoneError(''), null);
+    assert.equal(phoneError(' +00 0000 000000 '), null);
+    assert.equal(phoneError('0000000'), null);
+    assert.equal(phoneError('000000'), 'Enter 7 to 15 digits; spaces and a leading + are allowed');
+    assert.equal(phoneError('0000000000000000'), 'Enter 7 to 15 digits; spaces and a leading + are allowed');
+    assert.equal(phoneError('00-000 0000'), 'Enter 7 to 15 digits; spaces and a leading + are allowed');
+    assert.equal(phoneError('0+000000000'), 'Enter 7 to 15 digits; spaces and a leading + are allowed');
+  });
+  it('first, middle and last truck lines', () => {
+    assert.equal(lineCounts({ qtyPipes: 30, pipes: 10, sentBefore: 0, left: 20 }), 'Ordered 30 · this truck 10 · sent before 0 · left 20');
+    assert.equal(lineCounts({ qtyPipes: 30, pipes: 10, sentBefore: 10, left: 10 }), 'Ordered 30 · this truck 10 · sent before 10 · left 10');
+    assert.equal(lineCounts({ qtyPipes: 30, pipes: 10, sentBefore: 20, left: 0 }), 'Ordered 30 · this truck 10 · sent before 20 · left 0');
+  });
+  it('the challan balance is the frozen one, and none on a dispatch without counts', () => {
+    assert.equal(challanBalance(line), 'Order 30 · this delivery 10 · balance 10');
+    assert.equal(challanBalance({ ...line, balanceAfter: null }), null);
+    const html = challanHtml(detail, { front: null, back: null }, '');
+    assert.ok(html.includes('Order 30 · this delivery 10 · balance 10'));
+    assert.ok(html.includes('Driver A · +00 0000 000000'));
+    assert.doesNotMatch(html, /\b(Rs|rate|price|amount|tax)\b/i);
+  });
+  it('the driver line leaves out a missing phone', () => {
+    assert.equal(driverText(detail), 'Driver A · +00 0000 000000');
+    assert.equal(driverText({ driver: 'Driver A', driverPhone: null }), 'Driver A');
+    assert.equal(driverText({ driver: null, driverPhone: null }), '–');
   });
 });

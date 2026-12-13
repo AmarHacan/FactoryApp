@@ -7,7 +7,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { SCREEN_PROCESSES } from '@/src/features/access/screens';
 import { accessColors as c } from '@/src/features/access/ui';
-import { kgExact, type SizeFigures } from '@/src/features/dispatch/dispatch-logic';
+import { kgExact, lineCounts, type SizeFigures } from '@/src/features/dispatch/dispatch-logic';
 import { useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useCancelDispatch, useDispatch, usePhotoUrls } from '@/src/features/dispatch/hooks';
 import { formatDateTime, formatLongDate } from '@/src/features/receiving/services/receiving-format';
@@ -109,6 +109,7 @@ function DispatchDetailScreen() {
           <Row label={t('dispatch.label.date')} value={data.dispatchDate ? formatLongDate(data.dispatchDate, language) : '–'} />
           <Row label={t('dispatch.label.vehicle')} value={data.vehicleNo ?? '–'} />
           <Row label={t('dispatch.label.driver')} value={data.driver ?? '–'} />
+          {data.driverPhone ? <Row label={t('dispatch.label.phone')} value={data.driverPhone} /> : null}
           {data.postedAt ? <Row label={t('dispatch.label.posted')} value={[formatDateTime(data.postedAt, language), data.postedByName].filter(Boolean).join(' · ')} /> : null}
         </View>
 
@@ -117,6 +118,9 @@ function DispatchDetailScreen() {
             <View key={line.lineId} style={[s.line, index < data.lines.length - 1 ? s.lineBorder : null]}>
               <Text style={s.lineTitle}>{sizeTitle(line)}</Text>
               <Text style={s.sub}>{line.weightKg === null ? pipesText(line.pipes, t) : `${pipesText(line.pipes, t)} · ${kgExact(line.weightKg)}`}</Text>
+              {line.sentBefore !== null && line.balanceAfter !== null ? (
+                <Text style={s.sub}>{lineCounts({ qtyPipes: line.qtyPipes, pipes: line.pipes, sentBefore: line.sentBefore, left: line.balanceAfter }, t)}</Text>
+              ) : null}
             </View>
           ))}
           <Row label={`${t('dispatch.label.actual')} · ${pipesText(totalPipes, t)}`} value={kgExact(data.actualKg)} bold />
@@ -152,10 +156,12 @@ function DispatchDetailScreen() {
         <Text style={s.info}>{t('dispatch.detail.note', { pipes: groupInt(totalPipes) })}</Text>
       </ScrollView>
 
-      <ReasonDialog visible={cancelling} danger title={t('dispatch.dialog.cancel', { code: data.code })} body={data.releasedPipes > 0
-          ? [t('dispatch.dialog.cancel.body'), t('dispatch.dialog.cancel.released', { n: groupInt(data.releasedPipes) }),
-            data.shortCancelledPipes > 0 ? t('dispatch.dialog.cancel.shortCancelled', { n: groupInt(data.shortCancelledPipes) }) : null]
-            .filter(Boolean).join(' ') : t('dispatch.dialog.cancel.body')}
+      <ReasonDialog visible={cancelling} danger title={t('dispatch.dialog.cancel', { code: data.code })} body={[t('dispatch.dialog.cancel.body'),
+          data.releasedPipes > 0 ? t('dispatch.dialog.cancel.released', { n: groupInt(data.releasedPipes) }) : null,
+          data.releasedPipes > 0 && data.shortCancelledPipes > 0 ? t('dispatch.dialog.cancel.shortCancelled', { n: groupInt(data.shortCancelledPipes) }) : null,
+          // SAL-009 (FR-DSP-014): the order's counts after the reversal; the other challans stay valid.
+          t('dispatch.dialog.cancel.counts', { code: data.orderCode, sent: groupInt(Math.max(0, data.orderSentPipes - totalPipes)),
+            ordered: groupInt(data.orderedPipes) })].filter(Boolean).join(' ')}
         action={t('dispatch.dialog.cancel.action')} busy={cancel.isPending} error={error}
         onCancel={() => setCancelling(false)} onConfirm={onCancel} />
       <Portal>

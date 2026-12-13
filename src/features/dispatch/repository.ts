@@ -17,6 +17,8 @@ const sizeNames = (row: Json) => ({
 export interface DispatchInput {
   id: string; orderId: string; date: string | null; vehicle: string; driver: string; frontPhoto: string | null;
   backPhoto: string | null; lines: { lineId: string; pipes: number; weightKg: string }[];
+  /** FR-DSP-028; null when the server doesn't take it yet (L-45), so p_driver_phone is not sent. */
+  driverPhone: string | null;
 }
 export interface DispatchResult { id: string; code: string; status: DispatchStatus; challanCode: string | null; orderStatus: string; taken: Taken[]; already: boolean }
 
@@ -33,6 +35,7 @@ const args = (input: DispatchInput) => ({
   p_dispatch_id: input.id, p_order_id: input.orderId, p_date: input.date, p_vehicle: input.vehicle.trim() || null,
   p_driver: input.driver.trim() || null, p_actual_kg: null, p_front: input.frontPhoto, p_back: input.backPhoto,
   p_lines: dispatchLinesPayload(input.lines),
+  ...(input.driverPhone === null ? {} : { p_driver_phone: input.driverPhone.trim() || null }),
 });
 
 /**
@@ -47,6 +50,7 @@ export class DispatchRepository {
     return ((data ?? []) as Json[]).map((row) => ({
       orderId: String(row.order_id), orderCode: String(row.order_code), status: String(row.status), customerName: String(row.customer_name),
       customerCity: String(row.customer_city), requiredOn: String(row.required_on), draftId: text(row.draft_id), draftCode: text(row.draft_code),
+      orderedPipes: num(row.ordered_pipes), sentPipes: num(row.sent_pipes), waitingPipes: num(row.waiting_pipes),
       lines: ((row.lines ?? []) as Json[]).map((line) => ({
         ...sizeNames(line), lineId: String(line.line_id), qtyPipes: num(line.qty_pipes), sentPipes: num(line.sent_pipes),
         lockedPipes: num(line.locked_pipes), lockedKg: text(line.locked_kg),
@@ -75,6 +79,7 @@ export class DispatchRepository {
       orderId: String(row.order_id), orderCode: String(row.order_code), status: String(row.status), customerName: String(row.customer_name),
       customerCity: String(row.customer_city), customerAddress: text(row.customer_address), customerPhone: String(row.customer_phone),
       today: String(row.today), nextChallan: String(row.next_challan), tolerancePct: text(row.tolerance_pct), releaseOnPost: row.release_on_post === true,
+      driverPhoneOn: row.driver_phone_on === true,
       lines: ((row.lines ?? []) as Json[]).map((line) => ({
         ...sizeNames(line), lineId: String(line.line_id), moldId: String(line.mold_id), gaugeId: String(line.gauge_id), qtyPipes: num(line.qty_pipes),
         sentPipes: num(line.sent_pipes), releasedPipes: num(line.released_pipes), shortCancelledPipes: num(line.short_cancelled_pipes), lockedPipes: num(line.locked_pipes), inStock: num(line.in_stock), avgKgPerPipe: text(line.avg_kg_per_pipe),
@@ -84,6 +89,7 @@ export class DispatchRepository {
         id: String(draft.id), code: String(draft.code), dispatchDate: text(draft.dispatch_date), vehicleNo: text(draft.vehicle_no),
         driver: text(draft.driver), actualKg: text(draft.actual_kg), frontPhoto: text(draft.front_photo), backPhoto: text(draft.back_photo),
         lines: ((draft.lines ?? []) as Json[]).map((l) => ({ lineId: String(l.line_id), pipes: num(l.pipes), weightKg: text(l.weight_kg) })),
+        driverPhone: text(draft.driver_phone),
       } : null,
     };
   }
@@ -103,11 +109,12 @@ export class DispatchRepository {
       challanCode: text(row.challan_code), postedAt: text(row.posted_at), postedByName: text(row.posted_by_name), cancelledAt: text(row.cancelled_at),
       cancelledByName: text(row.cancelled_by_name), cancelReason: text(row.cancel_reason), moreTrucks: row.more_trucks === true,
       releasedPipes: num(row.released_pipes), shortPipes: numOrNull(row.short_pipes), closedOrder: row.closed_order === true,
-      orderedPipes: num(row.ordered_pipes), shortCancelledPipes: num(row.short_cancelled_pipes),
+      orderedPipes: num(row.ordered_pipes), shortCancelledPipes: num(row.short_cancelled_pipes), driverPhone: text(row.driver_phone),
+      orderSentPipes: num(row.order_sent_pipes),
       sizes: ((row.sizes ?? []) as Json[]).map((z) => ({ ...sizeNames(z), lineId: String(z.line_id), ordered: num(z.ordered), ready: num(z.ready),
         loaded: num(z.loaded), released: num(z.released), kept: num(z.kept), short: num(z.short), shortCancelled: num(z.short_cancelled) })),
       lines: ((row.lines ?? []) as Json[]).map((line) => ({ ...sizeNames(line), lineId: String(line.line_id), pipes: num(line.pipes), expectedKg: text(line.expected_kg),
-        weightKg: text(line.weight_kg) })),
+        weightKg: text(line.weight_kg), qtyPipes: num(line.qty_pipes), sentBefore: numOrNull(line.sent_before), balanceAfter: numOrNull(line.balance_after) })),
     };
   }
 

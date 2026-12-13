@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RequireAccess } from '@/src/features/access/guards';
 import { SCREEN_PROCESSES } from '@/src/features/access/screens';
 import { accessColors as c } from '@/src/features/access/ui';
-import { challanHtml, kgExact } from '@/src/features/dispatch/dispatch-logic';
+import { challanBalance, challanHtml, driverText, kgExact } from '@/src/features/dispatch/dispatch-logic';
 import { dispatchRepository, useDispatch, usePhotoUrls } from '@/src/features/dispatch/hooks';
 import { formatLongDate } from '@/src/features/receiving/services/receiving-format';
 import { groupInt, sizeTitle } from '@/src/features/sales/order-logic';
@@ -101,7 +101,7 @@ function DispatchChallanScreen() {
           {data.customerAddress ? <Meta label="" value={data.customerAddress} /> : null}
           <Meta label={t('dispatch.challan.phone')} value={data.customerPhone} />
           <Meta label={t('dispatch.challan.order')} value={`${data.orderCode} · ${data.code}`} />
-          <Meta label={t('dispatch.challan.vehicle')} value={`${data.vehicleNo ?? '–'} · ${t('dispatch.challan.driver')}: ${data.driver ?? '–'}`} />
+          <Meta label={t('dispatch.challan.vehicle')} value={`${data.vehicleNo ?? '–'} · ${t('dispatch.challan.driver')}: ${driverText(data)}`} />
           <View style={s.table}>
             <View style={[s.tr, s.th]}>
               <Text style={[s.cell, s.flex, s.bold]}>{t('dispatch.challan.size')}</Text>
@@ -110,7 +110,10 @@ function DispatchChallanScreen() {
             </View>
             {data.lines.map((line) => (
               <View key={line.lineId} style={s.tr}>
-                <Text style={[s.cell, s.flex]}>{sizeTitle(line)}</Text>
+                <View style={s.flex}>
+                  <Text style={s.cell}>{sizeTitle(line)}</Text>
+                  {challanBalance(line, t) ? <Text style={[s.cell, s.balance]}>{challanBalance(line, t)}</Text> : null}
+                </View>
                 <Text style={[s.cell, s.num]}>{groupInt(line.pipes)}</Text>
                 <Text style={[s.cell, s.kg]}>{line.weightKg === null ? '' : kgExact(line.weightKg)}</Text>
               </View>
@@ -179,6 +182,7 @@ const s = StyleSheet.create({
   num: { textAlign: 'right', width: 56 },
   kg: { textAlign: 'right', width: 92 },
   bold: { fontWeight: '700' },
+  balance: { color: '#555', fontSize: 11, paddingTop: 0 },
   photos: { flexDirection: 'row', gap: 8, marginTop: 4 },
   photo: { backgroundColor: '#f1f1f4', borderRadius: 4, height: 90, width: '100%' },
   caption: { color: '#555', fontSize: 11 },
