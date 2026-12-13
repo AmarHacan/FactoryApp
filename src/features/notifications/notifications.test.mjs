@@ -134,7 +134,9 @@ describe('Phone notifications (FR-NTF-008 to 010; NTF-003)', () => {
     assert.deepEqual(receivableKinds(keys('short_orders.list')), ['short_order_new', 'pipes_taken']);
     assert.deepEqual(receivableKinds(keys('sales_orders.dispatch_alerts')), ['order_dispatched']); // SAL-010
     assert.deepEqual(receivableKinds(keys('sales_orders.edit')),
-      ['order_approved', 'order_sent_back', 'order_rejected', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short']);
+      ['order_approved', 'order_sent_back', 'order_rejected', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short',
+        'invoice_issued']); // ACT-001 (FR-ACT-005)
+    assert.deepEqual(receivableKinds(keys('accounts.to_invoice')), ['order_dispatched']); // ACT-001 (FR-ACT-002)
     assert.deepEqual(receivableKinds(() => true), [...NOTICE_KINDS]);
     assert.deepEqual(receivableKinds(() => false), []);
   });

@@ -9,7 +9,7 @@ import { NOTICE_KINDS, noticeText as buildText, type NoticeKind } from './notice
 export { NOTICE_KINDS, type NoticeKind };
 
 /** Which audience a message was written for (params.to): the order's creator, Dispatch Ready or Short orders. */
-export type NoticeTo = 'owner' | 'dispatch' | 'short_orders' | null;
+export type NoticeTo = 'owner' | 'dispatch' | 'short_orders' | 'accounts' | null;
 
 export interface Notice {
   id: string;
@@ -39,7 +39,7 @@ export function toNotice(row: Record<string, unknown>): Notice | null {
 
 export const noticeTo = (notice: Notice): NoticeTo => {
   const to = notice.params.to;
-  return to === 'owner' || to === 'dispatch' || to === 'short_orders' ? to : null;
+  return to === 'owner' || to === 'dispatch' || to === 'short_orders' || to === 'accounts' ? to : null;
 };
 
 /** Title and line in the app language (design table "Who gets what"). */
@@ -53,7 +53,7 @@ export function noticeTone(kind: NoticeKind): 'red' | 'amber' | 'plain' {
 }
 
 export type NoticeIcon = 'clipboard-check-outline' | 'check-circle-outline' | 'undo-variant' | 'close-circle-outline' | 'truck-delivery-outline'
-  | 'clipboard-alert-outline' | 'truck-check-outline' | 'swap-horizontal' | 'archive-cancel-outline';
+  | 'clipboard-alert-outline' | 'truck-check-outline' | 'swap-horizontal' | 'archive-cancel-outline' | 'file-document-check-outline';
 export function noticeIcon(kind: NoticeKind): NoticeIcon {
   switch (kind) {
     case 'order_submitted': case 'order_resubmitted': return 'clipboard-check-outline';
@@ -65,6 +65,7 @@ export function noticeIcon(kind: NoticeKind): NoticeIcon {
     case 'order_dispatched': return 'truck-check-outline';
     case 'pipes_taken': return 'swap-horizontal';
     case 'order_closed_short': return 'archive-cancel-outline';
+    case 'invoice_issued': return 'file-document-check-outline';
   }
 }
 
@@ -72,7 +73,7 @@ export function noticeIcon(kind: NoticeKind): NoticeIcon {
  * Where a tap opens (FR-NTF-006): the screen (as named in src/features/access/screens.ts, for the access check) and its
  * route. The opened screen shows the order's current state, so an order that moved on is shown as it is now.
  */
-export interface NoticeTarget { screen: 'sales-order' | 'order-edit' | 'dispatch-new' | 'dispatch-detail' | 'short-orders'; pathname: string; params: Record<string, string> }
+export interface NoticeTarget { screen: 'sales-order' | 'order-edit' | 'dispatch-new' | 'dispatch-detail' | 'short-orders' | 'invoice'; pathname: string; params: Record<string, string> }
 export function noticeTarget(notice: Notice): NoticeTarget | null {
   const order = notice.orderId;
   const to = noticeTo(notice);
@@ -80,8 +81,12 @@ export function noticeTarget(notice: Notice): NoticeTarget | null {
   const newDispatch = (): NoticeTarget | null => (order ? { screen: 'dispatch-new', pathname: '/dispatch-new', params: { orderId: order } } : null);
   const shortOrders: NoticeTarget = { screen: 'short-orders', pathname: '/short-orders', params: {} };
   switch (notice.kind) {
-    case 'order_submitted': case 'order_resubmitted': case 'order_approved': case 'order_rejected': case 'order_dispatched':
-    case 'order_closed_short':
+    case 'order_dispatched':
+      // ACT-001 (FR-ACT-002): Accounts opens that dispatch's invoice draft.
+      if (to === 'accounts') return notice.dispatchId ? { screen: 'invoice', pathname: '/invoice', params: { dispatchId: notice.dispatchId } } : null;
+      return detail();
+    case 'order_submitted': case 'order_resubmitted': case 'order_approved': case 'order_rejected':
+    case 'order_closed_short': case 'invoice_issued':
       return detail();
     case 'order_sent_back':
       return order ? { screen: 'order-edit', pathname: '/order-edit', params: { id: order } } : null;
@@ -129,15 +134,17 @@ export const badgeText = (unread: number) => (unread <= 0 ? '' : unread > 9 ? '9
  * Reject gets N1, N2; whoever makes orders gets the messages about their orders; Dispatch Ready gets N6, N8, N11; Short
  * orders gets N7, N10. Admin has every key, so every kind. In the order of the design table.
  */
-export function receivableKinds(can: (key: 'approvals.decide' | 'sales_orders.edit' | 'sales_orders.dispatch_alerts' | 'dispatch.ready' | 'short_orders.list') => boolean): NoticeKind[] {
+export function receivableKinds(can: (key: 'approvals.decide' | 'sales_orders.edit' | 'sales_orders.dispatch_alerts' | 'dispatch.ready' | 'short_orders.list' | 'accounts.to_invoice') => boolean): NoticeKind[] {
   const kinds = new Set<NoticeKind>();
   if (can('approvals.decide')) ['order_submitted', 'order_resubmitted'].forEach((kind) => kinds.add(kind as NoticeKind));
   if (can('sales_orders.edit')) {
-    ['order_approved', 'order_sent_back', 'order_rejected', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short']
+    ['order_approved', 'order_sent_back', 'order_rejected', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short', 'invoice_issued']
       .forEach((kind) => kinds.add(kind as NoticeKind));
   }
   // SAL-010 (FR-DSP-024): Dispatches: notify & history gets every dispatch.
   if (can('sales_orders.dispatch_alerts')) kinds.add('order_dispatched');
+  // ACT-001 (FR-ACT-002): Accounts gets every dispatch, "invoice to make".
+  if (can('accounts.to_invoice')) kinds.add('order_dispatched');
   if (can('dispatch.ready')) ['dispatch_ready', 'short_order_filled', 'order_closed_short'].forEach((kind) => kinds.add(kind as NoticeKind));
   if (can('short_orders.list')) ['short_order_new', 'pipes_taken'].forEach((kind) => kinds.add(kind as NoticeKind));
   return NOTICE_KINDS.filter((kind) => kinds.has(kind));

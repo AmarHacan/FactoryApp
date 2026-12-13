@@ -165,6 +165,9 @@ function AppTabs() {
       <Tabs.Screen name="dispatch-new" options={{ href: null, title: 'New dispatch', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="dispatch-detail" options={{ href: null, title: 'Dispatch', headerShown: false }} />
       <Tabs.Screen name="dispatch-challan" options={{ href: null, title: 'Challan', headerShown: false, tabBarStyle: { display: 'none' } }} />
+      {/* ACT-001: Accounts (To invoice, Invoices) and one invoice or draft. */}
+      <Tabs.Screen name="accounts" options={{ href: null, title: 'Accounts', headerShown: false }} />
+      <Tabs.Screen name="invoice" options={{ href: null, title: 'Invoice', headerShown: false, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
         name="settings"
         options={{
