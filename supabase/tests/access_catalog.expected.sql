@@ -80,14 +80,18 @@ select results_eq(
     ('dispatch.create', 'dispatch', 'operation', 'Create dispatch', 'dispatch.ready', true, 700),
     ('dispatch.post', 'dispatch', 'operation', 'Post dispatch', 'dispatch.ready', true, 710),
     ('dispatch.delete', 'dispatch', 'operation', 'Delete', 'dispatch.dispatched', true, 720),
-    ('analytics.view', 'analytics', 'section', 'Analytics', null::text, true, 730),
-    ('analytics.export', 'analytics', 'operation', 'Export Excel', 'analytics.view', true, 740),
-    ('users.list', 'users', 'section', 'Users list', null::text, true, 750),
-    ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 760),
-    ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 770),
-    ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 780),
-    ('opening_stock.delete', 'opening_stock', 'operation', 'Delete', 'opening_stock.list', true, 790),
-    ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 800)
+    ('accounts.to_invoice', 'accounts', 'section', 'To invoice', null::text, true, 730),
+    ('accounts.invoices', 'accounts', 'section', 'Invoices', null::text, true, 740),
+    ('accounts.issue', 'accounts', 'operation', 'Issue invoice', 'accounts.to_invoice', true, 750),
+    ('accounts.void', 'accounts', 'operation', 'Void invoice', 'accounts.invoices', true, 760),
+    ('analytics.view', 'analytics', 'section', 'Analytics', null::text, true, 770),
+    ('analytics.export', 'analytics', 'operation', 'Export Excel', 'analytics.view', true, 780),
+    ('users.list', 'users', 'section', 'Users list', null::text, true, 790),
+    ('roles.list', 'roles', 'section', 'Roles list', null::text, true, 800),
+    ('opening_stock.list', 'opening_stock', 'section', 'Opening stock', null::text, true, 810),
+    ('opening_stock.enter', 'opening_stock', 'operation', 'Enter opening stock', 'opening_stock.list', true, 820),
+    ('opening_stock.delete', 'opening_stock', 'operation', 'Delete', 'opening_stock.list', true, 830),
+    ('slitting_planner.use', 'slitting_planner', 'section', 'Slitting planner', null::text, true, 840)
   $$,
   'database access catalog equals the registry snapshot'
 );

@@ -34,6 +34,8 @@ export interface DispatchRow {
 export interface OrderDispatch {
   id: string; code: string; status: DispatchStatus; challanCode: string | null; dispatchDate: string | null; pipes: number; actualKg: string | null;
   releasedPipes: number; shortPipes: number | null; moreTrucks: boolean; shortCancelledPipes: number;
+  /** ACT-001 (FR-ACT-008): the live invoice's number and total; null without one (or before the update). */
+  invoiceCode: string | null; invoiceTotal: string | null;
 }
 
 /** Sales › Dispatches (FR-DSP-026): key holders get every order's, others their own orders'. */
@@ -299,7 +301,7 @@ export function challanBalance(line: Pick<DetailLine, 'qtyPipes' | 'pipes' | 'ba
   return t('dispatch.challan.balance', { ordered: groupInt(line.qtyPipes), truck: groupInt(line.pipes), balance: groupInt(line.balanceAfter) });
 }
 
-const escapeHtml = (value: string) =>
+export const escapeHtml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 /**

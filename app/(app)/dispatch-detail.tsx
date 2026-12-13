@@ -13,6 +13,7 @@ import { useCancelDispatch, useDispatch, usePhotoUrls } from '@/src/features/dis
 import { formatDateTime, formatLongDate } from '@/src/features/receiving/services/receiving-format';
 import { groupInt, pipesText, sizeTitle } from '@/src/features/sales/order-logic';
 import { ReasonDialog } from '@/src/features/sales/order-ui';
+import { cancelBlockedText } from '@/src/features/accounts/accounts-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { errorText, SAVE_CONNECTION_ERROR } from '@/src/lib/errors';
@@ -86,7 +87,8 @@ function DispatchDetailScreen() {
     setError(null);
     cancel.mutate({ id: data.id, reason }, {
       onSuccess: () => { setCancelling(false); setToast(t('dispatch.done.cancelled', { code: data.code, challan: data.challanCode ?? '' })); },
-      onError: (failure) => setError(errorText(failure) || SAVE_CONNECTION_ERROR),
+      // ACT-001 (B6): a live invoice blocks the cancel, said in the phone's language.
+      onError: (failure) => setError(cancelBlockedText(failure, t) ?? (errorText(failure) || SAVE_CONNECTION_ERROR)),
     });
   };
 

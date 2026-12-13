@@ -125,6 +125,7 @@ export class DispatchRepository {
       id: String(row.id), code: String(row.code), status: String(row.status) as DispatchStatus, challanCode: text(row.challan_code),
       dispatchDate: text(row.dispatch_date), pipes: num(row.pipes), actualKg: text(row.actual_kg), releasedPipes: num(row.released_pipes),
       shortPipes: numOrNull(row.short_pipes), moreTrucks: row.more_trucks === true, shortCancelledPipes: num(row.short_cancelled_pipes),
+      invoiceCode: text(row.invoice_code), invoiceTotal: text(row.invoice_total),
     }));
   }
 

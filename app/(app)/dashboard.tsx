@@ -17,6 +17,7 @@ import { useCompletedRuns, useInventory, useMachineDays, useReadyStrips } from '
 import { pipeTabs, runningDays } from '@/src/features/pipe-making/pipe-logic';
 import { useReceivingRegister } from '@/src/features/receiving/hooks/use-receiving-drafts';
 import { useSalesHomeCounts } from '@/src/features/sales/hooks';
+import { useAccountsCounts } from '@/src/features/accounts/hooks';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { SupabaseReceivingRepository } from '@/src/features/receiving/repositories/supabase-receiving.repository';
 import { ReceivingService } from '@/src/features/receiving/services/receiving.service';
@@ -157,6 +158,12 @@ export default function HomeScreen() {
       : t('home.short.none'), amber: false, red: counts.shortSizes > 0 }];
   const dispatchNow: NowPart[] = counts?.dispatchReady === null || counts?.dispatchReady === undefined ? []
     : [{ text: t(counts.dispatchReady === 1 ? 'home.dispatch.ready.one' : 'home.dispatch.ready.other', { n: counts.dispatchReady }), amber: false }];
+  // Accounts (ACT-001, FR-ACT-001): with either Accounts view; "{n} to invoice" with the To invoice key.
+  const accountsCard = access.ready && access.canProcess('accounts');
+  const accountsCounts = useAccountsCounts(accountsCard);
+  const toInvoice = accountsCounts.data?.toInvoice;
+  const accountsNow: NowPart[] = toInvoice === null || toInvoice === undefined ? []
+    : [{ text: t(toInvoice === 1 ? 'home.accounts.todo.one' : 'home.accounts.todo.other', { n: toInvoice }), amber: toInvoice > 0 }];
   const built = shown.filter((row) => row.queries.length > 0);
   const allFailed = built.length > 0 && built.every((row) => row.queries.some((query) => query.isError));
   const updatedMs = Math.max(0, ...all.filter((query) => !query.isError).map((query) => query.dataUpdatedAt));
@@ -175,8 +182,8 @@ export default function HomeScreen() {
         <Text style={s.updated}>{updatedMs > 0 ? t('home.updated', { time: hhmm(updatedMs) }) : t('home.updatedNone')}</Text>
       </View>
       {access.ready && !access.access.isActive ? <Text style={s.info}>{t('access.disabled')}</Text>
-        : access.ready && shown.length === 0 && !sales && !shortCard && !dispatchCard ? <Text style={s.info}>{t('home.noAccess')}</Text> : null}
-      {shown.length > 0 || sales || shortCard || dispatchCard ? <View style={s.grid}>
+        : access.ready && shown.length === 0 && !sales && !shortCard && !dispatchCard && !accountsCard ? <Text style={s.info}>{t('home.noAccess')}</Text> : null}
+      {shown.length > 0 || sales || shortCard || dispatchCard || accountsCard ? <View style={s.grid}>
         {shown.map((row) => (
           <ProcessCard key={row.process} row={row} t={t}
             onPress={() => (row.href ? router.push(row.href) : setNotice(t('home.notBuilt', { name: row.name })))} />
@@ -187,6 +194,8 @@ export default function HomeScreen() {
           onPress={() => router.push('/short-orders')} /> : null}
         {dispatchCard ? <ExtraCard icon="truck-delivery-outline" name={t('dispatch.title')} short={t('home.short.dispatch')} now={dispatchNow}
           onPress={() => router.push('/dispatch')} /> : null}
+        {accountsCard ? <ExtraCard icon="file-document-multiple-outline" name={t('accounts.title')} short={t('home.short.accounts')} now={accountsNow}
+          onPress={() => router.push('/accounts')} /> : null}
       </View> : null}
       <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={3000}>{notice ?? ''}</Snackbar>
       {/* NTF-003 (docs/43 FR-NTF-007): the once-per-phone question. */}
@@ -197,7 +206,7 @@ export default function HomeScreen() {
 
 /** Home's Sales, Short orders and Dispatch cards (SAL-HOME): the process card's look with an icon and one line of counts. */
 function ExtraCard({ icon, name, short, now, onPress }: {
-  icon: 'receipt-text-outline' | 'clipboard-alert-outline' | 'truck-delivery-outline'; name: string; short: string; now: (NowPart & { red?: boolean })[]; onPress: () => void;
+  icon: 'receipt-text-outline' | 'clipboard-alert-outline' | 'truck-delivery-outline' | 'file-document-multiple-outline'; name: string; short: string; now: (NowPart & { red?: boolean })[]; onPress: () => void;
 }) {
   const nowText = now.map((part) => part.text).join(' · ');
   return (
