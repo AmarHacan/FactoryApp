@@ -160,7 +160,7 @@ describe('release on post (SAL-010)', () => {
 
 describe('Sales › Dispatches (FR-DSP-026)', () => {
   const row = (over) => ({ id: over.code, status: 'posted', challanCode: 'CHL-0001', orderId: 'o', orderCode: 'SO-0001', customerName: 'Customer A',
-    postedAt: null, loaded: 10, ordered: 20, released: 0, short: 0, moreTrucks: false, actualKg: '100', ...over });
+    postedAt: null, loaded: 10, ordered: 20, released: 0, short: 0, moreTrucks: false, ...over });
   const rows = [row({ code: 'DSP-0003', dispatchDate: '2026-12-13', released: 5 }), row({ code: 'DSP-0002', dispatchDate: '2026-12-13', moreTrucks: true }),
     row({ code: 'DSP-0001', dispatchDate: '2026-12-01', customerName: 'Customer B', orderCode: 'SO-0009' })];
   it('chips and search narrow the rows', () => {

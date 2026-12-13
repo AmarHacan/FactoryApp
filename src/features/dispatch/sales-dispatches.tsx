@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Chip, Searchbar, Text } from 'react-native-paper';
 import { accessColors as c } from '@/src/features/access/ui';
 import { formatLongDate, toIsoDate } from '@/src/features/receiving/services/receiving-format';
-import { groupInt, kgText, toGrams } from '@/src/features/sales/order-logic';
+import { groupInt } from '@/src/features/sales/order-logic';
 import { flowStyles as f } from '@/src/features/slitting/ui';
 import { useText } from '@/src/i18n/language';
 import { filterSalesDispatches, groupByDay, type DispatchChip, type SalesDispatchRow } from './dispatch-logic';
@@ -13,7 +13,7 @@ import { useSalesDispatches } from './hooks';
 /**
  * Sales › Dispatches (SAL-010, FR-DSP-026; AH-LIST): posted and cancelled dispatches by day, newest first. The server
  * gives key holders every order's and others their own orders'. Chips Released, More trucks, This week; search by SO,
- * DSP, CHL or customer. A row opens the challan read only (FR-DSP-027). Pipes and kg only.
+ * DSP, CHL or customer. A row opens the challan read only (FR-DSP-027). Pipes only: no kg (PM 13 Dec) and no money.
  */
 export function SalesDispatches() {
   const router = useRouter();
@@ -64,7 +64,6 @@ export function SalesDispatches() {
 function DispatchLine({ row, last, onPress }: { row: SalesDispatchRow; last: boolean; onPress: () => void }) {
   const { t } = useText();
   const cancelled = row.status === 'cancelled';
-  const grams = toGrams(row.actualKg);
   const outcome = row.short === null ? null : row.moreTrucks ? t('salesDispatch.more') : row.released > 0
     ? t('salesDispatch.released', { n: groupInt(row.released) }) : row.short === 0 ? t('salesDispatch.complete') : null;
   return (
@@ -75,8 +74,7 @@ function DispatchLine({ row, last, onPress }: { row: SalesDispatchRow; last: boo
       <Text style={[s.sub, cancelled ? s.struck : null]}>{row.customerName}</Text>
       <Text style={[s.sub, cancelled ? s.struck : null]}>
         {[t('salesDispatch.ofOrdered', { loaded: groupInt(row.loaded), ordered: groupInt(row.ordered) }),
-          row.short !== null && row.short > 0 ? t('salesDispatch.short', { n: groupInt(row.short) }) : null,
-          grams === null ? null : kgText(grams)].filter(Boolean).join(' · ')}
+          row.short !== null && row.short > 0 ? t('salesDispatch.short', { n: groupInt(row.short) }) : null].filter(Boolean).join(' · ')}
       </Text>
       {outcome ? <Text style={[row.released > 0 && !row.moreTrucks ? s.amber : s.sub, cancelled ? s.struck : null]}>{outcome}</Text> : null}
     </Pressable>

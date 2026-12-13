@@ -129,7 +129,7 @@ export class DispatchRepository {
       id: String(row.id), code: String(row.code), status: String(row.status) as DispatchStatus, challanCode: text(row.challan_code),
       orderId: String(row.order_id), orderCode: String(row.order_code), customerName: String(row.customer_name), dispatchDate: text(row.dispatch_date),
       postedAt: text(row.posted_at), loaded: num(row.loaded), ordered: num(row.ordered), released: num(row.released), short: numOrNull(row.short),
-      moreTrucks: row.more_trucks === true, actualKg: text(row.actual_kg),
+      moreTrucks: row.more_trucks === true,
     }));
   }
 

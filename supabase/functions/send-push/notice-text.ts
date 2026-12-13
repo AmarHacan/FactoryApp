@@ -60,7 +60,8 @@ export function noticeText(notice: { kind: NoticeKind; params: Record<string, un
       const of = { code, loaded: count(p.pipes), ordered: count(p.ordered) };
       const title = p.more === true ? t('ntf.dispatched.titleMore', of)
         : Number(p.released) > 0 ? t('ntf.dispatched.titleReleased', { ...of, released: count(p.released) }) : t('ntf.dispatched.titleOf', of);
-      const line = { customer: str(p.customer), dispatch: str(p.dispatch), kg: groupNumber(p.kg) };
+      // No kg on the Sales side (PM 13 Dec); the old line above keeps it for messages saved before.
+      const line = { customer: str(p.customer), dispatch: str(p.dispatch) };
       return { title, line: Number(p.short) > 0 ? t('ntf.dispatched.lineShort', { ...line, short: count(p.short) }) : t('ntf.dispatched.lineAll', line) };
     }
     case 'pipes_taken':

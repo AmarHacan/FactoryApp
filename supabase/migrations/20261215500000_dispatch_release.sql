@@ -14,8 +14,9 @@
 --  * order_dispatched goes to private.dispatch_alert_recipients: the order's salesperson always plus active key holders
 --    (Admin through user_has_key), once each, never the actor (private.notify). It adds customer, ordered, released,
 --    short, kept and more; the old keys stay for apps before the update.
---  * Cancel (del_dispatch): released pipes are not locked again. An order this dispatch closed short is opened again and
---    the loaded pipes lock to it, as for a fully sent order.
+--  * Cancel (del_dispatch): released pipes are not locked again, but the order needs them again (lead review, PM 13 Dec):
+--    the line's released_pipes drop by this dispatch's, its short order gets the need back (or a new one is queued), and
+--    allocation locks free stock to it. An order this dispatch closed short is opened again, as for a fully sent order.
 --  * Reads: get_dispatch adds the figures and sizes; list_order_dispatches adds released, short and more trucks;
 --    list_sales_dispatches (new) is the Sales › Dispatches tab: key holders see every posted or cancelled dispatch, other
 --    Orders users their own orders' (FR-DSP-026). Challan and photo reads are unchanged (PM, 13 Dec: B).
@@ -392,7 +393,7 @@ begin
         'dispatch', new.after->>'dispatch', 'pipes', (new.after->>'pipes')::integer, 'kg', new.after->'actual_kg',
         'left', (select coalesce(sum(l.qty_pipes - l.sent_pipes - l.released_pipes), 0) from public.sales_order_lines l where l.order_id = v_o.id),
         'to', 'owner') || jsonb_strip_nulls(jsonb_build_object('ordered', new.after->'ordered', 'released', new.after->'released',
-        'short', new.after->'short', 'kept', new.after->'kept', 'more', new.after->'more')) || v_by);
+        'short', new.after->'short', 'kept', new.after->'kept', 'more', new.after->'more')));
     when 'lock_given' then
       -- N10: this order's locked pipes went to another order's dispatch.
       perform private.notify(v_owner, null, 'pipes_taken', v_o.id, null, jsonb_build_object('code', v_o.code,
@@ -416,7 +417,8 @@ end;
 $$;
 -- 6. Cancel: released pipes stay free (FR-DSP-014, A6) --------------------------------------------------------------------
 -- Body from 20261209200000_delete_part2.sql. Only consumed locks come back, as before, so pipes this dispatch released are
--- never locked again; an order it closed short opens again with its loaded pipes locked.
+-- never locked again; an order it closed short opens again with its loaded pipes locked. The need it released comes back:
+-- released_pipes drop, the line's short order covers what is neither locked nor queued, and allocation runs per size.
 create or replace function private.del_dispatch(p_id uuid, p_reason text)
 returns jsonb language plpgsql security definer set search_path=''
 as $$
@@ -427,6 +429,8 @@ declare
   v_move record;
   v_line record;
   v_relock boolean;
+  v_gap record;
+  v_short public.short_orders%rowtype;
   v_removed jsonb;
   v_pipes integer;
 begin
@@ -435,7 +439,7 @@ begin
   if not found then raise exception 'Dispatch not found'; end if;
   if v_d.status <> 'posted' then raise exception 'Only a posted dispatch can be cancelled'; end if;
   v_order := private.order_for_update(v_d.order_id);
-  for v_size in select distinct mold_id, gauge_id from public.dispatch_lines where dispatch_id = v_d.id order by mold_id, gauge_id loop
+  for v_size in select distinct mold_id, gauge_id from public.sales_order_lines where order_id = v_order.id order by mold_id, gauge_id loop
     perform private.lock_size(v_size.mold_id, v_size.gauge_id);
   end loop;
   v_removed := jsonb_build_object('dispatches', jsonb_build_array(to_jsonb(v_d)),
@@ -458,6 +462,34 @@ begin
     update public.sales_order_lines set sent_pipes = sent_pipes - v_line.pipes where id = v_line.line_id;
   end loop;
   if v_relock then
+    -- The released need comes back (the pipes stay free): what is left of the line that no lock and no queued short
+    -- covers goes to its short order, which opens again (or is made) at the front of Short orders.
+    for v_line in select line_id, released_pipes from public.dispatch_sizes where dispatch_id = v_d.id and released_pipes > 0 loop
+      update public.sales_order_lines set released_pipes = released_pipes - v_line.released_pipes where id = v_line.line_id;
+    end loop;
+    for v_gap in
+      select l.id, l.mold_id, l.gauge_id, l.qty_pipes - l.sent_pipes - l.released_pipes
+        - coalesce((select sum(r.pipes) from public.stock_reservations r where r.line_id = l.id and r.state = 'active' and r.short_order_id is null), 0)
+        - coalesce((select s.needed_pipes - coalesce((select sum(r.pipes) from public.stock_reservations r where r.short_order_id = s.id
+            and r.state = 'consumed'), 0) from public.short_orders s where s.line_id = l.id and s.status <> 'closed'), 0) as pipes
+      from public.sales_order_lines l
+      where l.id in (select line_id from public.dispatch_sizes where dispatch_id = v_d.id and released_pipes > 0)
+      order by l.line_no
+    loop
+      continue when v_gap.pipes <= 0;
+      select * into v_short from public.short_orders where line_id = v_gap.id for update;
+      if found then
+        update public.short_orders set needed_pipes = case when status = 'closed' then coalesce((select sum(r.pipes) from public.stock_reservations r
+            where r.short_order_id = v_short.id and r.state = 'consumed'), 0) else needed_pipes end + v_gap.pipes,
+          status = 'open', closed_at = null, queued_at = private.short_front(v_gap.mold_id, v_gap.gauge_id, v_short.id)
+        where id = v_short.id;
+      else
+        insert into public.short_orders(line_id, order_id, mold_id, gauge_id, needed_pipes, queued_at)
+        values (v_gap.id, v_order.id, v_gap.mold_id, v_gap.gauge_id, v_gap.pipes, private.short_front(v_gap.mold_id, v_gap.gauge_id, null));
+      end if;
+    end loop;
+  end if;
+  if v_relock then
     update public.sales_orders set status = case when exists(select 1 from public.sales_order_lines where order_id = v_order.id
       and sent_pipes > 0) then 'partly' else 'approved' end, closed_at = null, closed_by = null, close_reason = null, updated_at = now(), updated_by = auth.uid()
     where id = v_order.id;
@@ -469,11 +501,14 @@ begin
   values (v_order.id, 'dispatch_cancelled', jsonb_build_object('dispatch', v_d.code, 'challan', v_d.challan_code,
     'pipes', v_pipes, 'relocked', v_relock, 'released', v_d.released_pipes), p_reason, auth.uid());
   perform private.sales_write(false);
-  if not v_relock then
-    for v_size in select distinct mold_id, gauge_id from public.dispatch_lines where dispatch_id = v_d.id order by mold_id, gauge_id loop
-      perform private.allocate_production_pipes(v_size.mold_id, v_size.gauge_id);
-    end loop;
-  end if;
+  -- Freed pipes (not relocked) and the need that came back both go through the short-order queue.
+  for v_size in select distinct l.mold_id, l.gauge_id from public.sales_order_lines l where l.id in (
+      select line_id from public.dispatch_lines where dispatch_id = v_d.id and not v_relock
+      union select line_id from public.dispatch_sizes where dispatch_id = v_d.id and released_pipes > 0)
+    order by l.mold_id, l.gauge_id
+  loop
+    perform private.allocate_production_pipes(v_size.mold_id, v_size.gauge_id);
+  end loop;
   return private.del_log('dispatch', 'D13', v_d.id, v_d.code, v_removed, 'dispatch_cancelled',
     jsonb_build_object('label', v_d.code, 'back', v_d.challan_code, 'pipes', v_pipes), p_reason);
 end;
@@ -539,7 +574,7 @@ end;
 $$;
 
 -- Sales › Dispatches (FR-DSP-026): posted and cancelled dispatches, newest first. Key holders see every order's; other
--- Orders users only their own orders'. Loaded of ordered, released, short, the tick and kg; no money.
+-- Orders users only their own orders'. Loaded of ordered, released, short and the tick; no kg (PM 13 Dec) and no money.
 create function public.list_sales_dispatches()
 returns jsonb language plpgsql stable security definer set search_path=''
 as $$
@@ -551,7 +586,7 @@ begin
       'order_id', o.id, 'order_code', o.code, 'customer_name', d.customer_name, 'dispatch_date', d.dispatch_date, 'posted_at', d.posted_at,
       'loaded', (select coalesce(sum(dl.pipes), 0) from public.dispatch_lines dl where dl.dispatch_id = d.id),
       'ordered', (select coalesce(sum(l.qty_pipes), 0) from public.sales_order_lines l where l.order_id = o.id),
-      'released', d.released_pipes, 'short', d.short_pipes, 'more_trucks', d.more_trucks, 'actual_kg', d.actual_kg)
+      'released', d.released_pipes, 'short', d.short_pipes, 'more_trucks', d.more_trucks)
       order by d.posted_at desc, d.code desc)
     from public.dispatches d join public.sales_orders o on o.id = d.order_id
     where d.status <> 'draft' and (v_all or o.salesperson_id = auth.uid())), '[]'::jsonb);

@@ -164,11 +164,11 @@ describe('order_dispatched with release figures (SAL-010, FR-DSP-024)', () => {
   const base = { code: 'SO-0012', customer: 'Customer A', dispatch: 'DSP-0007', pipes: 140, kg: '2660.5', left: 20, ordered: 222 };
   it('released and short', () => {
     assert.deepEqual(text('order_dispatched', { ...base, released: 62, short: 20, more: false }),
-      { title: 'SO-0012 dispatched · 140 of 222 · 62 released', line: 'Customer A · DSP-0007 · 2,660.5 kg · 20 short stay on order' });
+      { title: 'SO-0012 dispatched · 140 of 222 · 62 released', line: 'Customer A · DSP-0007 · 20 short stay on order' });
   });
   it('more trucks coming, nothing short', () => {
     assert.deepEqual(text('order_dispatched', { ...base, released: 0, short: 0, more: true }),
-      { title: 'SO-0012 dispatched · 140 of 222 · more trucks coming', line: 'Customer A · DSP-0007 · 2,660.5 kg' });
+      { title: 'SO-0012 dispatched · 140 of 222 · more trucks coming', line: 'Customer A · DSP-0007' });
   });
   it('nothing released', () => {
     assert.equal(text('order_dispatched', { ...base, released: 0, short: 0, more: false }).title, 'SO-0012 dispatched · 140 of 222');

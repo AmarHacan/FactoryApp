@@ -2,7 +2,7 @@ begin;
 
 -- SAL-010 (PROP-060, DEC-082; User Flow Design/dispatch-complete/dispatch-complete-frd.md FR-DSP-020–027): release on post,
 -- the More trucks tick, closing short, who is told, cancel, the Dispatches tab. Sample names only (P-41).
-select plan(36);
+select plan(38);
 
 -- Users: 1 Admin; 2 salesperson without the Dispatches key; 3 approver; 4 dispatcher who also holds the key (the actor);
 -- 5 salesperson with the key; 6 Orders only, no key and no orders.
@@ -74,7 +74,7 @@ create function pg_temp.params(p_n integer, p_user integer) returns jsonb langua
 as $$ select params - 'by' from public.notifications where kind = 'order_dispatched' and dispatch_id = pg_temp.d(p_n)
   and user_id = ('dd100000-0000-4000-8000-00000000000' || p_user)::uuid $$;
 create function pg_temp.short_order(p_order text) returns text language sql security definer
-as $$ select string_agg(status || ' ' || needed_pipes, ', ') from public.short_orders where order_id = pg_temp.so(p_order) $$;
+as $$ select string_agg(status || ' ' || needed_pipes, ', ' order by needed_pipes) from public.short_orders where order_id = pg_temp.so(p_order) $$;
 create function pg_temp.tab() returns text language sql
 as $$ select coalesce(string_agg(r->>'code', ' ' order by ord), '') from jsonb_array_elements(public.list_sales_dispatches()) with ordinality t(r, ord) $$;
 grant execute on function pg_temp.as_user(integer), pg_temp.mold(), pg_temp.gauge(text), pg_temp.so(text), pg_temp.customer(),
@@ -174,14 +174,20 @@ select lives_ok($$ select public.post_dispatch(pg_temp.d(4), pg_temp.so('SO-0003
 select is(pg_temp.figures(4), '(t,0,0,f)', '… keeps everything (counted as More trucks)');
 select is(pg_temp.locks('SO-0003'), 'active 6, consumed 4', '… and the 6 not loaded stay locked');
 
--- 28–31: cancel (A6): the loaded pipes come back; released pipes are not locked again; the order DSP-0001 closed opens.
+-- 28–33: cancel (A6, lead review): the loaded pipes come back; the released pipes are not locked back, but the order needs
+-- them again: the line's need is ordered − sent, short orders take it at the front, and free stock locks to it.
 select pg_temp.as_user(1);
 select is(public.cancel_dispatch(pg_temp.d(1), 'Wrong truck')->>'order_status', 'approved', 'cancelling DSP-0001 opens SO-0001 again');
-select is(pg_temp.order_state('SO-0001'), 'approved - 0+10 0+20', '… with no close reason; released pipes stay released');
-select is(pg_temp.locks('SO-0001'), 'active 20, released 30', 'the 20 loaded lock again, the 30 released stay free');
+select is(pg_temp.order_state('SO-0001'), 'approved - 0+0 0+0', '… with no close reason; nothing counts as released any more');
+-- DR 14 G: 20 loaded lock again, the 10 it needs again are free stock and lock through its short order (filled);
+-- DR 16 G: none in stock, so its 20 wait in Short orders.
+select is(pg_temp.short_order('SO-0001'), 'filled 10, open 20', 'the need comes back through Short orders');
+select is(pg_temp.locks('SO-0001'), 'active 30, released 30', 'the 20 loaded and 10 free pipes lock; the old released rows stay released');
 select is(public.cancel_dispatch(pg_temp.d(3), 'Wrong truck')->>'order_status', 'partly', 'cancelling DSP-0003 leaves SO-0002 Partly');
+-- DR 14 G: 5 loaded lock again and 20 come back as short; 5 free pipes lock to it. DR 16 G: 10 loaded lock; its 10 short stay.
+select is(pg_temp.short_order('SO-0002'), 'open 10, open 20', 'the released DR 14 G need is short again, beside the DR 16 G short');
 
--- 32–36: reads. The Dispatches tab: key holders see all, others their own orders' (FR-DSP-026); detail sizes.
+-- 34–38: reads. The Dispatches tab: key holders see all, others their own orders' (FR-DSP-026); detail sizes.
 select pg_temp.as_user(5);
 select is(pg_temp.tab(), 'DSP-0004 DSP-0003 DSP-0002 DSP-0001', 'a key holder sees every posted or cancelled dispatch');
 select pg_temp.as_user(2);

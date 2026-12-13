@@ -35,7 +35,7 @@ export interface OrderDispatch {
 export interface SalesDispatchRow {
   id: string; code: string; status: DispatchStatus; challanCode: string | null; orderId: string; orderCode: string; customerName: string;
   dispatchDate: string | null; postedAt: string | null; loaded: number; ordered: number; released: number; short: number | null;
-  moreTrucks: boolean; actualKg: string | null;
+  moreTrucks: boolean;
 }
 
 /** Another order whose lock this dispatch may take, in the order post_dispatch takes them (newest lock first). */
