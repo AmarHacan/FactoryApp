@@ -117,13 +117,13 @@ select pg_temp.as_user(3);
 select public.reject_order(pg_temp.so('SO-0002'), 'Customer has unpaid balance');
 select is(pg_temp.drain(), '1:order_rejected 2:order_rejected', 'N5 goes to the creator and Admin');
 
--- 10–11: N8 production fills the short order → creator and Dispatch Ready (Admin added the pipes, so not Admin).
+-- 10–11: N8 production fills the short order → creator and Dispatch Ready; Admin added the pipes and is told too (NTF-006).
 select pg_temp.as_user(1);
 select public.open_stock_save('bundles', jsonb_build_array(jsonb_build_object('code', '', 'pipes_qty', '10', 'weight_kg', '190',
   'mold_id', pg_temp.mold('NT-A'), 'gauge_id', pg_temp.gauge('NT 16 G'))), gen_random_uuid());
 select is(pg_temp.params(4, 'short_order_filled'), '{"to": "dispatch", "code": "SO-0001", "gauge": "NT 16 G", "mold": "NT-A", "pipes": 10}'::jsonb,
   'N8: the size and the pipes made for the order');
-select is(pg_temp.drain(), '2:short_order_filled 4:short_order_filled', 'N8 goes to the creator and Dispatch Ready, not the actor');
+select is(pg_temp.drain(), '1:short_order_filled 2:short_order_filled 4:short_order_filled', 'N8 goes to the creator, Dispatch Ready and the Admin who acted');
 
 -- 12–13: N9 dispatched → the creator and Admin, with the dispatch, pipes, kg and pipes left.
 reset role;
@@ -177,13 +177,13 @@ select is(public.mark_notifications_read(null), 1, 'Mark all read marks the call
 select pg_temp.as_user(2);
 select is((select count(*)::int from public.notifications where read_at is null), 1, '… and not anyone else''s');
 
--- 22: Admin gets every kind, but never a message for their own action (NTF-004).
+-- 22: Admin gets every kind, also for their own action (NTF-006, owner: "Yes, alert me too").
 select pg_temp.as_user(2);
 select public.submit_order(pg_temp.new_order(4), 0);
 select pg_temp.drain();
 select pg_temp.as_user(1);
 select public.reject_order(pg_temp.so('SO-0004'), 'Duplicate order');
-select is(pg_temp.drain(), '2:order_rejected', 'the Admin who rejected gets no message for it');
+select is(pg_temp.drain(), '1:order_rejected 2:order_rejected', 'the Admin who rejected is told too, once');
 
 -- 23–26: no money (FR-NTF-003); a failed message never stops the action.
 reset role;
