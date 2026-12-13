@@ -92,6 +92,8 @@ export interface OrderLine {
   sentPipes: number;
   /** Pipes released on a dispatch (SAL-010): no longer sent or made for this line. */
   releasedPipes: number;
+  /** Short cancelled on a dispatch that released pipes of this size (owner 13 Dec). */
+  shortCancelledPipes: number;
   lockedPipes: number;
   shortLeft: number;
   freePipes: number;

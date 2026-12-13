@@ -280,8 +280,8 @@ function DispatchNewScreen() {
 }
 
 /**
- * After this truck (FR-DSP-021, 022): the tick, then per size ordered · ready · loaded · released (or kept) · short, and
- * what happens to the order.
+ * After this truck (FR-DSP-021, 022): the tick, then per size ordered · ready · loaded · released (or kept) · short
+ * cancelled (owner 13 Dec) · short, and what happens to the order. The short note only counts sizes whose short stays.
  */
 function AfterTruck({ plan, moreTrucks, notLoaded, onToggle, disabled }: {
   plan: ReleasePlan; moreTrucks: boolean; notLoaded: number; onToggle: () => void; disabled: boolean;
@@ -303,10 +303,12 @@ function AfterTruck({ plan, moreTrucks, notLoaded, onToggle, disabled }: {
             {[t('dispatch.size.ordered', { n: groupInt(row.ordered) }), t('dispatch.size.ready', { n: groupInt(row.ready) }),
               t('dispatch.size.loaded', { n: groupInt(row.loaded) }),
               moreTrucks ? t('dispatch.size.kept', { n: groupInt(row.kept) }) : t('dispatch.size.released', { n: groupInt(row.released) }),
-              t('dispatch.size.short', { n: groupInt(row.short) })].join(' · ')}
+              row.shortCancelled > 0 ? t('dispatch.size.shortCancelled', { n: groupInt(row.shortCancelled) }) : null,
+              t('dispatch.size.short', { n: groupInt(row.short) })].filter(Boolean).join(' · ')}
           </Text>
         </View>
       ))}
+      {plan.shortCancelled > 0 ? <Text style={s.amberText}>{t('dispatch.more.shortCancelled', { n: groupInt(plan.shortCancelled) })}</Text> : null}
       {plan.short > 0 ? <Text style={s.sub}>{t('dispatch.more.shortNote', { n: groupInt(plan.short) })}</Text> : null}
       {plan.closes ? <Text style={s.sub}>{t('dispatch.more.closes')}</Text> : null}
     </View>

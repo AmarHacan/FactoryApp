@@ -166,6 +166,12 @@ describe('order_dispatched with release figures (SAL-010, FR-DSP-024)', () => {
     assert.deepEqual(text('order_dispatched', { ...base, released: 62, short: 20, more: false }),
       { title: 'SO-0012 dispatched · 140 of 222 · 62 released', line: 'Customer A · DSP-0007 · 20 short stay on order' });
   });
+  it('short cancelled beside the short that stays (owner 13 Dec)', () => {
+    assert.deepEqual(text('order_dispatched', { ...base, released: 62, short: 20, short_cancelled: 20, more: false }),
+      { title: 'SO-0012 dispatched · 140 of 222 · 62 released', line: 'Customer A · DSP-0007 · 20 short stay on order · 20 short cancelled' });
+    assert.equal(text('order_dispatched', { ...base, released: 10, short: 0, short_cancelled: 10, more: false }).line,
+      'Customer A · DSP-0007 · 10 short cancelled');
+  });
   it('more trucks coming, nothing short', () => {
     assert.deepEqual(text('order_dispatched', { ...base, released: 0, short: 0, more: true }),
       { title: 'SO-0012 dispatched · 140 of 222 · more trucks coming', line: 'Customer A · DSP-0007' });

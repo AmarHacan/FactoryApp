@@ -134,7 +134,7 @@ select pg_temp.as_user(4);
 select pg_temp.post(1, 'SO-0001', 20, '{}');
 -- SAL-010: a ten-argument post keeps every lock (more: true, kept 40) and adds customer, ordered, released, short, kept.
 select is(pg_temp.params(2, 'order_dispatched'), '{"to": "owner", "kg": 1050.5, "code": "SO-0001", "left": 40, "pipes": 20, "dispatch": "DSP-0001",
-  "customer": "NT Traders", "ordered": 60, "released": 0, "short": 0, "kept": 40, "more": true}'::jsonb,
+  "customer": "NT Traders", "ordered": 60, "released": 0, "short": 0, "kept": 40, "more": true, "short_cancelled": 0}'::jsonb,
   'N9: dispatch, pipes, actual kg and pipes left, plus the SAL-010 figures');
 reset role;
 select is((select string_agg(right(user_id::text, 1) || ':' || kind || ':' || (dispatch_id = pg_temp.d(1))::text, ' ' order by right(user_id::text, 1))

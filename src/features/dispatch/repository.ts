@@ -77,7 +77,7 @@ export class DispatchRepository {
       today: String(row.today), nextChallan: String(row.next_challan), tolerancePct: text(row.tolerance_pct), releaseOnPost: row.release_on_post === true,
       lines: ((row.lines ?? []) as Json[]).map((line) => ({
         ...sizeNames(line), lineId: String(line.line_id), moldId: String(line.mold_id), gaugeId: String(line.gauge_id), qtyPipes: num(line.qty_pipes),
-        sentPipes: num(line.sent_pipes), releasedPipes: num(line.released_pipes), lockedPipes: num(line.locked_pipes), inStock: num(line.in_stock), avgKgPerPipe: text(line.avg_kg_per_pipe),
+        sentPipes: num(line.sent_pipes), releasedPipes: num(line.released_pipes), shortCancelledPipes: num(line.short_cancelled_pipes), lockedPipes: num(line.locked_pipes), inStock: num(line.in_stock), avgKgPerPipe: text(line.avg_kg_per_pipe),
         donors: ((line.donors ?? []) as Json[]).map((d) => ({ orderId: String(d.order_id), orderCode: String(d.order_code), pipes: num(d.pipes) })),
       })),
       draft: draft ? {
@@ -103,9 +103,9 @@ export class DispatchRepository {
       challanCode: text(row.challan_code), postedAt: text(row.posted_at), postedByName: text(row.posted_by_name), cancelledAt: text(row.cancelled_at),
       cancelledByName: text(row.cancelled_by_name), cancelReason: text(row.cancel_reason), moreTrucks: row.more_trucks === true,
       releasedPipes: num(row.released_pipes), shortPipes: numOrNull(row.short_pipes), closedOrder: row.closed_order === true,
-      orderedPipes: num(row.ordered_pipes),
+      orderedPipes: num(row.ordered_pipes), shortCancelledPipes: num(row.short_cancelled_pipes),
       sizes: ((row.sizes ?? []) as Json[]).map((z) => ({ ...sizeNames(z), lineId: String(z.line_id), ordered: num(z.ordered), ready: num(z.ready),
-        loaded: num(z.loaded), released: num(z.released), kept: num(z.kept), short: num(z.short) })),
+        loaded: num(z.loaded), released: num(z.released), kept: num(z.kept), short: num(z.short), shortCancelled: num(z.short_cancelled) })),
       lines: ((row.lines ?? []) as Json[]).map((line) => ({ ...sizeNames(line), lineId: String(line.line_id), pipes: num(line.pipes), expectedKg: text(line.expected_kg),
         weightKg: text(line.weight_kg) })),
     };
@@ -117,7 +117,7 @@ export class DispatchRepository {
     return ((data ?? []) as Json[]).map((row) => ({
       id: String(row.id), code: String(row.code), status: String(row.status) as DispatchStatus, challanCode: text(row.challan_code),
       dispatchDate: text(row.dispatch_date), pipes: num(row.pipes), actualKg: text(row.actual_kg), releasedPipes: num(row.released_pipes),
-      shortPipes: numOrNull(row.short_pipes), moreTrucks: row.more_trucks === true,
+      shortPipes: numOrNull(row.short_pipes), moreTrucks: row.more_trucks === true, shortCancelledPipes: num(row.short_cancelled_pipes),
     }));
   }
 
@@ -129,7 +129,7 @@ export class DispatchRepository {
       id: String(row.id), code: String(row.code), status: String(row.status) as DispatchStatus, challanCode: text(row.challan_code),
       orderId: String(row.order_id), orderCode: String(row.order_code), customerName: String(row.customer_name), dispatchDate: text(row.dispatch_date),
       postedAt: text(row.posted_at), loaded: num(row.loaded), ordered: num(row.ordered), released: num(row.released), short: numOrNull(row.short),
-      moreTrucks: row.more_trucks === true,
+      moreTrucks: row.more_trucks === true, shortCancelled: num(row.short_cancelled),
     }));
   }
 

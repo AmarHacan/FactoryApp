@@ -8,7 +8,7 @@ import { inYard, yardPart } from '../pipe-making/pipe-logic.ts';
 
 const line = (over = {}) => ({
   lineId: 'l1', moldId: 'm', gaugeId: 'g', moldCode: 'SQ-25', moldWidthMm: '25', moldLengthMm: '25', gaugeName: '16 G', qtyPipes: 60,
-  sentPipes: 0, releasedPipes: 0, lockedPipes: 60, inStock: 80, avgKgPerPipe: '19.000', donors: [], ...over,
+  sentPipes: 0, releasedPipes: 0, shortCancelledPipes: 0, lockedPipes: 60, inStock: 80, avgKgPerPipe: '19.000', donors: [], ...over,
 });
 
 describe('pipes on this vehicle (FR-DSP-008, 009), as post_dispatch takes them', () => {
@@ -130,15 +130,21 @@ describe('release on post (SAL-010)', () => {
   ];
   it('left to send takes off pipes released on an earlier dispatch', () => {
     assert.equal(leftToSend(line({ qtyPipes: 60, sentPipes: 20, releasedPipes: 15 })), 25);
+    assert.equal(leftToSend(line({ qtyPipes: 60, sentPipes: 20, releasedPipes: 15, shortCancelledPipes: 10 })), 15, 'and short cancelled (owner 13 Dec)');
   });
-  it('tick off: ready not loaded is released per size; short stays (acceptance 1: 140 of 222)', () => {
+  it('tick off: ready not loaded is released per size; loaded less than ready cancels that size short, all ready loaded keeps it', () => {
     const plan = releasePlan(sizes, false);
-    assert.deepEqual(plan.rows.map((r) => [r.ready, r.loaded, r.released, r.kept, r.short]), [[100, 60, 40, 0, 0], [52, 50, 2, 0, 20], [30, 30, 0, 0, 20]]);
-    assert.deepEqual([plan.released, plan.short, plan.closes], [42, 40, false]);
+    assert.deepEqual(plan.rows.map((r) => [r.ready, r.loaded, r.released, r.kept, r.short, r.shortCancelled]),
+      [[100, 60, 40, 0, 0, 0], [52, 50, 2, 0, 0, 20], [30, 30, 0, 0, 20, 0]]);
+    assert.deepEqual([plan.released, plan.short, plan.shortCancelled, plan.closes], [42, 20, 20, false]);
   });
-  it('tick on: nothing released, the rest is kept', () => {
+  it('tick on: nothing released or cancelled, the rest is kept', () => {
     const plan = releasePlan(sizes, true);
-    assert.deepEqual([plan.released, plan.kept, plan.short, plan.closes], [0, 42, 40, false]);
+    assert.deepEqual([plan.released, plan.kept, plan.short, plan.shortCancelled, plan.closes], [0, 42, 40, 0, false]);
+  });
+  it('every size loaded less than ready: no short left, the order closes', () => {
+    const plan = releasePlan([{ line: line({ qtyPipes: 40, lockedPipes: 30 }), pipes: 20 }], false);
+    assert.deepEqual([plan.released, plan.short, plan.shortCancelled, plan.closes], [10, 0, 10, true]);
   });
   it('nothing short and the tick off: the order closes; sizes already done are left out', () => {
     const plan = releasePlan([{ line: line({ qtyPipes: 30, lockedPipes: 30 }), pipes: 20 },
@@ -150,17 +156,17 @@ describe('release on post (SAL-010)', () => {
     assert.deepEqual([plan.rows[0].released, plan.rows[0].short], [0, 15]);
   });
   it('the toast says what was released, kept or short', () => {
-    assert.equal(postedNotice('DSP-0007', 'CHL-0004', { released: 62, short: 20 }, false),
-      'DSP-0007 posted · challan CHL-0004 · 62 ready pipes released · 20 short stay on order');
-    assert.equal(postedNotice('DSP-0007', 'CHL-0004', { released: 0, short: 20 }, true),
+    assert.equal(postedNotice('DSP-0007', 'CHL-0004', { released: 62, short: 20, shortCancelled: 20 }, false),
+      'DSP-0007 posted · challan CHL-0004 · 62 ready pipes released · 20 short cancelled · 20 short stay on order');
+    assert.equal(postedNotice('DSP-0007', 'CHL-0004', { released: 0, short: 20, shortCancelled: 0 }, true),
       'DSP-0007 posted · challan CHL-0004 · more trucks coming · 20 short stay on order');
-    assert.equal(postedNotice('DSP-0007', 'CHL-0004', { released: 0, short: 0 }, false), 'DSP-0007 posted · challan CHL-0004');
+    assert.equal(postedNotice('DSP-0007', 'CHL-0004', { released: 0, short: 0, shortCancelled: 0 }, false), 'DSP-0007 posted · challan CHL-0004');
   });
 });
 
 describe('Sales › Dispatches (FR-DSP-026)', () => {
   const row = (over) => ({ id: over.code, status: 'posted', challanCode: 'CHL-0001', orderId: 'o', orderCode: 'SO-0001', customerName: 'Customer A',
-    postedAt: null, loaded: 10, ordered: 20, released: 0, short: 0, moreTrucks: false, ...over });
+    postedAt: null, loaded: 10, ordered: 20, released: 0, short: 0, moreTrucks: false, shortCancelled: 0, ...over });
   const rows = [row({ code: 'DSP-0003', dispatchDate: '2026-12-13', released: 5 }), row({ code: 'DSP-0002', dispatchDate: '2026-12-13', moreTrucks: true }),
     row({ code: 'DSP-0001', dispatchDate: '2026-12-01', customerName: 'Customer B', orderCode: 'SO-0009' })];
   it('chips and search narrow the rows', () => {

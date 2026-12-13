@@ -188,7 +188,8 @@ function SalesOrderScreen() {
                   <Text style={s.sub}>{t('orders.line.locks', { locked: groupInt(line.lockedPipes), sent: groupInt(line.sentPipes), short: groupInt(line.shortLeft) })}</Text>
                 ) : null}
                 {!live && line.releasedPipes > 0 ? (
-                  <Text style={s.amberSmall}>{t('orders.line.released', { n: groupInt(line.releasedPipes) })}</Text>
+                  <Text style={s.amberSmall}>{[t('orders.line.released', { n: groupInt(line.releasedPipes) }), line.shortCancelledPipes > 0
+                    ? t('orders.line.shortCancelled', { n: groupInt(line.shortCancelledPipes) }) : null].filter(Boolean).join(' · ')}</Text>
                 ) : null}
               </View>
             );
@@ -261,7 +262,10 @@ function SalesOrderScreen() {
                     </Text>
                     <Text style={s.sub}>{[row.dispatchDate ? formatLongDate(row.dispatchDate, language) : null, pipesText(row.pipes, t),
                       actual === null ? null : kgText(actual)].filter(Boolean).join(' · ')}</Text>
-                    {row.releasedPipes > 0 ? <Text style={s.amberSmall}>{t('orders.dispatch.released', { n: groupInt(row.releasedPipes) })}</Text> : null}
+                    {row.releasedPipes > 0 ? (
+                      <Text style={s.amberSmall}>{[t('orders.dispatch.released', { n: groupInt(row.releasedPipes) }), row.shortCancelledPipes > 0
+                        ? t('orders.dispatch.shortCancelled', { n: groupInt(row.shortCancelledPipes) }) : null].filter(Boolean).join(' · ')}</Text>
+                    ) : null}
                     {row.moreTrucks && row.shortPipes !== null ? <Text style={s.sub}>{t('orders.dispatch.more')}</Text> : null}
                     {row.challanCode ? (
                       <Button compact mode="text" icon="file-document-outline" style={s.challanButton}

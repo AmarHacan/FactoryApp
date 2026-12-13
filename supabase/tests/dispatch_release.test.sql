@@ -1,8 +1,9 @@
 begin;
 
 -- SAL-010 (PROP-060, DEC-082; User Flow Design/dispatch-complete/dispatch-complete-frd.md FR-DSP-020–027): release on post,
--- the More trucks tick, closing short, who is told, cancel, the Dispatches tab. Sample names only (P-41).
-select plan(38);
+-- the More trucks tick, closing short, who is told, cancel, the Dispatches tab; owner 13 Dec ("1"): a size
+-- loaded less than ready has its short cancelled, one with all ready loaded keeps it, and cancel brings it back. Sample names only (P-41).
+select plan(51);
 
 -- Users: 1 Admin; 2 salesperson without the Dispatches key; 3 approver; 4 dispatcher who also holds the key (the actor);
 -- 5 salesperson with the key; 6 Orders only, no key and no orders.
@@ -53,19 +54,19 @@ as $$ select pg_temp.d(p_n)::text || '/' || p_side || '-1111111' || p_n || '-111
 create function pg_temp.post(p_n integer, p_order text, p_a integer, p_b integer, p_more boolean) returns jsonb language sql
 as $$ select public.post_dispatch(pg_temp.d(p_n), pg_temp.so(p_order), public.pipe_factory_date(), 'TRK-101', 'Driver A', null,
   pg_temp.photo(p_n, 'front'), pg_temp.photo(p_n, 'back'), pg_temp.dl(p_order, p_a, p_b), '{}', p_more) $$;
--- Per size of a dispatch: gauge ordered/ready/loaded/released/kept/short.
+-- Per size of a dispatch: gauge ordered/ready/loaded/released/kept/short/short cancelled.
 create function pg_temp.sizes(p_n integer) returns text language sql security definer
 as $$ select string_agg(right(g.name, 4) || ' ' || z.ordered_pipes || '/' || z.ready_pipes || '/' || z.loaded_pipes || '/' || z.released_pipes
-  || '/' || z.kept_pipes || '/' || z.short_pipes, ', ' order by l.line_no) from public.dispatch_sizes z
+  || '/' || z.kept_pipes || '/' || z.short_pipes || '/' || z.short_cancelled_pipes, ', ' order by l.line_no) from public.dispatch_sizes z
   join public.sales_order_lines l on l.id = z.line_id join public.pipe_gauges g on g.id = l.gauge_id where z.dispatch_id = pg_temp.d(p_n) $$;
 create function pg_temp.locks(p_order text) returns text language sql security definer
 as $$ select string_agg(state || ' ' || n, ', ' order by state) from (select state, sum(pipes) n from public.stock_reservations
   where order_id = pg_temp.so(p_order) group by state) x $$;
 create function pg_temp.order_state(p_order text) returns text language sql security definer
-as $$ select o.status || ' ' || coalesce(o.close_reason, '-') || ' ' || (select string_agg(l.sent_pipes || '+' || l.released_pipes, ' ' order by l.line_no)
+as $$ select o.status || ' ' || coalesce(o.close_reason, '-') || ' ' || (select string_agg(l.sent_pipes || '+' || l.released_pipes || '+' || l.short_cancelled_pipes, ' ' order by l.line_no)
   from public.sales_order_lines l where l.order_id = o.id) from public.sales_orders o where o.code = p_order $$;
 create function pg_temp.figures(p_n integer) returns text language sql security definer
-as $$ select (more_trucks, released_pipes, short_pipes, closed_order)::text from public.dispatches where id = pg_temp.d(p_n) $$;
+as $$ select (more_trucks, released_pipes, short_pipes, short_cancelled_pipes, closed_order)::text from public.dispatches where id = pg_temp.d(p_n) $$;
 -- Who got order_dispatched for a dispatch: user numbers, and how many each.
 create function pg_temp.told(p_n integer) returns text language sql security definer
 as $$ select string_agg(right(user_id::text, 1) || ':' || n, ' ' order by right(user_id::text, 1)) from (select user_id, count(*) n
@@ -83,7 +84,7 @@ grant execute on function pg_temp.as_user(integer), pg_temp.mold(), pg_temp.gaug
   pg_temp.figures(integer), pg_temp.told(integer), pg_temp.params(integer, integer), pg_temp.short_order(text), pg_temp.tab() to authenticated;
 
 reset role;
-insert into storage.objects(bucket_id, name) select 'dispatch-photos', pg_temp.photo(n, s) from generate_series(1, 4) n, unnest(array['front', 'back']) s;
+insert into storage.objects(bucket_id, name) select 'dispatch-photos', pg_temp.photo(n, s) from generate_series(1, 5) n, unnest(array['front', 'back']) s;
 set local role authenticated;
 
 -- Setup (Admin): Customer A; mold DR-A with gauges DR 14 G and DR 16 G, priced; opening stock 50 of DR 14 G, 30 of DR 16 G.
@@ -127,14 +128,14 @@ select is(public.dispatch_options(pg_temp.so('SO-0001'))->>'release_on_post', 't
 reset role; delete from public.notifications; set local role authenticated;
 select pg_temp.as_user(4);
 select lives_ok($$ select pg_temp.post(1, 'SO-0001', 20, 0, false) $$, 'DSP-0001 posts with the tick off');
-select is(pg_temp.sizes(1), '14 G 30/30/20/10/0/0, 16 G 20/20/0/20/0/0', 'released per size, also the size not loaded');
-select is(pg_temp.figures(1), '(f,30,0,t)', 'the dispatch keeps the tick, 30 released, 0 short, closed the order');
-select is(pg_temp.order_state('SO-0001'), 'closed_short released on dispatch 20+10 0+20', 'nothing short: Closed short, released on dispatch');
+select is(pg_temp.sizes(1), '14 G 30/30/20/10/0/0/0, 16 G 20/20/0/20/0/0/0', 'released per size, also the size not loaded');
+select is(pg_temp.figures(1), '(f,30,0,0,t)', 'the dispatch keeps the tick, 30 released, 0 short, closed the order');
+select is(pg_temp.order_state('SO-0001'), 'closed_short released on dispatch 20+10+0 0+20+0', 'nothing short: Closed short, released on dispatch');
 select is(pg_temp.locks('SO-0001'), 'consumed 20, released 30', 'the 30 ready pipes not loaded are free');
 -- 12–13: the salesperson without the key, the key holder and Admin get one each; the actor (holds the key) none.
 select is(pg_temp.told(1), '1:1 2:1 5:1', 'salesperson (no key), key holder, Admin once each; never the actor (FR-DSP-024)');
 select is(pg_temp.params(1, 2), '{"to": "owner", "kg": 500, "code": "SO-0001", "left": 0, "more": false, "kept": 0, "pipes": 20,
-  "short": 0, "ordered": 50, "customer": "Customer A", "dispatch": "DSP-0001", "released": 30}'::jsonb, 'the message has loaded of ordered, released, short');
+  "short": 0, "ordered": 50, "customer": "Customer A", "dispatch": "DSP-0001", "released": 30, "short_cancelled": 0}'::jsonb, 'the message has loaded of ordered, released, short');
 
 -- SO-0002 (salesperson 5, holds the key): 25 of DR 14 G locked; 40 of DR 16 G: 30 locked, 10 short.
 select pg_temp.as_user(5);
@@ -148,18 +149,19 @@ select is(public.approve_order(pg_temp.so('SO-0002')) - 'id' - 'code', '{"locked
 reset role; delete from public.notifications; set local role authenticated;
 select pg_temp.as_user(4);
 select lives_ok($$ select pg_temp.post(2, 'SO-0002', 0, 20, true) $$, 'DSP-0002 posts with More trucks coming');
-select is(pg_temp.sizes(2), '14 G 25/25/0/0/25/0, 16 G 40/30/20/0/10/10', 'nothing released; kept and short per size');
-select is(pg_temp.figures(2), '(t,0,10,f)', 'the dispatch keeps the tick, 0 released, 10 short');
-select is(pg_temp.order_state('SO-0002'), 'partly - 0+0 20+0', 'the order is Partly');
+select is(pg_temp.sizes(2), '14 G 25/25/0/0/25/0/0, 16 G 40/30/20/0/10/10/0', 'nothing released; kept and short per size');
+select is(pg_temp.figures(2), '(t,0,10,0,f)', 'the dispatch keeps the tick, 0 released, 10 short');
+select is(pg_temp.order_state('SO-0002'), 'partly - 0+0+0 20+0+0', 'the order is Partly');
 select is(pg_temp.told(2), '1:1 5:1', 'the salesperson who holds the key is told once; the actor is not');
 
--- 20–24: tick off, 5 of DR 14 G and the 10 locked DR 16 G loaded: 20 released, 10 short stay on order (A1, A2).
+-- 20–24: tick off, 5 of DR 14 G and the 10 locked DR 16 G loaded: 20 released; DR 16 G loaded all its ready pipes, so its
+-- 10 short stay on order (A1, A2; owner 13 Dec).
 reset role; delete from public.notifications; set local role authenticated;
 select pg_temp.as_user(4);
 select lives_ok($$ select pg_temp.post(3, 'SO-0002', 5, 10, false) $$, 'DSP-0003 posts with the tick off');
-select is(pg_temp.sizes(3), '14 G 25/25/5/20/0/0, 16 G 40/10/10/0/0/10', '20 of DR 14 G released, 10 of DR 16 G short');
-select is(pg_temp.order_state('SO-0002'), 'partly - 5+20 30+0', 'short is left: the order stays Partly');
-select is(pg_temp.short_order('SO-0002'), 'open 10', 'the short order stays open for 10');
+select is(pg_temp.sizes(3), '14 G 25/25/5/20/0/0/0, 16 G 40/10/10/0/0/10/0', '20 of DR 14 G released, 10 of DR 16 G short');
+select is(pg_temp.order_state('SO-0002'), 'partly - 5+20+0 30+0+0', 'short is left: the order stays Partly');
+select is(pg_temp.short_order('SO-0002'), 'open 10', 'all ready loaded: the short order stays open for 10');
 select is(pg_temp.locks('SO-0002'), 'consumed 35, released 20', 'nothing of SO-0002 stays locked');
 
 -- 25–27: an app before this update (ten arguments): nothing is released, as before (L-42).
@@ -171,14 +173,14 @@ select public.approve_order(pg_temp.so('SO-0003'));
 select pg_temp.as_user(4);
 select lives_ok($$ select public.post_dispatch(pg_temp.d(4), pg_temp.so('SO-0003'), public.pipe_factory_date(), 'TRK-102', 'Driver B', null,
   pg_temp.photo(4, 'front'), pg_temp.photo(4, 'back'), pg_temp.dl('SO-0003', 4, 0), '{}') $$, 'a ten-argument post still works');
-select is(pg_temp.figures(4), '(t,0,0,f)', '… keeps everything (counted as More trucks)');
+select is(pg_temp.figures(4), '(t,0,0,0,f)', '… keeps everything (counted as More trucks)');
 select is(pg_temp.locks('SO-0003'), 'active 6, consumed 4', '… and the 6 not loaded stay locked');
 
 -- 28–33: cancel (A6, lead review): the loaded pipes come back; the released pipes are not locked back, but the order needs
 -- them again: the line's need is ordered − sent, short orders take it at the front, and free stock locks to it.
 select pg_temp.as_user(1);
 select is(public.cancel_dispatch(pg_temp.d(1), 'Wrong truck')->>'order_status', 'approved', 'cancelling DSP-0001 opens SO-0001 again');
-select is(pg_temp.order_state('SO-0001'), 'approved - 0+0 0+0', '… with no close reason; nothing counts as released any more');
+select is(pg_temp.order_state('SO-0001'), 'approved - 0+0+0 0+0+0', '… with no close reason; nothing counts as released any more');
 -- DR 14 G: 20 loaded lock again, the 10 it needs again are free stock and lock through its short order (filled);
 -- DR 16 G: none in stock, so its 20 wait in Short orders.
 select is(pg_temp.short_order('SO-0001'), 'filled 10, open 20', 'the need comes back through Short orders');
@@ -198,6 +200,43 @@ select pg_temp.as_user(3);
 select throws_ok($$ select public.list_sales_dispatches() $$, '42501', null, 'without Orders the tab is refused');
 select is((select (d->>'released_pipes', jsonb_array_length(d->'sizes'), d->'sizes'->1->>'released')::text
   from public.get_dispatch(pg_temp.d(1)) d), '(30,2,20)', 'the detail has the figures and every size (approvals.approved reads it)');
+
+-- 39–51: owner 13 Dec ("1"), mixed sizes in one order. Opening stock 20 more of DR 14 G and 10 of DR 16 G (free).
+select pg_temp.as_user(1);
+do $$
+begin
+  perform public.open_stock_save('bundles', jsonb_build_array(jsonb_build_object('code', '', 'pipes_qty', '20', 'weight_kg', '380',
+    'mold_id', pg_temp.mold(), 'gauge_id', pg_temp.gauge('DR 14 G'))), gen_random_uuid());
+  perform public.open_stock_save('bundles', jsonb_build_array(jsonb_build_object('code', '', 'pipes_qty', '10', 'weight_kg', '160',
+    'mold_id', pg_temp.mold(), 'gauge_id', pg_temp.gauge('DR 16 G'))), gen_random_uuid());
+end;
+$$;
+-- SO-0004 (salesperson 2): 30 of each; DR 14 G 20 locked, 10 short; DR 16 G 10 locked, 20 short.
+select pg_temp.as_user(2);
+select public.save_order(null, pg_temp.customer(), current_date + 5, null, false, pg_temp.order_lines(30, 30));
+select public.submit_order(pg_temp.so('SO-0004'), 0);
+select pg_temp.as_user(3);
+select is(public.approve_order(pg_temp.so('SO-0004')) - 'id' - 'code', '{"locked": 30, "short": 30}'::jsonb, 'SO-0004 locks 30, 30 short');
+-- 40–47: tick off; 15 of the 20 ready DR 14 G loaded (less than ready) and all 10 ready DR 16 G loaded.
+select pg_temp.as_user(4);
+select lives_ok($$ select pg_temp.post(5, 'SO-0004', 15, 10, false) $$, 'DSP-0005 posts with the tick off');
+select is(pg_temp.sizes(5), '14 G 30/20/15/5/0/0/10, 16 G 30/10/10/0/0/20/0',
+  'loaded less than ready: 5 released and the 10 short cancelled; all ready loaded: the 20 short stay');
+select is(pg_temp.figures(5), '(f,5,20,10,f)', 'the dispatch keeps 5 released, 20 short, 10 short cancelled');
+select is(pg_temp.order_state('SO-0004'), 'partly - 15+5+10 10+0+0', 'DR 16 G is still short: the order stays Partly');
+select is(pg_temp.short_order('SO-0004'), 'closed 10, open 20', 'the DR 14 G short order closes; the DR 16 G one stays open');
+select is(pg_temp.locks('SO-0004'), 'consumed 25, released 5', 'the 5 ready DR 14 G not loaded are free');
+select is((select (p->>'released', p->>'short', p->>'short_cancelled', p->>'left')::text from pg_temp.params(5, 2) p), '(5,20,10,20)',
+  'the message has released, short, short cancelled, and left without the cancelled short');
+select is((select (d->>'short_cancelled_pipes', d->'sizes'->0->>'short_cancelled', d->'sizes'->1->>'short_cancelled')::text
+  from public.get_dispatch(pg_temp.d(5)) d), '(10,10,0)', 'the detail has short cancelled, in total and per size');
+-- 48–51: cancel brings the cancelled short back: need ordered − sent, the DR 14 G short order opens again at the front.
+-- (The 5 released went to SO-0002's DR 14 G short order when DSP-0005 posted, so they don't come back.)
+select pg_temp.as_user(1);
+select is(public.cancel_dispatch(pg_temp.d(5), 'Wrong truck')->>'order_status', 'approved', 'cancelling DSP-0005 opens SO-0004 again');
+select is(pg_temp.order_state('SO-0004'), 'approved - 0+0+0 0+0+0', '… nothing counts as released or short cancelled any more');
+select is(pg_temp.short_order('SO-0004'), 'open 15, open 20', 'DR 14 G needs 30: 15 locked again, 15 back in Short orders');
+select is(pg_temp.locks('SO-0004'), 'active 25, released 5', 'the 25 loaded pipes lock again');
 
 select * from finish();
 rollback;

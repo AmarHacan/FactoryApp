@@ -123,6 +123,7 @@ function DispatchDetailScreen() {
         </View>
 
         {data.sizes.length > 0 ? <AfterTruckCard sizes={data.sizes} moreTrucks={data.moreTrucks} released={data.releasedPipes}
+          shortCancelled={data.shortCancelledPipes}
           short={data.shortPipes ?? 0} loaded={totalPipes} ordered={data.orderedPipes} closed={data.closedOrder} /> : null}
 
         <View style={s.photos}>
@@ -152,7 +153,9 @@ function DispatchDetailScreen() {
       </ScrollView>
 
       <ReasonDialog visible={cancelling} danger title={t('dispatch.dialog.cancel', { code: data.code })} body={data.releasedPipes > 0
-          ? `${t('dispatch.dialog.cancel.body')} ${t('dispatch.dialog.cancel.released', { n: groupInt(data.releasedPipes) })}` : t('dispatch.dialog.cancel.body')}
+          ? [t('dispatch.dialog.cancel.body'), t('dispatch.dialog.cancel.released', { n: groupInt(data.releasedPipes) }),
+            data.shortCancelledPipes > 0 ? t('dispatch.dialog.cancel.shortCancelled', { n: groupInt(data.shortCancelledPipes) }) : null]
+            .filter(Boolean).join(' ') : t('dispatch.dialog.cancel.body')}
         action={t('dispatch.dialog.cancel.action')} busy={cancel.isPending} error={error}
         onCancel={() => setCancelling(false)} onConfirm={onCancel} />
       <Portal>
@@ -162,9 +165,13 @@ function DispatchDetailScreen() {
   );
 }
 
-/** Per size and the order after this truck (FR-DSP-023): what the post released or kept, and what stays short. */
-function AfterTruckCard({ sizes, moreTrucks, released, short, loaded, ordered, closed }: {
-  sizes: SizeFigures[]; moreTrucks: boolean; released: number; short: number; loaded: number; ordered: number; closed: boolean;
+/**
+ * Per size and the order after this truck (FR-DSP-023): what the post released or kept, the short it cancelled (owner 13 Dec)
+ * and what stays short.
+ */
+function AfterTruckCard({ sizes, moreTrucks, released, shortCancelled, short, loaded, ordered, closed }: {
+  sizes: SizeFigures[]; moreTrucks: boolean; released: number; shortCancelled: number; short: number; loaded: number; ordered: number;
+  closed: boolean;
 }) {
   const { t } = useText();
   const outcome = moreTrucks ? t('dispatch.after.more') : closed ? t('dispatch.after.closed') : short > 0
@@ -179,12 +186,14 @@ function AfterTruckCard({ sizes, moreTrucks, released, short, loaded, ordered, c
             {[t('dispatch.size.ordered', { n: groupInt(size.ordered) }), t('dispatch.size.ready', { n: groupInt(size.ready) }),
               t('dispatch.size.loaded', { n: groupInt(size.loaded) }),
               moreTrucks ? t('dispatch.size.kept', { n: groupInt(size.kept) }) : t('dispatch.size.released', { n: groupInt(size.released) }),
-              t('dispatch.size.short', { n: groupInt(size.short) })].join(' · ')}
+              size.shortCancelled > 0 ? t('dispatch.size.shortCancelled', { n: groupInt(size.shortCancelled) }) : null,
+              t('dispatch.size.short', { n: groupInt(size.short) })].filter(Boolean).join(' · ')}
           </Text>
         </View>
       ))}
       <Row label={t('dispatch.after.loaded')} value={t('dispatch.after.ofOrdered', { loaded: groupInt(loaded), ordered: groupInt(ordered) })} />
       {!moreTrucks ? <Row label={t('dispatch.after.released')} value={pipesText(released, t)} /> : null}
+      {!moreTrucks && shortCancelled > 0 ? <Row label={t('dispatch.after.shortCancelled')} value={pipesText(shortCancelled, t)} /> : null}
       <Text style={released > 0 && !moreTrucks ? s.amber : s.sub}>{outcome}</Text>
     </View>
   );

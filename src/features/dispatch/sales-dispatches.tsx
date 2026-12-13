@@ -64,8 +64,10 @@ export function SalesDispatches() {
 function DispatchLine({ row, last, onPress }: { row: SalesDispatchRow; last: boolean; onPress: () => void }) {
   const { t } = useText();
   const cancelled = row.status === 'cancelled';
+  const released = [t('salesDispatch.released', { n: groupInt(row.released) }),
+    row.shortCancelled > 0 ? t('salesDispatch.shortCancelled', { n: groupInt(row.shortCancelled) }) : null].filter(Boolean).join(' · ');
   const outcome = row.short === null ? null : row.moreTrucks ? t('salesDispatch.more') : row.released > 0
-    ? t('salesDispatch.released', { n: groupInt(row.released) }) : row.short === 0 ? t('salesDispatch.complete') : null;
+    ? released : row.short === 0 ? t('salesDispatch.complete') : null;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.row, last ? null : s.border, pressed ? s.pressed : null]}>
       <Text style={[s.title, cancelled ? s.struck : null]}>
