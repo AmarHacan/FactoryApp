@@ -162,6 +162,7 @@ describe('Sales access entries (docs/41 FR-SAL-008, SAL-001, SAL-002)', () => {
     ]);
     assert.deepEqual(catalogRows().filter((r) => ['sales_orders', 'approvals', 'short_orders'].includes(r.process)).map((r) => [r.key, r.needsKey]), [
       ['sales_orders.list', null], ['sales_orders.edit', 'sales_orders.list'], ['sales_orders.submit', 'sales_orders.list'],
+      ['sales_orders.dispatch_alerts', 'sales_orders.list'], // SAL-010 (FR-DSP-020)
       ['sales_orders.delete', 'sales_orders.list'], ['approvals.pending', null], ['approvals.approved', null], ['approvals.decide', 'approvals.pending'], ['short_orders.list', null],
     ]);
     assert.deepEqual(catalogRows().filter((r) => r.process === 'customers' || r.process === 'prices').map((r) => [r.key, r.needsKey]), [
