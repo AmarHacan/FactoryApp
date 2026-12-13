@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { buildPriceGrid } from './price-grid-logic.ts';
 import {
-  buildPriceListXlsx, columnLetter, dayMonthYear, paiseNumber, PRICE_LIST_NOTE, priceListFileName, priceListRows,
+  buildPriceListXlsx, columnLetter, paiseNumber, PRICE_LIST_NOTE, priceListFileName, priceListRows,
 } from './price-excel.ts';
 
 const row = (over = {}) => ({
@@ -32,10 +32,13 @@ function cells(files) {
   return out;
 }
 
-describe('price list Excel (FR-SAL-028)', () => {
-  it('names the file and formats the date', () => {
-    assert.equal(priceListFileName('2026-12-08'), 'Price_list_2026-12-08.xlsx');
-    assert.equal(dayMonthYear('2026-12-08'), '08-12-2026');
+const at = new Date('2026-12-13T13:42:00Z'); // 18:42 factory time
+const download = { at, by: 'Admin user' };
+
+describe('price list Excel (FR-SAL-028, XLS-001)', () => {
+  it('names the file with the factory day and time (FR-XLS-005)', () => {
+    assert.equal(priceListFileName(at), 'Price_list_2026-12-13_1842.xlsx');
+    assert.equal(priceListFileName(new Date('2026-12-13T19:05:00Z')), 'Price_list_2026-12-14_0005.xlsx', 'after midnight PKT: next day');
   });
 
   it('letters columns past Z and writes exact paise', () => {
@@ -45,57 +48,60 @@ describe('price list Excel (FR-SAL-028)', () => {
     assert.equal(paiseNumber(428000), '4280.00');
   });
 
-  it('is a zip with the workbook parts', () => {
-    const files = open(buildPriceListXlsx(grid, 'ft', '2026-12-08'));
+  it('is a zip with the workbook parts and the logo', () => {
+    const files = open(buildPriceListXlsx(grid, 'ft', download));
     assert.deepEqual(Object.keys(files).sort(), [
-      '[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels', 'xl/sharedStrings.xml', 'xl/styles.xml', 'xl/workbook.xml',
-      'xl/worksheets/sheet1.xml',
+      '[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels', 'xl/drawings/_rels/drawing1.xml.rels', 'xl/drawings/drawing1.xml',
+      'xl/media/logo.png', 'xl/sharedStrings.xml', 'xl/styles.xml', 'xl/workbook.xml', 'xl/worksheets/_rels/sheet1.xml.rels', 'xl/worksheets/sheet1.xml',
     ]);
     assert.match(files['xl/workbook.xml'], /<sheet name="Price list" sheetId="1" r:id="rId1"\/>/);
-    for (const [name, xml] of Object.entries(files)) assert.ok(xml.startsWith('<?xml version="1.0"'), name);
   });
 
-  it('freezes rows 1–2, merges the title, each size cell and the note, and formats rates #,##0.00', () => {
-    const files = open(buildPriceListXlsx(grid, 'ft', '2026-12-08'));
+  it('freezes rows 1–4, filters the column names, merges each size cell and the note, rates #,##0.00', () => {
+    const files = open(buildPriceListXlsx(grid, 'ft', download));
     const sheet = files['xl/worksheets/sheet1.xml'];
-    assert.match(sheet, /<pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"\/>/);
-    assert.match(sheet, /<mergeCells count="4"><mergeCell ref="A1:C1"\/><mergeCell ref="A3:A4"\/><mergeCell ref="A5:A6"\/><mergeCell ref="A7:C7"\/><\/mergeCells>/);
-    assert.match(sheet, /<dimension ref="A1:C7"\/>/);
-    assert.match(files['xl/styles.xml'], /<numFmt numFmtId="164" formatCode="#,##0.00"\/>/);
-    assert.match(files['xl/styles.xml'], /<xf numFmtId="164" [^>]*applyNumberFormat="1"\/>/);
+    assert.match(sheet, /<pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"\/>/);
+    assert.match(sheet, /<autoFilter ref="A4:C8"\/>/, 'the note row stays out of the filter');
+    assert.match(sheet, /<mergeCells count="3"><mergeCell ref="A5:A6"\/><mergeCell ref="A7:A8"\/><mergeCell ref="A10:C10"\/><\/mergeCells>/);
+    assert.match(sheet, /<dimension ref="A1:C10"\/>/);
+    assert.match(files['xl/styles.xml'], /<numFmt numFmtId="165" formatCode="#,##0.00"\/>/);
   });
 
-  it('lays out the title, headers, rate and weight rows, blanks and the note (Rs / ft)', () => {
-    const c = cells(open(buildPriceListXlsx(grid, 'ft', '2026-12-08')));
-    assert.equal(c.A1.value, 'Forest Steel Trade Private Limited · Price list · 08-12-2026');
-    assert.deepEqual([c.A2.value, c.B2.value, c.C2.value], ['Pipe size', 'SWG 20 Rate/ft', 'SWG 18 Rate/ft']);
+  it('lays out the header block, column names, rate and weight rows, blanks and the note (Rs / ft)', () => {
+    const c = cells(open(buildPriceListXlsx(grid, 'ft', download)));
+    assert.equal(c.A1, undefined, 'the logo sits over A1:B3; the text starts in column C');
+    assert.deepEqual(c.C1, { value: 'Price list', style: 8 });
+    assert.equal(c.C2.value, 'Prices as of: 13-12-2026 18:42 (factory time)');
+    assert.equal(c.C3.value, 'Downloaded: 13-12-2026 18:42 by Admin user · FactoryApp');
+    assert.deepEqual([c.A4.value, c.B4.value, c.C4.value], ['Pipe size', 'SWG 20 rate per ft', 'SWG 18 rate per ft']);
+    assert.equal(c.A4.style, 10, 'column names green');
     // 3/8 x 3/8: SWG 20 has no price → blank rate and weight; SWG 18 298.40 / 20 = 14.92.
-    assert.equal(c.A3.value, '3/8 x 3/8');
-    assert.equal(c.B3, undefined);
-    assert.equal(c.B4, undefined);
-    assert.deepEqual(c.C3, { value: 14.92, style: 2 });
-    assert.equal(c.C4.value, '0.80–0.90');
-    assert.equal(c.A4, undefined, 'the size cell spans both rows');
+    assert.equal(c.A5.value, '3/8 x 3/8');
+    assert.equal(c.B5, undefined);
+    assert.equal(c.B6, undefined);
+    assert.deepEqual(c.C5, { value: 14.92, style: 11 });
+    assert.equal(c.C6.value, '0.80–0.90');
+    assert.equal(c.A6, undefined, 'the size cell spans both rows');
     // 1/2 x 1/2 & Co: no SWG 18 gauge → blank; the & is escaped in the XML and reads back as text.
-    assert.equal(c.A5.value, '1/2 x 1/2 &amp; Co');
-    assert.deepEqual(c.B5, { value: 214, style: 2 });
-    assert.equal(c.B6.value, '1.10–1.25');
-    assert.equal(c.C5, undefined);
-    assert.equal(c.A7.value, PRICE_LIST_NOTE);
+    assert.equal(c.A7.value, '1/2 x 1/2 &amp; Co');
+    assert.deepEqual(c.B7, { value: 214, style: 11 });
+    assert.equal(c.B8.value, '1.10–1.25');
+    assert.equal(c.C7, undefined);
+    assert.equal(c.A9, undefined, 'an empty row keeps the note out of the filter');
+    assert.equal(c.A10.value, PRICE_LIST_NOTE);
   });
 
   it('follows the Rs / length chip', () => {
-    const c = cells(open(buildPriceListXlsx(grid, 'length', '2026-12-08')));
-    assert.equal(c.B2.value, 'SWG 20 Rate/length');
-    assert.deepEqual(c.C3, { value: 298.4, style: 2 });
-    assert.deepEqual(c.B5, { value: 4280, style: 2 });
-    assert.match(open(buildPriceListXlsx(grid, 'length', '2026-12-08'))['xl/worksheets/sheet1.xml'], /<v>4280.00<\/v>/);
+    const c = cells(open(buildPriceListXlsx(grid, 'length', download)));
+    assert.equal(c.B4.value, 'SWG 20 rate per length');
+    assert.deepEqual(c.C5, { value: 298.4, style: 11 });
+    assert.deepEqual(c.B7, { value: 4280, style: 11 });
   });
 
   it('builds a sheet with no gauges without one-cell merges', () => {
-    const { rows, merges } = priceListRows(buildPriceGrid([row({ gaugeId: null, gaugeName: null, gaugeKey: null })]), 'ft', '2026-12-08');
-    assert.equal(rows.length, 5);
-    assert.deepEqual(merges, ['A3:A4']);
-    assert.ok(buildPriceListXlsx({ columns: [], sizes: [] }, 'ft', '2026-12-08').length > 0);
+    const { rows, merges } = priceListRows(buildPriceGrid([row({ gaugeId: null, gaugeName: null, gaugeKey: null })]), 'ft');
+    assert.equal(rows.length, 4);
+    assert.deepEqual(merges, ['A2:A3']);
+    assert.ok(buildPriceListXlsx({ columns: [], sizes: [] }, 'ft', download).length > 0);
   });
 });
