@@ -528,6 +528,7 @@ Full text: `docs/42-analytics.md`. DEC-060; access keys PROP-032.
 | FR-XLS-004 | Excel column names in full with units (XL-NAMES). | P1 | [docs/42](42-analytics.md) |
 | FR-XLS-005 | Excel file names; price list gains HHmm. | P2 | [docs/42](42-analytics.md) |
 | FR-XLS-006 | Excel sheet text stays English. | P2 | [docs/42](42-analytics.md) |
+| FR-XLS-007 | Pipe stock file: first sheet Stock report (every active gauge of every size), replacing Size × gauge. | P1 | [docs/42](42-analytics.md) |
 
 ## Notifications (docs/43)
 

@@ -2279,7 +2279,7 @@ export const en = {
   'analytics.export.pipesCounts': '{bundles} bundles · {pipes} pipes · {sizes} sizes',
   'analytics.export.inFile': 'In the file',
   'analytics.export.sheet.bySize': 'By size',
-  'analytics.export.sheet.byGauge': 'Size × gauge',
+  'analytics.export.sheet.stockReport': 'Stock report',
   'analytics.export.sheet.bundles': 'Bundles',
   'analytics.export.sheetRows': '{n} rows + total',
   'analytics.export.pipesFile': 'File: {file} · stock at the moment you tap Export.',

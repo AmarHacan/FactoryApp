@@ -10,7 +10,7 @@ import { accessName } from '@/src/features/access/access-logic';
 import { useAccess } from '@/src/features/access/hooks';
 import { useDailyReport, useProduction } from '@/src/features/analytics/hooks';
 import { buildPeriodXlsx, isoDay, parseProduction, periodFileName } from '@/src/features/analytics/production-logic';
-import { buildPipeStockXlsx, pipeStockFileName, pipeStockSummary, pipeStockTime } from '@/src/features/analytics/pipe-stock-logic';
+import { buildPipeStockXlsx, pipeStockFileName, pipeStockSummary, pipeStockTime, stockGauges } from '@/src/features/analytics/pipe-stock-logic';
 import { madeText, ProductionState } from '@/src/features/analytics/production-ui';
 import { RangeButton, RangeSheet } from '@/src/features/analytics/range-sheet';
 import { useAnalyticsRange } from '@/src/features/analytics/range-store';
@@ -20,6 +20,8 @@ import {
 import { reportRepository } from '@/src/features/analytics/report-repository';
 import { countGroup, kgText } from '@/src/features/analytics/stock-logic';
 import { analyticsStyles as a, StockHeader } from '@/src/features/analytics/ui';
+import { useGauges } from '@/src/features/gauges/hooks';
+import { useMolds } from '@/src/features/molds/hooks';
 import { useInventory, useSizeLocks } from '@/src/features/pipe-making/hooks';
 import { receivingColors as c } from '@/src/features/receiving/receiving-colors';
 import { toIsoDate } from '@/src/features/receiving/services/receiving-format';
@@ -35,7 +37,7 @@ import { isNotApplied } from '@/src/lib/not-applied';
  * Production_YYYY-MM-DD.xlsx (or Production_FROM_to_TO.xlsx with a Date wise sheet) and opens the share menu. Needs
  * Export Excel; the database checks it again before the file is built. Pipe stock (ANL-010, FR-ANL-037–039): nothing to
  * pick; the pipes in the yard now, from the same bundles and locks as Analytics › Pipe inventory, as
- * Pipe_stock_YYYY-MM-DD_HHmm.xlsx with By size, Size × gauge and Bundles.
+ * Pipe_stock_YYYY-MM-DD_HHmm.xlsx with Stock report (FR-XLS-007), By size and Bundles.
  */
 type Mode = 'day' | 'period' | 'pipes';
 const parseMode = (value: string | undefined): Mode => (value === 'period' || value === 'pipes' ? value : 'day');
@@ -54,7 +56,11 @@ function ExportScreen() {
   const pipes = useInventory(mode === 'pipes');
   const lockRead = can('pipe_making.inventory') || can('short_orders.list');
   const locks = useSizeLocks(mode === 'pipes' && lockRead);
-  const stock = pipes.data ? pipeStockSummary(pipes.data) : null;
+  // The Stock report sheet lists every active gauge of every active size (FR-XLS-007): Analytics view reads both lists.
+  const molds = useMolds(mode === 'pipes');
+  const gauges = useGauges(mode === 'pipes');
+  const sizeList = molds.data && gauges.data ? stockGauges(molds.data, gauges.data) : null;
+  const stock = pipes.data && sizeList ? pipeStockSummary(pipes.data, sizeList) : null;
   const today = new Date();
   const range = useAnalyticsRange(today);
   const [rangeOpen, setRangeOpen] = useState(false);
@@ -89,9 +95,12 @@ function ExportScreen() {
       if (mode === 'pipes') {
         // Stock at the moment of the tap (X1): fresh bundles and locks, and the file named after that moment.
         const at = download.at;
-        const [fresh, freshLocks] = await Promise.all([pipes.refetch(), lockRead ? locks.refetch() : Promise.resolve(null)]);
-        if (!fresh.data || freshLocks?.isError) throw fresh.error ?? freshLocks?.error ?? new Error(t('analytics.loadFailed'));
-        bytes = buildPipeStockXlsx(fresh.data, freshLocks?.data ?? null, download);
+        const [fresh, freshLocks, freshMolds, freshGauges] = await Promise.all([pipes.refetch(), lockRead ? locks.refetch() : Promise.resolve(null),
+          molds.refetch(), gauges.refetch()]);
+        if (!fresh.data || freshLocks?.isError || !freshMolds.data || !freshGauges.data) {
+          throw fresh.error ?? freshLocks?.error ?? freshMolds.error ?? freshGauges.error ?? new Error(t('analytics.loadFailed'));
+        }
+        bytes = buildPipeStockXlsx(fresh.data, freshLocks?.data ?? null, stockGauges(freshMolds.data, freshGauges.data), download);
         name = pipeStockFileName(at);
       } else if (mode === 'period') {
         // The whole range's entries (PROP-048), read only when the file is made: a long range is a big answer.
@@ -134,7 +143,8 @@ function ExportScreen() {
           { value: 'period', label: t('analytics.export.mode.period') },
           { value: 'pipes', label: t('analytics.export.mode.pipes') },
         ]} />
-        {mode === 'pipes' ? <PipeStockCard loading={pipes.isLoading} failed={pipes.isError} retry={() => void pipes.refetch()}
+        {mode === 'pipes' ? <PipeStockCard loading={pipes.isLoading || molds.isLoading || gauges.isLoading} failed={pipes.isError || molds.isError || gauges.isError}
+          retry={() => { void pipes.refetch(); void molds.refetch(); void gauges.refetch(); }}
           stock={stock} time={pipeStockTime(today)} /> : null}
         {mode === 'period' ? <RangeButton range={range} onPress={() => setRangeOpen(true)} /> : null}
         {mode === 'day' ? <Text style={s.label}>{t('analytics.export.day')}</Text> : null}
@@ -214,7 +224,7 @@ function PipeStockCard({ loading, failed, retry, stock, time }: {
   }
   if (loading || !stock) return <View style={[f.card, f.message]}><ActivityIndicator color={c.primary} /></View>;
   if (stock.bundles === 0) return <View style={[f.card, f.message]}><Text style={f.messageText}>{t('analytics.empty')}</Text></View>;
-  const sheets = ['bySize', 'byGauge', 'bundles'] as const;
+  const sheets = ['stockReport', 'bySize', 'bundles'] as const;
   return (
     <>
       <View style={[f.card, s.stock]} accessible>

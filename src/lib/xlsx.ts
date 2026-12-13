@@ -14,9 +14,12 @@ import { XLSX_LOGO_BASE64 } from './xlsx-logo.ts';
  * Cell styles (styles.xml cellXfs). The report styles are centred (owner, ANL-003): kg "#,##0" (no decimals), "0.00" for
  * mm and averages, "0.0" for %; red for out of range. head: column names, bold white on green. headline / muted: the
  * header block. money "#,##0.00", boldMid and note: the price list's rates, sizes and note (as before XLS-001).
+ * greenKg / peachKg (and bold): the Stock report's free pipes and weight columns; yellowDec2: an average outside its range
+ * (FR-XLS-007).
  */
 export const XS = {
   text: 0, bold: 1, kg: 2, dec2: 3, pct: 4, red: 5, boldKg: 6, title: 7, headline: 8, muted: 9, head: 10, money: 11, boldMid: 12, note: 13,
+  greenKg: 14, peachKg: 15, yellowDec2: 16, boldGreenKg: 17, boldPeachKg: 18,
 } as const;
 export type XStyle = (typeof XS)[keyof typeof XS];
 
@@ -82,22 +85,25 @@ const CENTER = '<alignment horizontal="center"/>';
 const xf = (numFmt: number, font: number, fill: number, align: string) => `<xf numFmtId="${numFmt}" fontId="${font}" fillId="${fill}" borderId="0" xfId="0"`
   + `${numFmt ? ' applyNumberFormat="1"' : ''}${font ? ' applyFont="1"' : ''}${fill ? ' applyFill="1"' : ''}${align ? ` applyAlignment="1">${align}</xf>` : '/>'}`;
 
+const solid = (rgb: string) => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
+
 const STYLES = `${HEAD}<styleSheet xmlns="${MAIN}">`
   + '<numFmts count="2"><numFmt numFmtId="164" formatCode="0.0"/><numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>'
   + '<fonts count="8"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font>'
   + '<font><sz val="11"/><color rgb="FFC00000"/><name val="Calibri"/></font><font><b/><sz val="13"/><name val="Calibri"/></font>'
   + '<font><b/><sz val="16"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF5F6B64"/><name val="Calibri"/></font>'
   + '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF555555"/><name val="Calibri"/></font></fonts>'
-  + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
-  + `<fill><patternFill patternType="solid"><fgColor rgb="${GREEN}"/><bgColor indexed="64"/></patternFill></fill></fills>`
+  + '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+  + `${solid(GREEN)}${solid('FFC6EFCE')}${solid('FFFCE4D6')}${solid('FFFFFF00')}</fills>`
   + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
   + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-  + '<cellXfs count="14">'
+  + '<cellXfs count="19">'
   + xf(0, 0, 0, CENTER) + xf(0, 1, 0, CENTER) + xf(3, 0, 0, CENTER) + xf(2, 0, 0, CENTER) + xf(164, 0, 0, CENTER) + xf(0, 2, 0, CENTER)
   + xf(3, 1, 0, CENTER) + xf(0, 3, 0, CENTER)
   + xf(0, 4, 0, '<alignment horizontal="left" vertical="center"/>') + xf(0, 5, 0, '<alignment horizontal="left"/>')
   + xf(0, 6, 2, '<alignment horizontal="center" vertical="center"/>')
   + xf(165, 0, 0, '') + xf(0, 1, 0, '<alignment vertical="center"/>') + xf(0, 7, 0, '<alignment horizontal="right"/>')
+  + xf(3, 0, 3, CENTER) + xf(3, 0, 4, CENTER) + xf(2, 0, 5, CENTER) + xf(3, 1, 3, CENTER) + xf(3, 1, 4, CENTER)
   + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
 /** Sheet names: at most 31 characters, none of : \ / ? * [ ]. */
