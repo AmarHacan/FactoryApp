@@ -12,8 +12,11 @@ import { rowClaims, touchStartedOnRow } from '@/src/lib/tab-swipe';
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /** Tap-to-open row: icon or initials, name, one grey line, then an arrow or a lock. */
-export function AdminRow({ title, subtitle, icon, initials, locked, right, last, status, presence, tag, highlight, onPress }: {
-  title: string; subtitle?: string; icon?: IconName; initials?: string; locked?: boolean; right?: string; last?: boolean;
+export function AdminRow({ title, subtitle, detail, warn, icon, initials, locked, right, last, status, presence, tag, highlight, onPress }: {
+  title: string; subtitle?: string;
+  /** Dispatch Ready (SAL-009, FR-DSP-015): more lines under the subtitle, not cut; warn in amber below them. */
+  detail?: string; warn?: string;
+  icon?: IconName; initials?: string; locked?: boolean; right?: string; last?: boolean;
   /** Users list (FR-USR-002): green dot active, grey dot disabled. */
   status?: 'active' | 'disabled';
   /** Users list (USR-010, FR-USR-025): replaces the dot with green = active now, yellow = away, dark cross = no sign-in today. */
@@ -26,7 +29,7 @@ export function AdminRow({ title, subtitle, icon, initials, locked, right, last,
 }) {
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={[title, tag?.label, subtitle, status, locked ? 'locked' : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, tag?.label, subtitle, detail, warn, status, locked ? 'locked' : null].filter(Boolean).join(', ')}
       style={({ pressed }) => [s.row, !last && s.rowLine, highlight ? s.highlight : null, pressed && onPress ? s.pressed : null]}>
       {initials !== undefined
         ? (
@@ -49,6 +52,8 @@ export function AdminRow({ title, subtitle, icon, initials, locked, right, last,
           {tag ? <Text style={[s.tag, tag.busy ? s.tagBusy : tag.on ? s.tagOn : s.tagOff]}>{tag.label}</Text> : null}
         </View>
         {subtitle ? <Text style={s.subtitle} numberOfLines={2}>{subtitle}</Text> : null}
+        {detail ? <Text style={s.subtitle}>{detail}</Text> : null}
+        {warn ? <Text style={s.warn}>{warn}</Text> : null}
       </View>
       {right ? <Text style={s.right}>{right}</Text> : null}
       {locked
@@ -219,6 +224,7 @@ const s = StyleSheet.create({
   main: { flex: 1, gap: 2, minWidth: 0 },
   title: { color: c.fg, fontSize: 15, fontWeight: '600' },
   subtitle: { color: c.muted, fontSize: 13 },
+  warn: { color: c.warnFg, fontSize: 13, fontWeight: '600' },
   right: { color: c.muted, fontSize: 13, fontVariant: ['tabular-nums'] },
   swipe: { overflow: 'hidden' },
   swipeAction: { alignItems: 'center', bottom: 0, gap: 2, justifyContent: 'center', position: 'absolute', right: 0, top: 0, width: SWIPE_WIDTH },
