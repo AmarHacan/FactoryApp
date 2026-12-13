@@ -25,7 +25,8 @@ insert into later_list values
   ('sales_orders'), ('sales_order_lines'), ('short_orders'), ('stock_reservations'), ('sales_audit'),
   ('dispatches'), ('dispatch_lines'), ('dispatch_stock_moves'), ('dispatch_sizes'),
   ('notifications'), ('push_tokens'), ('notification_settings'),
-  ('delete_log'), ('receiving_edit_log'), ('process_edit_log'), ('app_user_presence');
+  ('delete_log'), ('receiving_edit_log'), ('process_edit_log'), ('app_user_presence'),
+  ('invoices'), ('invoice_lines');
 
 create function pg_temp.row_count(p_table text) returns bigint language plpgsql
 as $$ declare v bigint; begin execute format('select count(*) from public.%I', p_table) into v; return v; end $$;

@@ -1691,6 +1691,13 @@ export const en = {
   'accessCatalog.approvals.decide': 'Order Approve / Reject',
   'accessCatalog.process.short_orders': 'Short orders',
   'accessCatalog.short_orders.list': 'Short orders',
+  // ACT-001 (accounts-frd FR-ACT-001)
+  'accessCatalog.group.accounts': 'Accounts',
+  'accessCatalog.process.accounts': 'Accounts',
+  'accessCatalog.accounts.to_invoice': 'To invoice',
+  'accessCatalog.accounts.invoices': 'Invoices',
+  'accessCatalog.accounts.issue': 'Issue invoice',
+  'accessCatalog.accounts.void': 'Void invoice',
   // ANL-001 (docs/42 FR-ANL-001, 015)
   'accessCatalog.group.analytics': 'Analytics',
   'accessCatalog.process.analytics': 'Analytics',

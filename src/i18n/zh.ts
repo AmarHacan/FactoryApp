@@ -1883,6 +1883,13 @@ export const zh: Partial<Record<TextKey, string>> = {
   'orders.history.lockTaken': '{size} {n} 根来自 {code}',
   'pipe.ui.pipesLeft': '场内',
   'pipe.ui.pipesLeftValue': '剩 {left} · 已发 {sent}',
+  // ACT-001 (accounts-frd FR-ACT-001)
+  'accessCatalog.group.accounts': '财务',
+  'accessCatalog.process.accounts': '财务',
+  'accessCatalog.accounts.to_invoice': '待开票',
+  'accessCatalog.accounts.invoices': '发票',
+  'accessCatalog.accounts.issue': '开具发票',
+  'accessCatalog.accounts.void': '作废发票',
   // ANL-001 (docs/42 FR-ANL-001, 015)
   'accessCatalog.group.analytics': '分析',
   'accessCatalog.process.analytics': '分析',
