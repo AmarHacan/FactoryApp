@@ -1,11 +1,12 @@
 import { supabase } from '@/src/lib/supabase';
 import type {
-  DispatchDetail, DispatchOptions, DispatchRow, DispatchStatus, OrderDispatch, PhotoSide, ReadyOrder, Taken,
+  DispatchDetail, DispatchOptions, DispatchRow, DispatchStatus, OrderDispatch, PhotoSide, ReadyOrder, SalesDispatchRow, Taken,
 } from './dispatch-logic';
 import { base64ToBytes, dispatchLinesPayload, PHOTO_BUCKET, photoPath } from './dispatch-logic';
 
 const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
 const num = (value: unknown) => (value === null || value === undefined ? 0 : Number(value));
+const numOrNull = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 type Json = Record<string, unknown>;
 const sizeNames = (row: Json) => ({
   moldCode: String(row.mold_code), moldWidthMm: text(row.mold_width_mm), moldLengthMm: text(row.mold_length_mm), gaugeName: String(row.gauge_name),
@@ -73,10 +74,10 @@ export class DispatchRepository {
     return {
       orderId: String(row.order_id), orderCode: String(row.order_code), status: String(row.status), customerName: String(row.customer_name),
       customerCity: String(row.customer_city), customerAddress: text(row.customer_address), customerPhone: String(row.customer_phone),
-      today: String(row.today), nextChallan: String(row.next_challan), tolerancePct: text(row.tolerance_pct),
+      today: String(row.today), nextChallan: String(row.next_challan), tolerancePct: text(row.tolerance_pct), releaseOnPost: row.release_on_post === true,
       lines: ((row.lines ?? []) as Json[]).map((line) => ({
         ...sizeNames(line), lineId: String(line.line_id), moldId: String(line.mold_id), gaugeId: String(line.gauge_id), qtyPipes: num(line.qty_pipes),
-        sentPipes: num(line.sent_pipes), lockedPipes: num(line.locked_pipes), inStock: num(line.in_stock), avgKgPerPipe: text(line.avg_kg_per_pipe),
+        sentPipes: num(line.sent_pipes), releasedPipes: num(line.released_pipes), lockedPipes: num(line.locked_pipes), inStock: num(line.in_stock), avgKgPerPipe: text(line.avg_kg_per_pipe),
         donors: ((line.donors ?? []) as Json[]).map((d) => ({ orderId: String(d.order_id), orderCode: String(d.order_code), pipes: num(d.pipes) })),
       })),
       draft: draft ? {
@@ -100,7 +101,11 @@ export class DispatchRepository {
       dispatchDate: text(row.dispatch_date), vehicleNo: text(row.vehicle_no), driver: text(row.driver), expectedKg: text(row.expected_kg),
       actualKg: text(row.actual_kg), tolerancePct: text(row.tolerance_pct), frontPhoto: text(row.front_photo), backPhoto: text(row.back_photo),
       challanCode: text(row.challan_code), postedAt: text(row.posted_at), postedByName: text(row.posted_by_name), cancelledAt: text(row.cancelled_at),
-      cancelledByName: text(row.cancelled_by_name), cancelReason: text(row.cancel_reason),
+      cancelledByName: text(row.cancelled_by_name), cancelReason: text(row.cancel_reason), moreTrucks: row.more_trucks === true,
+      releasedPipes: num(row.released_pipes), shortPipes: numOrNull(row.short_pipes), closedOrder: row.closed_order === true,
+      orderedPipes: num(row.ordered_pipes),
+      sizes: ((row.sizes ?? []) as Json[]).map((z) => ({ ...sizeNames(z), lineId: String(z.line_id), ordered: num(z.ordered), ready: num(z.ready),
+        loaded: num(z.loaded), released: num(z.released), kept: num(z.kept), short: num(z.short) })),
       lines: ((row.lines ?? []) as Json[]).map((line) => ({ ...sizeNames(line), lineId: String(line.line_id), pipes: num(line.pipes), expectedKg: text(line.expected_kg),
         weightKg: text(line.weight_kg) })),
     };
@@ -111,7 +116,20 @@ export class DispatchRepository {
     if (error) throw error;
     return ((data ?? []) as Json[]).map((row) => ({
       id: String(row.id), code: String(row.code), status: String(row.status) as DispatchStatus, challanCode: text(row.challan_code),
-      dispatchDate: text(row.dispatch_date), pipes: num(row.pipes), actualKg: text(row.actual_kg),
+      dispatchDate: text(row.dispatch_date), pipes: num(row.pipes), actualKg: text(row.actual_kg), releasedPipes: num(row.released_pipes),
+      shortPipes: numOrNull(row.short_pipes), moreTrucks: row.more_trucks === true,
+    }));
+  }
+
+  /** Sales › Dispatches (FR-DSP-026): posted and cancelled, newest first. */
+  async listSales(): Promise<SalesDispatchRow[]> {
+    const { data, error } = await supabase.rpc('list_sales_dispatches');
+    if (error) throw error;
+    return ((data ?? []) as Json[]).map((row) => ({
+      id: String(row.id), code: String(row.code), status: String(row.status) as DispatchStatus, challanCode: text(row.challan_code),
+      orderId: String(row.order_id), orderCode: String(row.order_code), customerName: String(row.customer_name), dispatchDate: text(row.dispatch_date),
+      postedAt: text(row.posted_at), loaded: num(row.loaded), ordered: num(row.ordered), released: num(row.released), short: numOrNull(row.short),
+      moreTrucks: row.more_trucks === true, actualKg: text(row.actual_kg),
     }));
   }
 
@@ -122,8 +140,10 @@ export class DispatchRepository {
   }
 
   /** p_take_from: the orders whose locks the dispatcher confirmed taking (FR-DSP-009); posting again is safe. */
-  async post(input: DispatchInput, takeFrom: string[]): Promise<DispatchResult> {
-    const { data, error } = await supabase.rpc('post_dispatch', { ...args(input), p_take_from: takeFrom });
+  async post(input: DispatchInput, takeFrom: string[], moreTrucks: boolean | null = null): Promise<DispatchResult> {
+    // p_more_trucks only when the server has it (L-45): an older database would not find the function.
+    const { data, error } = await supabase.rpc('post_dispatch', { ...args(input), p_take_from: takeFrom,
+      ...(moreTrucks === null ? {} : { p_more_trucks: moreTrucks }) });
     if (error) throw error;
     return toResult(data);
   }

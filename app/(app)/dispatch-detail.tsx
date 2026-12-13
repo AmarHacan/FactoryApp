@@ -7,7 +7,7 @@ import { RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { SCREEN_PROCESSES } from '@/src/features/access/screens';
 import { accessColors as c } from '@/src/features/access/ui';
-import { kgExact } from '@/src/features/dispatch/dispatch-logic';
+import { kgExact, type SizeFigures } from '@/src/features/dispatch/dispatch-logic';
 import { useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useCancelDispatch, useDispatch, usePhotoUrls } from '@/src/features/dispatch/hooks';
 import { formatDateTime, formatLongDate } from '@/src/features/receiving/services/receiving-format';
@@ -22,7 +22,8 @@ import { useBackTo } from '@/src/lib/use-back-to';
  * A posted or cancelled dispatch (docs/41 FR-DSP-012, 014; SAL-DETAIL, SAL-CANCEL): customer, order, challan, date,
  * vehicle, driver, pipes and typed kg per size, the total loaded weight (PROP-037), both truck photos; View challan; Cancel with
  * Dispatch › Delete (reason; FR-DEL-010, was Admin only):
- * the pipes go back and lock again to the order, and the challan stays void. No money.
+ * the pipes go back and lock again to the order, and the challan stays void. No money. SAL-010 (FR-DSP-023, A6): per size
+ * ordered · ready · loaded · released (or kept) · short, the After this truck card; pipes it released stay free on cancel.
  */
 export default function DispatchDetailRoute() {
   return <RequireAccess anyOf={SCREEN_PROCESSES.DISPATCH_SCREEN}><DispatchDetailScreen /></RequireAccess>;
@@ -121,6 +122,9 @@ function DispatchDetailScreen() {
           <Row label={`${t('dispatch.label.actual')} · ${pipesText(totalPipes, t)}`} value={kgExact(data.actualKg)} bold />
         </View>
 
+        {data.sizes.length > 0 ? <AfterTruckCard sizes={data.sizes} moreTrucks={data.moreTrucks} released={data.releasedPipes}
+          short={data.shortPipes ?? 0} loaded={totalPipes} ordered={data.orderedPipes} closed={data.closedOrder} /> : null}
+
         <View style={s.photos}>
           {(['front', 'back'] as const).map((side) => {
             const path = side === 'front' ? data.frontPhoto : data.backPhoto;
@@ -147,12 +151,41 @@ function DispatchDetailScreen() {
         <Text style={s.info}>{t('dispatch.detail.note', { pipes: groupInt(totalPipes) })}</Text>
       </ScrollView>
 
-      <ReasonDialog visible={cancelling} danger title={t('dispatch.dialog.cancel', { code: data.code })} body={t('dispatch.dialog.cancel.body')}
+      <ReasonDialog visible={cancelling} danger title={t('dispatch.dialog.cancel', { code: data.code })} body={data.releasedPipes > 0
+          ? `${t('dispatch.dialog.cancel.body')} ${t('dispatch.dialog.cancel.released', { n: groupInt(data.releasedPipes) })}` : t('dispatch.dialog.cancel.body')}
         action={t('dispatch.dialog.cancel.action')} busy={cancel.isPending} error={error}
         onCancel={() => setCancelling(false)} onConfirm={onCancel} />
       <Portal>
         <Snackbar visible={toast !== null} onDismiss={() => setToast(null)} duration={5000} style={f.toastOk}>{toast ?? ''}</Snackbar>
       </Portal>
+    </View>
+  );
+}
+
+/** Per size and the order after this truck (FR-DSP-023): what the post released or kept, and what stays short. */
+function AfterTruckCard({ sizes, moreTrucks, released, short, loaded, ordered, closed }: {
+  sizes: SizeFigures[]; moreTrucks: boolean; released: number; short: number; loaded: number; ordered: number; closed: boolean;
+}) {
+  const { t } = useText();
+  const outcome = moreTrucks ? t('dispatch.after.more') : closed ? t('dispatch.after.closed') : short > 0
+    ? t('dispatch.after.short', { n: groupInt(short) }) : t('dispatch.after.done');
+  return (
+    <View style={s.card}>
+      <Text style={s.title}>{t('dispatch.after.title')}</Text>
+      {sizes.map((size) => (
+        <View key={size.lineId} style={[s.line, s.lineBorder]}>
+          <Text style={s.lineTitle}>{sizeTitle(size)}</Text>
+          <Text style={s.sub}>
+            {[t('dispatch.size.ordered', { n: groupInt(size.ordered) }), t('dispatch.size.ready', { n: groupInt(size.ready) }),
+              t('dispatch.size.loaded', { n: groupInt(size.loaded) }),
+              moreTrucks ? t('dispatch.size.kept', { n: groupInt(size.kept) }) : t('dispatch.size.released', { n: groupInt(size.released) }),
+              t('dispatch.size.short', { n: groupInt(size.short) })].join(' · ')}
+          </Text>
+        </View>
+      ))}
+      <Row label={t('dispatch.after.loaded')} value={t('dispatch.after.ofOrdered', { loaded: groupInt(loaded), ordered: groupInt(ordered) })} />
+      {!moreTrucks ? <Row label={t('dispatch.after.released')} value={pipesText(released, t)} /> : null}
+      <Text style={released > 0 && !moreTrucks ? s.amber : s.sub}>{outcome}</Text>
     </View>
   );
 }
@@ -185,6 +218,7 @@ const s = StyleSheet.create({
   sumRow: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', paddingVertical: 4 },
   sumValue: { color: c.fg, flexShrink: 1, fontSize: 14, fontVariant: ['tabular-nums'], textAlign: 'right' },
   bold: { fontWeight: '700' },
+  amber: { color: c.warnFg, fontSize: 13, fontWeight: '600', paddingTop: 4 },
   photos: { flexDirection: 'row', gap: 10 },
   photo: { flex: 1, gap: 4 },
   photoImage: { backgroundColor: c.soft, borderRadius: 10, height: 140, width: '100%' },

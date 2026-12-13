@@ -7,6 +7,8 @@ import { Operation, RequireAccess } from '@/src/features/access/guards';
 import { useAccess } from '@/src/features/access/hooks';
 import { SCREEN_PROCESSES } from '@/src/features/access/screens';
 import { accessColors as c, AdminGroup, AdminRow, SwipeRow } from '@/src/features/access/ui';
+import { SalesDispatches } from '@/src/features/dispatch/sales-dispatches';
+import { useSalesDispatches } from '@/src/features/dispatch/hooks';
 import { ActivityAction, useInventoryDelete } from '@/src/features/inventory-delete/ui';
 import { useCustomers, useOrders } from '@/src/features/sales/hooks';
 import { approvalOrders, isOpenOrder, shownOrders, type OrderFilter } from '@/src/features/sales/order-logic';
@@ -21,13 +23,14 @@ import { useBackTo } from '@/src/lib/use-back-to';
  * each shown with its key. Orders: chips Open / Closed / All, search by customer or SO number, New order. Approvals (the
  * CEO): Pending / Approved. Customers: the list and Add customer; with Customers › Delete a customer with no orders swipes
  * to Delete (DEL-CUST, FR-DEL-009). The clock opens the Activity of the tab's card (orders or customers); the boxes icon
- * beside it opens Inventory, Live and Future (FR-ANL-033).
+ * beside it opens Inventory, Live and Future (FR-ANL-033). Dispatches (SAL-010, FR-DSP-026): with Orders; key holders see
+ * every order's dispatches, others their own orders'.
  */
 export default function SalesRoute() {
   return <RequireAccess anyOf={SCREEN_PROCESSES.SALES_SCREEN}><SalesScreen /></RequireAccess>;
 }
 
-type Tab = 'orders' | 'approvals' | 'customers';
+type Tab = 'orders' | 'approvals' | 'customers' | 'dispatches';
 
 function SalesScreen() {
   const router = useRouter();
@@ -37,10 +40,12 @@ function SalesScreen() {
   const { t } = useText();
   const { can, canProcess } = useAccess();
   const params = useLocalSearchParams<{ notice?: string; highlight?: string; tab?: string }>();
-  const tabs = (['orders', 'approvals', 'customers'] as const).filter((key) => canProcess(key === 'orders' ? 'sales_orders' : key));
+  const tabs = (['orders', 'approvals', 'customers', 'dispatches'] as const)
+    .filter((key) => canProcess(key === 'orders' || key === 'dispatches' ? 'sales_orders' : key));
   const ordersVisible = tabs.includes('orders') || tabs.includes('approvals');
   const orders = useOrders(ordersVisible);
   const customers = useCustomers(tabs.includes('customers'));
+  const dispatches = useSalesDispatches(tabs.includes('dispatches'));
   const [picked, setPicked] = useState<Tab>('orders');
   const tab: Tab = tabs.includes(picked) ? picked : tabs[0] ?? 'customers';
   const [search, setSearch] = useState('');
@@ -54,7 +59,7 @@ function SalesScreen() {
   useEffect(() => {
     if (!params.notice && !params.highlight && !params.tab) return;
     if (params.notice) setToast(params.notice);
-    if (params.tab === 'orders' || params.tab === 'approvals' || params.tab === 'customers') setPicked(params.tab);
+    if (params.tab === 'orders' || params.tab === 'approvals' || params.tab === 'customers' || params.tab === 'dispatches') setPicked(params.tab);
     setHighlight(params.highlight ?? null);
     router.setParams({ notice: undefined, highlight: undefined, tab: undefined });
   }, [params.notice, params.highlight, params.tab, router]);
@@ -67,8 +72,10 @@ function SalesScreen() {
     orders: allOrders.filter((order) => isOpenOrder(order.status)).length,
     approvals: approvalOrders(allOrders, 'pending').length,
     customers: allCustomers.length,
+    dispatches: (dispatches.data ?? []).length,
   };
-  const labels: Record<Tab, string> = { orders: t('sales.tab.orders'), approvals: t('sales.tab.approvals'), customers: t('sales.tab.customers') };
+  const labels: Record<Tab, string> = { orders: t('sales.tab.orders'), approvals: t('sales.tab.approvals'), customers: t('sales.tab.customers'),
+    dispatches: t('sales.tab.dispatches') };
   const loading = tab === 'customers' ? customers.isLoading : orders.isLoading;
   const failed = tab === 'customers' ? customers.isError : orders.isError;
   const retry = () => { void (tab === 'customers' ? customers.refetch() : orders.refetch()); };
@@ -88,12 +95,13 @@ function SalesScreen() {
       <CountBar<Tab> loading={orders.isLoading || customers.isLoading} selected={tab} onSelect={(key) => { setPicked(key); setSearch(''); }}
         items={tabs.map((key) => ({ key, label: labels[key], count: counts[key] }))} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onScrollBeginDrag={del.closeOpen}>
-        {tab !== 'approvals' ? (
+        {tab === 'dispatches' ? <SalesDispatches /> : null}
+        {tab === 'orders' || tab === 'customers' ? (
           <Searchbar placeholder={t(tab === 'orders' ? 'orders.search' : 'customers.search')} value={search} onChangeText={setSearch}
             style={f.search} inputStyle={f.searchInput} />
         ) : null}
-        {loading ? <Text style={s.info}>{t(tab === 'customers' ? 'customers.loading' : 'orders.loading')}</Text> : null}
-        {failed ? (
+        {tab !== 'dispatches' && loading ? <Text style={s.info}>{t(tab === 'customers' ? 'customers.loading' : 'orders.loading')}</Text> : null}
+        {tab !== 'dispatches' && failed ? (
           <View style={s.message}>
             <Text style={s.info}>{t(tab === 'customers' ? 'customers.loadFailed' : 'orders.loadFailed')}</Text>
             <Button mode="outlined" onPress={retry}>{t('common.retry')}</Button>

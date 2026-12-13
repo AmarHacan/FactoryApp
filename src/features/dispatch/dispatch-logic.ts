@@ -25,12 +25,23 @@ export interface DispatchRow {
   customerCity: string; dispatchDate: string | null; vehicleNo: string | null; pipes: number; expectedKg: string | null; actualKg: string | null;
   postedAt: string | null;
 }
-export interface OrderDispatch { id: string; code: string; status: DispatchStatus; challanCode: string | null; dispatchDate: string | null; pipes: number; actualKg: string | null }
+/** releasedPipes / shortPipes / moreTrucks: SAL-010 (FR-DSP-025); shortPipes null on dispatches posted before it. */
+export interface OrderDispatch {
+  id: string; code: string; status: DispatchStatus; challanCode: string | null; dispatchDate: string | null; pipes: number; actualKg: string | null;
+  releasedPipes: number; shortPipes: number | null; moreTrucks: boolean;
+}
+
+/** Sales › Dispatches (FR-DSP-026): key holders get every order's, others their own orders'. */
+export interface SalesDispatchRow {
+  id: string; code: string; status: DispatchStatus; challanCode: string | null; orderId: string; orderCode: string; customerName: string;
+  dispatchDate: string | null; postedAt: string | null; loaded: number; ordered: number; released: number; short: number | null;
+  moreTrucks: boolean; actualKg: string | null;
+}
 
 /** Another order whose lock this dispatch may take, in the order post_dispatch takes them (newest lock first). */
 export interface Donor { orderId: string; orderCode: string; pipes: number }
 export interface OptionLine extends SizeNames {
-  lineId: string; moldId: string; gaugeId: string; qtyPipes: number; sentPipes: number; lockedPipes: number; inStock: number;
+  lineId: string; moldId: string; gaugeId: string; qtyPipes: number; sentPipes: number; releasedPipes: number; lockedPipes: number; inStock: number;
   avgKgPerPipe: string | null; donors: Donor[];
 }
 export interface DraftDispatch {
@@ -41,6 +52,8 @@ export interface DraftDispatch {
 export interface DispatchOptions {
   orderId: string; orderCode: string; status: string; customerName: string; customerCity: string; customerAddress: string | null;
   customerPhone: string; today: string; nextChallan: string; tolerancePct: string | null; lines: OptionLine[]; draft: DraftDispatch | null;
+  /** The server releases on post (SAL-010): only then the app shows the More trucks tick and sends it (L-45). */
+  releaseOnPost: boolean;
 }
 
 /** weightKg: typed at dispatch (PROP-037); null on dispatches posted before it, which show their total only. */
@@ -52,6 +65,13 @@ export interface DispatchDetail {
   driver: string | null; expectedKg: string | null; actualKg: string | null; tolerancePct: string | null; frontPhoto: string | null;
   backPhoto: string | null; challanCode: string | null; postedAt: string | null; postedByName: string | null; cancelledAt: string | null;
   cancelledByName: string | null; cancelReason: string | null; lines: DetailLine[];
+  /** SAL-010 (FR-DSP-023): written once at post; dispatches posted before it have shortPipes null and no sizes. */
+  moreTrucks: boolean; releasedPipes: number; shortPipes: number | null; closedOrder: boolean; orderedPipes: number; sizes: SizeFigures[];
+}
+
+/** One size of the order at post (dispatch_sizes): ordered, ready (locked to it), loaded, released, kept, short. */
+export interface SizeFigures extends SizeNames {
+  lineId: string; ordered: number; ready: number; loaded: number; released: number; kept: number; short: number;
 }
 
 /** What post_dispatch took from other orders' locks. */
@@ -59,7 +79,9 @@ export interface Taken { orderCode: string; pipes: number; moldCode: string; gau
 
 // ---- Pipes (FR-DSP-008, 009) ---------------------------------------------------------------------------------------
 
-export const leftToSend = (line: Pick<OptionLine, 'qtyPipes' | 'sentPipes'>) => Math.max(0, line.qtyPipes - line.sentPipes);
+/** What is left of a line: ordered − sent − released on an earlier dispatch (SAL-010). */
+export const leftToSend = (line: Pick<OptionLine, 'qtyPipes' | 'sentPipes' | 'releasedPipes'>) =>
+  Math.max(0, line.qtyPipes - line.sentPipes - line.releasedPipes);
 const donorPipes = (line: Pick<OptionLine, 'donors'>) => line.donors.reduce((n, donor) => n + donor.pipes, 0);
 
 /** What the vehicle box starts with: what is left to send, up to the order's lock and the pipes in stock. */
@@ -107,6 +129,64 @@ export function takeFrom(lines: readonly { line: OptionLine; pipes: number }[]):
     }
   }
   return [...byOrder.values()];
+}
+
+// ---- Release on post (SAL-010, FR-DSP-021 to 023) --------------------------------------------------------------------
+
+export interface ReleaseRow { line: OptionLine; ordered: number; ready: number; loaded: number; released: number; kept: number; short: number }
+export interface ReleasePlan { rows: ReleaseRow[]; released: number; kept: number; short: number; closes: boolean }
+
+/**
+ * What post_dispatch will do per size, for the review: this order's locked pipes not loaded are released unless More
+ * trucks coming is ticked (then kept); what is neither sent, loaded nor locked is short and stays on order. The order
+ * closes when nothing is short or kept. Pipes taken from other orders' locks are loaded, not ready.
+ */
+export function releasePlan(picked: readonly { line: OptionLine; pipes: number }[], moreTrucks: boolean): ReleasePlan {
+  const rows = picked.filter(({ line }) => leftToSend(line) > 0).map(({ line, pipes }) => {
+    const notLoaded = Math.max(0, line.lockedPipes - Math.min(pipes, line.lockedPipes));
+    const released = moreTrucks ? 0 : notLoaded;
+    const kept = moreTrucks ? notLoaded : 0;
+    return { line, ordered: line.qtyPipes, ready: line.lockedPipes, loaded: pipes, released, kept,
+      short: Math.max(0, leftToSend(line) - pipes - notLoaded) };
+  });
+  const sum = (key: 'released' | 'kept' | 'short') => rows.reduce((n, row) => n + row[key], 0);
+  return { rows, released: sum('released'), kept: sum('kept'), short: sum('short'), closes: sum('short') + sum('kept') === 0 };
+}
+
+/** The toast after Post (FR-DSP-023): "DSP-0007 posted · CHL-0004 · 62 ready pipes released · 20 short stay on order". */
+export function postedNotice(code: string, challan: string, plan: Pick<ReleasePlan, 'released' | 'short'>, moreTrucks: boolean,
+  t: Translate = english): string {
+  const parts = [t('dispatch.done.posted', { code, challan })];
+  if (moreTrucks) parts.push(t('dispatch.done.more'));
+  else if (plan.released > 0) parts.push(t('dispatch.done.released', { n: groupInt(plan.released) }));
+  if (plan.short > 0) parts.push(t('dispatch.done.short', { n: groupInt(plan.short) }));
+  return parts.join(' · ');
+}
+
+// ---- Sales › Dispatches (FR-DSP-026) ------------------------------------------------------------------------------
+
+export type DispatchChip = 'released' | 'more' | 'week';
+
+/** Rows matching every chip on and the search (SO, DSP, CHL or customer); "this week" is the 7 days to today. */
+export function filterSalesDispatches(rows: readonly SalesDispatchRow[], chips: ReadonlySet<DispatchChip>, search: string,
+  today: string): SalesDispatchRow[] {
+  const q = search.trim().toLowerCase();
+  const weekStart = new Date(`${today}T00:00:00Z`);
+  weekStart.setUTCDate(weekStart.getUTCDate() - 6);
+  const from = weekStart.toISOString().slice(0, 10);
+  return rows.filter((row) => (!chips.has('released') || row.released > 0) && (!chips.has('more') || row.moreTrucks)
+    && (!chips.has('week') || (row.dispatchDate !== null && row.dispatchDate >= from && row.dispatchDate <= today))
+    && (!q || [row.orderCode, row.code, row.challanCode ?? '', row.customerName].some((value) => value.toLowerCase().includes(q))));
+}
+
+/** Rows grouped by dispatch date, newest day first, keeping the server's order inside a day. */
+export function groupByDay(rows: readonly SalesDispatchRow[]): { day: string | null; rows: SalesDispatchRow[] }[] {
+  const groups = new Map<string, SalesDispatchRow[]>();
+  for (const row of rows) {
+    const key = row.dispatchDate ?? '';
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.entries()].sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0)).map(([day, list]) => ({ day: day || null, rows: list }));
 }
 
 // ---- Weight (FR-DSP-008, PROP-037) --------------------------------------------------------------------------------

@@ -90,6 +90,8 @@ export interface OrderLine {
   pricePct: number | null;
   amount: string | null;
   sentPipes: number;
+  /** Pipes released on a dispatch (SAL-010): no longer sent or made for this line. */
+  releasedPipes: number;
   lockedPipes: number;
   shortLeft: number;
   freePipes: number;

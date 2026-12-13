@@ -30,7 +30,8 @@ function DispatchChallanScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t, language } = useText();
-  const params = useLocalSearchParams<{ id?: string }>();
+  // from: where Sales opened it (SAL-010, FR-DSP-027): the Dispatches tab or the order; back returns there, read only.
+  const params = useLocalSearchParams<{ id?: string; from?: string }>();
   const id = params.id ?? '';
   const dispatch = useDispatch(id);
   const data = dispatch.data ?? null;
@@ -38,7 +39,11 @@ function DispatchChallanScreen() {
   const urls = usePhotoUrls(paths);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const back = () => router.navigate({ pathname: '/dispatch-detail', params: { id } });
+  const back = () => {
+    if (params.from === 'sales') router.navigate({ pathname: '/sales', params: { tab: 'dispatches' } });
+    else if (params.from === 'order' && data) router.navigate({ pathname: '/sales-order', params: { id: data.orderId } });
+    else router.navigate({ pathname: '/dispatch-detail', params: { id } });
+  };
   useBackTo(back);
 
   const header = (

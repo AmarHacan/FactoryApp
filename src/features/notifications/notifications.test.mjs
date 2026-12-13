@@ -132,6 +132,7 @@ describe('Phone notifications (FR-NTF-008 to 010; NTF-003)', () => {
     assert.deepEqual(receivableKinds(keys('approvals.decide')), ['order_submitted', 'order_resubmitted']);
     assert.deepEqual(receivableKinds(keys('dispatch.ready')), ['dispatch_ready', 'short_order_filled', 'order_closed_short']);
     assert.deepEqual(receivableKinds(keys('short_orders.list')), ['short_order_new', 'pipes_taken']);
+    assert.deepEqual(receivableKinds(keys('sales_orders.dispatch_alerts')), ['order_dispatched']); // SAL-010
     assert.deepEqual(receivableKinds(keys('sales_orders.edit')),
       ['order_approved', 'order_sent_back', 'order_rejected', 'short_order_filled', 'order_dispatched', 'pipes_taken', 'order_closed_short']);
     assert.deepEqual(receivableKinds(() => true), [...NOTICE_KINDS]);
@@ -156,5 +157,20 @@ describe('Phone notifications (FR-NTF-008 to 010; NTF-003)', () => {
         assert.ok(zh[key], key);
       }
     }
+  });
+});
+
+describe('order_dispatched with release figures (SAL-010, FR-DSP-024)', () => {
+  const base = { code: 'SO-0012', customer: 'Customer A', dispatch: 'DSP-0007', pipes: 140, kg: '2660.5', left: 20, ordered: 222 };
+  it('released and short', () => {
+    assert.deepEqual(text('order_dispatched', { ...base, released: 62, short: 20, more: false }),
+      { title: 'SO-0012 dispatched · 140 of 222 · 62 released', line: 'Customer A · DSP-0007 · 2,660.5 kg · 20 short stay on order' });
+  });
+  it('more trucks coming, nothing short', () => {
+    assert.deepEqual(text('order_dispatched', { ...base, released: 0, short: 0, more: true }),
+      { title: 'SO-0012 dispatched · 140 of 222 · more trucks coming', line: 'Customer A · DSP-0007 · 2,660.5 kg' });
+  });
+  it('nothing released', () => {
+    assert.equal(text('order_dispatched', { ...base, released: 0, short: 0, more: false }).title, 'SO-0012 dispatched · 140 of 222');
   });
 });

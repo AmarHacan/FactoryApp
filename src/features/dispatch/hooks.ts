@@ -10,6 +10,7 @@ export const dispatchQueryKeys = {
   options: (orderId: string) => ['dispatch', 'options', orderId] as const,
   one: (id: string) => ['dispatch', 'one', id] as const,
   forOrder: (orderId: string) => ['dispatch', 'order', orderId] as const,
+  sales: () => ['dispatch', 'sales'] as const,
   photos: (paths: string[]) => ['dispatch', 'photos', ...paths] as const,
 };
 
@@ -35,6 +36,10 @@ export function useOrderDispatches(orderId: string, enabled = true) {
   return useQuery({ queryKey: dispatchQueryKeys.forOrder(orderId), queryFn: () => dispatchRepository.listForOrder(orderId), enabled: enabled && orderId !== '' });
 }
 
+export function useSalesDispatches(enabled = true) {
+  return useQuery({ queryKey: dispatchQueryKeys.sales(), queryFn: () => dispatchRepository.listSales(), enabled });
+}
+
 /** Signed links for stored photos; they last an hour, so the query is fresh for 50 minutes. */
 export function usePhotoUrls(paths: string[]) {
   return useQuery({
@@ -57,7 +62,8 @@ export function useSaveDispatch() {
 export function usePostDispatch() {
   const invalidate = useInvalidateDispatch();
   return useMutation({
-    mutationFn: (input: { dispatch: DispatchInput; takeFrom: string[] }) => dispatchRepository.post(input.dispatch, input.takeFrom),
+    mutationFn: (input: { dispatch: DispatchInput; takeFrom: string[]; moreTrucks: boolean | null }) =>
+      dispatchRepository.post(input.dispatch, input.takeFrom, input.moreTrucks),
     onSettled: invalidate,
   });
 }
