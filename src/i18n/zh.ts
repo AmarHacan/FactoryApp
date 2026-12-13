@@ -2278,7 +2278,7 @@ export const zh: Partial<Record<TextKey, string>> = {
   'analytics.export.pipesCounts': '{bundles} 捆 · {pipes} 根 · {sizes} 种钢管规格',
   'analytics.export.inFile': '文件内容',
   'analytics.export.sheet.bySize': '按钢管规格',
-  'analytics.export.sheet.byGauge': '钢管规格 × 厚度规格',
+  'analytics.export.sheet.stockReport': '库存报表',
   'analytics.export.sheet.bundles': '捆明细',
   'analytics.export.sheetRows': '{n} 行 + 合计',
   'analytics.export.pipesFile': '文件：{file} · 为点击导出时的库存。',

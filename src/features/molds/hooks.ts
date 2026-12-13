@@ -7,8 +7,8 @@ export { moldsQueryKeys };
 
 const repository = new MoldsRepository();
 
-export function useMolds() {
-  return useQuery({ queryKey: moldsQueryKeys.list(), queryFn: () => repository.listMolds() });
+export function useMolds(enabled = true) {
+  return useQuery({ queryKey: moldsQueryKeys.list(), queryFn: () => repository.listMolds(), enabled });
 }
 
 export function useReadyStripWidths() {

@@ -7,8 +7,8 @@ export { gaugesQueryKeys };
 
 const repository = new GaugesRepository();
 
-export function useGauges() {
-  return useQuery({ queryKey: gaugesQueryKeys.list(), queryFn: () => repository.listGauges() });
+export function useGauges(enabled = true) {
+  return useQuery({ queryKey: gaugesQueryKeys.list(), queryFn: () => repository.listGauges(), enabled });
 }
 
 /** After a save: the gauges list and the molds list (its "3 gauges" line) reload. */
