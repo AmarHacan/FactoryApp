@@ -111,3 +111,16 @@ describe('Pipe stock sheets (FR-ANL-039)', () => {
     assert.deepEqual(pipeStockSummary(bundles), { bundles: 6, pipes: 350, kgMilli: 3332000, sizes: 2, rows: [2, 3, 6] });
   });
 });
+
+describe('Pipe stock over 1000 bundles (P-46)', () => {
+  it('counts every paged bundle, the oldest included', async () => {
+    const { allPages } = await import('../../lib/paged.ts');
+    const many = Array.from({ length: 1500 }, (_, i) =>
+      bundle(`P${1500 - i}`, new Date(Date.UTC(2026, 0, 1) + (1500 - i) * 3600000).toISOString(), 'a', 'SQ-A', 'g16', '16 G', 10, '50'));
+    const { data } = await allPages(async (from, to) => ({ data: many.slice(from, Math.min(to + 1, from + 1000)), error: null }));
+    const [bySize, , byBundle] = pipeStockSheets(data, new Map([['a:g16', 25]]), at);
+    assert.equal(total(bySize)[col(bySize, 'Pipes')], 15000);
+    assert.equal(byBundle.rows.length - 3, 1500);
+    assert.deepEqual(rows(byBundle).slice(2, 5).map((row) => [row[0], row[9]]), [['P1', 10], ['P2', 10], ['P3', 5]]);
+  });
+});
